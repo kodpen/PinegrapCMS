@@ -46,7 +46,7 @@ validate_ecommerce_access($user);
 $quick_edit = pg_order_quick_edit_columns();
 
 // What Cancel Selected asks, before the bookings that rest on the orders.
-$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.');
+$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders whose parcel has not left is put back.');
 
 // A bulk action of the list: the selected orders are read from the list's
 // selection, which can be its whole range, then handed to the action as
@@ -72,7 +72,7 @@ if (isset($_POST['selection'])) {
     if (isset($_POST['card_data_question'])) {
         $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
         header('Content-Type: application/json; charset=utf-8');
-        echo encode_json(pg_order_card_data_question(count($card_data_split['ids']), $card_data_split['left']));
+        echo encode_json(pg_order_card_data_question($card_data_split));
         exit;
     }
 
@@ -110,6 +110,10 @@ if (isset($_POST['cancel_question_order'])) {
         pg_booking_deposit_cancel_counts(array((int) $_POST['cancel_question_order']), $user, time())));
     exit;
 }
+
+// The moment the list is read, by the clock orders.last_modified_timestamp is
+// written with: Mark Shipped Selected tells by it what the list did not show.
+$list_read_at = (int) db_value('SELECT UNIX_TIMESTAMP()');
 
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
@@ -354,6 +358,11 @@ if ($mark_shipped_mail === 'ready') {
 //if parasut configuration enabled from site settings.
 //output export for parasut.
 $output_generate_xlsl_button = '';
+
+// Drawn for somebody who may view card data; the action asks the same.
+$output_card_data_button = pg_order_card_data_open_to($user)
+    ? '<button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>'
+    : '';
 
 // Carrier labels of the selected orders (shipment_label.php), shown for a
 // carrier label service or a marketplace account whose labels it makes:
@@ -618,7 +627,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE && pg_shop_part_open('counter'), $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
@@ -1212,9 +1221,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 <nav id="button_bar" class="pg-toolbar pg-toolbar-rows navigation" aria-label="' . h(lang('Button Bar')) . '">
-                    <div class="pg-toolbar-head"><div class="pg-toolbar-part">
+                    ' . (pg_shop_part_open('counter') ? '<div class="pg-toolbar-head"><div class="pg-toolbar-part">
                     <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang(array('string' => 'Add {var:1}', 'vars' => array(lang('Order')))) . '</a>
-                    </div></div>
+                    </div></div>' : '') . '
                     <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
@@ -1252,9 +1261,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
+                    <input type="hidden" name="list_read_at" value="' . $list_read_at . '" autocomplete="off">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
-                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
+                                        ' . $output_card_data_button . '
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
@@ -1368,7 +1378,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 if (!form || !orderId) return;
 
                 var label = btn.getAttribute("data-order-number") || orderId;
-                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . ';
+                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders whose parcel has not left is put back.')) . ';
 
                 function submitCancel(check) {
                     form.elements["order_id"].value = orderId;

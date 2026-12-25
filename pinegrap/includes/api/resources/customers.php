@@ -78,8 +78,100 @@ function api_customer_present($row) {
 			$row,
 			defined('AFFILIATE_PROGRAM') && (AFFILIATE_PROGRAM == true),
 			defined('AFFILIATE_DEFAULT_COMMISSION_RATE') ? AFFILIATE_DEFAULT_COMMISSION_RATE : 0
-		)
+		),
+		'tax_exemptions' => array_map('api_customer_exemption_present', $row['tax_exemptions'] ?? array())
 	);
+
+}
+
+// Customer rows with their tax exemption certificates, read in one query for
+// all of them: what every answer hands to api_customer_present().
+function api_customer_rows_exemptions(array $rows) {
+
+	$found = pg_tax_exemptions_of_contacts(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['tax_exemptions'] = $found[(int)$row['id']] ?? array();
+
+	}
+
+	return $rows;
+
+}
+
+// One certificate; valid says whether its last day has passed on the site's
+// own day. Pure but for the clock.
+function api_customer_exemption_present($row) {
+
+	return array(
+		'country'            => ((string)$row['country'] !== '') ? (string)$row['country'] : null,
+		'state'              => ((string)$row['state'] !== '') ? (string)$row['state'] : null,
+		'certificate_number' => (string)$row['certificate_number'],
+		'valid_until'        => ($row['valid_until'] !== null) ? (string)$row['valid_until'] : null,
+		'note'               => ((string)$row['note'] !== '') ? (string)$row['note'] : null,
+		'valid'              => pg_tax_exemption_valid($row, date('Y-m-d'))
+	);
+
+}
+
+function api_customer_exemption_schema() {
+
+	return array(
+		'country'            => 'string?',
+		'state'              => 'string?',
+		'certificate_number' => 'string',
+		'valid_until'        => 'date?',
+		'note'               => 'string?',
+		'valid'              => 'boolean'
+	);
+
+}
+
+// The certificates a write sends, checked as the contact screen checks them:
+// null when tax_exemptions was not sent, else the whole list to keep. Refuses
+// with every fault, each by its place in the list.
+function api_customer_exemptions_sent($params) {
+
+	if (!isset($params['tax_exemptions'])) {
+
+		return null;
+
+	}
+
+	if (!pg_tax_exemptions_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+
+	}
+
+	$places = $params['tax_exemptions'] ? pg_tax_exemption_places() : array();
+
+	$list = array();
+
+	$errors = array();
+
+	foreach (array_values($params['tax_exemptions']) as $index => $sent) {
+
+		$checked = pg_tax_exemption_checked(is_array($sent) ? $sent : array(), $places);
+
+		foreach ($checked['errors'] as $field => $message) {
+
+			$errors[] = api_field_error('tax_exemptions[' . $index . '].' . $field, 'invalid', $message);
+
+		}
+
+		$list[] = $checked['row'];
+
+	}
+
+	if ($errors) {
+
+		api_fail_field_errors($errors);
+
+	}
+
+	return $list;
 
 }
 
@@ -456,7 +548,7 @@ function api_customers_list($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (api_customer_rows_exemptions($rows) as $row) {
 
 		$out[] = api_customer_present($row);
 
@@ -512,7 +604,7 @@ function api_customers_get($params) {
 
 	}
 
-	api_ok(api_customer_present($row));
+	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]));
 
 }
 
@@ -619,8 +711,8 @@ function api_wishlist_item_schema() {
 }
 
 // A customer's consent record (consent_log, includes/fn/privacy.php): the rows
-// of the contact and of the accounts linked to it, newest first, cursor paged
-// by row. Cookie notice answers are left out; ip and user_agent stay on the
+// of the contact and of the accounts linked to it, newest first by the time of
+// the answer, cursor paged by that time and the row. Cookie notice answers are left out; ip and user_agent stay on the
 // site.
 function api_customers_consents($params) {
 
@@ -629,6 +721,8 @@ function api_customers_consents($params) {
 	api_customer_reachable_or_fail($id, 'contacts.id');
 
 	$before = 0;
+
+	$before_at = 0;
 
 	if (isset($params['cursor']) && $params['cursor'] !== '') {
 
@@ -642,11 +736,13 @@ function api_customers_consents($params) {
 
 		$before = (int)$cursor['i'];
 
+		$before_at = (int)$cursor['v'];
+
 	}
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
-	$rows = pg_consent_log_ready() ? api_rows(api_customer_consents_sql($id, $before, $limit + 1)) : array();
+	$rows = pg_consent_log_ready() ? api_rows(api_customer_consents_sql($id, $before, $limit + 1, $before_at)) : array();
 
 	$next = null;
 
@@ -656,7 +752,7 @@ function api_customers_consents($params) {
 
 		$last = end($rows);
 
-		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
+		$next = api_cursor_encode((int)$last['created_at'], (int)$last['id']);
 
 	}
 
@@ -673,9 +769,11 @@ function api_customers_consents($params) {
 }
 
 // The page of a contact's consent rows: its own and its accounts'
-// (user.user_contact), newest first, before the row $before (0 for the first
-// page).
-function api_customer_consents_sql($contact_id, $before, $rows) {
+// (user.user_contact), newest first, before the row $before answered at
+// $before_at (0 for the first page). The order is the one the answer in force is
+// read by (pg_consent_log_current()): a row may be written later with an earlier
+// time.
+function api_customer_consents_sql($contact_id, $before, $rows, $before_at = 0) {
 
 	$contact_id = (int)$contact_id;
 
@@ -684,8 +782,8 @@ function api_customer_consents_sql($contact_id, $before, $rows) {
 		WHERE ((contact_id = '" . $contact_id . "')
 				OR ((user_id > 0) AND user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "')))
 			AND (channel <> 'cookie')"
-		. (((int)$before > 0) ? " AND (id < '" . (int)$before . "')" : '') . "
-		ORDER BY id DESC
+		. (((int)$before > 0) ? " AND ((created_at < '" . (int)$before_at . "') OR ((created_at = '" . (int)$before_at . "') AND (id < '" . (int)$before . "')))" : '') . "
+		ORDER BY created_at DESC, id DESC
 		LIMIT " . max(1, (int)$rows);
 
 }
@@ -698,6 +796,7 @@ function api_consent_present($row) {
 		'purpose'         => (string)$row['purpose'],
 		'status'          => (string)$row['status'],
 		'source'          => (string)$row['source'],
+		'submission_id'   => pg_consent_log_submission($row['source']) ?: null,
 		'created_at'      => api_time($row['created_at']),
 		'created_at_unix' => (int)$row['created_at']
 	);
@@ -712,6 +811,7 @@ function api_consent_schema() {
 		'purpose'         => 'string',
 		'status'          => 'string',
 		'source'          => 'string',
+		'submission_id'   => 'integer?',
 		'created_at'      => 'datetime?',
 		'created_at_unix' => 'integer'
 	);
@@ -835,7 +935,7 @@ function api_subscription_present($row, $order_data = false) {
 		// for an account that is no contact.
 		'customer_id'    => ((int)($row['customer_id'] ?? 0) > 0) ? (int)$row['customer_id'] : null,
 		'customer_name'  => ($order_data && ((string)($row['customer_name'] ?? '') !== '')) ? (string)$row['customer_name'] : null,
-		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? (string)$row['customer_email'] : null,
+		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? pg_privacy_shown_address($row['customer_email'], 'api') : null,
 		'status'         => (string)$row['status'],
 		'period'         => (string)$row['period'],
 		'amount'         => (int)$row['amount'],
@@ -1244,7 +1344,8 @@ function api_customer_schema() {
 		'email_suppressed' => 'boolean',
 		'interest_score' => 'integer?',
 		'topics' => 'string[]',
-		'affiliate' => 'CustomerAffiliate?'
+		'affiliate' => 'CustomerAffiliate?',
+		'tax_exemptions' => 'CustomerTaxExemption[]'
 	);
 
 }
@@ -1403,11 +1504,29 @@ function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
 
 }
 
+// Keeps the opt-in an application sent in the consent log, with the address
+// (includes/fn/consent_staff.php). Nothing when none was sent ($opt_in null).
+function api_customer_log_opt_in($contact_id, $email, $opt_in) {
+
+	if ($opt_in === null) {
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+
+	pg_consent_log_staff($contact_id, $email, $opt_in === '1');
+
+}
+
 function api_customers_create($params) {
 
 	$app = api_current_app();
 
 	$set = api_customer_set_clauses($params);
+
+	$exemptions = api_customer_exemptions_sent($params);
 
 	// A record that says nobody is not a customer, it is an empty row somebody
 	// has to clean up later. The rule is the contact screens' and the
@@ -1455,15 +1574,23 @@ function api_customers_create($params) {
 
 	// An address without an opt_in: one its contacts opted out stays so. The
 	// 0 the customer itself starts with is no opt-out.
+	$refused = false;
+
 	if (!$asked && isset($params['email'])) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-		pg_email_keep_opt_out($id, (string)$params['email'], false, false);
+		$refused = pg_email_keep_opt_out($id, (string)$params['email'], false, false, false);
 
 	}
 
 	pg_audit_record('create', 'contacts', $id);
+
+	if ($exemptions) {
+
+		pg_tax_exemptions_replace($id, $exemptions, $app['owner']['id']);
+
+	}
 
 	if ($group !== null) {
 
@@ -1499,7 +1626,14 @@ function api_customers_create($params) {
 		'email' => isset($params['email']) ? trim((string)$params['email']) : ''
 	), array('listeners' => false));
 
-	api_ok(api_customer_present($row), 201);
+	// The answer goes to the consent log, whose event follows the customer's.
+	if ($asked || $refused) {
+
+		api_customer_log_opt_in($id, isset($params['email']) ? $params['email'] : '', $asked ? api_customer_opt_in_sent($params) : '0');
+
+	}
+
+	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]), 201);
 
 }
 
@@ -1569,7 +1703,9 @@ function api_customers_update($params) {
 
 	$set = api_customer_set_clauses($params, (string)$existing['lead_source']);
 
-	if (empty($set)) {
+	$exemptions = api_customer_exemptions_sent($params);
+
+	if (empty($set) && ($exemptions === null)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -1587,9 +1723,21 @@ function api_customers_update($params) {
 
 	pg_contact_left_behind(array($id => $audit_before));
 
+	if ($exemptions !== null) {
+
+		pg_tax_exemptions_replace($id, $exemptions, $app['owner']['id']);
+
+	}
+
+	// The account's carts and coming bookings take the new details.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+	pg_contact_details_moved($id, $audit_before);
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
+
+	api_customer_log_opt_in($id, $email, api_customer_opt_in_sent($params));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
@@ -1614,14 +1762,15 @@ function api_customers_update($params) {
 		'email' => (string)$row['email_address']
 	), array('listeners' => false));
 
-	api_ok(api_customer_present($row));
+	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]));
 
 }
 
 // Removing a customer record.
 //
-// The address-book record and what hangs off it - its contact groups and its
-// opt-in rows - the same three deletes the contact screen performs. The case
+// The address-book record and what hangs off it - its contact groups, its
+// opt-in rows and its tax exemption certificates - as the contact screen
+// deletes them. The case
 // this exists for is an erasure request: a person asks a shop to forget them,
 // and the system that received the request is not the panel.
 //
@@ -1672,6 +1821,8 @@ function api_customers_delete($params) {
 
 	api_exec("DELETE FROM opt_in WHERE contact_id = '" . $id . "'");
 
+	pg_tax_exemptions_contact_deleted(array($id));
+
 	log_activity(lang(array(
 		'string' => 'Customer ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($id, $app['name'], $app['api_key'])
@@ -1721,7 +1872,7 @@ function api_customers_allow_mail($params) {
 
 	}
 
-	api_ok(api_customer_present($row));
+	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]));
 
 }
 

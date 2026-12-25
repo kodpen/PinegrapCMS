@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 /** The most orders the my account tickets section lists. */

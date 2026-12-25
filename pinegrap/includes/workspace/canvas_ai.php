@@ -146,7 +146,7 @@ function ws_canvas_ai_present($read, $message_id)
  */
 function ws_canvas_ai_offered($row, $asker, $app = null)
 {
-    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
+    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
         return false;
     }
 
@@ -154,8 +154,15 @@ function ws_canvas_ai_offered($row, $asker, $app = null)
         return false;
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
     $app = is_array($app) ? $app : ws_ai_app();
+
+    // On a task the tool runs and says why, where the person who asked may
+    // add no file (assistant_task_cards.php).
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        return (bool) $app;
+    }
+
+    $channel = ws_ai_request_channel($row, $asker);
 
     return $channel && $app && ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
 }
@@ -272,6 +279,25 @@ function ws_canvas_ai_read($message, $doc)
 }
 
 /**
+ * Whether an edit has to do with a 3D drawing: an operation names one, or
+ * the answer has drawn one, whose things its texts then keep off.
+ *
+ * @param int   $request_id
+ * @param array $operations
+ * @return bool
+ */
+function ws_canvas_ai_drawing_near($request_id, $operations)
+{
+    foreach ($operations as $op) {
+        if ((($op['op'] ?? '') === 'redraw') || (($op['type'] ?? '') === 'drawing3d') || array_key_exists('on', $op)) {
+            return true;
+        }
+    }
+
+    return function_exists('ws_talk_work_file') && !empty(ws_talk_work_file($request_id)['drawings3d']);
+}
+
+/**
  * The refusal of a picture the edit cannot take: in a talk the asker's
  * Files are the pictures, elsewhere the channel's rule. Pure but for lang().
  *
@@ -305,9 +331,26 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
-    $writer = ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    $task = ((int) ($row['task_id'] ?? 0) > 0);
+    ws_ai_cards_load();
+
+    if ($task) {
+        $place = ws_ai_task_drawing_place($row, $asker, $name === 'draw_canvas');
+
+        if ($place['error'] !== '') {
+            return array('error' => $place['error']);
+        }
+    }
+
+    // On a task the person who asked writes, by their own right there.
+    $channel = $task ? $place['channel'] : ws_ai_request_channel($row, $asker);
+    $writer = $task ? $asker : ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
     $by = ws_canvas_ai_by(ws_model_running(), $by);
+
+    // What it has to do with 3D drawings: nothing of them is loaded for a
+    // canvas without one (canvas_ai_design3d.php).
+    $three = null;
+    $placing = 0;
 
     if ($name === 'draw_canvas') {
         $chart = ws_canvas_ai_chart($args['chart'] ?? null);
@@ -316,12 +359,24 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return $chart;
         }
 
-        $mode = ($chart !== null) ? 'split' : ws_canvas_split_mode($args['layers'] ?? null);
-        $drawn = ($chart !== null) ? ws_canvas_chart_svg($chart, ws_canvas_chart_channel_tone($channel)) : array('svg' => (string) ($args['svg'] ?? ''), 'background' => (string) ($args['background'] ?? ''));
-        $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], false));
+        if (($args['drawing'] ?? '') !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+            $three = ws_canvas_design3d_known((int) $row['id'], array(array('op' => 'redraw')));
+            $made = ws_canvas_design3d_made($args, $three, ws_canvas_split_resolver((int) $channel['id'], false), ws_canvas_write_file_resolver((int) $channel['id'], false));
 
-        if ($made['error'] !== '') {
-            return array('error' => ws_canvas_from_svg_error_text($made['error']));
+            if ($made['error'] !== '') {
+                return array('error' => $made['error']);
+            }
+
+            $placing = 1 + ws_canvas_design3d_count(ws_canvas_ai_operations($args['operations'] ?? null));
+        } else {
+            $mode = ($chart !== null) ? 'split' : ws_canvas_split_mode($args['layers'] ?? null);
+            $drawn = ($chart !== null) ? ws_canvas_chart_svg($chart, ws_canvas_chart_channel_tone($channel)) : array('svg' => (string) ($args['svg'] ?? ''), 'background' => (string) ($args['background'] ?? ''));
+            $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], false));
+
+            if ($made['error'] !== '') {
+                return array('error' => ws_canvas_from_svg_error_text($made['error']));
+            }
         }
 
         $doc = $made['doc'];
@@ -331,19 +386,33 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
         }
 
+        // Read before anything is posted: without them there is no canvas.
+        $pixels = ($three !== null) ? ws_canvas_design3d_pixels($doc) : array();
+        $refused = ($pixels === null) ? ws_canvas_design3d_lost() : (($placing > 0) ? ws_canvas_design3d_placed((int) $row['id'], $placing) : '');
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+
         $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
         $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
-        $sent = ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
-            'app_id'    => (int) $app['id'],
-            'parent_id' => (int) $row['message_id'],
-        ));
+        $sent = $task
+            ? ws_ai_task_file_add($asker, $row, array('name' => ws_canvas_file_name($args['name'] ?? ''), 'bytes' => $png), ws_tokens_normalise($text))
+            : ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
+                'app_id'    => (int) $app['id'],
+                'parent_id' => (int) $row['message_id'],
+            ));
 
-        if (empty($sent['ok'])) {
+        if (empty($sent['ok']) && ((int) $sent['message_id'] <= 0)) {
             return array('error' => (string) $sent['error']);
         }
 
         $message = ws_message($sent['message_id']);
         $why = 'failed';
+
+        if ($pixels && $message && !ws_canvas_design3d_files($doc, $pixels, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'"), $writer)) {
+            return array('error' => 'The canvas was posted as an empty picture (message ' . (int) $message['id'] . '): the drawing\'s picture could not be kept. Say so in your answer and do not draw it again.');
+        }
 
         if (!$message || !pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, 0, $why)) {
             return array('error' => 'The canvas was posted as an empty picture. ' . pg_image_editor_canvas_layers_why_text($why));
@@ -358,8 +427,12 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
         $state['canvas_done'] = 1;
 
+        if (empty($sent['ok'])) {
+            return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
+        }
+
         return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
-            'note' => 'The canvas is posted under the request; the server or members\' browsers draw its picture. Do not draw it again.') + ($made['words'] ?? array());
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . ' Do not draw it again.') + ($made['words'] ?? array());
     }
 
     $target = ws_canvas_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -369,7 +442,14 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if ($name === 'read_canvas') {
-        return ws_canvas_ai_read($target['message'], $target['doc']);
+        $read = ws_canvas_ai_read($target['message'], $target['doc']);
+
+        // "Make the cup green" named no 3D drawing: its tools come now.
+        if (array_filter(array_column($read['layers'], 'drawing3d'))) {
+            $state['tools_loaded'] = array_values(array_unique(array_merge((array) ($state['tools_loaded'] ?? array()), array('drawing3d'))));
+        }
+
+        return $read;
     }
 
     if ((int) ($args['version'] ?? 0) !== $target['version']) {
@@ -390,6 +470,12 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => $photos['error']);
     }
 
+    if (ws_canvas_ai_drawing_near((int) $row['id'], $operations)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+        $three = ws_canvas_design3d_known((int) $row['id'], $operations);
+        $placing = ws_canvas_design3d_count($operations);
+    }
+
     // In a talk a design takes the asker's Files, as the open canvas's steps
     // do; a channel keeps its own files.
     $talk = function_exists('ws_channel_is_assistant_talk') && ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_canvas_design_files');
@@ -407,8 +493,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return is_array($found) ? $found : $talk_files($op);
         };
     }
-    $apply = function ($pictures) use ($target, $photos, $files, $channel, $asker) {
-        return ws_canvas_edit_apply($target['doc'], $photos['operations'], ws_canvas_split_resolver((int) $target['message']['channel_id'], false), ws_canvas_ai_photo_resolver($pictures, $files), ws_canvas_chart_channel_tone($channel), ws_canvas_data_table_resolver($asker));
+    $apply = function ($pictures) use ($target, $photos, $files, $channel, $asker, $three) {
+        return ws_canvas_edit_apply($target['doc'], $photos['operations'], ws_canvas_split_resolver((int) $target['message']['channel_id'], false), ws_canvas_ai_photo_resolver($pictures, $files), ws_canvas_chart_channel_tone($channel), ws_canvas_data_table_resolver($asker), $three);
     };
 
     // Checked on the photos' own sizes before anything is downloaded.
@@ -445,12 +531,37 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     $message = $target['message'];
 
+    if ($placing > 0) {
+        $pixels = ws_canvas_design3d_pixels($doc);
+        $newest = pg_file_versions_newest((int) $message['file_id']);
+
+        // Asked again before a file is made: the full size took its time.
+        if ($newest && ((int) $newest['version_no'] !== $target['version'])) {
+            return array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.');
+        }
+
+        $refused = ($pixels === null) ? ws_canvas_design3d_lost() : ws_canvas_design3d_placed((int) $row['id'], $placing);
+
+        if (($refused === '') && !ws_canvas_design3d_files($doc, $pixels, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'"), $writer)) {
+            ws_canvas_design3d_placed((int) $row['id'], -$placing);
+            $refused = ws_canvas_design3d_lost();
+        }
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+    }
+
     // Kept only over the version the edit was made against: a save made
     // meanwhile (a person in the Artifact Canvas) is never buried under it.
     $why = '';
 
     if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, $target['version'], $why)) {
         $newest = pg_file_versions_newest((int) $message['file_id']);
+
+        if ($placing > 0) {
+            ws_canvas_design3d_placed((int) $row['id'], -$placing);
+        }
 
         return ($newest && ((int) $newest['version_no'] !== $target['version']))
             ? array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.')
@@ -462,6 +573,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     if ($photos['found']) {
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
+    }
+
+    if ($task) {
+        ws_ai_task_made_kept($row, $message, 'designs');
     }
 
     // A talk's design drawn again: its picture, where the server left it.

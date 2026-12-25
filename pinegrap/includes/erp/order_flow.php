@@ -165,7 +165,7 @@ function erp_order_flow_state($order_id)
     $order_id = (int) $order_id;
     $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
-            payment_method, transaction_id, refunded_amount, refund_status,
+            payment_method, transaction_id, refunded_amount, refund_status, tax,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
         FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -314,6 +314,22 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
         }
+
+        // The seller's own gaps: the issued PDF is kept as it was, so they
+        // are said while the button is still there.
+        $seller = pg_invoice_seller_gaps_text(pg_invoice_seller_gaps(pg_organization_address(),
+            defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '', (int) $order['tax']));
+
+        if (($step['action'] === 'invoice') && ($seller !== '')) {
+            if (!empty($step['warn'])) {
+                $step['facts'][] = array('text' => $seller);
+            } else {
+                $step['warn'] = true;
+                $step['reason'] = $seller;
+            }
+
+            $step['links'][] = array('label' => lang('Organization'), 'url' => pg_settings_link('general', 'pgset-organization'));
+        }
     }
 
     if (!is_array($invoice) && $complete && erp_invoiced_outside_ready()) {
@@ -448,13 +464,15 @@ function erp_order_flow_state($order_id)
         $step['state'] = 'blocked';
         $step['disabled_action'] = 'waybill';
         $step['reason'] = lang('This order is not linked to a contact, so there is no account to bill.');
-    } elseif (erp_waybill_order_address($order_id)['code'] === 'no_goods') {
+    } elseif (($delivery = erp_waybill_order_address($order_id))['code'] === 'no_goods') {
         $step['state'] = 'unavailable';
-        $step['reason'] = erp_waybill_no_goods_text();
+        $step['reason'] = $delivery['error'];
     } else {
         $step['state'] = 'ready';
         $step['action'] = 'waybill';
-        $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.');
+        $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.')
+            . ((is_array($delivery['units']) && ($delivery['units']['offered'] < $delivery['units']['left']))
+                ? ' ' . lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($delivery['units']['offered']), erp_quantity_text($delivery['units']['left'])))) : '');
         $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }
     $steps['waybill'] = erp_waybill_addresses_step($step, $addresses, $complete);
@@ -1477,7 +1495,7 @@ function erp_order_buyer_name($order)
     $person = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $contact = pg_person_name($order['contact_first_name'] ?? '', $order['contact_last_name'] ?? '', $order['contact_country'] ?? '');
 
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', pg_privacy_shown_address($order['billing_email_address'] ?? '')) as $name) {
         if (trim((string) $name) !== '') {
             return trim((string) $name);
         }

@@ -718,6 +718,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_page_scroll_inject($content);
         }
 
+        // ── Turning object ──────────────────────────────────────────────────────────
+        // Its box carries data-pg-turn and no script; the page brings it
+        // (pg_turning_object_inject()), checked once everything is drawn in. The
+        // module loads only for such a page. Not in an e-mail.
+        if (!$email && stripos($content, 'data-pg-turn') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/turning_object.php');
+            $content = pg_turning_object_inject($content);
+        }
+
         // ── Listen ──────────────────────────────────────────────────────────────────
         // A "Listen" block carries data-pg-listen and no script; the page brings
         // the script and its labels (pg_listen_inject()), checked once everything
@@ -2407,7 +2416,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // picture and og:type=product, like its legacy twin,
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
-                            $pg_og_sw_product_image_name = (string) ($_pg_sw_product['image_name'] ?? '');
+                            $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
                     }
@@ -5893,8 +5902,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $page_meta_description = $row['meta_description'];
             }
             
-            // store image name for open graph code later
-            $image_name = $row['image_name'];
+            // store image name for open graph code later, none whose file was deleted
+            $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
         }
     }
 
@@ -5929,7 +5938,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
-            $pg_og_sw_product_image_name = $pg_sw_item['image_name'];
+            $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
         if ($pg_sw_item['type'] == 'product') {
@@ -5980,42 +5989,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // If a submitted form was found, then continue to get title and description.
         // Neither branch above runs when there is no form id and no reference code.
         if (!empty($submitted_form['id'])) {
-            // Get title values for this submitted form.  The title field is the one where the RSS title
-            // setting is enabled for the field.  There can be multiple title fields (e.g. first name, last name).
-            $titles = db_items(
-                "SELECT
-                    form_data.data,
-                    form_data.type
-                FROM form_data
-                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                WHERE
-                    (form_data.form_id = '" . escape($submitted_form['id']) . "')
-                    AND (form_fields.rss_field = 'title')
-                ORDER BY form_fields.sort_order ASC");
-
-            $combined_title = '';
-
-            // Loop through the title values, in order to prepare the combined title.
-            foreach ($titles as $title) {
-                // If the title contains HTML, from a rich-text editor field,
-                // and the title is not blank, then convert HTML to plain-text,
-                // because HTML is not supported in the title tag.  It was necessary
-                // to do this because some systems, like Facebook, will show the HTML tags
-                // as plain text (e.g. <bold>example</bold>).
-                if (($title['type'] == 'html') && ($title['data'] != '')) {
-                    $title['data'] = trim(convert_html_to_text($title['data']));
-                }
-
-                // If the title is not blank, then add it to combined title.
-                if ($title['data'] != '') {
-                    // If this is not the first title then add a space for separation.
-                    if ($combined_title != '') {
-                        $combined_title .= ' ';
-                    }
-
-                    $combined_title .= $title['data'];
-                }
-            }
+            // The record's title and description as plain text: those of the
+            // form's fields with these RSS elements that visitors may read.
+            // There can be several title fields (e.g. first name, last name).
+            $pg_record_text = pg_sw_submitted_form_rss_text($submitted_form['id']);
+            $combined_title = $pg_record_text['title'];
 
             // A designed page names the record with the widget's own title
             // settings: the field it picks (else the RSS title fields above)
@@ -6027,12 +6005,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 if (!empty($pg_sw_title_cfg['title_field'])) {
                     $pg_sw_title_values['reference_code'] = (string) $pg_sw_form_item['reference_code'];
                     $pg_sw_title_rows = db_items(
-                        "SELECT form_fields.name, form_data.data, form_data.type
+                        "SELECT form_fields.name, form_data.data, form_data.type, form_fields.office_use_only
                         FROM form_data
                         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
                         WHERE form_data.form_id = '" . escape($submitted_form['id']) . "'
                         ORDER BY form_data.id ASC");
-                    foreach ((array) $pg_sw_title_rows as $pg_sw_title_row) {
+                    foreach (pg_form_list_view_search_fields((array) $pg_sw_title_rows, false) as $pg_sw_title_row) {
                         $pg_sw_title_name = strtolower((string) $pg_sw_title_row['name']);
                         if ($pg_sw_title_name === '') {
                             continue;
@@ -6062,26 +6040,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // The description and the article facts are left out of a staff
             // view of a record that is not live: its head says no more than a
             // hidden record's.
-            $description = $pg_sw_form_item_staff ? null : db_item(
-                "SELECT
-                    form_data.data,
-                    form_data.type
-                FROM form_data
-                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                WHERE
-                    (form_data.form_id = '" . escape($submitted_form['id']) . "')
-                    AND (form_fields.rss_field = 'description')");
-
-            // If the description contains HTML, from a rich-text editor field,
-            // and the description is not blank, then convert HTML to plain-text,
-            // because HTML is not supported in the meta description tag.  It was necessary
-            // to do this because some systems, like Facebook, will show the HTML tags
-            // as plain text (e.g. <bold>example</bold>).
-            if ((($description['type'] ?? '') == 'html') && (($description['data'] ?? '') != '')) {
-                $description['data'] = trim(convert_html_to_text($description['data']));
-            }
-
-            $pg_record_description = pg_head_text_without_email($description['data'] ?? '', $pg_hide_email);
+            $pg_record_description = pg_head_text_without_email($pg_sw_form_item_staff ? '' : $pg_record_text['description'], $pg_hide_email);
 
             // If submitted form description was found then override page's meta description.
             if ($pg_record_description != '') {
@@ -6207,7 +6166,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     } else if ($page_type == 'order form') {
 
         // Get image name for product group.
-        $order_form_image_name = db("SELECT image_name FROM product_groups WHERE id = '" . e($order_form_product_group_id) . "'");
+        $order_form_image_name = pg_shop_picture(db("SELECT image_name FROM product_groups WHERE id = '" . e($order_form_product_group_id) . "'"));
 
         if ($order_form_image_name != '') {
             $og_image = pg_og_image_from_file_name($order_form_image_name);
@@ -7059,6 +7018,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // it shows.
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
+
+        // A moving picture stands still where less motion is asked for
+        // (pg_picture_loop_page()). The module loads only for such a page.
+        if (stripos($content, '-loop') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_loop.php');
+            $content = pg_picture_loop_page($content);
+        }
     }
 
     // The regions are filled in: the cookie notice is drawn, and what waits

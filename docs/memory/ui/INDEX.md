@@ -78,7 +78,7 @@
 - booking-settings-gone-staff.md: Settings › Bookings, a staff member whose panel account was deleted or switched off: the line says so, and More actions › Remove takes the member off the list unless a booking of theirs is ahead [decision: here]
 - booking-settings-hours-ranges.md: Settings › Bookings, a staff member's Weekly hours and Days off and special hours: until midnight, every stored range drawn and kept, a row longer than a year refused [decision: here]
 - booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left [decision: here]
-- booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages saying which booking events send, Change to campaign profiles or SMS Messages, the Reminders warning; writes nothing
+- booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages naming the four booking events, on or not, the Reminders warning, the button that makes the reminder e-mail
 - booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
 - booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
 - booking-settings-staff-rows.md: Settings › Bookings, the Staff row: members as list rows each edited in a drawer, Add a staff member's drawer and the hours a new member starts with, the drawer a refused staff box opens
@@ -175,6 +175,7 @@
 - connections-chat-notify-page.md: Slack's, Microsoft Teams' and Telegram's pages on Connections (CX11j2): each lists its chat notification targets and adds one; the Chat notifications card only leads there [decision: here]
 - connections-claude-page.md: Claude's page on Connections (CX11k2): the routine's address and token in Connection details, Save and try; Claude's row in Assistants and agents and set-up step 4 only lead there [decision: here]
 - connections-communication-page.md: WhatsApp's and İYS's pages on Connections (CX11d): the accounts typed there under the Communication gate; the cards show the connection
+- connections-drawing-3d-page.md: The page "3D drawings" on Connections: its states, today's use of the licence, the switch that takes 3D drawings off this site, who sees it, which places it links and when the address is asked [decision: here]
 - connections-figma-page.md: Figma's page on Connections (#11558): the personal access token pasted there by a manager, Save and try asking Figma whose token it is, the token's states, Disconnect, where it is used [decision: decisions-made-product-107.md]
 - connections-google-analytics-page.md: Google Analytics' page on Connections (CX11b): the tag and the GA4 figures set there under the Visitors and privacy gate; the Visitor Tracking card shows the connection [decision: decisions-made-product-194.md]
 - connections-google-reviews-page.md: Google reviews' page on Connections (CX11i): the Places API key and Place ID typed there under the Integrations gate; the Google Reviews card shows the connection
@@ -209,7 +210,7 @@
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
 - contact-filter-keyboards.md: Contacts Advanced Filters: no address autofill, phone and web address keyboards, an unmasked e-mail box; the panel's permissive Inputmask email alias; Submitted Forms Referring URL keyboard
 - contact-form-checks.md: Create/Edit Contact save checks: date and rate refused, role 3 keeps a group, picture posted as file_id or image_url and drawn by pg_contact_image_address(), notes box, wording
-- contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
+- contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Not asked yet", Edit's title without a hanging colon
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
 - contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses compared without case, the groups' order, the user's copy first, and the view refused to the user role by the screen and the list source alike
@@ -265,7 +266,7 @@
 - dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose [decision: here]
 - dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens [decision: here]
 - dashboard-operations-desk-hunt.md: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund wait from the cancellation, the parcels lane's "All Orders" link, what read clean, what was left [decision: decisions-made-product-259.md]
-- dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives [decision: here]
+- dashboard-ops-ship-paid-only.md: The To ship lane leaves out an unpaid bank transfer (paid_at 0) until its payment is marked, but keeps unpaid orders by cash on delivery or on the ERP account; where the condition lives [decision: decisions-made-product-353.md]
 - dashboard-percent-and-empty-text.md: Dashboard wording: '{var:1}%' percentage figures and the whole-sentence empty states of each card
 - dashboard-pill-contrast.md: Dashboard cards: tinted pills mixed 50% toward the text colour, zero-count rows on .fg-2 instead of opacity, the headline arrow's direction in words
 - dashboard-printed-page.md: The Welcome dashboard on paper (Ctrl+P): the print block of pg_dash.src.css, what is left out, how the boxes fill the sheets, gradient text and bars without background graphics
@@ -342,10 +343,11 @@
 - dashboard-welcome-card.md: The dashboard top card (welcome.php, .pg-clockbar): greeting on the left, time and date on the right in one full-width card; phone stacking, themes, ids the scripts read [decision: here]
 - dashboard-widget-files.md: Adding a dashboard widget: includes/dashboard/widgets/widget_<id>.php and its function contract, the welcome.php registry entry, retired ids never reused, the refresh and solo lists, charts. [decision: decisions-made-product-5.md]
 - date-field-read-only.md: A read-only date, date-and-time or time field keeps a read-only box whose calendar neither opens nor picks, follows the field, and the Site Settings guard mark (#13306)
+- date-field-site-order.md: Where a date field learns whether the day or the month comes first: the settings on the tag of pg_datetime.js carry the site's order and first weekday, so no screen can forget it; the screens that did
 - datetime-control-history.md: The one date-and-time control across panel and sites (#2693): which change landed where (P1-P11, F1, S1-S4b), the rules kept from its plan, the risks still open [decision: decisions-made-panel.md]
 - decimal-boxes-are-text.md: A box for a price, rate, size or hours is type=text with inputmode=decimal, never type=number, which loses a typed comma; which boxes changed and which reader each uses
 - default-page-type-screens.md: The default registration entrance, membership entrance and email preferences screens (no page of the type, or maintenance mode): look A cards, the helpers, what stays the system layout's (#17096)
-- deleted-picture-fallback.md: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), is_file() on product thumbs)
+- deleted-picture-fallback.md: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), pg_product_rows_pictures_shown())
 - design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown [decision: decisions-made-panel-10.md, decisions-made-panel-7.md, decisions-made-panel-8.md]
 - design-examples-phone-every-language.md: Design examples and the screens copied from it fit 390 and 360 px in every panel language; which look rule lets a long word give way (row title, gathered line, tabs, news pill)
 - design-file-edit-screens-layout.md: Edit CSS, Edit JS and the design file text editor (edit_theme_css.php, edit_javascript.php, editor_edit_file.php) on the wide edit layout: code card, Summary rows, save bar
@@ -376,6 +378,7 @@
 - duplicate-page-layout-write.md: A page whose layout file cannot be copied (full disk, folder not writable) is not duplicated: the copy is taken back and a sentence says so; the layout editor's Save keeps the stored layout
 - duplicate-products-options.md: Duplicate Products (duplicate_products.php) copy options as a titled card of labelled form-field boxes above the list (step B11, #7552)
 - dynamic-region-shared-form.md: The dynamic region create and edit screens share includes/forms/dynamic_region_form.php: what it holds, the label fix, what stays in the screens
+- edit-contact-query-count.md: Cost of opening Edit Contact: how many queries the card runs for a bare contact and for one with many orders, forms, bookings and groups, which part asks them, what is read once
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits
 - edit-design-file-retired.md: Edit Design File (edit_design_file.php) is retired; the Design Files list, widget 7 and the code editors open the file window (view_folders.php?file=N&window=1) [decision: here]
 - edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went [decision: here]
@@ -524,6 +527,7 @@
 - graph-canvas-core-several.md: Graph canvas core, several boxes (FE7, #11289): the several() hook, Shift+click, the Shift+drag rectangle (pgc-lasso), Ctrl+A, a set dragged together, chosen() and choose(), inRect() and toggle()
 - graph-canvas-core-sizes-ports.md: Graph canvas core for the Prototype view: size per box, lower zoom, Fit to a start corner, zoomTo() one box, named ports, spread arrow ends, other targets, stable arrow ids, partial redraw, thumbnails
 - greeting-counts.md: Counts in the dashboard greeting, the Workspace channel greeting and the Ecommerce card: a key for one, nominative vs accusative link phrases, counts inside one key
+- greeting-forms-from-visitors.md: What counts as a form a visitor sent: the dashboard greeting, Pending forms, Form entries goals, First week, the pipeline, a flow's new form submissions, "Sent by visitors" on Submitted Forms [decision: decisions-made-product-375.md]
 - grid-column-min-width.md: CSS pitfall - a .row column taken off Bootstrap's width (width auto, max-width none) needs min-width 0, or a value that does not wrap widens the whole page past the window
 - guided-tour.md: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who uses it, how steps are counted, Back at the start, how a step is read out, where focus goes at the end, the bubble's size
 - guided-tours-hunt.md: Bug hunt of the panel's guided tours (includes/fn/tour.php, assets/js/pg_tour.js, pg_tour.css): what was fixed, what read clean, what was left [decision: here]
@@ -584,6 +588,11 @@
 - image-editor-detach-sound.md: Artifact Canvas Detach sound where the hand is: the bar over a clip, a clip row's menu on the tracks, Detach from a video under Add sound; the reasons it is refused [decision: here]
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
+- image-editor-drawing-3d-hand.md: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
+- image-editor-drawing-3d-loop.md: A 3D drawing that moves on the Artifact Canvas: the fold Movement, "Make the loop", a video layer over the still or a -loop file beside the canvas, what ends a loop, reduced motion on a page
+- image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
+- image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
+- image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
 - image-editor-drop-address.md: A site item dropped or pasted on the Artifact Canvas by its address (CD2 #16247): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch, what was never tried [decision: decisions-made-panel-22.md]
 - image-editor-drop-frames-hunt.md: Artifact Canvas dropped files and frames hunt (#17425): tile drag left file drops to the browser, Files tile on a frame, the photo move, Workspace frame, Image tool refusal
 - image-editor-drop.md: A file dropped anywhere on the Artifact Canvas window (CD1 #16231): what every drop keeps, listeners on the dialog, dropEffect none, the drop sign, a picture under the pointer, a frame filled [decision: decisions-made-panel-22.md]
@@ -785,6 +794,7 @@
 - list-table-quick-edit-hunt.md: Bug hunt of list table quick edit (2026-12-18, includes/fn/list_table_edit.php, pg_list_table_edit.js): what was fixed, what read clean, what was left
 - list-table-quick-edit-key-codes.md: All Key Codes list quick edit (includes/fn/key_code_list_edit.php): the fields, the key code screen's own check and save, notes on several lines, who may change them
 - list-table-quick-edit-menus.md: All Menus list quick edit (includes/fn/menu_list_edit.php): the fields, the classes as the chips post them, the menu screen's own check and save, who may change them
+- list-table-quick-edit-notices.md: What a quick edit's save says beside the cell (notice, notice_html), and how a value applied to the selected rows gives one toast for all of them (notice_ids)
 - list-table-quick-edit-offers.md: All Offers list quick edit (offer_list_edit.php): the fields, the editor's whole-offer check and save behind each change, dates and open-ended offers, the row's chip data after a save
 - list-table-quick-edit-orders.md: All Orders list quick edit (view_orders.php): the status between complete and exported only; why every other column stays text
 - list-table-quick-edit-pages.md: Pages list quick edit (includes/fn/list_table_edit.php): which cells are fields for whom, where the choices come from, how name, folder, style, type, form fields and switches are written
@@ -1149,6 +1159,7 @@
 - product-variant-table-width.md: When do the rows of "Variants to Create" on Create Product become blocks? By the width of the card (container query), not of the window, so the open Assistant column folds them too
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5
+- record-import-cut-off.md: Correct existing records cut off: Continue, the same file sent again, Give Up, and how a new line is added once and whole (PR #20709)
 - record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives [decision: here]
 - record-import-screen.md: Import Submitted Forms, "Correct existing records": the choice, the preview, the write in parts, the result, the restore files, which request does what (includes/fn/record_import_screen.php)
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
@@ -1158,6 +1169,7 @@
 - replaced-picture-stored-version.md: A picture replaced from the Artifact Canvas while a region stores ?v=… in its address (#17725): the save takes the version out of the stored regions; which places, which forms, what other doors do
 - report-date-range-badge.md: The order and visitor reports' date range badge under the period controls: two get_absolute_time() <time> elements printed as markup, never through h() (#9042)
 - report-dynamic-date-filter.md: Order and Visitor reports: a 'Day(s) Ago' filter on a date field compares a bare Y-m-d date through pg_report_dynamic_value() (#3725)
+- report-line-empty-days.md: The line of the order and visitor reports draws the days, months and years without an order or a visitor at zero, over the report's own period up to today
 - report-period-text.md: The period beside the calendar icon on the order, visitor, shipping and ERP VAT report screens: one shape, pg_report_view_range(), the panel's date text and an en dash (RS8c)
 - report-screen-controls.md: Report and panel controls on Bootstrap 6: period changers, named arrows, labelled layout and date selects (#2716), calendar controls, comment rating, accessibility tables (#2900)
 - report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left [decision: decisions-made-panel-5.md]
@@ -1320,6 +1332,7 @@
 - shipping-lists-saved-notice.md: All Shipping Methods and All Shipping Arrival Dates say what was created, saved or deleted; how the sentence reaches the list, what replaces it, which neighbouring list is still silent
 - shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left [decision: here]
 - shipping-method-no-zone-and-fee-help.md: Shipping methods: a method with no zone is marked No zone on the form, after a save and on the list; the fee, Skip the first item and Protected help lines (#12874)
+- shipping-method-rename-warning.md: Edit Shipping Method, Display Name: changed on a method orders already use, a line says old orders and their papers show the new name too and a new carrier gets a method of its own (#20756) [decision: decisions-made-product-383.md]
 - shipping-method-service-picker.md: The Service field of the shipping method form offers only carriers that are set up, keeps a stored service the picker does not offer, and is left out with no carrier
 - shipping-method-shared-form.md: The shipping method create and edit screens share includes/forms/shipping_method_form.php
 - shipping-zones-add-hunt.md: Bug hunt of the create screens of shipping zones, tax zones, shipping methods and ship date adjustments against their edit twins (2026-12-10): two shipping method amount faults fixed
@@ -1359,6 +1372,8 @@
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap
+- speed-census-panel-content-cuts.md: The cuts A to P of the content and forms speed census: which query in which function repeats, the set read in its place, the index question on email_recipients, where pg_db_keeping() would help
+- speed-census-panel-content.md: Speed census (2026-12-25) of the panel's content and forms screens (pages, menus, forms, contacts, campaigns, calendars, bookings, users, visitors, dashboard): queries with 1 and 60 rows, worst first
 - state-shared-form.md: add_state.php and edit_state.php draw the state/province wide layout (Options card, Summary, save bar) and read its posted values through includes/forms/state_form.php; what each screen keeps
 - states-add-listed.md: "Add the States of a Country" on All States: a running site takes a country's ready list by a press, what it says before, which zones take the states, how saved addresses are read, the API route
 - status-chart-colour-words.md: Status chips, the orders' Payment methods bars and Search Console chart tell states apart by words, dashes and shapes; ERP Profit and Search Console series lines and bar edges use the -ink tones
@@ -1367,12 +1382,15 @@
 - stored-times-site-order.md: Subscriptions, Firewall log rows, short link state lines and the Paraşüt connection line print stored times through get_absolute_time(), not date()
 - style-usage-counts.md: How the styles list counts the folders and pages that use each style, inherited desktop and mobile styles included
 - sub-fold-row.md: The folded sub-row, a part inside an opened row folded under its name with its state and a chevron in an edge: pg_sub_fold(), its CSS, its Design examples section, who uses it
+- submission-for-the-customer.md: The "For the customer" box of Add a submission: staff confirm the contact a typed submission belongs to; what is tied, what is made, who reads it, what stays with the member of staff [decision: here]
 - submitted-form-add-delete.md: Add Submitted Form reads the pressed button from the request, its e-mail box, Delete Selected skipping missing forms, and the field filter labels of the Forms screen
 - submitted-form-delete-contacts.md: Submitted Forms, Delete Selected: how many contacts the forms name, the switch "Delete them too" (off), which contacts and accounts go, what keeps one and the closing message (#19139)
 - submitted-form-edit-look.md: Edit Submitted Form in look A (FD3): its pills, status lines (pg-kv), field parts, file box and History card, which old classes stay for scripts and errors, what was left
 - submitted-form-edit-signature.md: Saving an existing submitted form never rewrites a signature field's form_data row
 - submitted-form-filter-gone-pages.md: Forms screen Custom Form filter: an entry for submitted forms whose page is deleted or no longer a form page, [All] counted from the entries, one grouped count query
 - submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form [decision: decisions-made-product-337.md]
+- submitted-form-import-headings.md: Import Submitted Forms: a heading is a field's name or its label, what the screen says about the chosen file before the import, and how a quote after a backslash is read
+- submitted-form-import-options.md: Import Submitted Forms and Correct existing records: a cell of a pick list, radio button or check box names an option by value or label, yes and no for a lone box, what is no option is named
 - submitted-form-import-status-words.md: Import Submitted Forms reads the status column in every panel language, case and accents aside; another word is imported as incomplete and its line is named
 - submitted-form-layout.md: The submitted form create and edit screens on the wide edit layout: Form Data, a sticky Summary/Form Editor/Details column, the offline payment button's own form
 - submitted-form-opened-earlier.md: Edit Submitted Form saved from a screen opened earlier keeps every field nobody touched as a colleague left it: the "_was" values, rich text, rows fields, Form Editor (#18892)
@@ -1380,6 +1398,8 @@
 - submitted-form-page-edit-was.md: A form item view page's edit form posts "_was" values and keeps a colleague's change, hook code still writes; a pick list with several choices can be emptied (#18914, #18913)
 - submitted-form-replaced-change.md: Two people change the same field of one record: the last save wins and its author is told the field, the colleague and where the replaced text is; every door's own way (#19357) [decision: here]
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
+- submitted-form-rows-field-hidden.md: A rows field on an edit of a submitted form: when a rule hides a required one, when its empty list is not written, and which rows a visitor's save changes
+- submitted-form-save-destination.md: Where Edit Submitted Form goes after a save: the record's changed address name, the edit form's parameter taken out; and when staff are not asked for a required rows field
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
 - submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs [decision: decisions-made-product-326.md]
@@ -1388,6 +1408,7 @@
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
+- submitted-forms-link-search.md: Submitted Forms opened by a link that carries a search (?query=) or reads the dates by submission (?date_type=submitted): the chips that show it and take it off, the empty list's words
 - submitted-forms-option-filter.md: The box of a question in Submitted Forms' advanced filters: when a text names one of the options and finds that option alone, when it is searched inside the answers, the case rules
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said

@@ -533,8 +533,10 @@ function ws_agent_change_undo_check($viewer, $change_id)
 
     $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
 
-    if (!$channel || !ws_can_post_channel($viewer, $channel)) {
-        return $refuse(lang('You cannot post in that channel.'), 403);
+    // On a task, as its changes are applied: by whoever may see it, with no
+    // decision in a channel.
+    if (!ws_change_place_open($viewer, $change)) {
+        return $refuse(($channel || ((int) ($change['task_id'] ?? 0) === 0)) ? lang('You cannot post in that channel.') : lang('That task could not be found.'), 403);
     }
 
     $reverse = ws_agent_undo_reverse($change);
@@ -719,7 +721,9 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // Named by the rule of the decision it undoes: the whole channel reads both.
     $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';
-    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, ws_change_decision_named($viewer, $type, $laid['record'], $channel));
+    $named = ws_change_decision_named($viewer, $type, $laid['record'], $channel, array('action' => $reverse['action'], 'id' => (int) $change['record_id'],
+        'values' => $values + array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')));
+    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, $named);
 
     if ($reverse['action'] === 'delete') {
         $body = lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => array($tag, $proposer)));
@@ -730,10 +734,10 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
-    $body = implode("\n", array_merge(array($body), ws_change_notice_lines($done)));
+    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : array()));
 
     // The undo took a product off sale: where it goes on being sold.
-    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done));
+    $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done)) : '';
 
     return ws_agent_undo_said($viewer, $change, $channel, $body . (($off_sale !== '') ? "\n" . $off_sale : ''));
 }
@@ -744,12 +748,17 @@ function ws_agent_change_undo($viewer, $change_id)
  *
  * @param array  $viewer
  * @param array  $change  ws_ai_changes
- * @param array  $channel
+ * @param array|null $channel null for a change proposed on a task
  * @param string $body
  * @return array ok, error, decision_id
  */
 function ws_agent_undo_said($viewer, $change, $channel, $body)
 {
+    // Proposed on a task: its card says it.
+    if (!$channel) {
+        return array('ok' => true, 'error' => '', 'decision_id' => 0);
+    }
+
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 

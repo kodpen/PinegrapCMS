@@ -914,7 +914,9 @@ foreach ($pages as $page) {
                         multiple,
                         wysiwyg,
                         size,
-                        maxlength
+                        maxlength,
+                        rss_field,
+                        office_use_only
                     FROM form_fields
                     WHERE page_id = '$custom_form_page_id'");
 
@@ -925,17 +927,9 @@ foreach ($pages as $page) {
                 $sql_select_description = "";
 
                 // Get info about description field, if one exists, so we know how to select it.
-                $description_field = db_item(
-                    "SELECT
-                        id,
-                        wysiwyg
-                    FROM form_fields
-                    WHERE
-                        (page_id = '$custom_form_page_id')
-                        AND (rss_field = 'description')");
+                $description_field = pg_form_list_view_rss_fields($custom_fields, 'description')[0] ?? null;
 
                 // If there is a description field, then select it.
-                // db_item() returns null when the form has none.
                 if (($description_field['id'] ?? '') != '') {
                     $sql_select_description = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $description_field['id'] . "') LIMIT 1) AS description,";
                 }
@@ -1139,6 +1133,14 @@ foreach ($pages as $page) {
                         $sql_where
                     ORDER BY forms.id ASC");
 
+                // The folder the records are filed under: the list's own while
+                // visitors may not open the list, as for a designed list.
+                $record_folder_id = pg_sw_search_index_folder(
+                    $page['folder_id'],
+                    pg_sw_search_index_folder_open(get_access_control_type($page['folder_id'])),
+                    $form_item_view_folder_id,
+                    pg_sw_search_index_folder_open(get_access_control_type($form_item_view_folder_id)));
+
                 // If there is at least one submitted form, then prepare search items for them.
                 if (count($submitted_forms) > 0) {
                     $pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
@@ -1169,6 +1171,13 @@ foreach ($pages as $page) {
                         // Multiple form list views can link to the same submitted form on the same form item view,
                         // so that is why this check is necessary.
                         $search_index_part_step = $search_index_part($url, in_array($url, $form_item_view_urls));
+
+                        // An earlier list on a closed page filed the record
+                        // under its own folder; one on an open page widens it
+                        // to the record page's.
+                        if (($search_index_part_step === 'done') && ($record_folder_id === (int) $form_item_view_folder_id)) {
+                            db("UPDATE search_items SET folder_id = '" . $record_folder_id . "' WHERE url = '" . e($url) . "'");
+                        }
 
                         if ($search_index_part_step === 'skip') {
                             pg_search_index_keep_item($url, $timestamp);
@@ -1231,14 +1240,12 @@ foreach ($pages as $page) {
 
                             // Get title values for this submitted form.  The title field is the one where the RSS title
                             // setting is enabled for the field.  There can be multiple title fields (e.g. first name, last name).
-                            $titles = db_values(
-                                "SELECT form_data.data
+                            $titles = array_column(pg_form_list_view_rss_fields(db_items(
+                                "SELECT form_data.data, form_fields.rss_field, form_fields.office_use_only
                                 FROM form_data
-                                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                WHERE
-                                    (form_data.form_id = '" . $submitted_form['id'] . "')
-                                    AND (form_fields.rss_field = 'title')
-                                ORDER BY form_fields.sort_order ASC");
+                                INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+                                WHERE form_data.form_id = '" . $submitted_form['id'] . "'
+                                ORDER BY form_fields.sort_order ASC"), 'title'), 'data');
 
                             $combined_title = '';
 
@@ -1283,6 +1290,11 @@ foreach ($pages as $page) {
                             // those do not necessarily already appear in the content.
                             $content = $form_item_view_title . ' ' . $combined_title . ' ' . $form_item_view_meta_description . ' ' . $description . ' ' . $form_item_view_search_keywords . ' ' . $content;
 
+                            // A record without a title is named after its page.
+                            if ($combined_title == '') {
+                                $combined_title = ((string) $form_item_view_title !== '') ? (string) $form_item_view_title : (string) $form_item_view_page_name;
+                            }
+
                             // Check if a search item already exists for this URL.
                             $number_of_items = db_value("SELECT COUNT(*) FROM search_items WHERE url = '" . escape($url) . "'");
 
@@ -1297,7 +1309,7 @@ foreach ($pages as $page) {
                                         description = '" . escape($description) . "',
                                         keywords = '" . e($promoted_keywords) . "',
                                         page_id = '" . $page['id'] . "',
-                                        folder_id = '$form_item_view_folder_id',
+                                        folder_id = '$record_folder_id',
                                         timestamp = '" . $timestamp . "'
                                     WHERE url = '" . escape($url) . "'");
 
@@ -1320,7 +1332,7 @@ foreach ($pages as $page) {
                                         '" . escape($description) . "',
                                         '" . e($promoted_keywords) . "',
                                         '" . $page['id'] . "',
-                                        '$form_item_view_folder_id',
+                                        '$record_folder_id',
                                         '" . $timestamp . "')");
                             }
 
@@ -1608,7 +1620,7 @@ foreach ((($search_index_state['stage'] === 'designer') && !$search_index_stoppe
                 }
 
                 $record_rows = db_items(
-                    "SELECT form_fields.name, form_fields.rss_field, form_data.data, form_data.type
+                    "SELECT form_fields.name, form_fields.rss_field, form_fields.office_use_only, form_data.data, form_data.type
                     FROM form_data
                     LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
                     WHERE form_data.form_id = '" . (int) $record['id'] . "'

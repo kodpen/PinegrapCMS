@@ -44,6 +44,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
  *                         | task_taken (somebody took over a task of one's: task_taken.php)
+ *                         | work_handed (the work of a person was handed over: work_handed.php)
  *                         | task_reminder | task_overdue | meeting_soon (reminders.php)
  *                         | plan_reminder (personal_plans.php)
  *                         | timer_kept (a timer of one's was left running and its time is kept
@@ -521,8 +522,16 @@ if (!defined('WS_PUSH_SEEN')) {
  */
 function ws_touch_seen($user_id)
 {
+    // Somebody logged in as this person is not this person looking.
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        return;
+    }
+
+    // A time ahead of the database's clock is written over too; the
+    // difference of the two would fail the query below zero, as the column is
+    // unsigned.
     db("UPDATE user SET user_online_timestamp = UNIX_TIMESTAMP()
-        WHERE user_id = '" . (int) $user_id . "' AND (UNIX_TIMESTAMP() - user_online_timestamp) > 5");
+        WHERE user_id = '" . (int) $user_id . "' AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - 5 AND UNIX_TIMESTAMP()");
 }
 
 /**
@@ -711,6 +720,11 @@ function ws_inbox_describe($viewer, $row)
 
         case 'task_taken':
             return ws_task_taken_describe($viewer, $row);
+
+        case 'work_handed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/work_handed.php');
+
+            return ws_work_handed_describe($row, $actor, $base);
 
         case 'completed':
             return array(

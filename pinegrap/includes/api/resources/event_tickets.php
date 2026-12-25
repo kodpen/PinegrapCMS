@@ -50,6 +50,9 @@ function api_event_ticket_present($row) {
 		'order_id'          => (int)$row['order_id'],
 		'order_number'      => ($order_number > 0) ? $order_number : null,
 		'order_status'      => (string)($row['status'] ?? ''),
+		// As the door marks it; null for a void ticket and where the order's
+		// payment is not known, false only says that nothing is awaited.
+		'order_awaiting_payment' => pg_check_in_awaiting_payment($row),
 		'order_item_id'     => (int)$row['order_item_id'],
 		'unit'              => (int)$row['unit'],
 		'product_id'        => ($product_id > 0) ? $product_id : null,
@@ -95,6 +98,7 @@ function api_event_ticket_schema() {
 		'order_id'          => 'integer',
 		'order_number'      => 'integer?',
 		'order_status'      => 'string',
+		'order_awaiting_payment' => 'boolean?',
 		'order_item_id'     => 'integer',
 		'unit'              => 'integer',
 		'product_id'        => 'integer?',
@@ -221,11 +225,13 @@ function api_calendar_event_tickets($params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+
 	$rows = api_rows("SELECT event_tickets.id, event_tickets.order_id, event_tickets.order_item_id, event_tickets.unit,
 			event_tickets.product_id, event_tickets.calendar_event_id, event_tickets.recurrence_number,
 			event_tickets.state, event_tickets.used_at, event_tickets.used_by, event_tickets.voided_at,
 			event_tickets.created_at, orders.order_number, orders.status,
-			orders.billing_first_name, orders.billing_last_name
+			orders.billing_first_name, orders.billing_last_name, orders.billing_country, " . pg_check_in_payment_columns_sql() . "
 		FROM event_tickets
 		LEFT JOIN orders ON orders.id = event_tickets.order_id
 		WHERE " . implode(' AND ', $paged) . "
@@ -261,8 +267,6 @@ function api_calendar_event_tickets($params) {
 	// The guest's name from the unit's product form, else the buyer's: one
 	// query for the page (pg_check_in_with_names()).
 	if ($rows) {
-
-		require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 
 		$rows = pg_check_in_with_names($rows);
 

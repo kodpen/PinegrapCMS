@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 if (!function_exists('pg_order_access_folder_and_above')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 }

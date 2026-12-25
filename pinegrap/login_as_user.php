@@ -71,19 +71,29 @@ if (pg_user_id_is_disabled($login_as_user_id)) {
 $login_as_operators = (array) ($_SESSION['software']['login_as_operators'] ?? array());
 $login_as_operators[] = (int) USER_ID;
 
-// Remove session data so that user will have a fresh new session
-// as different user.
-session_unset();
-session_destroy();
+// The sign-in row of the first of them, the one the browser's cookie names.
+$login_as_selector = (string) ($_SESSION['software']['login_as_selector'] ?? $_SESSION['software']['auth_selector'] ?? '');
+
+// A session that noted no row, while the cookie names a live one of the editor's.
+if (($login_as_selector === '') && (pg_auth_token_verify(pg_sign_in_cookie()) === (int) USER_ID)) {
+    $login_as_selector = pg_sign_in_cookie_selector();
+}
+
+// The browser goes on as the different user in a fresh session. The editor's
+// own stays as it is for a request of another tab already on its way, and
+// ends with its sign-in token; one bound to no token is emptied, as no
+// sign-out would reach it.
+if (empty($_SESSION['software']['auth_selector'])) {
+    $_SESSION = array();
+}
+
+pg_session_install_open_fresh();
 pg_session_end_clear_cache();
 
 // Remove tracking code and affiliate code cookies so that
 // they don't show up under different user session.
 setcookie('software[tracking_code]', '', time() - 1000, '/');
 setcookie('software[affiliate_code]', '', time() - 1000, '/');
-
-// Start a new session for the different user.
-pg_session_install_open();
 
 // Update session so that editor will be logged in as different user.
 pg_session_sign_in($login_as_user_id, $user['username']);
@@ -95,6 +105,9 @@ $_SESSION['software']['logged_in_as_different_user'] = true;
 // The session ends once one of them may no longer open the account
 // (pg_login_as_broken()).
 $_SESSION['software']['login_as_operators'] = $login_as_operators;
+
+// And with the operator's own sign-in (pg_login_as_token_broken()).
+$_SESSION['software']['login_as_selector'] = $login_as_selector;
 
 log_activity(lang(array('string'=>'user logged in as different user ({var:1} -> {var:2})','vars'=>array( USER_USERNAME, $user['username'] ))), USER_USERNAME);
 

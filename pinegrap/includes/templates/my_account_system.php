@@ -69,6 +69,9 @@ if (!defined('PG_INIT_LOADED')) {
 		</div>
 		<div class="data" style="margin-bottom: 2em">
 			<?=h(USER_EMAIL_ADDRESS)?>
+			<?php if (!empty($confirm_address)): ?>
+			<?=$confirm_address?>
+			<?php endif ?>
 		</div>
 	</div>
 </div>
@@ -198,7 +201,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($commissions): ?>
 		<div class="commissions">
 			<div class="heading"><?=h(lang('Commissions'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 2em">
+			<div class="data" style="padding-left: 20px; margin-bottom: 2em; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Reference Code'))?></th>
@@ -215,7 +218,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</td>
 						<td><?=h($commission['status_label'])?></td>
 						<td style="text-align: right">
-							<?=pg_format_money($commission['amount'], BASE_CURRENCY_SYMBOL)?>
+							<?=$commission['amount_info']?>
 						</td>
 					</tr>
 					<?php endforeach ?>
@@ -239,6 +242,9 @@ if (!defined('PG_INIT_LOADED')) {
 			<input type="submit" value="<?=h(lang('Convert to store credit'))?>" class="software_input_submit_small_secondary">
 		</form>
 		<p><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></p>
+		<?php endif ?>
+		<?php if (!empty($store_credit['convert']['closed_info'])): ?>
+		<p><?=h($store_credit['convert']['closed_info'])?></p>
 		<?php endif ?>
 		<?php if ($store_credit['cards']): ?>
 		<div style="overflow-x: auto">
@@ -284,7 +290,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($complete_orders): ?>
 		<div class="complete_orders">
 			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Complete Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
@@ -308,41 +314,9 @@ if (!defined('PG_INIT_LOADED')) {
 							<?=h(lang('View'))?>
 							</a>
 							<?php endif ?>
+							<?php if (!pg_shop_off()): ?>
 							<a href="<?=h($order['reorder_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
 							<?=h(lang('Reorder'))?>
-							</a>
-						</td>
-					</tr>
-					<?php endforeach ?>
-				</table>
-			</div>
-		</div>
-		<?php endif ?>
-		<?php if ($canceled_orders): ?>
-		<div class="canceled_orders">
-			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Cancelled Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
-				<table style="width: 100%">
-					<tr>
-						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
-						<th style="text-align: left"><?=h(lang('Date & Time'))?></th>
-						<th style="text-align: right"><?=h(lang('Total'))?></th>
-						<th style="text-align: left">&nbsp;</th>
-					</tr>
-					<?php foreach($canceled_orders as $key => $order): ?>
-					<tr class="row_<?=($key + 1) % 2?>">
-						<td style="vertical-align: top"><?=h($order['order_number'])?></td>
-						<td style="vertical-align: top">
-							<?=get_relative_time(array(
-								'timestamp' => $order['order_date']))?>
-						</td>
-						<td style="text-align: right; vertical-align: top">
-							<?=$order['total_info']?>
-						</td>
-						<td style="text-align: center; vertical-align: top">
-							<?php if ($order['view_url']): ?>
-							<a href="<?=h($order['view_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
-							<?=h(lang('View'))?>
 							</a>
 							<?php endif ?>
 						</td>
@@ -352,10 +326,14 @@ if (!defined('PG_INIT_LOADED')) {
 			</div>
 		</div>
 		<?php endif ?>
+		<?php if ($canceled_orders): ?>
+		<?php require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php') ?>
+		<?=pg_my_account_cancelled_block($canceled_orders)?>
+		<?php endif ?>
 		<?php if ($incomplete_orders): ?>
 		<div class="incomplete_orders">
 			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Incomplete Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Reference Code'))?></th>
@@ -412,20 +390,21 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php endif ?>
 	</div>
 	<?php if ($recipients): ?>
+	<div style="overflow-x: auto">
 	<table class="data" style="width: 100%">
 		<tr>
-			<th style="text-align: left"><?=h(lang('Ship to Name'))?></th>
-			<th style="text-align: left"><?=h(lang('Full Name'))?></th>
-			<th style="text-align: left"><?=h(lang('Delivery Address'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Ship to Name'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Full Name'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Delivery Address'))?></th>
 			<th style="text-align: left">&nbsp;</th>
 		</tr>
 		<?php foreach($recipients as $key => $recipient): ?>
 		<tr class="row_<?=($key + 1) % 2?>">
-			<td style="vertical-align: top"><?=h($recipient['ship_to_name'])?></td>
-			<td style="vertical-align: top">
+			<td style="vertical-align: top; padding-right: 1em"><?=h($recipient['ship_to_name'])?></td>
+			<td style="vertical-align: top; padding-right: 1em">
 				<?=h(pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['salutation']))?>
 			</td>
-			<td style="vertical-align: top">
+			<td style="vertical-align: top; padding-right: 1em">
 				<?=pg_address_html(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'receipt', '<br>')?><br>
 			</td>
 			<td style="vertical-align: top; padding-top: 5px">
@@ -441,6 +420,7 @@ if (!defined('PG_INIT_LOADED')) {
 		</tr>
 		<?php endforeach ?>
 	</table>
+	</div>
 	<?php endif ?>
 </div>
 <?php endif ?>

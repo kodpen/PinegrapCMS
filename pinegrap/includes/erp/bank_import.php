@@ -71,19 +71,20 @@ function erp_bank_line_statuses()
 
 /**
  * Read an uploaded CSV into rows of cells: the separator is the one given, or
- * guessed from the first lines (see erp_bank_csv_separator()), and a file
- * that is not UTF-8 is read in the code page of the site's own language, the
- * way the banks of its country save it (pg_text_file_encoding()).
+ * guessed from the first lines (see erp_bank_csv_separator()), and the
+ * character set is found by erp_bank_csv_lines().
  * The non-empty lines come back too, so the statement can keep them and be
  * split again on another separator before its columns are chosen.
  *
  * @param string $path
  * @param string $separator  One character, or '' to guess it
+ * @param string $encoding   The character set a person picked, '' for none
+ * @param array|null $set    Set to what the file was read as (pg_csv_read_state())
  * @return array ['rows' => array, 'lines' => array, 'error' => string]
  */
-function erp_bank_read_csv($path, $separator = '')
+function erp_bank_read_csv($path, $separator = '', $encoding = '', &$set = null)
 {
-    $read = erp_bank_csv_lines($path);
+    $read = erp_bank_csv_lines($path, $encoding, $set);
 
     if ($read['error'] !== '') {
         return array('rows' => array(), 'lines' => array(), 'error' => $read['error']);
@@ -94,12 +95,16 @@ function erp_bank_read_csv($path, $separator = '')
 
 /**
  * The non-empty lines of an uploaded CSV as UTF-8 text, the byte order mark
- * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them.
+ * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them. Read by
+ * pg_csv_bytes_utf8(): with no pick, a file that is not UTF-8 is read the way
+ * the banks of the site's country save it.
  *
  * @param string $path
+ * @param string $encoding The character set a person picked, '' for none
+ * @param array|null $set  Set to what the file was read as (pg_csv_read_state())
  * @return array ['lines' => array, 'error' => string]
  */
-function erp_bank_csv_lines($path)
+function erp_bank_csv_lines($path, $encoding = '', &$set = null)
 {
     $text = @file_get_contents($path);
 
@@ -107,12 +112,10 @@ function erp_bank_csv_lines($path)
         return array('lines' => array(), 'error' => lang('The file could not be read.'));
     }
 
-    if (strncmp($text, "\xEF\xBB\xBF", 3) === 0) {
-        $text = substr($text, 3);
-    }
+    $text = pg_csv_bytes_utf8($text, $encoding, $set);
 
-    if (!mb_check_encoding($text, 'UTF-8')) {
-        $text = pg_text_file_utf8($text, pg_text_file_encoding($text));
+    if ($text === null) {
+        return array('lines' => array(), 'error' => pg_csv_open_message($set['error'], $set));
     }
 
     $lines = array();
@@ -275,10 +278,13 @@ function erp_bank_csv_separator($lines)
  * @param string $path
  * @param string $file_name
  * @param int    $sheet  which sheet of a workbook, 0 for the first
+ * @param string $encoding the character set picked for a CSV, '' for none
+ * @param array|null $set  set to what a CSV was read as (pg_csv_read_state()), null for a workbook
  * @return array ['rows' => array, 'error' => string, 'csv_lines' => array (CSV only)]
  */
-function erp_bank_read_file($path, $file_name, $sheet = 0)
+function erp_bank_read_file($path, $file_name, $sheet = 0, $encoding = '', &$set = null)
 {
+    $set = null;
     $extension = strtolower((string) pathinfo((string) $file_name, PATHINFO_EXTENSION));
 
     if (in_array($extension, array('numbers', 'pdf'), true)) {
@@ -288,7 +294,7 @@ function erp_bank_read_file($path, $file_name, $sheet = 0)
     if (in_array($extension, array('xlsx', 'xlsm', 'xls', 'ods'), true)) {
         $read = erp_bank_read_spreadsheet($path, $extension, $sheet);
     } else {
-        $read = erp_bank_read_csv($path);
+        $read = erp_bank_read_csv($path, '', $encoding, $set);
         $read['csv_lines'] = $read['lines'];
         unset($read['lines']);
     }
@@ -715,9 +721,11 @@ function erp_bank_statement_kinds_sql($alias = '')
  * @param string $file_name
  * @param int    $user_id
  * @param int    $sheet  which sheet of a workbook, 0 for the first
+ * @param string $encoding the character set picked for a CSV, '' for none
+ * @param array|null $set  set to what a CSV was read as (pg_csv_read_state())
  * @return array ['success' => bool, 'id' => int, 'error' => string]
  */
-function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id, $sheet = 0)
+function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id, $sheet = 0, $encoding = '', &$set = null)
 {
     if (!erp_bank_import_ready()) {
         return array('success' => false, 'id' => 0, 'error' => lang('Bank statements come with the software update; run the update to use them.'));
@@ -729,7 +737,7 @@ function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id
         return array('success' => false, 'id' => 0, 'error' => lang('Choose the bank account.'));
     }
 
-    $read = erp_bank_read_file($path, $file_name, $sheet);
+    $read = erp_bank_read_file($path, $file_name, $sheet, $encoding, $set);
 
     if ($read['error'] !== '') {
         return array('success' => false, 'id' => 0, 'error' => $read['error']);
@@ -1314,7 +1322,7 @@ function erp_bank_statement_match_again($statement, $line_id = 0)
  */
 function erp_bank_statement_lines($statement_id)
 {
-    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, a.title AS account_title,
+    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, " . erp_account_copy_select('erp_cash_transactions', 't', 'a') . ",
             (l.cash_id > 0 AND EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = l.cash_id)) AS cash_cancelled
         FROM erp_bank_statement_lines l
         LEFT JOIN erp_cash_transactions t ON t.id = l.cash_id
@@ -1352,13 +1360,16 @@ function erp_bank_line_currency($till_currency)
  * @param string $currency   The line's currency (erp_bank_line_currency())
  * @param bool   $fx_on      Whether foreign currencies are on (erp_fx_enabled())
  * @param int    $amount     kurus, unsigned
+ * @param int[]  $account_ids  Only these accounts' invoices; every account's when empty
  * @return string
  */
-function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
+function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, $account_ids = array())
 {
     $code = preg_replace('/[^A-Z]/', '', strtoupper((string) $currency));
     $currency_rule = "
           AND " . ($fx_on ? "i.currency = '" . $code . "'" : "(i.currency IN ('', '" . $code . "') OR i.exchange_rate = 1)");
+    $account_rule = $account_ids ? "
+          AND i.account_id IN (" . implode(', ', array_map('intval', $account_ids)) . ")" : '';
 
     // The returns are summed once per query rather than once per open
     // invoice; idx_parent_invoice holds every column the sum needs.
@@ -1370,7 +1381,7 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
             GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id
         WHERE i.direction = '" . (((string) $direction === 'purchase') ? 'purchase' : 'sales') . "'
           AND i.doc_type = 'invoice'
-          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . "
+          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . $account_rule . "
           AND (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) = '" . (int) $amount . "'
         LIMIT 2";
 }
@@ -1396,8 +1407,38 @@ function erp_bank_name_fold($text)
 }
 
 /**
+ * Where a name stands in a bank line's words as whole words: a letter against
+ * a letter at either end of it makes it part of another word ("Market" in
+ * "SUPERMARKET"), a digit or a mark does not. Pure.
+ *
+ * @param string $words  folded with erp_bank_name_fold()
+ * @param string $name   folded alike
+ * @return int[] The byte offsets it starts at
+ */
+function erp_bank_name_places($words, $name)
+{
+    $places = array();
+
+    if ($name === '') {
+        return $places;
+    }
+
+    for ($at = strpos($words, $name); $at !== false; $at = strpos($words, $name, $at + 1)) {
+        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', substr($words, 0, $at)))
+            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', substr($words, $at + strlen($name))));
+
+        if (!$joined) {
+            $places[] = $at;
+        }
+    }
+
+    return $places;
+}
+
+/**
  * Whether a bank line's words name an account: its name, at least six
- * letters long, folded alike with erp_bank_name_fold(), appears in them.
+ * letters long, folded alike with erp_bank_name_fold(), stands in them as
+ * whole words (erp_bank_name_places()).
  *
  * @param string $description
  * @param string $title
@@ -1407,76 +1448,202 @@ function erp_bank_line_names($description, $title)
 {
     $title = erp_bank_name_fold($title);
 
-    return (mb_strlen($title) >= 6) && (mb_strpos(erp_bank_name_fold($description), $title) !== false);
+    return (mb_strlen($title) >= 6) && (erp_bank_name_places(erp_bank_name_fold($description), $title) !== array());
+}
+
+/**
+ * Which of the names found in a bank line stand there for themselves. A name
+ * that lies inside a longer one ("Yılmaz İnşaat" in "Yılmaz İnşaat Ticaret")
+ * gives way to it, unless the words hold it once more outside the longer one.
+ * Two names that only share a word both stand.
+ *
+ * @param string $words  The line's description
+ * @param array  $names  key => account name, each found by erp_bank_line_names()
+ * @return array The keys of the names that stand for themselves
+ */
+function erp_bank_names_standing($words, $names)
+{
+    $words = erp_bank_name_fold($words);
+    $names = array_map('erp_bank_name_fold', $names);
+    $places = array();
+
+    foreach (array_unique($names) as $name) {
+        $starts = erp_bank_name_places($words, $name);
+
+        if ($starts) {
+            $places[$name] = $starts;
+        }
+    }
+
+    $standing = array();
+
+    foreach ($places as $name => $starts) {
+        $name = (string) $name;
+        $longer_names = array_filter(array_keys($places), function ($other) use ($name) {
+            return ((string) $other !== $name) && (strpos((string) $other, $name) !== false);
+        });
+
+        foreach ($starts as $start) {
+            $inside = false;
+
+            foreach ($longer_names as $longer) {
+                foreach ($places[$longer] as $from) {
+                    $inside = $inside || (($from <= $start) && ($start + strlen($name) <= $from + strlen((string) $longer)));
+                }
+            }
+
+            if (!$inside) {
+                $standing[$name] = true;
+                break;
+            }
+        }
+    }
+
+    return array_keys(array_filter($names, function ($name) use ($standing) {
+        return isset($standing[$name]);
+    }));
+}
+
+/**
+ * The accounts whose name stands in a bank line's words for itself.
+ *
+ * @param string $words     The line's description
+ * @param array  $accounts  rows: id, title, status (active when left out)
+ * @return array account id => whether it is active
+ */
+function erp_bank_accounts_named($words, $accounts)
+{
+    $names = array();
+    $active = array();
+
+    foreach ((array) $accounts as $account) {
+        if (erp_bank_line_names($words, (string) ($account['title'] ?? ''))) {
+            $names[(int) $account['id']] = (string) $account['title'];
+            $active[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
+        }
+    }
+
+    return array_intersect_key($active, array_flip(erp_bank_names_standing($words, $names)));
+}
+
+/**
+ * The accounts found in a bank line without the site's own: the one whose name
+ * is the site's, or whose tax number is the seller's.
+ *
+ * @param array $found     account id => whether it is active
+ * @param array $accounts  rows: id, title, tax_number
+ * @param array $own       name and tax_number of the site's own company
+ * @return array The rest of $found
+ */
+function erp_bank_accounts_not_own($found, $accounts, $own)
+{
+    if (!$found) {
+        return array();
+    }
+
+    $own_name = erp_bank_name_fold($own['name'] ?? '');
+    $own_tax = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($own['tax_number'] ?? '')));
+
+    foreach ((array) $accounts as $account) {
+        if (!isset($found[(int) $account['id']])) {
+            continue;
+        }
+
+        $tax = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
+
+        if ((($own_name !== '') && (erp_bank_name_fold($account['title'] ?? '') === $own_name)) || (($own_tax !== '') && ($tax === $own_tax))) {
+            unset($found[(int) $account['id']]);
+        }
+    }
+
+    return $found;
 }
 
 /**
  * The account a bank line's words name: one whose tax number (at least ten
- * digits) stands in them as a whole run of digits, failing that the one with
- * the longest name in them (erp_bank_line_names()). Two accounts with that
- * tax number, or two with the longest name, name none: "Record the suggested
- * lines" would put the money on whichever came first.
+ * digits, or eight characters with a letter among them, as ATU12345675)
+ * stands in them as a whole run, failing that the only one whose name stands in
+ * them (erp_bank_line_names(), erp_bank_names_standing()). Two accounts with
+ * that tax number, or two named, of one name or of different ones, name none:
+ * "Record the suggested lines" would put the money on one of them unasked. A
+ * tax number goes before every name: beside another account's name, the account
+ * with the number is the answer and the other is not counted.
+ *
+ * A passive account counts among them, so its money never goes to an active
+ * one by itself, but is never the answer. Every account the words may mean is
+ * handed back beside the answer, so a line that names several is not read as
+ * one that names nobody.
+ *
+ * A transfer line often names the sender and the receiver, so the site's own
+ * account (its name is the site's, or its tax number the seller's) is left out
+ * where another one is named, by a tax number or by a name; alone, as in a
+ * transfer between own accounts, it is the answer.
  *
  * Before, the line's digits were joined before the tax number was looked
  * for, so a ten-digit number matched inside an eleven-digit one or across an
  * IBAN's groups, and the first account whose name appeared won, so
- * "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret".
+ * "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret"; then the longest
+ * name won, so "Ayşe Demir / Kaya Mobilya" went to the longer of the two.
  *
  * @param string $words     The line's description
- * @param array  $accounts  rows: id, title, tax_number
- * @return array ['account_id' => int (0 for none), 'by' => tax | name | '']
+ * @param array  $accounts  rows: id, title, tax_number, status (active when left out)
+ * @param array  $own       name and tax_number of the site's own company
+ * @return array ['account_id' => int (0 for none), 'by' => tax | name | '',
+ *               'accounts' => account id => whether it is active, all the words may mean]
  */
-function erp_bank_line_account($words, $accounts)
+function erp_bank_line_account($words, $accounts, $own = array())
 {
     $words = (string) $words;
 
     if ($words === '') {
-        return array('account_id' => 0, 'by' => '');
+        return array('account_id' => 0, 'by' => '', 'accounts' => array());
     }
 
     preg_match_all('/\d+/', $words, $runs);
     $runs = array_flip($runs[0]);
+    preg_match_all('/[A-Z0-9]+/', strtoupper($words), $mixed_runs);
+    $mixed_runs = array_flip($mixed_runs[0]);
     $taxed = array();
 
     foreach ((array) $accounts as $account) {
         $tax = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
+        $mixed = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
 
-        if ((strlen($tax) >= 10) && isset($runs[$tax])) {
-            $taxed[(int) $account['id']] = true;
+        if (((strlen($tax) >= 10) && isset($runs[$tax]))
+            || ((strlen($mixed) >= 8) && preg_match('/[A-Z]/', $mixed) && isset($mixed_runs[$mixed]))) {
+            $taxed[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
         }
     }
 
-    if ($taxed) {
-        return (count($taxed) === 1) ? array('account_id' => (int) key($taxed), 'by' => 'tax') : array('account_id' => 0, 'by' => '');
+    $others = erp_bank_accounts_not_own($taxed, $accounts, $own);
+
+    if ($others) {
+        $taxed = $others;
     }
 
-    $longest = 0;
-    $named = array();
+    $named = $others ? array() : erp_bank_accounts_named($words, $accounts);
+    $named_others = erp_bank_accounts_not_own($named, $accounts, $own);
 
-    foreach ((array) $accounts as $account) {
-        if (!erp_bank_line_names($words, (string) ($account['title'] ?? ''))) {
-            continue;
-        }
+    // The own tax number alone gives way to another account's name.
+    if ($taxed && !$named_others) {
+        $one = (count($taxed) === 1) && reset($taxed);
 
-        $length = mb_strlen(erp_bank_name_fold((string) $account['title']));
-
-        if ($length > $longest) {
-            $longest = $length;
-            $named = array();
-        }
-
-        if ($length === $longest) {
-            $named[(int) $account['id']] = true;
-        }
+        return array('account_id' => $one ? (int) key($taxed) : 0, 'by' => $one ? 'tax' : '', 'accounts' => $taxed);
     }
 
-    return (count($named) === 1) ? array('account_id' => (int) key($named), 'by' => 'name') : array('account_id' => 0, 'by' => '');
+    $named = $named_others ? $named_others : $named;
+    $one = (count($named) === 1) && reset($named);
+
+    return array('account_id' => $one ? (int) key($named) : 0, 'by' => $one ? 'name' : '', 'accounts' => $named);
 }
 
 /**
  * Who an unmatched line is likely from: an account whose tax number, or
  * whose name, the bank wrote in the line; failing that, the one open invoice
- * the amount closes exactly (erp_bank_open_invoice_query()).
+ * the amount closes exactly (erp_bank_open_invoice_query()). Where the words may
+ * mean several accounts, only an invoice of theirs counts, and one of a passive
+ * account is never offered: any other account's would take the money of a firm
+ * the bank did name.
  *
  * @param array $line
  * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string]
@@ -1487,15 +1654,23 @@ function erp_bank_line_suggestion($line)
     static $till_currencies = array();
 
     if ($accounts === null) {
-        $accounts = (array) db_items("SELECT id, title, tax_number FROM erp_accounts WHERE status = 'active'");
+        $accounts = (array) db_items("SELECT id, title, tax_number, status FROM erp_accounts");
     }
 
     $words = (string) $line['description'];
     $none = array('account_id' => 0, 'invoice_id' => 0, 'why' => '');
-    $named = erp_bank_line_account($words, $accounts);
+    $named = erp_bank_line_account($words, $accounts, array(
+        'name' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'tax_number' => defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '',
+    ));
 
     if ($named['account_id'] > 0) {
         return array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => ($named['by'] === 'tax') ? lang('tax number in the line') : lang('name in the line'));
+    }
+
+    // Named, but by passive accounts only.
+    if ($named['accounts'] && !array_filter($named['accounts'])) {
+        return $none;
     }
 
     $fx_on = erp_fx_enabled();
@@ -1514,9 +1689,14 @@ function erp_bank_line_suggestion($line)
 
     $amount = abs((int) $line['amount']);
     $direction = ((int) $line['amount'] > 0) ? 'sales' : 'purchase';
-    $open = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount));
+    $open = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, array_keys($named['accounts'])));
 
     if (count($open) === 1) {
+        if ($named['accounts']) {
+            return empty($named['accounts'][(int) $open[0]['account_id']]) ? $none
+                : array('account_id' => (int) $open[0]['account_id'], 'invoice_id' => (int) $open[0]['id'], 'why' => lang('the one open invoice of this amount among the accounts the line may mean'));
+        }
+
         return array('account_id' => (int) $open[0]['account_id'], 'invoice_id' => (int) $open[0]['id'], 'why' => lang('the one open invoice of this amount'));
     }
 

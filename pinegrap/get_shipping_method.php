@@ -89,6 +89,7 @@ function get_shipping_method_content($properties) {
                 ship_tos.country,
                 ship_tos.arrival_date,
                 ship_tos.arrival_date_id,
+                ship_tos.shipping_method_id,
                 ship_tos.address_verified,
                 orders.status AS order_status
             FROM ship_tos
@@ -293,7 +294,7 @@ function get_shipping_method_content($properties) {
 
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                 
                 $output_description .=
                     '<p>
@@ -555,16 +556,6 @@ function get_shipping_method_content($properties) {
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
 
-        // if form has not been filled out yet, get recipient data in order to populate fields
-        if ($form->field_in_session('shipping_method') == false) {
-            $query = "SELECT shipping_method_id FROM ship_tos WHERE id = ?";
-            $result = db_q($query, array((string) $_GET['ship_to_id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-
-            // set field values
-            $form->assign_field_value('shipping_method', $row['shipping_method_id']);
-        }
-
         $output_submit_button = '';
 
         // if there is at least one valid shipping method
@@ -793,10 +784,15 @@ function get_shipping_method_content($properties) {
             // sort shipping methods by cost
             sort($shipping_methods_for_output);
 
-            // If there is only one shipping method, then select it.
-            if (count($shipping_methods_for_output) == 1) {
-                $form->assign_field_value('shipping_method', $shipping_methods_for_output[0]['shipping_method_id']);
-            }
+            // Tick the method the visitor chose, or say that it is not offered any more.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+            pg_shipping_method_step_choice($form, array_column($shipping_methods_for_output, 'shipping_method_id'), (string) $recipient['shipping_method_id'], array(
+                'ship_to_id' => (int) $_GET['ship_to_id'],
+                'address_1' => (string) $recipient['address_1'],
+                'state' => (string) $recipient['state'],
+                'zip_code' => (string) $recipient['zip_code'],
+                'country' => (string) $recipient['country'],
+                'arrival_date' => (string) $recipient['arrival_date']));
 
             $row_count = 1;
             $output_shipping_method_rows = '';
@@ -870,6 +866,7 @@ function get_shipping_method_content($properties) {
 
         $output =
             $form->output_errors() .
+            $form->output_notices() .
             '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/shipping_method.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="page_id" value="' . $page_id . '" />
@@ -1011,6 +1008,9 @@ function get_shipping_method_content($properties) {
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         $items = pg_preorder_label_rows($items, 'product_id');
 
+        // No picture whose file was deleted, asked once for the page.
+        $items = pg_shop_rows_pictures($items, 'product_id');
+
         // we will assume that all products are valid until we find one that is invalid
         $products_are_valid = true;
 
@@ -1059,7 +1059,7 @@ function get_shipping_method_content($properties) {
             $item['calendar_event'] = false;
 
             if (CALENDARS and $item['calendar_event_id']) {
-                $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
             }
 
             $item['product_restriction'] = false;
@@ -1285,17 +1285,6 @@ function get_shipping_method_content($properties) {
         $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $_GET['ship_to_id']);
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
-
-        // if form has not been filled out yet, get selected shipping method.
-        if (!$form->field_in_session('shipping_method')) {
-
-            $shipping_method_id = db_value("SELECT shipping_method_id FROM ship_tos WHERE id = '" . e($_GET['ship_to_id']) . "'");
-
-            if ($shipping_method_id) {
-                $form->set('shipping_method', $shipping_method_id);
-            }
-            
-        }
 
         // if there is at least one valid shipping method
         if (count($shipping_methods) > 0) {
@@ -1541,10 +1530,15 @@ function get_shipping_method_content($properties) {
 
             $shipping_methods = $shipping_methods_for_output;
 
-            // If there is only one shipping method, then select it.
-            if (count($shipping_methods) == 1) {
-                $form->set('shipping_method', $shipping_methods[0]['id']);
-            }
+            // Tick the method the visitor chose, or say that it is not offered any more.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+            pg_shipping_method_step_choice($form, array_column($shipping_methods_for_output, 'id'), (string) $recipient['shipping_method_id'], array(
+                'ship_to_id' => (int) $_GET['ship_to_id'],
+                'address_1' => (string) $recipient['address_1'],
+                'state' => (string) $recipient['state'],
+                'zip_code' => (string) $recipient['zip_code'],
+                'country' => (string) $recipient['country'],
+                'arrival_date' => (string) $recipient['arrival_date']));
 
         }
 

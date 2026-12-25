@@ -101,7 +101,7 @@ $catalog = array(
     'folder'  => 'pinegrap_coworking_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
+        lang('Your membership starts as soon as the order is paid. Bought while signed in, it opens the members\' pages in your account; bought without an account, they open with the member number we send you by e-mail.'),
         lang('Say your name at the front desk on your first day; it gives you the Wi-Fi password and shows you round.'),
         lang('A guest ticket comes by e-mail with its own code: show it at the front desk on the day of the event.'),
     ),
@@ -562,8 +562,9 @@ $member_widgets = array(
                 $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
-                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('Your membership is ready')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Once the payment is confirmed, your membership starts and the members\' pages open. Sign in with the address you bought it with, and say your name at the front desk on your first day.'), 'mb-0', 'margin:0'),
+                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
+                $mail_para(lang('A membership you bought starts once the payment is confirmed: the members\' pages open in the account you bought it with, or with the member number we send you by e-mail. Say your name at the front desk on your first visit.'), 'mb-2', 'margin:0 0 8px'),
+                $mail_para(lang('An event ticket comes in its own e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to the Members\' Area'), '{{page:members}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

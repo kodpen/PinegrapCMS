@@ -41,6 +41,9 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_guides.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_agent_setup.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 
@@ -679,12 +682,20 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<div class="small fg-2">' . h(lang('Once closed, the token is not shown again.')) . '</div></div>'
             . '<button type="button" class="pg-button pg-button-fill" disabled>' . h(lang('Close')) . '</button>');
 
+    // Step 3 for an agent in a channel, drawn by its own function
+    // (api_app_agent_setup_html()): where the agent runs, the steps beside a
+    // sketch of the dialog the person fills elsewhere, one button that copies.
+    $agent = $window(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-robot"></i></span>', 'Stock agent',
+        '<p class="small fg-2 mb-0 mt-1"><b>' . h(lang('The application was created')) . '</b> &middot; ' . h(lang('Agent in a channel')) . '</p>',
+        api_app_agent_setup_html(api_app_agent_ways('https://example.com/pinegrap/integration.php', array('computer' => 'Site API: https://example.com/pinegrap/integration.php', 'cloud' => 'Site API: https://example.com/pinegrap/integration.php')), $p . '_look_agent'),
+        '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-fill">' . h(lang('Close')) . '</button>');
+
     $patterns[] = array(
         'id'      => 'pattern-start',
         'title'   => lang('Starting-point window'),
-        'classes' => array('dialog-header', '.pg-steps', 'aria-current="step"', '.is-done', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-stepper-cards', '.pg-checkbox', '.pg-button-ghost', '.pg-button-fill', 'dialog-footer'),
-        'html'    => '<div class="pg-look-stack">' . $start . $details . $done . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From Application Access › New Application: starting points as cards with an icon and one line, then the details, then what is shown once. Nothing is saved before Create.')) . '</p>',
+        'classes' => array('dialog-header', '.pg-steps', 'aria-current="step"', '.is-done', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-stepper-cards', '.pg-seg', '.pg-seg-item', 'aria-pressed', '.pg-card-inner', '.pg-code-chip', '.pg-checkbox', '.pg-button-ghost', '.pg-button-fill', 'dialog-footer'),
+        'html'    => '<div class="pg-look-stack">' . $start . $details . $done . $agent . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From Application Access › New Application: starting points as cards with an icon and one line, then the details, then what is shown once. Nothing is saved before Create. For an agent the last step asks where it runs and shows the steps beside a sketch of the dialog to fill.')) . '</p>',
     );
 
     // Claude's "Set up on claude.ai" drawer (ws_claude_setup_drawer_html()):
@@ -1623,16 +1634,16 @@ function pg_look_examples_question_stack_pattern()
         'id'      => 'pattern-question-stack',
         'title'   => lang('Question stack'),
         'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-qs-sheet', '.ws-answered', '.ws-answered-body'),
-        'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
+        'html'    => '<div class="d-grid gap-5"><div class="ws-qs-host"><div class="ws-qs" style="--ws-qs-n:4">'
             . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
             . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
             . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
             . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 6</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
             . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
             . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
-            . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
-            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
-            . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div class="ws-qs-send"><textarea class="pg-input pg-input-sm ws-words" rows="1" maxlength="255" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"></textarea><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div></div>'
+            . '<div class="ws-qs-host"><div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div></div>'
             . '<div class="ws-qs-sheet" style="max-width:22rem"><div class="ws-qs" style="--ws-qs-n:2"><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
             . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title"><span class="visually-hidden">' . h(lang('Agent question')) . '</span>' . $waits(lang('Waiting for you')) . '</div>'
             . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'

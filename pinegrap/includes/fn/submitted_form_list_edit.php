@@ -207,6 +207,7 @@ function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id, $f
             'form_name'      => (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
             'reference_code' => (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $form_id . "'"),
             'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+            'source'         => 'draft',
             'address_held'   => (bool) $address_held), array('listeners' => !$address_held));
     }
 

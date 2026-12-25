@@ -816,8 +816,9 @@ function api_device_revoke($device_id) {
 
 // Every device a person holds - called wherever the panel ends all of their
 // sessions: a password change or reset, "sign out everywhere", a deleted or
-// blocked account.
-function api_devices_revoke_user($user_id) {
+// blocked account. $keep_id is one that stays, 0 for none: the device whose
+// own request ends the others.
+function api_devices_revoke_user($user_id, $keep_id = 0) {
 
 	$user_id = (int)$user_id;
 
@@ -836,6 +837,12 @@ function api_devices_revoke_user($user_id) {
 	}
 
 	foreach (db_values("SELECT id FROM api_devices WHERE user_id = '" . $user_id . "'") as $device_id) {
+
+		if ((int)$device_id === (int)$keep_id) {
+
+			continue;
+
+		}
 
 		api_device_revoke((int)$device_id);
 

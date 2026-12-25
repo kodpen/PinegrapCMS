@@ -14,7 +14,8 @@ module: core, shipping_import, supplier_feed, contact_import, submitted_form_imp
 
 ## What does each caller do?
 - Import Products, Import Users, Import Submitted Forms, Import Campaign Profiles: check the handle, come back to their own form with the sentence at the file field and the choices made; nothing is imported.
-- Import Key Codes, Import Contacts: the sentence on the error screen, where they show their other refusals; "Go back" brings the filled form back (#18192: until then the first three and Import Contacts were stopped at the header line, the choices of Import Users lost).
+- Import Key Codes: the sentence on its form, as its other refusals ([[csv-set-on-import-forms]]).
+- Import Contacts: the same, on its form (#18192: until then it and the first three were stopped at the header line, the choices of Import Users lost).
 - Translations > Import CSV: `pg_tr_csv_import()` answers the sentence in `error`; which files need the room: `ui/translations-screen-csv-import.md`.
 - Import Tracking Numbers: `pg_shipping_import_read_file()` answers null with the reason, shown in the result. The screen takes at most 1 MB, so only a file of mostly three-byte letters (€, curly quotes) grows past 2 MB there.
 - Supplier feeds: `pg_supplier_feed_read()` answers the error `write`; the preview shows it and a running sync stops with it.

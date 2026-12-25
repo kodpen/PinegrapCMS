@@ -319,5 +319,17 @@ if (!$_POST) {
         $liveform_document->add_warning($stock_warning);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+    if (($measure_notice = erp_stock_measure_notice((int) $result['invoice_id'])) !== '') {
+        $liveform_document->add_notice($measure_notice);
+    }
+
+    $repeat_warning = erp_invoice_recurring_returned_html(erp_invoice_recurrence_reaching($invoice_id), 'edit_erp_invoice.php?id=');
+
+    if ($repeat_warning !== '') {
+        $liveform_document->add_warning($repeat_warning);
+    }
+
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
 }

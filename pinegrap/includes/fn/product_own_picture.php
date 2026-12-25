@@ -257,6 +257,64 @@ function pg_product_picture_shown($name, $read = null)
 }
 
 /**
+ * The rows of a list with the pictures it may draw: a name whose file was
+ * deleted becomes '', so the list draws its icon or its empty place. The
+ * File Manager is asked once for all of them, in two queries for up to 200
+ * names, and not at all when no row has a picture of this site.
+ *
+ * A list that opens a product's other pictures gives them too: those that
+ * are gone are left out, and the first that is there stands in for a cover
+ * that is gone.
+ *
+ * @param array      $rows        with their keys
+ * @param string     $key         the column of the name
+ * @param array|null $more_images pg_product_more_images() of the rows'
+ *                                products; a row whose 'type' is another
+ *                                kind of record has none
+ * @return array the rows
+ */
+function pg_product_rows_pictures_shown($rows, $key = 'image_name', &$more_images = null)
+{
+    $names = array();
+
+    foreach (array_merge(array(array_column((array) $rows, $key)), array_values((array) $more_images)) as $list) {
+        foreach ((array) $list as $name) {
+            if ((trim((string) $name) !== '') && !pg_product_picture_is_address($name)) {
+                $names[] = $name;
+            }
+        }
+    }
+
+    if (!$names) {
+        return $rows;
+    }
+
+    $read = pg_product_pictures_read($names);
+
+    foreach ((array) $more_images as $id => $list) {
+        $more_images[$id] = array_values(array_filter($list, function ($name) use ($read) {
+            return pg_product_picture_shown($name, $read) !== '';
+        }));
+    }
+
+    foreach ($rows as $index => $row) {
+        if (trim((string) ($row[$key] ?? '')) === '') {
+            continue;
+        }
+
+        $rows[$index][$key] = pg_product_picture_shown($row[$key], $read);
+
+        $id = (int) ($row['id'] ?? 0);
+
+        if (($rows[$index][$key] === '') && !empty($more_images[$id]) && (($row['type'] ?? 'product') === 'product')) {
+            $rows[$index][$key] = array_shift($more_images[$id]);
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * How many of a count of products without a picture had one whose file was
  * deleted, to stand after the sentence with the count. Pure but for lang().
  *

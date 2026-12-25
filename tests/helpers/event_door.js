@@ -104,8 +104,8 @@ let codes = [];
 let answer = function () { return { ok: true }; };
 
 ['check_in', 'check_in_pick', 'check_in_work', 'check_in_counts', 'check_in_video', 'check_in_camera', 'check_in_code_form', 'check_in_code',
-    'check_in_hint', 'check_in_answer', 'check_in_undo', 'check_in_search', 'check_in_results', 'check_in_answer_pill',
-    'check_in_answer_title', 'check_in_answer_detail', 'check_in_notes', 'check_in_said', 'check_in_list_note', 'check_in_more',
+    'check_in_hint', 'check_in_answer', 'check_in_undo', 'check_in_search', 'check_in_results', 'check_in_answer_pill', 'check_in_answer_awaiting',
+    'check_in_answer_title', 'check_in_answer_detail', 'check_in_notes', 'check_in_said', 'check_in_member', 'check_in_list_note', 'check_in_more',
     'check_in_reload', 'check_in_csv', 'check_in_excel', 'check_in_show_all', 'check_in_show_not_in', 'check_in_show_in'].forEach(function (id) { byId[id] = element('div'); });
 
 // The words are their own keys, so a scenario names the text it expects.

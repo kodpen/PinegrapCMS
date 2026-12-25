@@ -90,7 +90,8 @@ if (!$_POST) {
             $liveform->assign_field_value('amount', erp_money_input((int) $existing['total_amount'], $currency));
             $liveform->assign_field_value('includes_tax', '1');
             $liveform->assign_field_value('tax_rate', erp_quantity_text((float) $existing['tax_rate']));
-            $liveform->assign_field_value('tax_amount', erp_money_input((int) $existing['tax_amount'], $currency));
+            $liveform->assign_field_value('tax_amount', erp_expense_tax_only($existing) ? '' : erp_money_input((int) $existing['tax_amount'], $currency));
+            $liveform->assign_field_value('tax_only', erp_expense_tax_only($existing) ? '1' : '');
             $liveform->assign_field_value('tax_deductible', ((int) $existing['tax_deductible'] === 1) ? '1' : '');
             $liveform->assign_field_value('currency', $currency);
             $liveform->assign_field_value('exchange_rate', ($currency !== $base) ? erp_fx_rate_out((float) $existing['exchange_rate']) : '');
@@ -237,9 +238,9 @@ if (!$_POST) {
                 <div class="card my-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Amount and tax') . '</h2>
                     <div class="card-body">
-                        <div class="form-field">
-                            <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'no-bs')) . '</div>
-                            <label class="" for="tax_deductible">' . lang('Tax taken back') . '</label>
+                        <div class="d-flex align-items-center gap-3">
+                            ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
+                            <label for="tax_deductible">' . lang('Tax taken back') . '</label>
                         </div>
                     </div>
                 </div>';
@@ -262,10 +263,10 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type' => 'text', 'id' => 'amount', 'name' => 'amount', 'class' => 'form-ghost text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                 </label>
                             </div>
-                            <div class="col-12 md:col-3 my-3">
-                                <div class="form-field mb-3">
-                                    <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'includes_tax', 'name' => 'includes_tax', 'value' => '1', 'class' => 'no-bs')) . '</div>
-                                    <label class="" for="includes_tax">' . h(erp_tax_label('included')) . '</label>
+                            <div class="col-12 md:col-3 my-3" data-tax-only="off">
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'includes_tax', 'name' => 'includes_tax', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
+                                    <label for="includes_tax">' . h(erp_tax_label('included')) . '</label>
                                 </div>
                             </div>
                             <div class="col-12 md:col-3 my-3">
@@ -273,21 +274,36 @@ if (!$_POST) {
                                 ' . $liveform->output_field(array('type' => 'text', 'id' => 'tax_rate', 'name' => 'tax_rate', 'class' => 'form-control text-end', 'maxlength' => '7', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'datalist' => 'erp_expense_rates')) . '
                                 <datalist id="erp_expense_rates">' . $output_rates . '</datalist>
                             </div>
-                            <div class="col-12 md:col-3 my-3">
+                            <div class="col-12 md:col-3 my-3" data-tax-only="off">
                                 <label for="tax_amount" class="form-label">' . h(erp_tax_label('amount')) . '</label>
                                 ' . $liveform->output_field(array('type' => 'text', 'id' => 'tax_amount', 'name' => 'tax_amount', 'class' => 'form-control text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'placeholder' => lang('worked out'))) . '
                             </div>
                             <div class="col-12 md:col-3 my-3">
-                                <div class="form-field mb-3">
-                                    <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'no-bs')) . '</div>
-                                    <label class="" for="tax_deductible">' . lang('Tax taken back') . '</label>
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
+                                    <label for="tax_deductible">' . lang('Tax taken back') . '</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="form-text">' . h(lang(array(
+                        <div class="form-text" data-tax-only="off">' . h(lang(array(
                             'string' => 'Leave the {var:1} amount empty to have it worked out from the rate; type it when the receipt prints it, so the books carry the same figure. Switch off "Tax taken back" for a receipt whose tax cannot be deducted: it then counts as cost.',
                             'vars' => erp_tax_label('tax'),
                         ))) . '</div>
+                        <div class="d-flex align-items-center gap-3 mt-5">
+                            ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_only', 'name' => 'tax_only', 'value' => '1', 'class' => 'pg-switch no-bs', 'aria-describedby' => 'tax_only_help')) . '
+                            <label for="tax_only">' . h(lang(array('string' => 'The whole amount is {var:1} (paid at customs)', 'vars' => erp_tax_label('tax')))) . '</label>
+                        </div>
+                        <div class="pg-field-help" id="tax_only_help">
+                            ' . h(lang(array('string' => 'For the paper of goods bought abroad that holds only the {var:1} paid at the border, with no goods on it.', 'vars' => erp_tax_label('tax')))) . '
+                            <div class="mt-3" data-tax-only="on">' . h(lang(array(
+                                'string' => 'Not for customs duty, which is an ordinary expense or part of the goods\' cost, nor for {var:1} that is not paid at the border but declared on the return (postponed accounting, reverse charge): entered here, it would be deducted without ever having been paid.',
+                                'vars' => erp_tax_label('tax'),
+                            ))) . '</div>
+                            <div class="mt-3" data-tax-only="on">' . h(lang(array(
+                                'string' => 'A forwarder\'s bill that holds both this {var:1} and services is recorded as two expenses: the {var:1} paid at customs with this switch on, the services with it off.',
+                                'vars' => erp_tax_label('tax'),
+                            ))) . '</div>
+                        </div>
                         ' . ($fx_on
                             ? '<div class="row mt-3">
                             <div class="col-12 md:col-6 my-3">
@@ -323,12 +339,12 @@ if (!$_POST) {
         }
 
         $output_repeat = '
-                <div class="card my-7">
+                <div class="card my-7" data-tax-only="off">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Repeat') . '</h2>
                     <div class="card-body">
-                        <div class="form-field mb-3">
-                            <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'repeat', 'name' => 'repeat', 'value' => '1', 'class' => 'no-bs')) . '</div>
-                            <label class="" for="repeat">' . lang('Write this expense again by itself (rent, the internet line, a subscription)') . '</label>
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'repeat', 'name' => 'repeat', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
+                            <label for="repeat">' . lang('Write this expense again by itself (rent, the internet line, a subscription)') . '</label>
                         </div>
                         <div class="row" id="erp_expense_repeat_fields">
                             <div class="col-12 md:col-6 my-3">
@@ -344,9 +360,9 @@ if (!$_POST) {
                                 ' . $liveform->output_field(array('type' => 'text', 'id' => 'repeat_end', 'data-pg-date' => '', 'name' => 'repeat_end', 'class' => 'form-control', 'maxlength' => '10', 'autocomplete' => 'off')) . '
                             </div>
                             ' . ($can_cash ? '<div class="col-12 lg:col-4 my-3 d-flex align-items-end" id="erp_expense_repeat_pay">
-                                <div class="form-field mb-3">
-                                    <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'repeat_pay', 'name' => 'repeat_pay', 'value' => '1', 'class' => 'no-bs')) . '</div>
-                                    <label class="" for="repeat_pay">' . lang('Write the next ones as paid from the same till') . '</label>
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'repeat_pay', 'name' => 'repeat_pay', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
+                                    <label for="repeat_pay">' . lang('Write the next ones as paid from the same till') . '</label>
                                 </div>
                             </div>' : '') . '
                         </div>
@@ -412,6 +428,7 @@ if (!$_POST) {
                             <div class="col-12 md:col-3 my-3">
                                 <label for="expense_date" class="form-label">' . lang('Date') . '</label>
                                 ' . $liveform->output_field(array('type' => 'text', 'id' => 'expense_date', 'name' => 'expense_date', 'class' => 'form-control', 'maxlength' => '10', 'autocomplete' => 'off', 'required' => 'required') + ($paid ? array('readonly' => 'readonly') : array('data-pg-date' => ''))) . '
+                                <div class="form-text" data-tax-only="on" hidden>' . lang('The date of the customs paper.') . '</div>
                             </div>
                             <div class="col-12 md:col-6 my-3">
                                 <label for="category_id" class="form-label">' . lang('Category') . '</label>
@@ -432,6 +449,7 @@ if (!$_POST) {
                             <div class="col-12 md:col-4 my-3">
                                 <label for="document_no" class="form-label">' . lang('Receipt number') . '</label>
                                 ' . $liveform->output_field(array('type' => 'text', 'id' => 'document_no', 'name' => 'document_no', 'class' => 'form-control', 'maxlength' => '64', 'autocomplete' => 'off')) . '
+                                <div class="form-text" data-tax-only="on" hidden>' . lang('The number of the customs paper.') . '</div>
                             </div>
                             <div class="col-12 my-3">
                                 <label for="description" class="form-label">' . lang('Description') . '</label>
@@ -496,7 +514,7 @@ if (!$_POST) {
         if (!/^-?\s*[0-9][0-9., ]*$/.test(text)) { return NaN; }
         var sign = text.charAt(0) === "-" ? -1 : 1;
         var raw = text.replace(/[^0-9.,]/g, "");
-        if (thousandths()) {
+        if (thousandths() || (/[.,][0-9]{3,}$/.test(raw) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(raw))) {
             return sign * Math.floor(Math.round((window.pgTypedAmount(raw, { decimal: form.getAttribute("data-decimal-mark") }) || 0) * 1000) / 10);
         }
         var position = Math.max(raw.lastIndexOf("."), raw.lastIndexOf(","));
@@ -569,12 +587,13 @@ if (!$_POST) {
         var percent = rate(form.tax_rate.value);
         var typed = kurus(form.tax_amount.value);
         var included = form.includes_tax.checked;
+        var allTax = form.tax_only.checked;
         var net, tax;
-        if (amount === null || !(amount > 0) || !(percent >= 0 && percent < 100) || (typed !== null && !(typed >= 0))) {
+        if (amount === null || !(amount > 0) || !(percent >= 0 && percent < 100) || (allTax && !(percent > 0)) || (typed !== null && !(typed >= 0))) {
             form.querySelectorAll("#erp_expense_preview b").forEach(function (b) { b.textContent = "—"; });
             return;
         }
-        var parts = figures(amount, included, percent, typed, smallestUnit());
+        var parts = allTax ? [0, amount] : figures(amount, included, percent, typed, smallestUnit());
         net = parts[0];
         tax = parts[1];
         form.querySelector("[data-part=net]").textContent = money(net);
@@ -604,6 +623,24 @@ if (!$_POST) {
         });
     }
     if (form.includes_tax) { form.includes_tax.addEventListener("change", preview); }
+
+    // An amount that is all tax has no net to include it in, no other tax
+    // amount and no repeat: their fields go, and what the paper is asked for
+    // and what it is not for come in their place.
+    function taxOnly() {
+        if (!form.tax_only) { return; }
+        var on = form.tax_only.checked;
+        form.querySelectorAll("[data-tax-only]").forEach(function (part) {
+            part.hidden = (part.getAttribute("data-tax-only") === "on") !== on;
+        });
+        if (on) {
+            form.tax_amount.value = "";
+            form.tax_amount.removeAttribute("data-kept");
+            if (form.repeat) { form.repeat.checked = false; }
+        }
+        preview();
+    }
+    if (form.tax_only) { form.tax_only.addEventListener("change", taxOnly); }
 
     // Paid now or later: only the fields of the choice are shown.
     function payment() {
@@ -667,6 +704,7 @@ if (!$_POST) {
     }
 
     preview();
+    taxOnly();
     payment();
 })();
 </script>
@@ -688,7 +726,7 @@ if (!$_POST) {
     // not given: (int) read an array category or till as record 1 and paid
     // from it, (string) wrote "Array" into the supplier and the description.
     pg_request_single_values(array('expense_date', 'category_id', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'currency', 'exchange_rate',
-        'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_deductible', 'pay', 'cash_account_id', 'payment_method', 'paid_date', 'due_date',
+        'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'pay', 'cash_account_id', 'payment_method', 'paid_date', 'due_date',
         'repeat', 'repeat_every', 'repeat_due_days', 'repeat_end', 'repeat_pay', 'submit_save'));
 
     $liveform->add_fields_to_session();
@@ -811,6 +849,7 @@ if (!$_POST) {
         'includes_tax' => ((string) $liveform->get_field_value('includes_tax') !== ''),
         'tax_rate' => erp_quantity_in($liveform->get_field_value('tax_rate')),
         'tax_amount' => ($typed_tax !== '') ? erp_kurus($typed_tax, $currency) : null,
+        'tax_only' => ((string) $liveform->get_field_value('tax_only') !== ''),
         'tax_deductible' => ((string) $liveform->get_field_value('tax_deductible') !== ''),
         'due_date' => $pay ? '' : (string) $due_date,
         'pay' => $pay,

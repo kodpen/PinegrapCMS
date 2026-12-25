@@ -13,7 +13,7 @@ description: Bug hunt of a company's New Year gifts (2026-12-24): thirty recipie
 ## What was fixed? (#19388)
 - Orders › Delivery problems: five parcels of one order read alike. The recipient stands under the order number and in the drawer (`delivery-problems-desk.md`).
 - Pick waves: a wave's Addresses view was thirty rows of one order number, and the printed pick list thirty equal codes. The view names the recipient, the paper prints one code per order with its recipients (`pick-pack-waves.md`). The site API still gives no name.
-- Orders › Pack: the select, the buttons after a scan and the opened address's heading name the recipient (`pg_pick_recipients()`); on a phone only the heading shows, not its description, so the name stands in the heading.
+- Orders › Pack: the select, the buttons after a scan and the opened address name the recipient (`pick-pack-recipient.md`).
 
 ## What read clean?
 - Totals on the cart, the receipt, its e-mail and the order screen; the PO number on all of them.

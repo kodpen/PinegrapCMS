@@ -446,12 +446,15 @@ function pg_catalog_item_refusal($item)
  * @param bool       $by_address the page's address names the group. The page's
  *                               own group is not asked for a set off sale: the
  *                               link to the shop would lead back to the page.
- * @return string '' when it is listed, 'missing' (answered 404), 'off' or
+ * @return string '' when it is listed, 'missing' (answered 404; also a group
+ *                that only pages closed to the visitor list), 'off' or
  *                'off sale' (410)
  */
 function pg_catalog_group_refusal($group, $group_id, $by_address)
 {
-    if (!is_array($group)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    if (!is_array($group) || ($by_address && pg_catalog_group_closed($group_id))) {
         return 'missing';
     }
 

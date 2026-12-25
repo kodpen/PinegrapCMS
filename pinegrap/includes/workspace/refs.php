@@ -121,7 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
-                // The address, the phones and the parcels the order carries.
+                // The address, the phones, the parcels and the payment's
+                // number the order carries.
                 'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
@@ -333,6 +334,8 @@ function ws_record_kinds()
                 'names'  => array('custom_form_pages.form_name'),
                 'exact'  => array('forms.reference_code'),
                 'people' => array(),
+                // The title of a collection's record: a book, a listing.
+                'by'     => 'ws_form_title_search_sql',
                 'number' => false,
                 'sort'   => 'forms.id DESC',
             ),
@@ -604,8 +607,8 @@ function ws_record_address($kind, $id, $base, $by = '')
 /**
  * Whether the site feature a kind belongs to is on (Site Settings,
  * Features). A closed feature's records keep their tags, but neither search
- * box offers them, as the menu offers none of its screens. Pure but for the
- * feature's constant.
+ * box offers them, as the menu offers none of its screens. The orders of a
+ * shop that is switched off are the exception (pg_shop_part_open()).
  *
  * @param string $kind
  * @return bool
@@ -614,7 +617,8 @@ function ws_record_module_on($kind)
 {
     $module = ws_searched_record_kind($kind)['module'] ?? '';
 
-    return ($module === '') || (defined($module) && (constant($module) == true));
+    return ($module === '') || (defined($module) && (constant($module) == true))
+        || (($kind === 'order') && pg_shop_part_open('orders'));
 }
 
 /**
@@ -1567,6 +1571,18 @@ function ws_ref_backfill_next($cursor, $last_id, $read, $batch)
 }
 
 /**
+ * Are there still notes or table rows whose tags were not written? Asked by
+ * the general job before it loads the module, and by the pass itself.
+ *
+ * @return bool
+ */
+function ws_ref_sources_backfill_due()
+{
+    return !ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'))['done']
+        && pg_schema_has('config_text') && ws_ref_sources_ready();
+}
+
+/**
  * Writes the tags of the notes and workflow table rows saved before ws_refs
  * took them (2026.11.0, 11.0.116), from the general job, for at most
  * $seconds a run: the notes first, then the rows, each batch's tags replaced
@@ -1583,7 +1599,7 @@ function ws_ref_sources_backfill_run($seconds = WS_REF_BACKFILL_SECONDS)
 {
     $cursor = ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'));
 
-    if ($cursor['done'] || !pg_schema_has('config_text') || !ws_ref_sources_ready()) {
+    if (!ws_ref_sources_backfill_due()) {
         return $cursor;
     }
 
@@ -1699,6 +1715,49 @@ function ws_erp_money_out($minor, $currency)
     $currency = trim((string) $currency);
 
     return erp_money_out_currency((int) $minor, ($currency !== '') ? $currency : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
+}
+
+/**
+ * Load the ERP's file that reads the name a receipt was written to; the rest
+ * of the ERP is not needed for it.
+ */
+function ws_erp_account_copy_load()
+{
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+}
+
+/**
+ * erp_account_copy_select(), with its file loaded.
+ *
+ * @param string $table
+ * @param string $row
+ * @param string $account
+ * @return string
+ */
+function ws_erp_account_copy_select($table, $row, $account)
+{
+    ws_erp_account_copy_load();
+
+    return erp_account_copy_select($table, $row, $account);
+}
+
+/**
+ * erp_account_copy_search_columns(), with its file loaded.
+ *
+ * @param string $table
+ * @param string $row
+ * @param string $account
+ * @return string[]
+ */
+function ws_erp_account_copy_search_columns($table, $row, $account)
+{
+    ws_erp_account_copy_load();
+
+    return erp_account_copy_search_columns($table, $row, $account);
 }
 
 /**
@@ -1870,7 +1929,7 @@ function ws_erp_quotes_readable()
  * The billing columns are NULL on an order whose billing form left them out,
  * and a NULL company is no company: the person is named. Pure.
  *
- * @param array $row orders row (billing_company, billing_first_name, billing_last_name)
+ * @param array $row orders row (billing_company, billing_first_name, billing_last_name, billing_country)
  * @return string '' when nobody is named
  */
 function ws_order_ref_customer($row)
@@ -2057,7 +2116,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
@@ -2317,7 +2376,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['receipt'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, a.title AS account_title
+            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, " . ws_erp_account_copy_select('erp_cash_transactions', 'c', 'a') . "
                 FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
@@ -2389,7 +2448,8 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['form'])) {
-        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name,
+                (SELECT title_data.data " . ws_form_title_from_sql('f.id') . " LIMIT 1) AS title
             FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
             LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -2401,8 +2461,10 @@ function ws_refs_resolve($viewer, $tokens)
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
 
-                $put('form', $row['id'], trim($name . ' ' . $row['reference_code']), ws_record_address('form', $row['id'], $base),
-                    $date_out($row['submitted_timestamp']), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
+                list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
+
+                $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
+                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');
@@ -2563,7 +2625,30 @@ function ws_refs_resolve($viewer, $tokens)
         }
     }
 
-    return $out;
+    // An application is told a record's name with the scope that reads such
+    // a record (change_scopes.php).
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($out, $viewer['record_scopes']) : $out;
+}
+
+/**
+ * Message rows as this reader is given their words. A person reads them as
+ * they stand; for an application (ws_viewer_scoped()) the decision of a
+ * change to a record goes by its scopes. Taken before the tags of the rows
+ * are resolved.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages rows, or parts of them with their id
+ * @return array[]
+ */
+function ws_rows_as_read($viewer, $rows)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return $rows;
+    }
+
+    return array_map(function ($row) use ($viewer) {
+        return ws_change_scoped_row($viewer, $row);
+    }, (array) $rows);
 }
 
 /**
@@ -2703,6 +2788,53 @@ function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null
     }
 
     return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
+ * The rows of the Title field of a submitted form: a collection's record is
+ * known by its title, as its form's lists and mails name it. Pure.
+ *
+ * @param string $form_id the SQL expression of the form's id
+ * @return string FROM … WHERE …, the title in title_data.data
+ */
+function ws_form_title_from_sql($form_id)
+{
+    return "FROM form_data AS title_data
+        INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
+        WHERE (title_data.form_id = " . $form_id . ")";
+}
+
+/**
+ * The condition that finds a submitted form by its title.
+ *
+ * @param string $query
+ * @return string
+ */
+function ws_form_title_search_sql($query)
+{
+    return 'EXISTS (SELECT 1 ' . ws_form_title_from_sql('forms.id') . ' AND ' . pg_list_search_text_sql('title_data.data', $query) . ')';
+}
+
+/**
+ * How a submitted form is named where it is linked: by its title with the
+ * form and the code beside it, by the form and the code when it has none.
+ * Pure.
+ *
+ * @param string $form_name
+ * @param string $code
+ * @param string $title
+ * @return array the name, and what stands beside it ('' for nothing)
+ */
+function ws_form_ref_name($form_name, $code, $title)
+{
+    $known = trim($form_name . ' ' . $code);
+    $title = trim((string) preg_replace('/\s+/u', ' ', (string) $title));
+
+    if ($title === '') {
+        return array($known, '');
+    }
+
+    return array((mb_strlen($title) > 120) ? rtrim(mb_substr($title, 0, 119)) . '…' : $title, $known);
 }
 
 /**
@@ -2891,7 +3023,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'receipt':
             $where = ($number !== '')
                 ? "c.id = '" . (int) $number . "'"
-                : ws_ref_search_like_sql($query, array('a.title', 'c.description'));
+                : ws_ref_search_like_sql($query, array_merge(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a'), array('c.description')));
 
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
@@ -3067,6 +3199,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
 
         $channels = array();
         $senders = ws_record_ref_senders($messages);
+        $messages = ws_rows_as_read($viewer, $messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];

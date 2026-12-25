@@ -248,7 +248,7 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '2.2.8',
+    'version'     => '2.2.11',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',

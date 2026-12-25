@@ -66,6 +66,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // drawer, search hit, counts and attention line are left out, and its
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -95,6 +96,8 @@ function connections_check_account($account, $liveform) {
 // Details. $provider_key is the account's provider: only Google's errors
 // are read so.
 function connections_error_html($text, $provider_key = '') {
+
+	$text = pg_connect_error_text($text);
 
 	$disabled = pg_google_cloud_api_disabled($text);
 
@@ -773,6 +776,34 @@ if ($_POST) {
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
 			}
 
+		}
+
+	}
+
+	// 3D drawings: the open page asks whether the licence includes them and
+	// what is used today ("Check again" whatever is kept), and gets its cards
+	// anew. The session is let go first, as the address may be slow.
+	if (($action === 'drawing_3d_ask') && pg_drawing_3d_page_may_open($user)) {
+
+		session_write_close();
+		pg_drawing_3d_status(!empty($_POST['again']) ? 0 : PG_DRAWING_3D_PAGE_AGE);
+
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store');
+		echo json_encode(pg_drawing_3d_page_parts());
+		exit();
+
+	}
+
+	if (($action === 'drawing_3d_switch') && pg_drawing_3d_page_may_open($user)) {
+
+		$drawing_3d_on = !empty($_POST['on']);
+
+		if (!pg_drawing_3d_switch($drawing_3d_on, (int) $user['id'])) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice($drawing_3d_on ? lang('3D drawings were switched on for this site.') : lang('3D drawings were switched off for this site.'));
+			log_activity($drawing_3d_on ? lang('switched 3D drawings on') : lang('switched 3D drawings off'), $_SESSION['sessionusername']);
 		}
 
 	}
@@ -2117,11 +2148,16 @@ function connections_ago($timestamp) {
 
 // An account's pill. An active row whose last error says the provider
 // refused the site's application (pg_connect_app_rejected()) stays active,
-// since connecting it again cannot help, but no longer reads Working.
+// since connecting it again cannot help, but no longer reads Working; nor
+// does one whose renewal the provider refused (pg_connect_renewal_refused()).
 function connections_status_badge($status, $last_error = '') {
 
 	if (($status === 'active') && pg_connect_app_rejected($last_error)) {
 		return '<span class="pg-pill pg-tone-amber">' . h(lang('Application rejected')) . '</span>';
+	}
+
+	if (connections_account_renewal_refused($status, $last_error)) {
+		return '<span class="pg-pill pg-tone-amber">' . h(lang('Renewal refused')) . '</span>';
 	}
 
 	if ($status === 'active') {
@@ -2133,6 +2169,21 @@ function connections_status_badge($status, $last_error = '') {
 	}
 
 	return '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
+
+}
+
+// Whether an active account's provider refused to renew it.
+function connections_account_renewal_refused($status, $last_error) {
+
+	return ($status === 'active') && pg_connect_renewal_refused($last_error);
+
+}
+
+// Whether an account is offered Connect again: it stopped, or its renewal
+// was refused.
+function connections_account_connects_again($account) {
+
+	return ($account['status'] === 'reauth') || connections_account_renewal_refused($account['status'], $account['last_error']);
 
 }
 
@@ -2299,6 +2350,11 @@ foreach ($registry as $id => $service) {
 		continue;
 	}
 
+	// 3D drawings are the site's, with the Workspace or without it.
+	if (($id === 'drawing_3d') && !pg_drawing_3d_page_may_open($user)) {
+		continue;
+	}
+
 	$place = connections_place($service['place'], $category_list, $tool_labels);
 	$uses = lang($service['uses']);
 
@@ -2330,6 +2386,13 @@ foreach ($registry as $id => $service) {
 		);
 		$rows[$id]['state'] = $ga_two_parts['state'];
 		$rows[$id]['pill'] = $ga_two_parts;
+	}
+
+	// 3D drawings say more than connected or not: off here, not in the
+	// licence, on while nobody draws. Nobody is asked for the list.
+	if ($id === 'drawing_3d') {
+		$rows[$id]['pill'] = pg_drawing_3d_page_facts()['view'];
+		$rows[$id]['state'] = $rows[$id]['pill']['state'];
 	}
 
 	// On a hosted or demonstration site the Cloudflare row stays, closed:
@@ -4986,7 +5049,7 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 		);
 
 		$account_rows .= '
-			<li class="list-group-item px-0">
+			<li class="list-group-item px-0 py-4">
 				<div class="d-flex align-items-start gap-3">
 					<i class="bi bi-person-circle fs-lg opacity-75" aria-hidden="true"></i>
 					<div class="flex-grow-1 min-w-0">
@@ -4999,20 +5062,20 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 						' . (($account['last_error'] !== '')
 							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error'], $provider_key) . '</div>'
 							: '') . '
+						<div class="d-flex flex-wrap gap-3 mt-3">
+							' . (connections_account_connects_again($account)
+								? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
+									data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
+									<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
+								: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
+									data-action="check" data-id="' . $account['id'] . '">
+									<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
+							<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
+								data-action="disconnect" data-id="' . $account['id'] . '"
+								data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
+								<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
+						</div>
 					</div>
-				</div>
-				<div class="d-flex flex-wrap gap-3 mt-3 ms-7 ps-3">
-					' . (($account['status'] === 'reauth')
-						? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
-							data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
-							<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
-						: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
-							data-action="check" data-id="' . $account['id'] . '">
-							<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
-					<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
-						data-action="disconnect" data-id="' . $account['id'] . '"
-						data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
-						<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
 				</div>
 			</li>';
 
@@ -5139,7 +5202,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 			if ($account['user_id'] === 0) {
 				$buttons = '
 					<div class="d-flex flex-wrap gap-3 mt-3">
-						' . (($account['status'] === 'reauth')
+						' . (connections_account_connects_again($account)
 							? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect" data-provider="' . h($provider_key) . '"
 								data-purpose="' . h($state['purpose']) . '" data-connection="' . $account['id'] . '"' . (($ready && $can_seal) ? '' : ' disabled') . '>
 								<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
@@ -5516,15 +5579,16 @@ function connections_google_cloud_parts($registry, $rows) {
 
 }
 
-/* The attention block: every connected account that stopped working, the
-   site's own with Connect again, a person's own with who reconnects it. */
+/* The attention block: every connected account that stopped working or
+   whose renewal was refused, the site's own with Connect again, a person's
+   own with who reconnects it. */
 
 $attention_rows = '';
 $attention_ids = array();
 
 foreach ($facts['accounts'] as $account) {
 
-	if (($account['status'] !== 'reauth') || !isset($providers[$account['provider']])) {
+	if (!connections_account_connects_again($account) || !isset($providers[$account['provider']])) {
 		continue;
 	}
 
@@ -5549,12 +5613,16 @@ foreach ($facts['accounts'] as $account) {
 
 	$provider = $providers[$account['provider']];
 
+	$told = ($account['status'] === 'reauth')
+		? lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))
+		: lang(array('string' => 'The renewal of {var:1} was refused', 'vars' => $account['label']));
+
 	$attention_rows .= '
 		<div class="pg-card-inner-row connections-row">
 			<span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi ' . h($provider['icon']) . '"></i></span>
 			<div class="connections-row-main">
 				<div class="connections-row-name" lang="en">' . h($provider['label']) . '</div>
-				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html(lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))) . '</div>
+				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html($told) . '</div>
 				<div class="pg-text-meta">' . h(implode(' · ', $meta)) . '</div>
 			</div>
 			<div class="connections-row-side">
@@ -6071,6 +6139,11 @@ if ($provider_page !== '') {
 	// Unsplash's page: the access key and the image editor that searches with it.
 	if ($page_id === 'unsplash') {
 		$page = connections_unsplash_page($page, $is_manager, $liveform);
+	}
+
+	// 3D drawings' page: their state, today's numbers and the site's switch.
+	if ($page_id === 'drawing_3d') {
+		$page = pg_drawing_3d_page($page, pg_drawing_3d_page_places_for($user, isset($tool_labels['api_settings.php'])));
 	}
 
 	// Cloudflare's page: the token, its zone and Cloudflare Tools.

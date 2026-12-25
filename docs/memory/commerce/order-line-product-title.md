@@ -6,11 +6,11 @@ module: order_line_title
 
 ## Which name does an order line show?
 - `order_items.product_title`, the name the buyer saw, in the language of the order. Empty (a line from before the column): the product's name of today; the product gone: the code, `order_items.product_name`.
-- Owner (2026-12-25), poll 504: yes, on new orders only. Older lines are not filled.
+- Owner (2026-12-25), poll 504: yes, on new orders only (`workflow/decisions-made-schema-112.md`). Older lines are not filled.
 - Symptom before (#20468): a renamed product (a new vintage) changed what an old order said was sold.
 
 ## What does a query read?
-- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column.
+- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column. A file that calls them requires `includes/fn/order_line_title.php` itself; `functions.php` does not load it.
 - `tests/order_line_title_test.php` fails when a new query over `order_items` reads `short_description` itself. Its list names the places that may: a cart, and what is about a product, not a line (best sellers, View Shipping Report, Google Analytics, Mailchimp's product records).
 
 ## When is the title written?

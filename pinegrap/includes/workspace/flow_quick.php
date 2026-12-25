@@ -68,9 +68,9 @@ function ws_flow_quick_areas()
             'event:booking.created', 'schedule', 'manual')),
         'orders'        => $area(lang('Orders'), 'bi-bag', 'site', array('event:order.created', 'event:order.status_changed', 'event:order.shipped',
             'event:order.delivered', 'event:order.cancelled', 'event:order.packed', 'event:order.pack_short', 'event:order.return.requested', 'event:order.return.approved', 'event:order.return.received',
-            'event:order.return.refunded', 'event:marketplace.order.imported', 'event:shipment.problem', 'event:shipment.problem_resolved', 'no_order')),
+            'event:order.return.refunded', 'event:order.proof.sent', 'event:order.proof.approved', 'event:order.proof.changes_requested', 'event:marketplace.order.imported', 'event:shipment.problem', 'event:shipment.problem_resolved', 'no_order')),
         'carts'         => $area(lang('Cart and quotes'), 'bi-cart3', 'site', array('event:cart_quote.created', 'event:cart_quote.ordered',
-            'event:erp.quote.accepted', 'event:erp.quote.rejected')),
+            'event:erp.quote.accepted', 'event:erp.quote.rejected', 'event:erp.quote.change_requested')),
         'forms'         => $area(lang('Forms'), 'bi-ui-checks', 'site', array('event:form.submitted', 'event:form.paid',
             'event:application.scored', 'event:application.decided')),
         'customers'     => $area(lang('Customers'), 'bi-people', 'site', array('event:customer.created', 'event:customer.updated',
@@ -276,7 +276,8 @@ function ws_flow_quick_line_repeats($title, $line)
  *
  * @param array $fill me (the person's id: the recipes' tasks and notices
  *                    are theirs until changed)
- * @return array[] key, title, icon, fits, steps
+ * @return array[] key, title, help (when it writes, '' for none), icon,
+ *                 fits, steps
  */
 function ws_flow_quick_recipes($fill)
 {
@@ -295,18 +296,21 @@ function ws_flow_quick_recipes($fill)
     $wait = function ($days) {
         return array('kind' => 'delay', 'config' => array('mode' => 'for', 'amount' => $days, 'unit' => 'days'));
     };
-    $recipe = function ($key, $title, $icon, $fits, $steps) {
-        return array('key' => $key, 'title' => $title, 'icon' => $icon, 'fits' => $fits, 'steps' => $steps);
+    $recipe = function ($key, $title, $icon, $fits, $steps, $help = '') {
+        return array('key' => $key, 'title' => $title, 'help' => $help, 'icon' => $icon, 'fits' => $fits, 'steps' => $steps);
     };
 
     return array(
+        $recipe('thank_order', lang('Thank for the order'), 'bi-envelope-heart', array('event:order.created'), array(
+            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{trigger.order_number}}. We will let you know when it is on its way.')),
+        ), lang('Goes out as soon as the order is placed.')),
         // Asking for a review is commercial mail: it goes only to a customer
-        // who agreed to it (ws_flow_mail_marketing_refusal()).
-        $recipe('thank_then_review', lang('Thank, then ask for a review'), 'bi-envelope-heart', array('event:order.created'), array(
-            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{record_title}}. We will let you know when it is on its way.')),
+        // who agreed to it (ws_flow_mail_marketing_refusal()), and once an
+        // order (ws_flow_mail_delivery_refusal()).
+        $recipe('ask_review', lang('Ask for a review'), 'bi-star', array('event:order.delivered'), array(
             $wait(7),
-            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{record_title}}. We would be glad if you told others about it in a review.'), 'marketing'),
-        )),
+            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.'), 'marketing'),
+        ), lang('Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.')),
         $recipe('task_and_tell', lang('Open a task, let me know'), 'bi-check2-square', array('record'), array(
             $task(lang('Handle {{record_title}}'), 1, 'normal'),
             $tell('{{event}}: {{record}}'),
@@ -319,7 +323,7 @@ function ws_flow_quick_recipes($fill)
                 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48)),
             array('kind' => 'change', 'config' => array('record' => 'order', 'action' => 'update', 'id' => '{{trigger.record_id}}',
                 'fields' => array('status' => ''))),
-            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{record_title}} and are preparing it now.')),
+            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{trigger.order_number}} and are preparing it now.')),
         )),
         $recipe('form_reply', lang('Confirm to the sender, open a task'), 'bi-ui-checks', array('event:form.submitted'), array(
             $mail(lang('We received your message'), lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.')),
@@ -343,6 +347,136 @@ function ws_flow_quick_recipes($fill)
             $tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
         )),
     );
+}
+
+/**
+ * The e-mails a flow started by one event writes to the record's person,
+ * each with what leads into it (pure).
+ *
+ * @param array  $graph a normalized graph
+ * @param string $event
+ * @return array[] purpose, first (right after the start), days (waited in
+ *                 whole days just before it, 0 for none), after (the box
+ *                 before that Wait box is such an e-mail right after the
+ *                 start)
+ */
+function ws_flow_quick_person_mails($graph, $event)
+{
+    $nodes = array();
+    $into = array();
+    $start = '';
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $nodes[(string) $node['id']] = $node;
+
+        if (((string) $node['kind'] === 'event') && ((string) ($node['config']['event'] ?? '') === (string) $event)) {
+            $start = (string) $node['id'];
+        }
+    }
+
+    if ($start === '') {
+        return array();
+    }
+
+    foreach ((array) ($graph['edges'] ?? array()) as $edge) {
+        $into[(string) $edge['to']][] = (string) $edge['from'];
+    }
+
+    $mails = function ($id) use ($nodes) {
+        return isset($nodes[$id]) && ($nodes[$id]['kind'] === 'email') && (($nodes[$id]['config']['recipient'] ?? '') === 'record_person');
+    };
+    $out = array();
+
+    foreach ($nodes as $id => $node) {
+        if (!$mails($id)) {
+            continue;
+        }
+
+        $mail = array('purpose' => (string) ($node['config']['purpose'] ?? 'info'), 'first' => in_array($start, $into[$id] ?? array(), true), 'days' => 0, 'after' => false);
+
+        foreach ($into[$id] ?? array() as $before) {
+            $config = $nodes[$before]['config'] ?? array();
+
+            if ((($nodes[$before]['kind'] ?? '') === 'delay') && (($config['mode'] ?? 'for') === 'for') && (($config['unit'] ?? '') === 'days')) {
+                $mail['days'] = (int) ($config['amount'] ?? 0);
+
+                foreach ($into[$before] ?? array() as $first) {
+                    $mail['after'] = $mail['after'] || ($mails($first) && in_array($start, $into[$first] ?? array(), true));
+                }
+            }
+        }
+
+        $out[] = $mail;
+    }
+
+    return $out;
+}
+
+/**
+ * How many days after an order is placed a flow writes to the customer
+ * again, 0 when it does not: an e-mail as the order comes, a wait and a
+ * marketing e-mail, which goes out whether or not the order was delivered
+ * by then. Pure.
+ *
+ * @param array $graph a normalized graph
+ * @return int
+ */
+function ws_flow_quick_after_order_days($graph)
+{
+    foreach (ws_flow_quick_person_mails($graph, 'order.created') as $mail) {
+        if ($mail['after'] && ($mail['purpose'] === 'marketing') && ($mail['days'] > 0)) {
+            return $mail['days'];
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The recipes with a note on each that would write to the customer beside a
+ * live flow that does so already (pure). What a flow's e-mail says is its
+ * owner's text, so the note tells when it goes out and leaves the choice.
+ *
+ * @param array[] $recipes the catalogue's recipes
+ * @param array[] $flows   ws_flows rows (id, name, status)
+ * @param array   $graphs  flow id => graph (ws_flows_start_graphs())
+ * @return array[] the recipes, each with note ('' for none)
+ */
+function ws_flow_quick_overlaps($recipes, $flows, $graphs)
+{
+    $notes = array('thank_order' => '', 'ask_review' => '');
+
+    foreach ((array) $flows as $flow) {
+        $graph = $graphs[(int) $flow['id']] ?? null;
+
+        if (((string) $flow['status'] !== 'live') || !is_array($graph)) {
+            continue;
+        }
+
+        $days = ws_flow_quick_after_order_days($graph);
+
+        foreach (ws_flow_quick_person_mails($graph, 'order.created') as $mail) {
+            if ($mail['first'] && ($notes['thank_order'] === '')) {
+                $notes['thank_order'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer when an order is placed. With this one the customer gets two e-mails.', 'vars' => array($flow['name'])));
+            }
+        }
+
+        if (($days > 0) && ($notes['ask_review'] === '')) {
+            $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} days after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days)));
+        }
+
+        foreach (ws_flow_quick_person_mails($graph, 'order.delivered') as $mail) {
+            if (($mail['purpose'] === 'marketing') && ($notes['ask_review'] === '')) {
+                $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer after a delivery. If that e-mail asks for a review, the customer is asked twice.', 'vars' => array($flow['name'])));
+            }
+        }
+    }
+
+    foreach ((array) $recipes as $index => $recipe) {
+        $recipes[$index]['note'] = $notes[(string) $recipe['key']] ?? '';
+    }
+
+    return $recipes;
 }
 
 /**
@@ -960,8 +1094,9 @@ function ws_flow_quick_check($viewer, $data)
 }
 
 /**
- * The catalogue the quick setup dialog reads, filled for the person; null
- * for whoever does not build flows.
+ * The catalogue the quick setup dialog reads, filled for the person, a
+ * recipe beside a live flow that already writes to the customer with its
+ * note (ws_flow_quick_overlaps()); null for whoever does not build flows.
  *
  * @param array      $viewer
  * @param array|null $scheduled see ws_flow_quick_fill()
@@ -972,5 +1107,20 @@ function ws_flow_quick_for($viewer, $scheduled = null, $lists = null)
 {
     $fill = ws_flow_quick_fill($viewer, $scheduled, $lists);
 
-    return ($fill === null) ? null : ws_flow_quick_catalogue($fill);
+    if ($fill === null) {
+        return null;
+    }
+
+    $catalogue = ws_flow_quick_catalogue($fill);
+
+    // Only live flows write to anybody; a person without the e-mail box has
+    // neither recipe to be warned about.
+    if (array_intersect(array('thank_order', 'ask_review'), array_column($catalogue['recipes'], 'key'))) {
+        $flows = array_values(array_filter(ws_flows_with_converted($viewer, ws_flows_list($viewer)), function ($flow) {
+            return (string) $flow['status'] === 'live';
+        }));
+        $catalogue['recipes'] = ws_flow_quick_overlaps($catalogue['recipes'], $flows, empty($flows) ? array() : ws_flows_start_graphs($flows));
+    }
+
+    return $catalogue;
 }

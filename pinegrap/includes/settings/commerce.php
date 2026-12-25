@@ -38,14 +38,17 @@ $commerce_parts = array();
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
+// What switching it off does to what is running is said under it.
+$commerce_goes_on = pg_shop_switch_goes_on_sentence(pg_shop_switch_goes_on(), $commerce_on);
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
             <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce" aria-describedby="ecommerce_help"/>
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
         </div>' . ($commerce_on ? '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . ' ' . lang('To stop only new sales and go on charging subscriptions, leave Commerce on and take the products off sale.') . '</p>' : '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . (($commerce_goes_on !== '') ? '
+        <p class="pg-field-help pg-text-meta ' . ($commerce_on ? 'fg-secondary' : 'fg-warning') . ' mb-0" id="ecommerce_goes_on">' . $commerce_goes_on . '</p>' : '') . '
     </div>';
 
 // What the checkout needs from other screens: an address takes its tax from a
@@ -91,28 +94,69 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Prices that hold their tax (includes/fn/prices_with_tax_setting.php): a
+// config_text row under Tax, saved only when turned on the screen itself; the
+// column of the orders it is written to comes with the same version.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+$prices_with_tax_row = (pg_schema_has('config_text') && pg_schema_has('orders', 'prices_include_tax')) ? pg_prices_with_tax_row() : '';
+
+// Tax-exempt for customers with a certificate only (tax_exemption.php): a
+// config_text row under Allow tax-exempt, drawn and saved the same way.
+$tax_exempt_certificate_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        PG_TAX_EXEMPT_NEEDS_CERTIFICATE,
+        pg_tax_exempt_needs_certificate(),
+        lang('Only for customers with a certificate'),
+        lang('The tax-exempt box is then shown only to a signed-in customer whose contact has a valid tax exemption certificate, and hidden for everybody else.'),
+        '',
+        '
+                        <input type="hidden" name="' . PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card" value="1"/>')
+    : '';
+
+// Free products ordered on their own (pg_free_products_alone_on()): a
+// config_text row, drawn and saved the same way.
+$free_products_alone_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        'ecommerce_free_products_alone',
+        pg_free_products_alone_on(),
+        lang('Free products can be ordered on their own'),
+        lang('A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method\'s price still applies. What an offer gives free still needs a paid product.'),
+        '',
+        '
+                        <input type="hidden" name="ecommerce_free_products_alone_card" value="1"/>')
+    : '';
+
 // What a customer may do with an order from their account
 // (includes/fn/customer_order_switches.php): two config_text rows, saved only
-// when drawn (customer_order_switches_card).
+// when drawn (customer_order_switches_card). The return period
+// (includes/fn/return_period.php) follows them, with a mark of its own.
 $customer_order_rows = '';
 
 if (pg_schema_has('config_text')) {
     $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
-        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
-        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the return period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'))
+        . pg_return_period_settings_html();
 }
 
 // The four labels a product may fill in, numbered as the product form shows
-// them.
-$store_custom_fields = '';
+// them, each with its tick for the papers a buyer gets
+// (includes/fn/product_fields_printed.php), a config_text row: drawn once the
+// table exists and saved only when drawn (product_fields_printed_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+$store_custom_ticks = pg_schema_has('config_text') ? pg_product_fields_printed_read(pg_config_text(PG_PRODUCT_FIELDS_PRINTED)) : array();
+$store_custom_fields = '
+                    <div class="col-12 form-text" id="product_fields_printed_help">' . h(lang('What is written in these fields on a product prints on the packing slip and on the printed order, so the buyer can read it. Clear the tick of a field that should not print. The pages of the site show a field only where their design places it.'))
+    . ($store_custom_ticks ? '<input type="hidden" name="product_fields_printed_card" value="1"/>' : '') . '</div>';
 
 foreach (array(1 => $ecommerce_custom_product_field_1_label, 2 => $ecommerce_custom_product_field_2_label, 3 => $ecommerce_custom_product_field_3_label, 4 => $ecommerce_custom_product_field_4_label) as $store_custom_number => $store_custom_value) {
     $store_custom_name = 'ecommerce_custom_product_field_' . $store_custom_number . '_label';
     $store_custom_fields .= '
                     <div class="pg-f-md">
                         <label class="form-label" for="' . $store_custom_name . '">' . lang(array('string' => 'Custom product field {var:1} label', 'vars' => array('#' . $store_custom_number))) . '</label>
-                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>
+                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>'
+        . ($store_custom_ticks ? pg_product_field_printed_tick($store_custom_number, $store_custom_ticks[$store_custom_number]) : '') . '
                     </div>';
 }
 
@@ -142,14 +186,17 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
+                    . $prices_with_tax_row
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt')) . '
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>
                         <input type="text" name="ecommerce_tax_exempt_label" id="ecommerce_tax_exempt_label" class="form-control" value="' . h($ecommerce_tax_exempt_label) . '" maxlength="255"/>
                     </div>' . pg_commerce_settings_group(lang('Products'))
                     . pg_commerce_settings_switch('ecommerce_show_product_images', $ecommerce_show_product_images_checked !== '', lang('Show product images in tables'))
                     . ($review_photos_ready ? pg_commerce_settings_switch('review_photos', $review_photos_checked !== '', lang('Photo reviews'), lang('A customer may add one image (JPG, PNG, GIF or WebP) to a product review. Other files are never taken on a review, whatever the page allows.')) : '')
+                    . $free_products_alone_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
                     <div class="pg-f-sm">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>
@@ -552,6 +599,14 @@ if ($ecommerce_offline_payment == 1) {
     $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
+// The checkout pages that offer offline payment on every order, named under
+// "Only on specific orders" while that box is on.
+$commerce_offline_pages = array();
+
+foreach (pg_offline_payment_always_pages() as $commerce_offline_page) {
+    $commerce_offline_pages[] = array('page_name' => $commerce_offline_page['page_name'], 'url' => pg_page_edit_url_by_id($commerce_offline_page['page_id']));
+}
+
 $commerce_parts['payments'] = array('html' => '
     <div id="pgset-payments" class="pg-set-card">
         <div class="card">
@@ -635,7 +690,9 @@ $commerce_parts['payments'] = array('html' => '
                     </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
-                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
+                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
+                        $commerce_offline_pages ? ' data-pg-commerce-shows="ecommerce_offline_payment_always_note"' : '',
+                        pg_offline_payment_always_note_html($commerce_offline_pages, $ecommerce_offline_payment_only_specific_orders_checked !== '')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
@@ -687,6 +744,28 @@ if ($reference_price_rule_ready) {
             </div>
         </div>
     </div>') + pg_commerce_fold_reference($commerce_on, $ecommerce_reference_price_rule);
+}
+
+// ── Proofs ──
+// The reminder of a proof the buyer has not answered
+// (includes/fn/order_proofs_reminder.php): two config_text rows, drawn once
+// the table exists and saved only when drawn (order_proof_reminder_card).
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+    $order_proof_reminder = pg_order_proof_reminder_settings();
+
+    $commerce_parts['proofs'] = array('html' => '
+    <div id="pgset-proofs" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Proofs') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_order_proof_reminder_fields_html() . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_order_proof_reminder_line($order_proof_reminder), pg_commerce_fold_pill(true, $order_proof_reminder['on']));
 }
 
 // ── Affiliate Program ──

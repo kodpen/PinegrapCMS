@@ -330,6 +330,20 @@ function pg_install_region_problems($data)
             $problems[] = 'a tax zone without a name or a rate';
         }
 
+        // The named taxes of a zone (GST and QST), whose sum is its rate.
+        if (isset($zone['taxes'])) {
+            $taxes = pg_install_region_zone_taxes($zone, function ($name) {
+                return $name['string'];
+            });
+            $typed = pg_zone_taxes_typed($taxes);
+
+            if (!$taxes || in_array('', array_column($taxes, 'name'), true) || $typed['errors']) {
+                $problems[] = 'a tax zone with a tax that has no name of its own or no rate';
+            } elseif ($typed['rate'] !== pg_zone_taxes_rate(array(array('rate' => $zone['tax_rate'])))) {
+                $problems[] = 'a tax zone whose rate ' . $zone['tax_rate'] . ' is not the sum of its taxes, ' . $typed['rate'];
+            }
+        }
+
         foreach ($zone['countries'] as $code) {
             if (!isset($data['transit_days'][$code])) {
                 $problems[] = 'a tax zone names an unknown country ' . $code;
@@ -444,6 +458,32 @@ function pg_install_region_config($config, $language, $country = '')
     return $config;
 }
 
+// The named taxes of a region's tax zone as pg_zone_taxes() gives a site's:
+// 'taxes' holds a name (array('string' => English), as a zone's) and a rate
+// each, in the order they print. $say turns a name entry into its text; an
+// entry without a name or a rate gives ''. Pure.
+function pg_install_region_zone_taxes($zone, $say)
+{
+    $taxes = array();
+
+    foreach ((array) ($zone['taxes'] ?? array()) as $tax) {
+        $taxes[] = array(
+            'name' => isset($tax['name']['string']) ? $say($tax['name']) : '',
+            'rate' => (string) ($tax['rate'] ?? ''),
+        );
+    }
+
+    return $taxes;
+}
+
+// Whether a new site in this country starts with prices that hold their tax
+// (the setting of includes/fn/tax_inside.php): everywhere but in the countries
+// listed here, where a price is stated without its sales tax. Pure.
+function pg_install_prices_include_tax($country)
+{
+    return !in_array(strtoupper((string) $country), array('US', 'CA'), true);
+}
+
 // The statements that write a region's data into a database loaded from the
 // baseline, its names in the given language.
 function pg_install_region_statements($data, $language)
@@ -507,6 +547,10 @@ function pg_install_region_statements($data, $language)
                 . ' INNER JOIN countries ON countries.id = states.country_id WHERE countries.code = ' . $quote($country)
                 . ' AND states.code IN (' . $codes($list) . ') ORDER BY states.id';
         }
+
+        if (!empty($zone['taxes'])) {
+            $statements[] = pg_zone_taxes_seed_sql(pg_install_region_zone_taxes($zone, $say), $quote);
+        }
     }
 
     // A zone's id is kept in a session variable named by its key, which the
@@ -564,6 +608,10 @@ function pg_install_region_statements($data, $language)
 
             $statements[] = 'INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES ' . implode(', ', $dates);
         }
+    }
+
+    if (pg_install_prices_include_tax($data['country'])) {
+        $statements[] = "INSERT INTO config_text (name, value) VALUES ('ecommerce_prices_include_tax', '1') ON DUPLICATE KEY UPDATE value = VALUES(value)";
     }
 
     $set = array();

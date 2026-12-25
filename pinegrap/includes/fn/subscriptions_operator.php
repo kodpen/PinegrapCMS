@@ -174,8 +174,11 @@ function pg_subscription_operator_where($filter)
 
     // The subscriptions the renewal charges on their own: a paused one waits
     // until it is resumed.
-    if (!empty($filter['renews'])) {
+    if (!empty($filter['renews']) || !empty($filter['renewing'])) {
         $where[] = "(s.status IN ('active', 'past_due'))";
+    }
+
+    if (!empty($filter['renews'])) {
         $where[] = '(s.product_id IN (' . implode(',', array_map('intval', $filter['renews'])) . '))';
     }
 
@@ -558,6 +561,7 @@ function pg_subscription_operator_event_label($kind)
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
         'staff_check'         => lang('Payment service asked by the staff'),
         'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
         'staff_paid'          => lang('Recorded by the staff: the money arrived'),
@@ -613,7 +617,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
         && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'),
+            'exemption_ended' => lang('no tax exemption certificate is valid on that day'), 'exemption_valid' => lang('the tax exemption is valid'));
 
         return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
             . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');

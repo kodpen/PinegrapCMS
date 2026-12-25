@@ -974,6 +974,8 @@ function ws_highlights_remap($viewer, $message, $old_body, $new_body)
         return;
     }
 
+    // The quotes stand in the text the team reads, whoever edits it.
+    $viewer = ws_viewer_scoped($viewer, null);
     $old_plain = ws_highlight_body_plain($viewer, $old_body);
     $new_plain = ws_highlight_body_plain($viewer, $new_body);
 

@@ -188,6 +188,14 @@ function mp_sync_push($deadline, &$summary, $only = '') {
 
 	}
 
+	// While the shop is switched off nothing is offered: no listing, stock or
+	// price goes out. The rows wait and go out once it is on again.
+	if (pg_shop_off()) {
+
+		return;
+
+	}
+
 	while (microtime(true) < $deadline) {
 
 		// Which account has the most urgent work. Priority first, then age, so

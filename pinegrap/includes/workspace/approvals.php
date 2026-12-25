@@ -656,7 +656,7 @@ function ws_approvals_map($message_ids, $viewer)
                 'avatar_kind' => 'contact',
                 'initials'    => function_exists('pg_initials') ? pg_initials((string) $answer['name'], '') : '?',
                 'tone'        => function_exists('pg_avatar_tone') ? pg_avatar_tone('', 'approval-guest' . (int) $answer['id']) : 0,
-                'email'       => $staff ? (string) $answer['email'] : '',
+                'email'       => $staff ? pg_privacy_shown_address($answer['email'], 'words') : '',
                 'audit'       => $audit,
                 'decision'    => $decision,
                 'note'        => (string) $answer['note'],
@@ -708,6 +708,8 @@ function ws_approvals_map($message_ids, $viewer)
             'result_id'   => (int) $row['result_message_id'],
             'answer'      => (string) ($asked[$approval_id]['answer'] ?? 'none'),
             'answer_label' => (string) ($asked[$approval_id]['label'] ?? ''),
+            // The change of their own flow, whole: for its owner alone.
+            'change'      => ($open && !$guest && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
         );
     }
 
@@ -1536,6 +1538,12 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     // and the bell offers no "Approve" for it (ws_bell_describe()).
     $settled = $approval && ((int) $approval['closed_at'] > 0) && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
 
+    // The change a flow of the person asks them to approve, whole: this line
+    // is theirs alone (steps.php).
+    $change = (!$settled && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true) && function_exists('ws_step_change_asked_whole'))
+        ? ws_step_change_asked_whole($viewer, $approval) : '';
+    $asks = ($change !== '') ? ((mb_strlen($change) > 300) ? rtrim(mb_substr($change, 0, 299)) . '…' : $change) : $title;
+
     if (($row['kind'] === 'approval_requested') && !$settled) {
         // A request in the person's own name that asks them (a flow's MCP
         // box asks its owner to approve a call, steps.php).
@@ -1543,7 +1551,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
             'title' => ((int) $row['actor_id'] === (int) $viewer['id'])
                 ? lang('One of your flows asks you to approve')
                 : lang(array('string' => '{var:1} asks you to approve', 'vars' => $actor)),
-            'body'  => $title,
+            'body'  => $asks,
             'url'   => $url,
             'icon'  => 'bi-patch-question',
         );
@@ -1574,7 +1582,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     if (($row['kind'] === 'approval_reminder') && !$settled) {
         return array(
             'title' => lang(array('string' => 'Your approval is awaited until {var:1}', 'vars' => ($approval && ((int) $approval['closes_at'] > 0)) ? pg_short_time_text((int) $approval['closes_at']) : '')),
-            'body'  => $title,
+            'body'  => $asks,
             'url'   => $url,
             'icon'  => 'bi-hourglass-split',
         );
@@ -1637,6 +1645,7 @@ function ws_approvals_js_strings()
         'apv_reject'         => lang('Reject'),
         'apv_reject_note'    => lang('Why? (optional)'),
         'apv_reject_confirm' => lang('Reject this request? It is settled at once.'),
+        'apv_change'         => lang('Only you see this'),
         'apv_answer'         => lang('Your answer'),
         'apv_answer_number'  => lang('Your answer (a number)'),
         'apv_answer_confirm' => lang('Approve with this answer? It is given to the flow that asked.'),

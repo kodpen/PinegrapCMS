@@ -1066,7 +1066,12 @@ function ws_task_delegation_told($row, $status)
         return;
     }
 
-    ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    // Nobody is told about a task they can no longer see.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+
+    if (ws_request_place($row)['ok']) {
+        ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    }
 
     if (function_exists('pg_announce')) {
         pg_announce('workspace.task.assistant_answered', ws_task_event_payload($task, ws_task_assignee_ids($task['id'])) + array(
@@ -1239,6 +1244,7 @@ function ws_task_delegation_detail($viewer, $task)
     $runs = array();
     $open = false;
     $waiting = 0;
+    $drawing = false;
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
@@ -1252,6 +1258,10 @@ function ws_task_delegation_detail($viewer, $task)
         foreach ($proposed as $change) {
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
+
+        ws_ai_cards_load();
+        $made = ws_ai_made_of($viewer, $row);
+        $drawing = $drawing || !empty($made['waiting']);
 
         $runs[] = array(
             'id'          => (int) $row['id'],
@@ -1271,6 +1281,10 @@ function ws_task_delegation_detail($viewer, $task)
             'open'        => $running,
             'mine'        => ((int) $row['requested_by'] === (int) $viewer['id']),
             'changes'     => $proposed,
+            // A permission its application lacked (assistant_permission_card.php).
+            'permission'  => ws_ai_permission_card_seen($row, $viewer),
+            // What it drew and wrote (assistant_task_cards.php).
+            'made'        => $made,
         );
     }
 
@@ -1300,6 +1314,8 @@ function ws_task_delegation_detail($viewer, $task)
         'assistants' => $assistants,
         'runs'       => $runs,
         'open'       => $open,
+        // Something of a run is still being drawn.
+        'drawing'    => $drawing,
         'open_agent' => $carried ? (string) $first['agent'] : '',
         'can_hand'   => $can_edit && ws_task_is_open($task['status']) && !empty($assistants),
         'can_stop'   => $open && ($can_edit || ($first && ((int) $first['requested_by'] === (int) $viewer['id']))),

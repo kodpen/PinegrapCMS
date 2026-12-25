@@ -15,7 +15,7 @@ module: install_first_day
 - `assets/js/pg_install.js` (field faults, language tiles and menu, restore toggle, purpose chips and search), `includes/install/language.php`, `administrator.php`, `summary.php`, `includes/install_first_sign_in.php`.
 
 ## What was left?
-- The classic sample site stamps its 23 sample form records with the installation time, so the first dashboard's brief says "23 forms came in today".
+- The classic sample site stamps its 23 sample form records with the installation time. A new installation's first brief does not count them as forms that came in: they belong to the administrator ([[install-starter-samples-owner]]). A site installed before that still counts them.
 - The added "Order Shipped" profile is written in English for a German site (`pg_install_order_shipped_profile()` takes en or tr); German has keys for only two of its lines.
 
 Related: docs/memory/platform/install-overview.md, docs/memory/platform/install-new-path-hunt.md, docs/memory/platform/install-site-name.md

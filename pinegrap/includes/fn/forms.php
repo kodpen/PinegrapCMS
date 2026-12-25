@@ -1574,12 +1574,63 @@ function get_affiliate_welcome_screen()
     }
     return $output;
 }
+/**
+ * The user names of the staff behind a "Log in as this user" session, the
+ * first one first; array() for anybody else.
+ *
+ * @return string[]
+ */
+function pg_log_operators()
+{
+    static $names = array();
+
+    $ids = !empty($_SESSION['software']['logged_in_as_different_user'])
+        ? array_values(array_filter(array_map('intval', (array) ($_SESSION['software']['login_as_operators'] ?? array())))) : array();
+
+    if (!$ids) {
+        return array();
+    }
+
+    $key = implode(',', $ids);
+
+    if (!isset($names[$key])) {
+        $rows = db_items("SELECT user_id, user_username FROM user WHERE user_id IN (" . $key . ")");
+        $found = array_column(is_array($rows) ? $rows : array(), 'user_username', 'user_id');
+        $names[$key] = array();
+
+        foreach ($ids as $id) {
+            // An account deleted since is still told by its number.
+            $names[$key][] = (string) ($found[$id] ?? ('#' . $id));
+        }
+    }
+
+    return $names[$key];
+}
+
+/**
+ * A site log line of staff who act as a customer: the row's user is the
+ * customer's account, so the line names who was behind it. Pure.
+ *
+ * @param string   $description
+ * @param string[] $operators pg_log_operators()
+ * @return string
+ */
+function pg_log_operator_line($description, array $operators)
+{
+    if (!$operators) {
+        return $description;
+    }
+
+    return $description . ' ' . lang(array('string' => '(done by {var:1}, logged in as this user)', 'vars' => array(implode(', ', $operators))));
+}
+
 function log_activity($description, $user = '')
 {
     // If a username was not passed, and a user is logged in,
     // then use that user's username.
     if (($user == '') && defined('USER_USERNAME')) {
         $user = USER_USERNAME;
+        $description = pg_log_operator_line((string) $description, pg_log_operators());
     }
     // The address the session rows carry (includes/authentication.php): the
     // visitor behind a trusted proxy as the firewall resolves it, else the
@@ -1601,7 +1652,7 @@ function log_activity($description, $user = '')
     // all log entries before 6 months ago are deleted
     if ($random_number == 1) {
         $query = "DELETE FROM log WHERE log_timestamp < (UNIX_TIMESTAMP() - 15552000)";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        $result = db_q($query) or output_error(lang('Query failed.'));
     }
 }
 /**
@@ -2112,7 +2163,16 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     }
     return $product_options;
 }
-function get_recipient_options()
+/**
+ * The recipients a shopper picks from, label => value.
+ *
+ * @param bool $escaped true for a liveform select, which prints both raw;
+ *                      false for a drawer that escapes them itself: a name
+ *                      escaped twice is posted as another name and opens a
+ *                      second recipient
+ * @return array
+ */
+function get_recipient_options($escaped = true)
 {
     $recipient_options = array();
     $recipient_options[''] = '';
@@ -2127,7 +2187,7 @@ function get_recipient_options()
     if (isset($_SESSION['ecommerce']['recipients']) == true) {
         // loop through all recipients to build recipient options
         foreach ($_SESSION['ecommerce']['recipients'] as $recipient) {
-            $value = h($recipient);
+            $value = $escaped ? h($recipient) : (string) $recipient;
             $recipient_options[$value] = $value;
         }
     }
@@ -3520,13 +3580,13 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     }
 
     $country_zones = array();
-    $result = db_q("SELECT " . $countries_xref . "." . $column . " AS zone_id
+    $rows = db_q_rows("SELECT " . $countries_xref . "." . $column . " AS zone_id
         FROM " . $countries_xref . "
         INNER JOIN countries ON countries.id = " . $countries_xref . ".country_id
         WHERE countries.code = ?
-        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code)) or output_error(lang('Query failed.'));
+        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         $country_zones[(int) $row['zone_id']] = array();
     }
 
@@ -3534,20 +3594,19 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         return array();
     }
 
-    $result = db_q("SELECT id FROM countries WHERE code = ?", array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT id FROM countries WHERE code = ?", array((string) $country_code));
 
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? (int) $row['id'] : 0;
+    // No row when the country code is not in the database.
+    $country_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
     // The states of that country each zone lists: a zone with none of them
     // covers the whole country.
-    $result = db_q("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
+    $rows = db_q_rows("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
         FROM " . $states_xref . "
         INNER JOIN states ON states.id = " . $states_xref . ".state_id
-        WHERE states.country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+        WHERE states.country_id = ?", array($country_id));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         if (isset($country_zones[(int) $row['zone_id']])) {
             $country_zones[(int) $row['zone_id']][] = (int) $row['state_id'];
         }
@@ -3556,17 +3615,17 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     $state_id = 0;
 
     if ((string) $state_code !== '') {
-        $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+        $rows = db_q_rows("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id));
+        $state_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
         // An address saved before the country had a list, or sent by an
         // application, may hold the state's name.
         if ($state_id === 0) {
-            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
-
-            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
-                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            foreach (db_q_rows("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) as $row) {
+                if (pg_state_is($row, $state_code)) {
+                    $state_id = (int) $row['id'];
+                    break;
+                }
             }
         }
     }
@@ -3592,14 +3651,12 @@ function get_tax_rate_for_address($country_code, $state_code)
         return false;
     }
 
-    $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-    $result = db_q($query, array((string) $zone_ids[0])) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT tax_rate FROM tax_zones WHERE id = ?", array((string) $zone_ids[0]));
 
     // A zone set to 0.000 is still a zone: a shop that keeps its rates on
     // the articles sets the zone to zero, and treating that as "outside
     // every zone" would stop tax on every product with a rate of its own.
-    return $row['tax_rate'] ?? null;
+    return $rows[0]['tax_rate'] ?? null;
 }
 function generate_order_reference_code()
 {
@@ -4456,6 +4513,27 @@ function get_standard_fields_for_view()
     return $standard_fields;
 }
 
+// A standard field's value as a page or an e-mail prints it. The query answers
+// "Paid" whatever the language, so a stored filter goes on matching; whoever
+// reads the page is told in the words of the rest of it.
+function pg_form_standard_shown($name, $data)
+{
+    return (($name === 'paid') && ($data === 'Paid')) ? lang('Paid') : $data;
+}
+
+// The value a filter compares the field Paid with: the word the pages print
+// ("Pagado") is the "Paid" of the query. Any other field keeps its value.
+function pg_form_paid_filter_value($sql_name, $value)
+{
+    if (!is_string($sql_name) || (strpos($sql_name, 'THEN "Paid" ELSE') === false)) {
+        return $value;
+    }
+
+    $typed = mb_strtolower(trim((string) $value), 'UTF-8');
+
+    return (($typed !== '') && ($typed === mb_strtolower(lang('Paid'), 'UTF-8'))) ? 'Paid' : $value;
+}
+
 // The ORDER BY of a classic form list view's page, ending on the record id.
 // The page is read with LIMIT start, count; by the configured sort fields
 // alone, records sharing a value (one category, one submit second) have no
@@ -4691,6 +4769,7 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
     if ((string) $operand_2 === pg_filter_unknown_viewer()) {
         return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
     }
+    $operand_2 = pg_form_paid_filter_value($operand_1, $operand_2);
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate

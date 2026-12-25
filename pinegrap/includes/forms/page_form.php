@@ -2029,9 +2029,10 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 my-3' . $custom_form_enabled_row_style . '" id="custom_form_enabled_row">
                 <div class="form-field">
-                    <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' /></div>
+                    <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' aria-describedby="custom_form_enabled_help" /></div>
                     <label for="custom_form_enabled">' . lang('Enable Form') . '</label> 
                 </div>
+                <div class="form-text" id="custom_form_enabled_help">' . h(lang('While the form is off, senders cannot change or delete the answers they sent.')) . '</div>
                 ' . pg_page_form_awaits_reply_row($custom_form_properties, ($page_type == 'custom form') ? $page_id : 0, $posted) . '
             </div>
             <div class="col-12 my-3' . $custom_form_quiz_row_style . '" id="custom_form_quiz_row">
@@ -3095,7 +3096,7 @@ function pg_page_form_share_image_row($stored, $page_id)
 
     if ((int) $page_id > 0) {
         $result = db_q(
-            "SELECT id, name, label, type, rss_field
+            "SELECT id, name, label, type, rss_field, office_use_only
             FROM form_fields
             WHERE page_id = ?
             ORDER BY sort_order ASC, id ASC",

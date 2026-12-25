@@ -7,11 +7,15 @@ module: order_view
 ## What does the cancel box list?
 - Under "Cancelling this order:", a line only where it applies, in the order the cancel takes its steps: the payment line (by `pg_order_cancel_payment_plan()`: void, manual by transfer or provider, partly or fully refunded); what gift cards and store credit paid (`order-cancel-card-parts.md`); "The customer gets an e-mail." or "No e-mail is sent.";
 - then the gift cards the order issued that stop working; the affiliate commission voided; the membership days taken back (`order-cancel-membership-days.md`); the event places freed; the ERP invoice that stays. The stock is not a line: the box's "Put the stock back" switch sits under the list (`order-cancel-stock.md`).
+- A bought label whose parcel has not left is named by its number, a link to its address's Shipping Labels: nothing cancels a label by itself (architect, 2026-12-25, #20664).
 - The mail line follows the cancel's own gates: `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION`, `pg_order_cancellation_mails_customer()` (no marketplace order), a billing address with `@`, `EMAIL_ADDRESS` set.
 - Event places: tickets on, `CALENDARS`, a line of a date with `reservations` and `limit_reservations` (as `pg_order_event_places()`).
 
+## Who reads the reason?
+- The customer: in the cancellation e-mail and on their order's page. The box says so under the reason, not for a marketplace order.
+
 ## Where is it built?
-- `pg_order_cancel_effects($facts)` (includes/fn/order_view.php), pure; view_order.php reads the counts and prints each line with its icon and tone. Each line is a `lang()` argument with a `key` (`payment`, `card_part`, `credit_offer`, `mail`, `gift_cards`, `commissions`, `event_places`, `invoice`): a new effect is one more fact and one more block.
+- `pg_order_cancel_effects($facts)` (includes/fn/order_view.php), pure; view_order.php reads the counts and prints each line with its icon and tone. Each line is a `lang()` argument with a `key` (`payment`, `card_part`, `credit_offer`, `label`, `mail`, `gift_cards`, `commissions`, `event_places`, `invoice`): a new effect is one more fact and one more block.
 - Values put into a line (service name, amounts in the order's currency, invoice number) are HTML escaped by the caller.
 - Only the order screen reads it. The box's foot: "Close" (`pg-button-quiet`) and "Cancel Order" (`pg-button-danger`).
 - Tests: `tests/order_cancel_effects_test.php`; `tests/refund_amounts_currency_test.php` checks the amounts use `$order_amount(`.

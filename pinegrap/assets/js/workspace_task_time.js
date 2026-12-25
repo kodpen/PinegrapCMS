@@ -790,7 +790,7 @@
             var from = cell(h.t('tt_from'), dayInput(data.from));
             var to = cell(h.t('tt_to'), dayInput(data.today));
             var rate = cell(h.t('tt_rate', data.currency), input('text', ''));
-            var tax = cell(h.t('tt_tax'), input('text', '20'));
+            var tax = cell(data.tax.label, input('text', data.tax.rate));
 
             rate.inputMode = 'decimal';
             tax.inputMode = 'decimal';

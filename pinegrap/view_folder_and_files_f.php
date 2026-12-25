@@ -616,6 +616,9 @@ function pg_explorer_copy_child_ids($children, $hidden)
 // Archives: the backup browser, zip creation and zip extraction.
 require_once(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php');
 
+// What Files shows of the description of a file sent with an order.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
+
 // Backup entries: folders first, then newest first inside each group.
 function pg_explorer_compare_backup_entries($a, $b)
 {
@@ -944,7 +947,7 @@ function pg_explorer_file_payload($file, $user)
         'video_height' => $video['video_height'],
         'image_width' => (int) $file['image_width'],
         'image_height' => (int) $file['image_height'],
-        'description' => (string) $file['description'],
+        'description' => pg_order_file_description($file, $user),
         'access_control_type' => $access_control_type,
         'access_icon' => pg_explorer_access_icon($access_control_type),
         'archived' => ($file['folder_archived'] == '1'),

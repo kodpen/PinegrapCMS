@@ -341,12 +341,12 @@ function test_form_quiz_a_record_added_in_the_panel_is_scored()
 function test_form_quiz_an_imported_record_is_scored()
 {
 	$import = _test_quiz_source('import_submitted_forms.php');
-	$loop = strpos($import, 'while ($row = pg_submitted_form_import_row($handle, $separator)) {');
+	$loop = strpos($import, 'while ($entry = pg_list_run_next($run)) {');
 	$score = strpos($import, "if (\$is_quiz && (\$complete === '1')) {\n                    pg_cf_quiz_rescore(\$submitted_form_id);");
 
 	pg_assert_true($score !== false, 'a row imported complete is scored, an incomplete one is not');
 	pg_assert_true($score > strpos($import, 'INSERT INTO form_data'), 'after the row\'s answers are stored');
-	pg_assert_true($score < strpos($import, '$imported_submitted_forms++;'), 'inside the row loop');
+	pg_assert_true($score < strpos($import, "pg_list_run_note(\$run, array('+', 'imported'));\n            }"), 'inside the row loop');
 
 	$asked = strpos($import, '$is_quiz = ');
 	pg_assert_true(($asked !== false) && ($asked < $loop), 'a form that is no quiz costs one query a file, not one a row');
@@ -415,4 +415,16 @@ function test_form_quiz_settings_say_when_no_question_has_a_correct_answer()
 	pg_assert_false(pg_cf_quiz_has_question(array(_test_quiz_field(1, ''), array('quiz_question' => '0') + _test_quiz_field(2, 'x'))));
 	pg_assert_false(pg_cf_quiz_has_question(array()));
 	pg_assert_contains('No question of this form has a correct answer yet', _test_quiz_source('includes/forms/page_form.php'));
+}
+
+// The office hears of a quiz that was not passed too: the bell's row stands
+// before the notice that ends the request.
+function test_form_quiz_not_passed_reaches_the_bell()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$bell = strpos($source, "'action'=>'form_submited'");
+	$refused = strpos($source, 'however you did not pass the quiz');
+
+	pg_assert_true(($bell !== false) && ($refused !== false) && ($bell < $refused), 'the bell first');
+	pg_assert_same(1, substr_count($source, "'action'=>'form_submited'"), 'and once');
 }

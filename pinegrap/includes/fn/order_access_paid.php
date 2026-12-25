@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What an order line sells and opens only once the order is paid: folder
- * access with its start page, and membership days, when the product says so
- * with "Open when the order is paid" (products.access_when_paid), and gift
- * cards, always (includes/fn/order_gift_cards_paid.php).
+ * access with its start page, membership days and the product's contact
+ * group, when the product says so with "Open when the order is paid"
+ * (products.access_when_paid), and gift cards, always
+ * (includes/fn/order_gift_cards_paid.php).
  *
  * A line that waits for the payment carries PG_ACCESS_WAITS_PAYMENT, a day
  * that never comes, in order_items.access_from. It is written when the order
@@ -47,17 +48,33 @@ function pg_order_paid_access_ready()
 
 /**
  * Whether a product sells something this module can hold back: membership
- * days, or private access with a folder or a start page. Pure.
+ * days, private access with a folder or a start page, or a contact group its
+ * buyer joins. A reader that tells the buyer what waits, or asks what was
+ * handed over, does not read contact_group_id: a group alone is neither. Pure.
  *
  * @param array $product membership_renewal, grant_private_access,
- *                       private_folder, send_to_page
+ *                       private_folder, send_to_page, contact_group_id
  * @return bool
  */
 function pg_order_paid_access_sells(array $product)
 {
     return ((int) ($product['membership_renewal'] ?? 0) > 0)
+        || ((int) ($product['contact_group_id'] ?? 0) > 0)
         || (!empty($product['grant_private_access'])
             && (((int) ($product['private_folder'] ?? 0) > 0) || ((int) ($product['send_to_page'] ?? 0) > 0)));
+}
+
+/**
+ * Whether a product's contact group is joined when the order is paid, not
+ * with the order. A gift card line waits whatever its product says, but its
+ * group only with the setting. Pure.
+ *
+ * @param array $product access_when_paid (absent: off), contact_group_id
+ * @return bool
+ */
+function pg_order_paid_access_group_waits(array $product)
+{
+    return !empty($product['access_when_paid']) && ((int) ($product['contact_group_id'] ?? 0) > 0);
 }
 
 /**
@@ -308,6 +325,9 @@ function pg_order_paid_access_line_open(array $line, array $buyer)
         pg_order_membership_others_join($buyer['member_contact_id']);
     }
 
+    // The product's contact group; a contact already in it is left as it is.
+    pg_order_complete_contact_groups($buyer['contact_id'], array((int) ($line['contact_group_id'] ?? 0)));
+
     // The folder and the start page.
     if (empty($line['preorder_waits']) && empty($line['access_ended'])) {
         pg_order_complete_line_folder_access($line, $buyer['user_id']);
@@ -342,6 +362,7 @@ function pg_order_paid_access_lines($order_id)
             order_items.quantity,
             order_items.price,
             products.membership_renewal,
+            products.contact_group_id,
             products.grant_private_access,
             products.private_folder,
             products.private_days,

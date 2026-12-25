@@ -653,6 +653,19 @@ function pg_search_index_refresh_soon()
 }
 
 /**
+ * Have the whole index written again from the next scheduled tick, a pass
+ * under way included: it starts over.
+ *
+ * @return bool true when the job was made due
+ */
+function pg_search_index_rebuild_soon()
+{
+    pg_search_index_state_write(array('done' => true));
+
+    return pg_search_index_refresh_soon();
+}
+
+/**
  * The text the search index stores for a drawn page: the page's own content,
  * so a word that appears only in the shared regions does not find every page
  * of the site. Pure.
@@ -1145,6 +1158,8 @@ function pg_search_index_delta_named(array $rows, array $live, array $old)
  */
 function pg_search_index_delta_named_targets()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
     $pages = array();
 
     foreach (db_items(
@@ -1183,7 +1198,7 @@ function pg_search_index_delta_named_targets()
             $names = implode(', ', $names);
             $found = pg_search_index_delta_named(
                 $rows,
-                (array) db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"),
+                pg_search_rows_dated(db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"), pg_search_rows_changed()),
                 $old_ready ? (array) db_items(
                     "SELECT form_old_address.address_name AS old_name, forms.reference_code, forms.address_name
                     FROM form_old_address
@@ -1448,14 +1463,16 @@ function pg_search_index_delta_new(array $records, array $urls)
 /**
  * What the delta stage re-indexes now: the pages of the index's scope whose
  * own row is older than the page's last change, and the reference codes of
- * the records whose row is older than the record's last change, and of
- * those on the site that have no row yet.
+ * the records whose row is older than the last change of the record or of
+ * one of its Record rows (site_search_rows.php), and of those on the site
+ * that have no row yet.
  *
  * @return array pages (int[]), records (reference code => true)
  */
 function pg_search_index_delta_targets()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
 
     $types = array();
 
@@ -1500,14 +1517,14 @@ function pg_search_index_delta_targets()
     $forms = array();
 
     foreach (array_chunk(array_values($codes), 500) as $chunk) {
-        foreach (db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")") as $form) {
+        foreach (pg_search_rows_dated(db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")"), pg_search_rows_changed()) as $form) {
             $forms[$form['reference_code']] = (int) $form['last_modified_timestamp'];
         }
     }
 
     return array(
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
-        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets(),
+        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets() + pg_search_rows_due(),
     );
 }
 

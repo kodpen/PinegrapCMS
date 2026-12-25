@@ -163,7 +163,9 @@ function form_reply_test_classes()
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',
 		'includes/record_files.php'                      => 'attachments',
+		'includes/workspace/api_assist_jobs.php'         => 'by_id',
 		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
+		'includes/workspace/change_open.php'             => 'by_id',
 		'includes/workspace/scheduled.php'               => 'waiting',
 		'job.php'                                        => 'waiting',
 		'update_search_index.php'                        => 'site',
@@ -671,6 +673,7 @@ $GLOBALS['sql'] = array(); $GLOBALS['lines'] = array(); $GLOBALS['card'] = array
 class db { public static $con; }
 function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
 function db_q($sql, $values) { $GLOBALS['sql'][] = $sql . ' ' . json_encode($values); return true; }
+function db_item($sql) { return null; }
 function mysqli_insert_id_stub() { return 77; }
 function ws_mail_hash($id, $other) { return 'h'; }
 function ws_person_name($id) { return 'Ann'; }

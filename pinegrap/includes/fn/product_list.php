@@ -53,13 +53,17 @@ function pg_product_list_screen_mode($get_mode, $get_filter, $session_mode)
 /**
  * The condition of the "All Out of Stock Products" view, which the main
  * menu's count reads on every panel page without building the other views
- * (and so without loading seo.php).
+ * (and so without loading seo.php), and the dashboards' figures read too.
+ *
+ * Not filtered on inventory: a product can be marked out of stock without
+ * inventory tracking. A product off sale is left out: a season that sold out
+ * and closed asks nobody for stock.
  *
  * @return string SQL condition on products
  */
 function pg_product_out_of_stock_where()
 {
-    return "products.out_of_stock = '1'";
+    return "(products.out_of_stock = '1' AND products.enabled = '1')";
 }
 
 /**
@@ -194,7 +198,7 @@ function pg_product_list_filters($ships = null)
             'where' => "products.membership_renewal != '0'"),
         'out_of_stock_products' => array(
             'label' => lang('All Out of Stock Products'),
-            'description' => lang('Products that are out of stock, including those sold out by customer orders.'),
+            'description' => lang('Products on sale that are out of stock, including those sold out by customer orders.'),
             'where' => pg_product_out_of_stock_where()),
     );
 
@@ -246,7 +250,7 @@ function pg_product_list_filters($ships = null)
     if ($threshold > 0) {
         $filters['low_stock_products'] = array(
             'label' => lang('Running low'),
-            'description' => lang(array('string' => 'Products that track stock and have {var:1} or fewer left.', 'vars' => pg_format_number($threshold, 0))),
+            'description' => lang(array('string' => 'Products on sale that track stock and have {var:1} or fewer left.', 'vars' => pg_format_number($threshold, 0))),
             'where' => pg_product_low_stock_where($threshold));
     }
 
@@ -289,17 +293,18 @@ function pg_product_list_filter_offered($view, $count, $shown)
 /**
  * The price change methods of the Mass Change window (edit_products.php),
  * label => value. Each label shows a sample written the way the panel writes
- * an amount (pg_format_money()) and a percent ("{var:1}%"), so the sample
- * follows the site's separators and currency symbol.
+ * an amount (pg_money_text()) and a percent ("{var:1}%"), so the sample
+ * follows the site's separators and currency symbol. The labels are plain
+ * text: whoever prints them escapes them.
  *
- * @param string $symbol The base currency symbol as stored (HTML-safe; an
- *                       entity such as &#8378; is printed as it is)
+ * @param string $symbol The base currency symbol as stored (an entity such
+ *                       as &#8378; comes out as its character)
  * @return array label => '' (prompt), '2' increase, '1' decrease,
  *               '4' increase by percent, '3' decrease by percent
  */
 function pg_product_mass_price_method_options($symbol)
 {
-    $amount = pg_format_money(30, (string) $symbol);
+    $amount = pg_money_text(30, (string) $symbol);
     $percent = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(30, 0))));
 
     return array(
@@ -481,7 +486,7 @@ function pg_product_list_labels($filter, $custom_labels)
         'id'                    => lang('ID'),
         'short_description'     => lang('Product Name'),
         'enabled'               => lang('Enabled'),
-        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : lang('Price'),
+        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : pg_typed_price_label(lang('Price'), lang('Price (with tax)')),
         'compare_at_price'      => lang('Compare-at Price'),
         'taxable'               => lang('Taxable'),
         'product_form'          => lang('Product Form'),
@@ -1149,10 +1154,17 @@ function pg_product_list_rows($view, $products, $choices = null)
         }), 'id');
     }
 
+    $more_images = ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array();
+
+    if ($view['show_image']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $products = pg_product_rows_pictures_shown($products, 'image_name', $more_images);
+    }
+
     $context = array(
         'quick_edit' => pg_pb_quick_edit_columns($choices),
         'fields' => pg_pb_quick_edit_fields($choices),
-        'more_images' => ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array(),
+        'more_images' => $more_images,
         // Read in the one view that is about it: it goes through the gallery.
         'picture_missing' => ($ids && ($view['filter'] === 'no_picture_products')) ? pg_products_picture_missing($ids) : array(),
         'no_zone' => pg_product_list_no_zone_ids($products),
@@ -1233,8 +1245,7 @@ function pg_product_list_row($product, $view, $context)
     // Print Barcode and "Ask the assistant" (the row's tag, below).
     $buttons .= ' ' . pg_list_row_ask_menu($menu);
 
-    // Told in the view of products without a picture alone. The deleted
-    // file's address would draw a broken picture.
+    // Told in the view of products without a picture alone.
     $picture_gone = (($context['picture_missing'][$id] ?? '') === 'gone');
 
     // The name opens the product, from a click or a double-click or Enter
@@ -1249,7 +1260,7 @@ function pg_product_list_row($product, $view, $context)
     );
 
     if ($view['show_image']) {
-        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $picture_gone ? '' : $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
+        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
     }
 
     $cells['seo'] = pg_list_table_seo_cell('product', $id, $product);

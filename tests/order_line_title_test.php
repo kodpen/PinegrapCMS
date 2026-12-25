@@ -196,13 +196,22 @@ function test_order_line_title_access_bought_twice_shows_one_name()
 	pg_assert_same(array($new, $other), pg_order_access_newest_names(array(array('id' => '4', 'name' => 'Course 2025', 'line_id' => '7'), $new, $other)));
 }
 
-// get_file.php names what a reader bought without loading functions.php
-// (includes/file_access_ended.php), so these load the function themselves.
-function test_order_line_title_loaded_where_functions_php_is_not()
+// functions.php does not load the file, and get_file.php names what a reader
+// bought without functions.php (includes/file_access_ended.php): each file
+// that calls one of its functions loads it.
+function test_order_line_title_is_loaded_where_it_is_called()
 {
-	foreach (array('order_access_account', 'order_access_paid', 'order_access_sale', 'preorder_access', 'order_gift_cards_paid') as $module) {
-		pg_assert_contains("\nrequire_once __DIR__ . '/order_line_title.php';", order_line_title_test_source('includes/fn/' . $module . '.php'), $module);
+	$missing = array();
+
+	foreach (order_line_title_test_files() as $path => $source) {
+		if (($path !== 'includes/fn/order_line_title.php') && preg_match('/\bpg_order_line_(?:title|titles|name)_\w+\(/', $source)
+			&& !preg_match('/^\s*require_once\b.*\/order_line_title\.php\'/m', $source)) {
+			$missing[] = $path;
+		}
 	}
+
+	pg_assert_same(array(), $missing);
+	pg_assert_false(strpos(order_line_title_test_source('functions.php'), 'order_line_title.php') !== false, 'not on every request');
 }
 
 function test_order_line_title_schema()
@@ -238,7 +247,9 @@ function order_line_title_test_product_readers()
 		'includes/fn/cart_product_changes.php: pg_cart_take_gone_lines' => $cart,
 		'includes/fn/cart_product_changes.php: pg_cart_take_unshipped_lines' => $cart,
 		'includes/fn/cart_restored_shipping.php: pg_cart_shipping_change' => $cart,
+		'includes/fn/counter_sale_required.php: pg_counter_required_cart' => $cart,
 		'includes/fn/ecommerce.php: check_inventory' => $cart,
+		'includes/fn/ecommerce.php: pg_cart_free_lines_alone' => $cart,
 		'includes/fn/ecommerce.php: check_quantity' => $cart,
 		'includes/fn/ecommerce.php: check_reservations' => $cart,
 		'includes/fn/ecommerce.php: pg_cart_restore_unavailable' => $cart,
@@ -253,7 +264,6 @@ function order_line_title_test_product_readers()
 		'includes/local_sale.php: local_sale_set_qty' => $cart,
 		'shipping.php: get_shipping_methods' => $cart,
 		'shopping_cart.php: ' => $cart,
-		'submit_order.php: submit_order' => $cart,
 		'get_page_content.php: get_page_content' => 'Google Analytics counts a product\'s sales',
 		'includes/dashboard/widgets/widget_3.php: pg_dashboard_best_sellers_sql' => 'best sellers, a row a product',
 		'includes/fn/order_line_title.php: pg_order_line_titles_keep' => 'writes the title',

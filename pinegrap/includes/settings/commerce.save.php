@@ -37,6 +37,31 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // The return period (includes/fn/return_period.php): checked here too.
+    $return_period_checked = null;
+
+    if (post_value('return_period_card') && pg_schema_has('config_text')) {
+        $return_period_checked = pg_return_period_check(array_intersect_key($_POST, array(
+            'return_period_days' => '', 'return_legal_days' => '', 'return_shipping_legal' => '', 'return_shipping_after' => '',
+        )));
+
+        foreach ($return_period_checked['errors'] as $return_period_field => $return_period_error) {
+            $liveform->mark_error($return_period_field, $return_period_error);
+        }
+    }
+
+    // The reminder of a proof (includes/fn/order_proofs_reminder.php): checked
+    // here too.
+    $order_proof_reminder_checked = null;
+
+    if (post_value('order_proof_reminder_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+        $order_proof_reminder_checked = pg_order_proof_reminder_settings_check($_POST);
+
+        foreach ($order_proof_reminder_checked['errors'] as $order_proof_reminder_field => $order_proof_reminder_error) {
+            $liveform->mark_error($order_proof_reminder_field, h($order_proof_reminder_error));
+        }
+    }
 
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
@@ -190,6 +215,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // Points to store credit: the smallest conversion is an amount of money.
+    $credit_points_refusal = array_key_exists('credit_points_per_unit', $_POST) ? pg_credit_points_smallest_refusal(post_value('credit_points_smallest')) : '';
+
+    if ($credit_points_refusal !== '') {
+        $liveform->mark_error('credit_points_smallest', h($credit_points_refusal));
+    }
+
     // Referral programme: every box checked before any write.
     $referral_decision = null;
 
@@ -197,7 +229,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $referral_decision = pg_referral_settings_check($_POST, function ($offer_id) {
             return (int) db_value("SELECT id FROM offers WHERE id = '" . (int) $offer_id . "'") === (int) $offer_id;
         });
-        $referral_errors = pg_referral_settings_errors();
+        $referral_errors = pg_referral_settings_errors($_POST);
 
         foreach ($referral_decision['errors'] as $referral_field => $referral_error) {
             $liveform->mark_error($referral_field, $referral_errors[$referral_error]);
@@ -334,6 +366,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/open_cart_tax.php');
     pg_open_cart_tax_clear((post_value('ecommerce_tax') == 1), (post_value('ecommerce_tax_exempt') == 1));
 
+    // Prices that hold their tax: an open cart follows at its next price pass.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+
+    if (!pg_prices_with_tax_save(post_value('ecommerce_prices_include_tax_was'), post_value('ecommerce_prices_include_tax'), $_SESSION['sessionusername'] ?? '')) {
+        $liveform->add_warning(lang('"Prices include tax" could not be saved.'));
+    }
+
     // The carriers' environments; their client IDs and secrets are typed on
     // their pages of Connections (includes/fn/carrier_api.php).
     pg_carrier_api_settings_save($_POST, USER_ID, $liveform);
@@ -389,6 +428,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('credit_points_smallest', ($credit_points_smallest_minor > 0) ? (string) $credit_points_smallest_minor : '');
     }
 
+    // The reminder of a proof: a saved 0 is kept, as no row is the first value.
+    foreach (($order_proof_reminder_checked !== null) ? $order_proof_reminder_checked['rows'] : array() as $order_proof_reminder_name => $order_proof_reminder_value) {
+        pg_config_text_save($order_proof_reminder_name, $order_proof_reminder_value);
+    }
+
     // Referral programme: config_text rows, read by pg_referral_settings().
     if (($referral_decision !== null) && !$referral_decision['errors']) {
         foreach ($referral_decision['values'] as $referral_name => $referral_value) {
@@ -403,6 +447,21 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('pack_before_label', post_value('pack_before_label') ? '1' : '');
     }
 
+    // Which custom product fields the buyer's papers print; written only when
+    // the Store card drew the ticks.
+    if (post_value('product_fields_printed_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+        $product_fields_printed = array();
+
+        for ($product_field_number = 1; $product_field_number <= 4; $product_field_number++) {
+            $product_fields_printed[$product_field_number] = (bool) post_value('product_field_' . $product_field_number . '_printed');
+        }
+
+        if (!pg_product_fields_printed_save($product_fields_printed)) {
+            $liveform->add_warning(lang('Which product fields print on the packing slip and the order could not be saved.'));
+        }
+    }
+
     // What a customer may do from their account: '0' is kept too, so that
     // running the migration step again never turns a switch back on.
     if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
@@ -410,11 +469,25 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
     }
 
+    if ($return_period_checked !== null) {
+        pg_return_period_save($return_period_checked['rows']);
+    }
+
+    // Tax-exempt for customers with a certificate only: a config_text row too.
+    if (post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card') && pg_schema_has('config_text')) {
+        pg_config_text_save(PG_TAX_EXEMPT_NEEDS_CERTIFICATE, post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE) ? '1' : '');
+    }
+
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)
     // off; written only when the Store card drew the switch.
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
         pg_config_text_save('ecommerce_tax_by_country', post_value('ecommerce_tax_by_country') ? '1' : '');
+    }
+
+    // Free products ordered on their own: the same, '1' on, no row off.
+    if (post_value('ecommerce_free_products_alone_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
     }
 
     // The bonus on refunds given as store credit: a config_text row, '' is

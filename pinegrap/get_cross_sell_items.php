@@ -263,6 +263,7 @@ function get_cross_sell_items($request) {
     $url = ($detail_page_name !== '') ? PATH . encode_url_path($detail_page_name) . '/' : '';
 
     require_once(dirname(__FILE__) . '/get_catalog_item.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 
     if (!isset($discounted_product_prices)) {
         $discounted_product_prices = get_discounted_product_prices();
@@ -323,10 +324,16 @@ function get_cross_sell_items($request) {
             $item['type'] = 'product';
         }
 
+        // What only pages closed to the visitor list is not suggested.
+        if (($item['type'] === 'product group') ? pg_catalog_group_closed($item['id']) : pg_catalog_product_closed($item['id'])) {
+            continue;
+        }
+
         // Get info for item, like price and etc.
         $response = get_catalog_item(array(
             'item' => $item,
             'catalog_detail_url' => $url,
+            'pictures_read' => true,
             'discounted_product_prices' => $discounted_product_prices));
 
         // If we could not find info for item, then skip to next product.
@@ -351,6 +358,13 @@ function get_cross_sell_items($request) {
     // If no items could be found, then return error.
     if (!$items) {
         return error_response('Sorry, we could not find any cross-sell items. Try selecting a product group for "in_product_group" that has a greater scope (i.e. includes more products), or remove property to include all products.');
+    }
+
+    // No picture whose file was deleted, asked once for all the items.
+    $items = pg_shop_rows_pictures($items);
+
+    foreach ($items as $key => $item) {
+        $items[$key]['image_url'] = pg_product_picture_url($item['image_name'], PATH);
     }
 
     return array(

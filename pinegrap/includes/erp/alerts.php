@@ -730,7 +730,7 @@ function erp_quote_expiry_followups($quotes, $ended = false)
             continue;
         }
 
-        $made = ws_followup_task_open($viewer, $input, true);
+        $made = ws_followup_task_open($viewer, $input, true, false, true);
 
         if ($made['ok'] && !$made['existing']) {
             $opened++;
@@ -1119,6 +1119,20 @@ function erp_alert_invoice_mail_failed($invoice_ids)
  */
 function erp_alert_quote_signed($quote_id)
 {
+    return erp_alert_quote_answered($quote_id, 'erp_quote_signed', 'success');
+}
+
+/**
+ * The notice of what a customer did with a sales quote through its guest
+ * link: signed it, declined it or asked for a change.
+ *
+ * @param int    $quote_id
+ * @param string $action  erp_quote_signed | erp_quote_declined | erp_quote_change
+ * @param string $type
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_quote_answered($quote_id, $action, $type)
+{
     $quote = db_item("SELECT q.full_number, q.grand_total, q.currency, a.title
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
@@ -1129,8 +1143,8 @@ function erp_alert_quote_signed($quote_id)
     }
 
     return erp_alert_create(array(
-        'action' => 'erp_quote_signed',
-        'type' => 'success',
+        'action' => $action,
+        'type' => $type,
         'title' => mb_substr(((string) $quote['title'] !== '') ? (string) $quote['title'] : (string) $quote['full_number'], 0, 200),
         'form_id' => (int) $quote_id,
         'order_total' => erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']),

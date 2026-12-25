@@ -780,7 +780,7 @@ $messages = function ($class = '') {
 // heading stands above the thread, 'p' for the count under the record
 // view's own heading), reply (each comment can be answered and shared),
 // watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -811,6 +811,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
             $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
         ), $show_when('comment_has_quote')),
         $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+        $el('div', 'mt-3', lang('Photo'), array(
+            $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                '_bindings' => array('src' => '__comment_file_url'))),
+        ), $show_when('comment_has_image')),
         $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
             $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
             $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
@@ -3357,12 +3361,12 @@ $widgets = array(
                     $el('p', 'pn-tip text-break mb-0', lang('Tip'), array(), array_merge(
                         array('text' => lang('The bridge on the river road has been closed for repairs for weeks, but nobody is working on it.')), $bind('tip'))),
                     // Gone when the reader attached nothing: the link's own
-                    // words are the file's address.
+                    // words are the file's name.
                     $el('p', 'pg-hide-if-empty small d-flex align-items-center gap-1 mt-2 mb-0', lang('Attachment'), array(
                         $icon('bi-paperclip'),
                         $sr_only(lang('Attachment')),
                         $link(lang('bridge-photo.jpg'), '#', 'pg-field-value link-body-emphasis text-break', array(), array(
-                            '_bindings' => array('text' => 'attachment', 'href' => 'attachment'))),
+                            '_bindings' => array('text' => 'attachment__file_name', 'href' => 'attachment'))),
                     )),
                 )),
             )))),
@@ -3518,6 +3522,10 @@ $widgets = array(
                                 $el('div', 'p-4 bg-body-tertiary border', lang('First Message'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('(303) 555-0142', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                    )),
                                     $el('div', '', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, the photo caption in your article about the new pocket parks names the wrong street.')), $bind('message'))),
                                 )),
@@ -3637,6 +3645,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your reader account is ready. Comment on articles, follow your conversations and manage the newsletter from your account.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4a5568;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4a5568;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_small(lang('Thank you for reading us.')),
         )),
     ),
@@ -4455,6 +4468,7 @@ $widgets['email_tip_admin'] = $mail_widget('email_tip_new', 'tips', lang('The ti
         $mail_value(lang('Name'), lang('Jane Cooper'), 'name'),
         $mail_value(lang('Email'), lang('jane.cooper@example.com'), 'email'),
         $mail_value(lang('Account'), lang('jane.cooper'), 'submitter'),
+        $mail_value(lang('Attachment'), 'bridge-photo.jpg', 'attachment__file_name'),
     ), lang('Tip')),
     $el('div', 'mb-3', lang('Tip'), array(), array_merge(
         array('text' => lang('The bridge on the river road has been closed for repairs for weeks, but nobody is working on it.')),
@@ -4598,7 +4612,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.4',
+    'version'     => '1.6.6',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

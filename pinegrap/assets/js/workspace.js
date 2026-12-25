@@ -126,6 +126,58 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends the words of a question's "Other" field, as in the
+    // message box: Enter, alone or with Ctrl or Cmd. Shift+Enter never does,
+    // nor the Enter that ends a word of an input method (Safari marks it by
+    // its keyCode alone), nor Enter on a touch screen, where the button
+    // sends. Pure.
+    function wordsKeySends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // The field of a question's "Other": one line high, growing with its
+    // text to four (.ws-words). send runs on the key that sends, once while
+    // it is held down.
+    function wordsField(value, label, send) {
+        var field = el('textarea', 'pg-input pg-input-sm ws-words');
+        var width = 0;
+
+        // A browser that sizes no field by its content is told the height.
+        function grow() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.rows = 1;
+        field.maxLength = 255;
+        field.value = value;
+        field.placeholder = t('poll_other_placeholder');
+        field.setAttribute('aria-label', label);
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
+        field.addEventListener('keydown', function (event) {
+            if (wordsKeySends(event, touchScreen())) {
+                event.preventDefault();
+
+                if (!event.repeat) {
+                    send();
+                }
+            }
+        });
+
+        if (window.ResizeObserver && !(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            field.addEventListener('input', grow);
+            // Drawn, shown or in a column of another width.
+            new ResizeObserver(function () {
+                if (field.offsetWidth !== width) {
+                    width = field.offsetWidth;
+                    grow();
+                }
+            }).observe(field);
+        }
+
+        return field;
+    }
+
     // A native date, time or datetime-local input on the panel's one
     // date-and-time control (assets/js/pg_fields.js): the input stays the
     // ISO store the posts read ('2026-10-26', '17:05', '2026-10-26T17:05');
@@ -1644,6 +1696,15 @@
         return { hide: made.hide };
     }
 
+    // Somebody went out of a private channel: the open tasks they stay
+    // assigned to there, with the list that holds them
+    // (ws_channel_left_tasks()). It stays long enough to be read.
+    function staysOn(stays) {
+        if (stays) {
+            toast(stays.text, 'warning', { href: stays.url, label: stays.label, delay: 20000 });
+        }
+    }
+
     function fail(error) {
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
     }
@@ -2321,8 +2382,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2426,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2778,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 
@@ -10280,6 +10350,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10300,12 +10382,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10516,7 +10599,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10834,11 +10917,46 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
+            pageCard: function (message) {
+                return window.PGWsPageCard.card(message, featureHelpers(), { replace: function () {} });
+            },
+            // The open task read and drawn again in place, the words being
+            // written on it carried over; a file that joined it shows.
+            freshTask: function (taskId) {
+                if (window.PGWsTaskRead && taskDrawer.page) {
+                    window.PGWsTaskRead.again(taskDrawer, taskId, '');
+                }
+            },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -11196,7 +11314,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -12577,7 +12695,10 @@
                         mayOwn ? { icon: 'bi-person-check', label: t('make_owner'), action: function () { makeOwner(member); } } : null,
                         '-',
                         mayRemove ? { icon: 'bi-person-dash', label: t('member_remove_menu'), danger: true, action: function () {
-                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(function (result) {
+                                staysOn(result.stays_on);
+                                refresh();
+                            }).catch(fail);
                         } } : null
                     ]);
                 });
@@ -13158,7 +13279,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -17474,7 +17595,7 @@
             var center = clear(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
-            empty.appendChild(document.createTextNode(t('pick_channel')));
+            empty.appendChild(el('div', '', t('pick_channel')));
 
             // Where the menu's list is out of sight, the way to it.
             var toggle = channelsToggle();
@@ -18933,7 +19054,12 @@
                 item(t('leave_channel'), 'bi-box-arrow-right', function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () { self.reloadChannels(0); self.drawEmptyCenter(); }).catch(fail);
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                self.channel = null;
+                                self.reloadChannels(0);
+                                self.drawEmptyCenter();
+                                staysOn(result.stays_on);
+                            }).catch(fail);
                         }
                     });
                 });
@@ -23105,8 +23231,9 @@
         // folded until they are opened, each with a button that takes its
         // product out for the person who may apply the card. A card of work
         // (bulk_work.php) says beside each row what it came to, and applies
-        // one alone. Answers the button that opens the folded ones, null
-        // where all of them show.
+        // one alone; a card of variant sets (bulk_variant_sets.php) opens
+        // each set's variants. Answers the button that opens the folded ones,
+        // null where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -23118,7 +23245,7 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', 'ws-change-to'));
+                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23131,6 +23258,10 @@
 
                 if (field.mark) {
                     says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                if (field.matrix) {
+                    self.variantMatrix(value, field.matrix, change.id + ':' + index, field.label);
                 }
 
                 var act = function (icon, label, what) {
@@ -23187,6 +23318,75 @@
             });
             tell();
             return fold;
+        },
+
+        // The variants of a new variant set: its attributes, a row per variant,
+        // the price each will be written with and its stock, under a button;
+        // open stays open, by its key, when the card is drawn again. With
+        // several sets on a card the button is named by its set as well.
+        variantMatrix: function (value, matrix, key, set) {
+            var self = this;
+            var wrap = el('div', 'table-responsive');
+            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
+            var headRow = el('tr');
+
+            matrix.head.forEach(function (name, index) {
+                var th = el('th', ((index === matrix.price) || (index === matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
+                th.setAttribute('scope', 'col');
+                headRow.appendChild(th);
+            });
+
+            table.appendChild(el('thead')).appendChild(headRow);
+
+            var body = table.appendChild(el('tbody'));
+
+            matrix.rows.forEach(function (row) {
+                var tr = el('tr');
+
+                row.options.forEach(function (option) {
+                    tr.appendChild(el('td', 'text-nowrap', option));
+                });
+
+                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
+
+                var price = el('td', 'text-end text-nowrap', row.price);
+
+                if (row.manual) {
+                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
+                    mark.setAttribute('title', matrix.manual);
+                    price.appendChild(mark);
+                    price.appendChild(el('span', 'visually-hidden', ' (' + matrix.manual + ')'));
+                }
+
+                tr.appendChild(price);
+                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                row.more.forEach(function (text) {
+                    tr.appendChild(el('td', 'text-nowrap', text));
+                });
+                body.appendChild(tr);
+            });
+
+            wrap.appendChild(table);
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            var compare = button('pg-button pg-button-ghost pg-button-sm', matrix.compare);
+            var tellCompare = function () {
+                wrap.hidden = !self.bulkUnfolded[key];
+                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+            };
+
+            compare.addEventListener('click', function () {
+                self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                tellCompare();
+            });
+            tellCompare();
+
+            if (set) {
+                compare.setAttribute('aria-label', matrix.compare + ': ' + set);
+            }
+
+            value.appendChild(compare);
+            value.appendChild(wrap);
         },
 
         // A task's steps on its card: a box each, ticked where the change
@@ -23693,7 +23893,7 @@
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length && !change.bulk.pictures) {
+                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -23701,11 +23901,15 @@
                 }
 
                 if (change.hidden) {
-                    card.appendChild(el('div', 'ws-draft-meta', t('change_hidden', change.count)));
+                    // A change of many counts its records, said above already
+                    // but for one decided row by row.
+                    if (!change.bulk || change.bulk.work) {
+                        card.appendChild(el('div', 'ws-draft-meta', change.bulk ? t('bulk_records', change.bulk.total) : t('change_hidden', change.count)));
+                    }
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work || change.bulk.sets));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23716,67 +23920,8 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant,
-                            // the price each will be written with and its
-                            // stock, under a button; open stays open when the
-                            // card is drawn again.
-                            var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
-                            var headRow = el('tr');
-
-                            field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
-                                th.setAttribute('scope', 'col');
-                                headRow.appendChild(th);
-                            });
-
-                            table.appendChild(el('thead')).appendChild(headRow);
-
-                            var body = table.appendChild(el('tbody'));
-
-                            field.matrix.rows.forEach(function (row) {
-                                var tr = el('tr');
-
-                                row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', 'text-nowrap', option));
-                                });
-
-                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
-
-                                var price = el('td', 'text-end text-nowrap', row.price);
-
-                                if (row.manual) {
-                                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
-                                    mark.setAttribute('title', field.matrix.manual);
-                                    price.appendChild(mark);
-                                    price.appendChild(el('span', 'visually-hidden', ' (' + field.matrix.manual + ')'));
-                                }
-
-                                tr.appendChild(price);
-                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
-                                row.more.forEach(function (text) {
-                                    tr.appendChild(el('td', 'text-nowrap', text));
-                                });
-                                body.appendChild(tr);
-                            });
-
-                            wrap.appendChild(table);
-                            self.bulkUnfolded = self.bulkUnfolded || {};
-
-                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
-                            var tellCompare = function () {
-                                wrap.hidden = !self.bulkUnfolded[change.id];
-                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
-                            };
-
-                            compare.addEventListener('click', function () {
-                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
-                                tellCompare();
-                            });
-                            tellCompare();
                             value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
-                            value.appendChild(compare);
-                            value.appendChild(wrap);
+                            self.variantMatrix(value, field.matrix, change.id);
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
@@ -23885,6 +24030,8 @@
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
                                 } else {
                                     toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
                                 }
@@ -23945,7 +24092,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);
@@ -25111,17 +25258,7 @@
                 // The voter's own words, asked under the "Other" row.
                 if (option.other && poll.can_vote) {
                     otherBox = el('div', 'ws-poll-other' + (option.mine ? '' : ' d-none'));
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.value = option.my_text || '';
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', t('poll_other_placeholder'));
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send();
-                        }
-                    });
+                    otherInput = wordsField(option.my_text || '', t('poll_other_placeholder'), send);
 
                     var post = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
@@ -25342,7 +25479,7 @@
             }
 
             function busy(on) {
-                Array.prototype.forEach.call(card.querySelectorAll('input, button.ws-poll-send-button'), function (field) {
+                Array.prototype.forEach.call(card.querySelectorAll('input, textarea, button.ws-poll-send-button'), function (field) {
                     field.disabled = on;
                 });
             }
@@ -25406,22 +25543,13 @@
                 var send = button('pg-button pg-button-fill pg-button-sm ws-poll-send-button', t('send'));
 
                 if (otherOption) {
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', otherOption.label);
+                    otherInput = wordsField('', otherOption.label, function () { send.click(); });
                     otherInput.addEventListener('input', function () {
                         error.classList.add('d-none');
 
                         // One answer: the words take the place of a ticked option.
                         if (!poll.multiple && otherInput.value.trim()) {
                             Array.prototype.forEach.call(list.querySelectorAll('input:checked'), function (field) { field.checked = false; });
-                        }
-                    });
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     sendRow.appendChild(otherInput);
@@ -26465,12 +26593,8 @@
                 var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                 if (other) {
-                    field = el('input', 'pg-input pg-input-sm');
-                    field.maxLength = 255;
-                    field.value = draft.words;
-                    field.placeholder = t('poll_other_placeholder');
+                    field = wordsField(draft.words, t('poll_other_placeholder'), function () { send.click(); });
                     field.disabled = busy;
-                    field.setAttribute('aria-label', t('poll_other_placeholder'));
                     field.setAttribute('data-ws-qs', 'words');
                     field.addEventListener('input', function () {
                         draft.words = field.value;
@@ -26482,6 +26606,8 @@
                         }
 
                         keep();
+                        // A field that grew takes its lines from the rows.
+                        self.fadeQuestions();
                     });
                     field.addEventListener('compositionstart', function () { self.stack.composing = true; });
                     field.addEventListener('compositionend', function () {
@@ -26490,12 +26616,6 @@
                         if (self.stack.waits) {
                             self.stack.waits = false;
                             window.setTimeout(function () { self.drawQuestions(); }, 0);
-                        }
-                    });
-                    field.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     line.appendChild(field);
@@ -26705,7 +26825,7 @@
             go.appendChild(mark);
             go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
             go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
-            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ').replace(/\s+/g, ' ')));
             go.title = t('qs_go') + ' · ' + message.time;
             go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
             row.appendChild(go);
@@ -27733,7 +27853,9 @@
                 items.push({ icon: 'bi-box-arrow-right', label: t('leave_channel'), danger: true, action: function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () {
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                staysOn(result.stays_on);
+
                                 if (self.channel && self.channel.id === channel.id) {
                                     self.channel = null;
                                     self.drawEmptyCenter();
@@ -30020,8 +30142,10 @@
                 // without the channel and an empty centre.
                 if (result.command && result.command.type === 'left') {
                     self.clearInput();
+                    self.channel = null;
                     self.reloadChannels(0);
                     self.drawEmptyCenter();
+                    staysOn(result.command.stays_on);
                     return;
                 }
 
@@ -35431,12 +35555,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    // thousandths: of an amount in a currency written with three decimals, the
-    // site's decimal mark, which tells "1.250" from a thousand and more; the
-    // third decimal must be 0 (pg_amount_typed_figure()).
-    function typedNumber(text, kind, thousandths) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35447,17 +35570,15 @@
             return null;
         }
 
-        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
-            var sign = text.charAt(text.length - 4);
-            var before = text.slice(0, -4);
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
 
-            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
-                if (text.slice(-1) !== '0') {
-                    return null;
-                }
-
-                text = text.slice(0, -1);
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
             }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35503,6 +35624,10 @@
         }
 
         inputs[name].focus();
+
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
 
         return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
@@ -35586,7 +35711,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money', meta.thousandths);
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35610,7 +35735,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -36556,6 +36681,34 @@
             load();
         });
 
+        // Whose tasks: anybody's, one of the team's, or those of somebody
+        // who left while an open task still names them. A person is looked
+        // for in every task the reader sees, so a pick opens "Everyone".
+        // ?person= (a count on Edit User) sets it; one not offered is
+        // nobody the reader knows, and is left.
+        var people = BOOT.people.map(function (member) { return [member.id, member.name]; }).concat((CFG.people_left || []).map(function (member) {
+            return [member.id, member.name + ' (' + t('person_left') + ')'];
+        }));
+        var whose = formParts.select([[0, t('everyone')]].concat(people), 0, true);
+
+        state.person = 0;
+
+        function setPerson(id) {
+            state.person = people.some(function (option) { return option[0] === id; }) ? id : 0;
+            whose.value = String(state.person);
+
+            if (state.person && BOOT.me.rights.board) {
+                state.department_id = 0;
+                dept.value = '0';
+                setScope('all');
+            }
+        }
+
+        whose.addEventListener('change', function () {
+            setPerson(parseInt(whose.value, 10) || 0);
+            load();
+        });
+
         // At a glance: the urgent and high ones due within a week, overdue
         // included.
         var soon = formParts.switchRow(t('urgent_soon'), false);
@@ -36641,6 +36794,7 @@
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
+                { label: t('person'), control: whose, tag: function () { return state.person ? chosen(whose) : ''; }, clear: function () { setPerson(0); } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
@@ -37140,6 +37294,8 @@
         }
 
         var query = params();
+
+        setPerson(parseInt(query.person || 0, 10) || 0);
 
         // Linked from the overview: the pressing ones straight away.
         if (query.urgent) {
@@ -37774,6 +37930,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -38821,7 +38983,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -42201,6 +42363,8 @@
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
+            // The character set picked for them, '' for none; kept as they are.
+            var charset = '';
             // The step on screen: pick, send, read, preview or run.
             var phase = 'pick';
             var uploadXhr = null;
@@ -42620,6 +42784,19 @@
                 });
 
                 body.appendChild(drop);
+
+                if (limits.set_field) {
+                    var setBox = el('div');
+
+                    // Markup of the server's own, the select of every import form.
+                    setBox.innerHTML = limits.set_field;
+
+                    var setSelect = setBox.querySelector('select');
+
+                    setSelect.value = charset;
+                    setSelect.addEventListener('change', function () { charset = setSelect.value; });
+                    body.appendChild(setBox);
+                }
 
                 if (picked.length) {
                     var head = el('div', 'd-flex align-items-baseline gap-3 mt-5 mb-1');
@@ -43243,6 +43420,7 @@
 
                 form.append('step', 'upload');
                 form.append('token', CFG.token);
+                form.append('encoding', charset);
                 result.files.forEach(function (file) { form.append('files[]', file, file.name); });
 
                 var view = drawSending();
@@ -43365,6 +43543,15 @@
                 if (data.more) {
                     body.appendChild(el('div', 'alert theme-warning small py-3', t('notes_import_more', data.more, rows.length)));
                 }
+
+                // The set files that are not UTF-8 were read in.
+                (data.read_as || []).forEach(function (sentence) {
+                    var said = el('p', 'small fg-secondary mb-3');
+
+                    said.appendChild(icon('bi-fonts', 'me-1'));
+                    said.appendChild(document.createTextNode(sentence));
+                    body.appendChild(said);
+                });
 
                 // Notion or OneNote pages that could not be fetched.
                 (data.warnings || []).forEach(function (warning) {

@@ -12,7 +12,7 @@
  *      an operator (USER_MANAGE_ECOMMERCE, i.e. anyone validate_ecommerce_access
  *      lets into the orders screens) can cancel any order.
  *   3. Delegate to process_order_cancellation() — that helper handles the
- *      status / shipment gates, the DB update, the email notification, and
+ *      status gate, what the customer may cancel, the DB update, the email notification, and
  *      the optional Iyzipay auto-refund. Keeping that logic in one place
  *      means the bulk-cancel path in edit_orders.php shares the same code.
  *
@@ -21,19 +21,24 @@
  * Operators are not blocked by it (they always have escape-hatch access).
  *
  * Site settings (data/config.php defines):
- *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. Blocks the
- *                                            CUSTOMER once a tracking code is
- *                                            recorded. Operators are never
- *                                            blocked by it.
+ *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. FALSE lets the
+ *                                            CUSTOMER cancel goods that have
+ *                                            left the shop; what else closes
+ *                                            an order for them stands
+ *                                            (pg_customer_order_cancel_answer()).
+ *                                            Operators are never blocked.
  *   ECOMMERCE_CANCEL_EMAIL_NOTIFICATION    — bool, default true. Sends a
  *                                            cancellation confirmation email
  *                                            to the billing address.
  *   ECOMMERCE_ORDER_CANCEL_AUTO_REFUND     — bool, default false. Opt-in.
  *                                            Calls Iyzipay Cancel API and
- *                                            records refund_status.
+ *                                            records refund_status. A
+ *                                            customer's cancel that rests on
+ *                                            something deleted since is left
+ *                                            to staff (manual_required).
  *
  * Request: POST order_id=N [cancellation_reason=text] token=csrf [send_to=path]
- * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|err
+ * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|closed|err
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -125,6 +130,7 @@ switch ($result['status']) {
     case 'success':   $flag = '1';       break;
     case 'already':   $flag = 'already'; break;
     case 'shipped':   $flag = 'shipped'; break;
+    case 'closed':    $flag = 'closed';  break;
     case 'not_found': $flag = 'notfound'; break;
 }
 
@@ -139,9 +145,9 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
 
     switch ($result['status']) {
         case 'success':
-            // The order screen's notices: the provider sentence only for
-            // payment money still owed (none for a transfer that never
-            // arrived), the gift card part told apart.
+            // The order screen's notices: the provider sentence only where
+            // the cancellation left the payment to staff (none for a
+            // transfer that never arrived), the gift card part told apart.
             $cancelled_order = (array) db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
             $cancelled_owed  = pg_order_cancel_refund_owed($cancelled_order);
 
@@ -150,9 +156,13 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             );
             if ($result['refund_status'] === 'refunded') {
                 $liveform_view_orders->add_notice(lang('The payment has been refunded.'));
-            } elseif (($result['refund_status'] === 'manual_required' || $result['refund_status'] === 'failed')
-                && ($cancelled_owed['payment'] > 0 || $cancelled_owed['gift_card'] <= 0)) {
+            } elseif (!empty($result['payment_by_hand'])) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
+
+                $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order), $result['refund_refusal'] ?? '');
+                if ($cancelled_refusal !== '') {
+                    $liveform_view_orders->add_notice($cancelled_refusal);
+                }
             }
             foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
                 $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
@@ -176,6 +186,8 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_warning($put_back_notice);
                 }
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($liveform_view_orders, (int) $order_id);
             break;
 
         case 'already':

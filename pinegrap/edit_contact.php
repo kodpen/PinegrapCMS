@@ -64,6 +64,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 pg_notification_record_opened('membership', $id, $user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 
 // The answer to an account that waits for this contact's membership comes
 // from a form of its own.
@@ -76,6 +77,15 @@ if (isset($_POST['membership_account'])) {
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id);
     exit();
+}
+
+// The "Tax exemption" part writes by itself, so nothing typed in the
+// contact's own form is lost.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_card.php');
+
+if (isset($_POST['tax_exemption_action'])) {
+    validate_token_field();
+    pg_tax_exemption_card_answer($id, $_POST, $user);
 }
 
 if (!$_POST) {
@@ -105,20 +115,6 @@ if (!$_POST) {
             </ul>
         </div>';
     }
-
-    // Where the contact was talked about in the workspace, its customer
-    // channels and the tasks about it.
-    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-        $workspace_contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $id . "'");
-        $workspace_label = is_array($workspace_contact) ? pg_contact_heading_name($workspace_contact) : '';
-        $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
-    }
-
-    $output_orders_button = pg_screen_toolbar(array(
-        'secondary' => $output_bar_links,
-        'overflow'  => $output_bar_overflow,
-    )) . pg_membership_activation_card($id);
 
     $query =
         "SELECT
@@ -170,6 +166,20 @@ if (!$_POST) {
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
+
+    // Where the contact was talked about in the workspace, its customer
+    // channels and the tasks about it.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        $workspace_label = is_array($row) ? pg_contact_heading_name($row) : '';
+        $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
+    }
+
+    $output_orders_button = pg_screen_toolbar(array(
+        'secondary' => $output_bar_links,
+        'overflow'  => $output_bar_overflow,
+    )) . pg_membership_activation_card($id);
+
     // Whose bookings they are is asked of the stored address, name and
     // numbers, not of a refused save's.
     $stored_row = $row;
@@ -234,6 +244,9 @@ if (!$_POST) {
 
     $contact_groups = pg_contact_form_groups($user);
     $stored_group_states = pg_contact_form_group_states($id, $contact_groups);
+
+    // Read once for the cards that ask whose accounts the contact has.
+    $contact_accounts = pg_lead_journey_contact_accounts($id);
 
     // The Parasut contact id: shown read-only-ish once the first invoice set
     // it, else a note; posted back unchanged either way.
@@ -300,12 +313,12 @@ if (!$_POST) {
                                             </div>' . ($contact_unasked ? '
                                             <div class="pg-field-help" id="opt_in_hint">' . h(lang('This person has not been asked yet.')) . '</div>' : '') . '
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
-                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)), null, pg_erp_store_country())
-                            . pg_lead_journey_contact_card($id, $user)
+                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)), null, pg_erp_store_country(), pg_tax_exemption_card($id))
+                            . pg_lead_journey_contact_card($id, $user, $contact_accounts)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
-                            . pg_contact_bookings_card($id, $stored_row, $user)
+                            . pg_contact_bookings_card($id, $stored_row, $user, $contact_accounts['user_ids'])
                             . pg_feedback_contact_card($id, $row),
-                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . $output_connected_card,
+                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id, $contact_accounts) . $output_connected_card,
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -313,7 +326,9 @@ if (!$_POST) {
                     ), ($sent ? pg_contact_form_error_field('edit_contact') : '')) . '
                     <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_contact_form_was_fields($stored_opt_in, $contact_groups, $stored_group_states, $sent) . '
+                    ' . pg_form_opened_field($sent ? pg_contact_form_posted($sent, 'opened_values') : pg_form_opened_text($stored_row, pg_contact_form_opened_kinds())) . '
                 </form>
+                ' . pg_tax_exemption_card_dialog($id) . '
 
 </main>' .
         output_footer();
@@ -357,6 +372,8 @@ if (!$_POST) {
         $query = "DELETE FROM opt_in WHERE contact_id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
+        pg_tax_exemptions_contact_deleted(array($id));
+
         log_activity(lang(array('string' => 'contact ({var:1} {var:2}) was deleted', 'vars' => array(pg_contact_form_posted($_POST, 'first_name'), pg_contact_form_posted($_POST, 'last_name')))), $_SESSION['sessionusername']);
         
         $liveform_view_contacts = new liveform('view_contacts');
@@ -367,6 +384,10 @@ if (!$_POST) {
         $contact_id = (string) $id;
 
         $_POST['email_address'] = pg_contact_form_email($_POST['email_address'] ?? '');
+
+        // A box nobody changed here stands for what is stored now, in the
+        // checks and in everything the save sets off.
+        $_POST = pg_contact_form_keep_unchanged($_POST, (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'"), AFFILIATE_PROGRAM == true);
 
         // A refusal goes back to the form with what was typed.
         $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id);
@@ -439,6 +460,10 @@ if (!$_POST) {
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
         pg_contact_left_behind(array((int) $contact_id => $audit_before));
+
+        // The account's carts and coming bookings take the new details.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+        pg_contact_details_moved((int) $contact_id, $audit_before);
 
         pg_email_move_waiting_mail($stored_contact['email_address'] ?? '', $_POST['email_address']);
 

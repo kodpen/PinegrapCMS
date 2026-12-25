@@ -425,6 +425,8 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'renewal_shop_off':
+            return lang('Not charged: the shop was closed');
         case 'address_changed':
             return lang('Delivery address changed');
         case 'address_cleared':
@@ -579,7 +581,7 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                 . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
                     && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . '</p>'
+                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } else {
@@ -626,7 +628,7 @@ function pg_subscription_customer_view_html($view)
     foreach ($view as $s) {
         $html .= '<div class="list-group-item">'
             . '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-            . '<span class="fw-semibold">' . h($s['product']) . '</span>'
+            . '<span class="fw-semibold text-break">' . h($s['product']) . '</span>'
             . '<span>' . h($s['amount']) . '</span>'
             . '</div>'
             . '<div class="small text-body-secondary">'
@@ -665,4 +667,49 @@ function pg_subscription_customer_view_html($view)
     }
 
     return $html . '</div>';
+}
+
+/**
+ * The names of the products among these that a customer already has a
+ * subscription to: one that charges, or is paused and may go on. Only
+ * products an order would start a subscription for now.
+ *
+ * @param int   $user_id
+ * @param int[] $product_ids
+ * @return string[]
+ */
+function pg_subscription_running_names($user_id, $product_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', (array) $product_ids)));
+
+    if (((int) $user_id <= 0) || !$ids || !pg_subscriptions_ready()) {
+        return array();
+    }
+
+    return (array) db_values("SELECT DISTINCT COALESCE(NULLIF(p.short_description, ''), p.name)
+        FROM subscriptions AS s
+        INNER JOIN products AS p ON p.id = s.product_id AND p.recurring = 1
+        WHERE s.user_id = '" . (int) $user_id . "' AND s.status IN ('active', 'past_due', 'paused')
+            AND s.product_id IN (" . implode(',', $ids) . ")
+        ORDER BY s.product_id");
+}
+
+/**
+ * What a customer reads when a product they have a subscription to is put in
+ * a cart from an earlier order: the renewals' orders stand in the order
+ * history beside the others, and one ordered again is no box sent again but a
+ * second subscription. Plain text. Pure.
+ *
+ * @param string[] $names pg_subscription_running_names()
+ * @return string[]
+ */
+function pg_subscription_second_notices($names)
+{
+    $notices = array();
+
+    foreach (array_unique(array_filter(array_map('trim', (array) $names), 'strlen')) as $name) {
+        $notices[] = lang(array('string' => 'You already have a subscription to {var:1}. This order starts a second one beside it.', 'vars' => array($name)));
+    }
+
+    return $notices;
 }

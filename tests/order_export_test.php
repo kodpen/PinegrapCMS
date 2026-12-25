@@ -131,6 +131,8 @@ function order_export_test_module($portion)
 				return $all || array_diff(array_filter(array_column($orders, "charged_currency")), array($base)); }
 			function pg_order_discount_donation_since() { return ' . PHP_INT_MAX . '; }
 			function pg_csv_export_time($time) { return \pg_csv_export_time($time, "month_day", "twelve_hours"); }
+			function pg_orders_units_refunded($ids) { return array_intersect_key($GLOBALS["order_export_test_refunded"] ?? array(), array_flip($ids)); }
+			function pg_orders_units_to_send($ids) { return array_intersect_key($GLOBALS["order_export_test_units"] ?? array(), array_flip($ids)); }
 			function prepare_form_data_for_output($data, $type) { return \order_export_test_date($data); }
 			function pg_order_export_date_cell($data) { return \order_export_test_date($data); }
 			' . substr($source, strpos($source, '/**', strpos($source, 'require_once('))));
@@ -226,6 +228,84 @@ function test_order_export_multiple_files_as_before()
 			pg_assert_same(order_export_test_golden($name), $text, $name . ', portions of ' . $portion);
 		}
 	}
+}
+
+// Units refunded before they were sent are not made and not packed: a file
+// that holds some says how many, in a last column of the lines.
+function test_order_export_units_refunded_before_sending()
+{
+	$lines = order_export_test_rows('order_items');
+	$line = $lines[0];
+	$GLOBALS['order_export_test_refunded'] = array((int) $line['order_id'] => array((int) $line['id'] => array('refunded' => 1, 'returned' => 0)));
+	$GLOBALS['order_export_test_units'] = array((int) $line['order_id'] => array((int) $line['id'] => array('refunded' => 1, 'known' => true)));
+
+	try {
+		foreach (array(500, 1) as $portion) {
+			$rows = array_map(function ($row) {
+				return str_getcsv($row, ',', '"', '\\');
+			}, explode("\n", trim(order_export_test_unzip(order_export_test_run($portion, 'multiple')[0])['order_items.csv'])));
+			$headings = array_shift($rows);
+
+			pg_assert_same(array('notes', 'refunded_before_sending'), array_slice($headings, -2), 'no other column moves');
+
+			foreach ($rows as $row) {
+				if (count($row) === count($headings)) {
+					pg_assert_same(($row[0] === (string) $line['id']) ? '1' : '0', end($row), 'line ' . $row[0]);
+				}
+			}
+
+			list($single) = order_export_test_run($portion, 'single');
+			pg_assert_same(1, substr_count($single, ',"refunded_before_sending"' . "\n"), 'the single file names it once');
+			pg_assert_same(1, substr_count($single, ',"1"' . "\n"), 'on one line');
+		}
+
+		// Units that came back had been sent.
+		$GLOBALS['order_export_test_refunded'][(int) $line['order_id']][(int) $line['id']] = array('refunded' => 0, 'returned' => 1);
+		$GLOBALS['order_export_test_units'][(int) $line['order_id']][(int) $line['id']]['refunded'] = 0;
+		pg_assert_same(order_export_test_golden('single.csv'), order_export_test_run(500, 'single')[0], 'a file without one stays as it was');
+	} finally {
+		unset($GLOBALS['order_export_test_refunded'], $GLOBALS['order_export_test_units']);
+	}
+}
+
+// In the workbook the shirts are counted and their prices summed: a
+// recipient's and a line's cells take the type of their own heading.
+function test_order_export_workbook_counts_the_lines()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php';
+	$read = function ($csv, $stacked) {
+		$handle = fopen('php://memory', 'w+b');
+		fwrite($handle, $csv);
+		rewind($handle);
+		$table = pg_list_excel_table($handle, pg_order_export_excel_types(), 'month_day', $stacked);
+		fclose($handle);
+
+		return $table['rows'];
+	};
+	$csv = '"order_number","code","name","total","city","zip"' . "\n"
+		. ',"ship_to_name","zip_code","shipping_cost"' . "\n"
+		. ',,"product_name","quantity","price"' . "\n"
+		. '"","","Ann","12.50","1","2"' . "\n"
+		. ',"Ann","08001","25.20"' . "\n"
+		. ',,"KIT-SH","2","22.00"' . "\n"
+		. ',,,"print_name","print_number"' . "\n"
+		. ',,,"7","08"' . "\n";
+	$rows = $read($csv, true);
+
+	pg_assert_same(array('', '', 'Ann', array('money' => 12.5), '1', '2'), $rows[2], 'an order without a number');
+	pg_assert_same(array('', 'Ann', '08001', array('money' => 25.2)), $rows[3], 'a recipient: the postcode keeps its zero');
+	pg_assert_same(array('', '', 'KIT-SH', 2, array('money' => 22.0)), $rows[4], 'a line');
+	pg_assert_same(array('', '', '', '7', '08'), $rows[6], 'an answer is text, not the amount above it');
+	pg_assert_same(array('money' => 7.0), $read($csv, false)[6][3], 'a file with one heading is read by it');
+
+	$quantity = 0;
+
+	foreach ($read(order_export_test_golden('single.csv'), true) as $row) {
+		$quantity += (count($row) > 4 && ($row[0] === '') && ($row[1] === '') && ($row[2] !== '') && is_int($row[4])) ? $row[4] : 0;
+	}
+
+	pg_assert_same((int) array_sum(array_column(order_export_test_rows('order_items'), 'quantity')), $quantity, 'the units of the file can be summed');
+	pg_assert_contains("pg_list_excel_capture(pg_order_export_excel_types(), lang('Orders'), true)", pg_test_function_source('pg_order_export'));
 }
 
 // Who took the payment, in the last column. Whichever way to pay was chosen,

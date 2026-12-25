@@ -13,11 +13,11 @@ module: unspaced_text
 
 ## What does a byte with no letter in the page say?
 - That the file is not in that page: the next one of the order is tried for the whole file. When none fits, the site's own page is read and the byte becomes U+FFFD.
-- No language is guessed from how often a letter comes: a Russian file on a Turkish site is read as 1254. A .csv's preview can be read in any other page from there (`platform/office-csv-character-sets.md`); for an import the way out is to save the file as "CSV UTF-8" or UTF-8, which is always read right.
+- No language is guessed from how often a letter comes: a Russian file on a Turkish site is read as 1254. A .csv's preview can be read in any other page from there (`platform/office-csv-character-sets.md`); "Save as data" there reads the file in the page picked ([[csv-read-in-a-picked-set]]). The import forms have the choice too ([[csv-set-on-import-forms]]); so have a supplier feed (`commerce/supplier-feed-character-set.md`) and the API's routes (`encoding`).
 - In a two-byte page a broken byte becomes U+FFFD too (PR #20330, `pg_csv_country_utf8()`; before, "?").
 
 ## What is believed before it?
-- A byte order mark, valid UTF-8, and the encoding a file starting with a tag names itself in its XML declaration or meta tag (`pg_text_declared_encoding()`), when all its bytes are letters there.
+- A byte order mark, a set a person picked ([[csv-read-in-a-picked-set]]), valid UTF-8, and the encoding a file starting with a tag names itself in its XML declaration or meta tag (`pg_text_declared_encoding()`, names by `pg_text_set_by_name()`), when all its bytes are letters there.
 - A line that is valid UTF-8 inside a file that is not keeps its letters: the page is asked of the other lines alone.
 
 ## What does PHP need for it?

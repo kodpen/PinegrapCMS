@@ -332,8 +332,9 @@ function pg_return_stock_seen(array $lines)
 
 /**
  * The units of order lines whose return says where they went, in stock or
- * not: a cancel or a deletion of the order never puts them back as well. A
- * return whose goods went back to the customer no longer counts.
+ * not, or was refunded without them: a cancel or a deletion of the order never
+ * puts them back as well. A return whose goods went back to the customer no
+ * longer counts.
  *
  * @param int[] $order_ids
  * @return array order line id => units of the line
@@ -350,7 +351,8 @@ function pg_return_stock_settled(array $order_ids)
     foreach (db_items("SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS units
         FROM order_return_items
         INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back') AND (order_return_items.fit_quantity IS NOT NULL)
+        WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back')
+            AND ((order_return_items.fit_quantity IS NOT NULL) OR ((order_returns.refunded_at > 0) AND (order_returns.received_at = 0)))
         GROUP BY order_return_items.order_item_id") as $row) {
         $settled[(int) $row['order_item_id']] = (int) $row['units'];
     }
@@ -498,16 +500,44 @@ function pg_return_stock_check(array $lines, array $said, array $locations)
 }
 
 /**
+ * The units fit for sale typed into one box, read with the site's own
+ * separators (pg_cart_posted_quantity()). Anything that is no whole number
+ * is false, never the typed text: pg_stock_clean_quantity() would take
+ * "1.000" as 1. Pure when given the separators.
+ *
+ * @param array      $post
+ * @param string     $name       the box
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return string|false the figure's digits, '' for an empty or missing box,
+ *                      false for what cannot be read
+ */
+function pg_return_stock_figure(array $post, $name, $separators = null)
+{
+    if (!isset($post[$name])) {
+        return '';
+    }
+
+    if (is_scalar($post[$name]) && (trim((string) $post[$name]) === '')) {
+        return '';
+    }
+
+    $count = is_scalar($post[$name]) ? pg_cart_posted_quantity((string) $post[$name], $separators) : null;
+
+    return ($count === null) ? false : (string) $count;
+}
+
+/**
  * What the return's screen posted, as pg_return_stock_check() takes it: each
  * line's fit_<line> (a set's part_<line>_<product> boxes), fit_into_<line>,
  * unfit_into_<line> and unfit_reason_<line>. A line whose boxes are not in
- * the form is left out. Pure.
+ * the form is left out. Pure when given the separators.
  *
- * @param array $lines pg_return_stock_lines()
- * @param array $post
+ * @param array      $lines      pg_return_stock_lines()
+ * @param array      $post
+ * @param array|null $separators pg_number_separators() (null: the site's)
  * @return array
  */
-function pg_return_stock_posted(array $lines, array $post)
+function pg_return_stock_posted(array $lines, array $post, $separators = null)
 {
     $text = function ($name) use ($post) {
         return (isset($post[$name]) && is_scalar($post[$name])) ? trim((string) $post[$name]) : '';
@@ -528,10 +558,10 @@ function pg_return_stock_posted(array $lines, array $post)
 
         if ($line['bundle']) {
             foreach ($line['parts'] as $product_id => $part) {
-                $answer['parts'][$product_id] = $text('part_' . $id . '_' . $product_id);
+                $answer['parts'][$product_id] = pg_return_stock_figure($post, 'part_' . $id . '_' . $product_id, $separators);
             }
         } else {
-            $answer['fit_quantity'] = $text('fit_' . $id);
+            $answer['fit_quantity'] = pg_return_stock_figure($post, 'fit_' . $id, $separators);
         }
 
         $said[$id] = $answer;
@@ -541,7 +571,7 @@ function pg_return_stock_posted(array $lines, array $post)
 }
 
 /**
- * What a counter sale's form says of the stock, in its short form: one place
+ * What the form of a return received at once says of the stock, in its short form: one place
  * for everything fit for sale (fit_into: '' for not into stock, "stock" on a
  * site without locations, else a location's id), one for the others
  * (unfit_into, unfit_reason), and a box a line (fit_<line>) only where not
@@ -556,10 +586,12 @@ function pg_return_stock_posted(array $lines, array $post)
  */
 function pg_return_stock_short($order_id, array $quantities, $reason, array $post)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $into = (isset($post['fit_into']) && is_scalar($post['fit_into'])) ? trim((string) $post['fit_into']) : '';
     $unfit_into = (isset($post['unfit_into']) && is_scalar($post['unfit_into'])) ? (int) $post['unfit_into'] : 0;
     $why = (isset($post['unfit_reason']) && is_scalar($post['unfit_reason'])) ? trim((string) $post['unfit_reason']) : '';
-    $order_lines = pg_return_order_lines($order_id);
+    $order_lines = pg_return_staff_lines($order_id, 0);
     $items = array();
     $boxes = array();
 
@@ -568,23 +600,33 @@ function pg_return_stock_short($order_id, array $quantities, $reason, array $pos
 
         if (($quantity > 0) && isset($order_lines[$id])) {
             $items[] = array('order_item_id' => (int) $id, 'quantity' => $quantity, 'name' => $order_lines[$id]['name']);
-            $boxes[$id] = (isset($post['fit_' . $id]) && is_scalar($post['fit_' . $id])) ? trim((string) $post['fit_' . $id]) : '';
+            $boxes[$id] = pg_return_stock_figure($post, 'fit_' . $id);
         }
     }
 
     $answer = array('ok' => true, 'error' => '', 'field' => '', 'said' => array());
 
-    if (($into === '') && ($unfit_into === 0) && ($why === '') && (implode('', $boxes) === '')) {
+    if (($into === '') && ($unfit_into === 0) && ($why === '') && (count(array_keys($boxes, '', true)) === count($boxes))) {
         return $answer;
     }
 
     $return = array('id' => 0, 'items' => $items, 'reason' => (string) $reason);
 
-    foreach (pg_return_stock_lines($return) as $id => $line) {
+    $lines = pg_return_stock_lines($return);
+
+    // A figure that cannot be read is refused by the check below, before a
+    // missing place is asked for.
+    $unread = false;
+
+    foreach ($lines as $id => $line) {
+        $unread = $unread || (($line['state'] === 'ask') && ($boxes[$id] === false));
+    }
+
+    foreach ($lines as $id => $line) {
         if ($line['state'] === 'ask') {
             $figure = ($boxes[$id] === '') ? $line['quantity'] : $boxes[$id];
 
-            if (($into === '') && ((string) $figure !== '0')) {
+            if (($into === '') && !$unread && ((string) $figure !== '0')) {
                 return array('ok' => false, 'error' => lang('Choose where the units fit for sale go, or enter 0 for each product none of which is.'), 'field' => 'fit_into') + $answer;
             }
 

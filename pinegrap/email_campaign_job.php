@@ -117,6 +117,10 @@ pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
+// A review request whose customer reviewed everything while it waited is
+// cancelled; the present text below lists only what is left of the others.
+pg_review_requests_close_reviewed((int) $number_of_emails);
+
 // The automatic campaigns this run is about to send say what their profile
 // says now, not what it said when the person signed up or ordered.
 pg_campaign_present_refresh_due((int) $number_of_emails);
@@ -129,7 +133,8 @@ pg_email_campaigns_pick_due((int) $number_of_emails, $email_campaign_job_log_use
 // reading the recipient and handing the message to email(). Returns the
 // email() properties and the reference code the recipient row is stamped
 // with, or null when the recipient of a commercial campaign has opted out
-// since the campaign was created; the caller deletes that recipient.
+// since the campaign was created, or is asked back while its account is
+// disabled; the caller deletes that recipient.
 function email_campaign_job_prepare($email_recipient)
 {
     // A commercial recipient who opted out since the campaign was created
@@ -150,6 +155,11 @@ function email_campaign_job_prepare($email_recipient)
         ($email_recipient['purpose'] == 'commercial')
         and pg_iys_email_refused($email_recipient['email_address'])
     ) {
+        return null;
+    }
+
+    // A review request or an abandoned cart reminder to a disabled account.
+    if (pg_email_campaign_account_disabled($email_recipient['action'], $email_recipient['email_address'])) {
         return null;
     }
 
@@ -184,7 +194,7 @@ function email_campaign_job_prepare($email_recipient)
 
         // If this email campaign was created due to a calendar event being reserved, then add fields for that.
         if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $calendar_event = get_calendar_event($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
+            $calendar_event = pg_calendar_event_reserved($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
 
             // Add field for calendar event date and time range.
             $fields[] = array(
@@ -474,6 +484,12 @@ if (!pg_email_retry_ready()) {
         }
 
         $email_recipient_id = (int) $email_recipient['id'];
+
+        // Taken by another run meanwhile, or the campaign was stopped: this
+        // recipient is no longer this run's to send.
+        if (!pg_email_campaign_claim_renew($email_recipient_id, $run)) {
+            continue;
+        }
 
         // An address that bounced or complained gets nothing, whatever the
         // purpose (includes/fn/mail_bounces.php); the campaign counts it.

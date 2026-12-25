@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
@@ -575,7 +577,7 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  *
  * @param bool   $paid_known orders.paid_at exists
  * @param string $on_account orders.erp_on_account, '0' without the column
- * @param string $refunded   orders.refunded_amount, '0' without the column
+ * @param string $refund     pg_order_refund_state_sql()
  * @param string $short      the condition of a part the gift cards left unpaid
  * @param string $awaiting   the condition that the payment is awaited
  * @param string $cod        pg_order_is_cod_sql(), '' while no order is one
@@ -584,9 +586,13 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  * @param string $received   pg_counter_sale_received_sql(), '' while the
  *                           payment of counter sales is not recorded. Asked
  *                           first: a counter sale's pill stands over any other
+ * @param string $cards      pg_order_gift_card_redeemed_sql(): an order of
+ *                           total 0 they gave anything of was paid by them
+ * @param string $cancelled_received pg_counter_sale_cancel_received_sql(), ''
+ *                           while the payment of counter sales is not recorded
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '', $part = '', $received = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
@@ -594,14 +600,31 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded
         . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total THEN CASE" . ($paid_known ? " WHEN orders.paid_at > 0 THEN 'to_record'" : '') . " WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
         . ' WHEN ' . $short . " THEN 'short'"
         . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
-        . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
+        . " WHEN orders.status = 'incomplete' OR (orders.total <= 0 AND " . $cards . " <= 0) THEN ''"
+        . " WHEN orders.total <= 0 THEN CASE " . $refund . " WHEN 'refunded' THEN 'refunded' WHEN 'partly' THEN 'partly' ELSE 'paid' END"
         . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . pg_order_page_list_deposit_word_sql()
         . (($cod !== '') ? ' WHEN ' . $cod . " THEN 'cod'" : '')
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
-        . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
+        . ' WHEN ' . $refund . " = 'refunded' THEN 'refunded' WHEN " . $refund . " = 'partly' THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
         . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
+        . (($paid_known && ($cancelled_received !== '')) ? " WHEN orders.type = 'local' AND orders.status = 'cancelled' AND orders.paid_at = 0 THEN CASE WHEN " . $cancelled_received . " >= orders.total THEN 'paid' WHEN " . $cancelled_received . " > 0 THEN '' ELSE 'not_received' END" : '')
         . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ' OR ' . pg_order_card_uncharged_sql() . ") THEN 'not_received'" : '')
         . " ELSE 'paid' END";
+}
+
+/**
+ * The payment word of a booking's unpaid deposit, one WHEN of
+ * pg_order_page_list_payment_word_sql(); '' where no booking takes one.
+ *
+ * @param bool|null $ready pg_booking_deposit_ready(), read when null
+ * @return string
+ */
+function pg_order_page_list_deposit_word_sql($ready = null)
+{
+    $deposit = pg_order_booking_deposit_sql($ready);
+
+    return ($deposit !== '') ? " WHEN orders.payment_method = 'Offline Payment' AND " . $deposit . " THEN 'arrival'" : '';
 }
 
 /**
@@ -612,16 +635,16 @@ function pg_order_page_list_pill_search(array $filter)
 {
     $short_ready = pg_order_gift_card_short_ready();
     $on_account = pg_schema_has('orders', 'erp_on_account') ? 'orders.erp_on_account' : '0';
-    $refunded = pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0';
     $short = $short_ready ? pg_order_gift_card_short_waits_sql('orders') : '(1 = 0)';
     $quick = function ($name) use ($filter) {
         return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false, null, null, $filter['refunds_known'] ?? null);
     };
 
-    $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'),
+    $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, pg_order_refund_state_sql(), $short, $quick('awaiting_payment'),
         pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
-        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id')) : '',
-        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql() : '');
+        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_redeemed_sql(),
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -642,6 +665,7 @@ function pg_order_page_list_pill_search(array $filter)
             'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),
             'paypal' => lang('Payment pending on PayPal'),
+            'arrival' => lang('Payment on arrival'),
             'cod' => lang('Payment on delivery'),
             'offline' => lang('Awaiting bank transfer'),
             'refunded' => lang('Refunded'),
@@ -665,6 +689,8 @@ function pg_order_page_list_pill_search(array $filter)
         // The amber pill beside the status.
         $labels[] = array('expr' => 'IF(' . $quick('awaiting_payment') . ' OR ' . $short . ', 1, 0)', 'labels' => array('1' => lang('Awaiting Payment')));
     }
+
+    $labels[] = array('expr' => 'IF(' . $quick('proof') . ', 1, 0)', 'labels' => array('1' => lang('Waiting for proof approval')));
 
     return $labels;
 }
@@ -757,7 +783,9 @@ function pg_order_page_list_parcel_counts(array $ids)
 function pg_order_page_list_rows(array $records, array $filter, array $quick_edit, $one_currency)
 {
     $ids = array_column($records, 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     $context = array(
+        'proofs' => pg_order_proofs_waiting($ids),
         'cart_totals' => pg_order_list_cart_totals($records),
         'states' => pg_order_list_row_states($records, $filter['paid_known'], $filter['today']),
         'profits' => $filter['profit_on'] ? erp_order_profit_for_orders($ids) : array(),
@@ -840,7 +868,7 @@ function pg_order_page_list_row(array $row, array $context)
         'first_name' => pg_list_cell(h($row['billing_first_name'])),
         'last_name' => pg_list_cell(h($row['billing_last_name'])),
         // Only a complete or exported order's status changes on the list.
-        'status' => pg_list_cell(pg_order_list_status_html($row, $context['paid_known']), 'align-middle',
+        'status' => pg_list_cell(pg_order_list_status_html($row + array('proof_waits' => isset($context['proofs'][$id])), $context['paid_known']), 'align-middle',
             isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $id, $status) : array()),
         'type' => pg_list_cell(h($types[(string) $row['type']] ?? lang('Online'))),
         'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_total, $row)),
@@ -877,8 +905,10 @@ function pg_order_page_list_select($paid_known)
         . ($paid_known ? 'orders.paid_at, ' : '0 AS paid_at, ')
         . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ', '
         . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount, ' : '0 AS refunded_amount, ')
+        . (pg_schema_has('orders', 'refund_status') ? 'orders.refund_status, ' : '') . pg_order_refund_cards_select_sql() . ', '
         . (pg_schema_has('orders', 'erp_on_account') ? 'orders.erp_on_account, ' : '0 AS erp_on_account, ')
         . (pg_cod_event_on() ? pg_order_hands_over_sql() . ' AS hands_over, ' : '')
+        . ((pg_order_booking_deposit_sql() !== '') ? pg_order_booking_deposit_sql() . ' AS booking_deposit, ' : '0 AS booking_deposit, ')
         . 'orders.parasut_exported, orders.parasut_invoice_id, orders.order_number, user.user_username AS username, orders.tracking_code, contacts.member_id, orders.affiliate_code,'
         . ' orders.card_number, orders.card_verification_number, orders.total, orders.order_date, orders.type';
 }

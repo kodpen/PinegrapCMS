@@ -190,6 +190,21 @@ function pg_fs_hold_group($double_opt_in, $group_id, $is_member)
 }
 
 /**
+ * Whether the confirmation link of a held group is mailed. A form that asks
+ * the e-mail question itself and got a no has its answer: the group stays
+ * out, and nobody is asked again by mail. Pure.
+ *
+ * @param bool $held     pg_fs_hold_group()
+ * @param bool $asked    the visitor was asked the opt_in question
+ * @param bool $opted_in the contact's general opt-in after the submission
+ * @return bool
+ */
+function pg_fs_ask_by_mail($held, $asked, $opted_in)
+{
+    return $held && (!$asked || $opted_in);
+}
+
+/**
  * Whether a single opt-in form submission subscribes the contact to the form's
  * group again: the form does not ask for confirmation, names a group, the
  * contact is the signed-in visitor's own (not one filled in for somebody
@@ -618,9 +633,11 @@ function pg_fs_resend_ref($group_id)
  * @param int $form_id
  * @param int $contact_id
  * @param int $group_id
+ * @param bool $by_staff  staff ask for it later: the request's address and
+ *                        browser are theirs, so the row names none
  * @return string  the link, '' when none could be made
  */
-function pg_fs_hold_submission($form_id, $contact_id, $group_id)
+function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = false)
 {
     $email = pg_fs_contact_email($contact_id);
 
@@ -657,7 +674,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
         'source'     => 'form',
         'email'      => $email,
         'contact_id' => (int) $contact_id,
-    ));
+    ) + ($by_staff ? array('ip' => '', 'user_agent' => '') : array()));
 
     if ($pending_id <= 0) {
         log_activity(pg_log_lang(array(

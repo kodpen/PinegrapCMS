@@ -16,8 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt($properties) {
@@ -150,7 +152,7 @@ function get_order_receipt_content($properties) {
     $billing_country = pg_geo_country_label($row['billing_country'] ?? '', $billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address'], 'words');
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
@@ -176,6 +178,9 @@ function get_order_receipt_content($properties) {
     // The discount, tax and total the order was charged, not the ones of the
     // cart the visitor may have filled since (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    // Whether the order's prices hold their tax: it is then said, not added.
+    $include_tax = pg_order_include_tax($order_id);
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -321,7 +326,7 @@ function get_order_receipt_content($properties) {
                         " . pg_order_line_title_sql() . " AS short_description,
                         products.full_description,
                         products.price as product_price,
-                        products.recurring,
+                        " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                         products.recurring_schedule_editable_by_customer,
                         products.selection_type,
                         products.gift_card,
@@ -440,11 +445,11 @@ function get_order_receipt_content($properties) {
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
                     
-                    // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule fieldset
-                    if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                    // if the line's payment schedule is to be told, then output recurring schedule fieldset
+                    if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
-                            $output_recurring_number_of_payments = '[no limit]';
+                            $output_recurring_number_of_payments = '[' . h(lang('no limit')) . ']';
                             
                         // else the number of payments is greater than 0, so show value
                         } else {
@@ -666,8 +671,8 @@ function get_order_receipt_content($properties) {
                                 <td class="mobile_hide"></td>';
                         } else {
                             $output_products .=
-                                '<td class="mobile_left" style="vertical-align: top; margin-right: .5em">' . $output_quantity . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-right: .5em">' . $output_product_price . '</td>';
+                                '<td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-inline-end: .5em">' . $output_product_price . '</td>';
                         }
 
                         $output_products .=
@@ -733,9 +738,9 @@ function get_order_receipt_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_line_html($receipt_notes, $order_item['id'])) . '</td>
-                                ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
-                                <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
-                                <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
+                                ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . h(lang($recurring_payment_period)) . '</td>') . '
+                                <td class="mobile_left" style="vertical-align: top; text-align: center; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
                             </tr>
                             ' . $output_recurring_schedule_row . '
@@ -1013,12 +1018,12 @@ function get_order_receipt_content($properties) {
                 $grand_tax = 0;
             }
             
-            $grand_total = $grand_total + $grand_tax;
+            $grand_total += $include_tax ? 0 : $grand_tax;
 
             $output_grand_tax =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                     </tr>';
         }
 
@@ -1145,12 +1150,12 @@ function get_order_receipt_content($properties) {
                             $payment_period['tax'] = 0;
                         }
 
-                        $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                        $payment_period_total = $payment_period['subtotal'] + ($include_tax ? 0 : $payment_period['tax']);
 
                         $output_payment_periods .=
                                 '<tr class="order_totals data">
                                     <td class="mobile_left" colspan="' . ($recurring_columns - 1) . '" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
-                                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                                    <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                                 </tr>';
 
                     } else {
@@ -1345,7 +1350,7 @@ function get_order_receipt_content($properties) {
             foreach ($applied_gift_cards as $applied_gift_card) {
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -1428,7 +1433,8 @@ function get_order_receipt_content($properties) {
             <div class="billing data order_note" dir="auto" style="margin-bottom: 15px">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
-            ' . $output_auto_registration;
+            ' . $output_auto_registration . (($receipt_notes['return_shipping'] !== '') ? '
+            <p class="return_shipping">' . h($receipt_notes['return_shipping']) . '</p>' : '');
 
         return
             '<div class="software_order_receipt">
@@ -1580,6 +1586,10 @@ function get_order_receipt_content($properties) {
             $start_date = true;
         }
 
+        // The products' pictures, read once for all recipients: none whose file
+        // was deleted.
+        $line_pictures = pg_shop_order_pictures($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             // The layout templates always read these, and 'name' is also read while it is being
@@ -1674,7 +1684,7 @@ function get_order_receipt_content($properties) {
                     " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                     products.out_of_stock_message,
                     products.price / 100 AS product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.start,
                     products.number_of_payments,
@@ -1730,9 +1740,8 @@ function get_order_receipt_content($properties) {
 
                 $item['recurring_schedule'] = false;
 
-                // If this is a recurring item and the schedule is editable
-                // by the customer, then remember that.
-                if ($item['recurring'] and $item['recurring_schedule_editable_by_customer']) {
+                // If the line's payment schedule is to be told, then remember that.
+                if (pg_order_view_schedule_told($item['recurring'], $item['recurring_schedule_editable_by_customer'], $item['recurring_number_of_payments'])) {
                     $item['recurring_schedule'] = true;
                 }
 
@@ -1776,6 +1785,8 @@ function get_order_receipt_content($properties) {
                 }
 
                 $item['image_url'] = '';
+
+                $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                 if ($item['image_name'] != '') {
                     $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
@@ -1956,9 +1967,9 @@ function get_order_receipt_content($properties) {
                 $tax = 0;
             }
 
-            $total += $tax;
+            $total += $include_tax ? 0 : $tax;
 
-            $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
+            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'));
         }
 
         // The cost counts also when its product no longer ships or is gone.
@@ -2004,9 +2015,9 @@ function get_order_receipt_content($properties) {
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
 
-                $gift_card['old_balance_info'] = prepare_price_for_output($gift_card['old_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['old_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['old_balance'] * 100));
 
-                $gift_card['new_balance_info'] = prepare_price_for_output($gift_card['new_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
                 $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
 
@@ -2074,9 +2085,9 @@ function get_order_receipt_content($properties) {
                             $payment_period['tax'] = 0;
                         }
 
-                        $payment_period['total'] += $payment_period['tax'];
+                        $payment_period['total'] += $include_tax ? 0 : $payment_period['tax'];
 
-                        $payment_period['tax_info'] = prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html');
+                        $payment_period['tax_info'] = pg_order_tax_words_html($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html'));
                         
                     }
 

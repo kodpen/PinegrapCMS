@@ -39,6 +39,7 @@ function guest_page_language_test_pages()
 		'feedback.php'                => 'first',
 		'launch_summary.php'          => 'first',
 		'privacy_download.php'        => 'first',
+		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',
 		'workspace_approval.php'      => 'first',
 		'workspace_guest.php'         => 'first',
@@ -448,8 +449,8 @@ function test_guest_page_language_own_addresses_keep_it()
 	pg_assert_same(2, substr_count($fix, '$af_page . \''), 'no address of it without the language');
 
 	$quote = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
-	pg_assert_same(2, substr_count($quote, 'pg_tr_script_url($self'), 'the quote: its form and its redirect');
-	pg_assert_same(3, substr_count($quote, '$self'), 'no address of it without the language');
+	pg_assert_same(3, substr_count($quote, 'pg_tr_script_url($self'), 'the quote: its form, its answers and its redirect');
+	pg_assert_same(4, substr_count($quote, '$self'), 'no address of it without the language');
 
 	$links = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/quote_links.php');
 	pg_assert_true(preg_match('~pg_staff_lang\(function \(\) use \(\$quote\) \{\s*return erp_alert_quote_signed\(~', $links) === 1, 'the bell writes the amount as the panel does');

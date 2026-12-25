@@ -77,6 +77,18 @@ function pg_credit_points_parse_smallest($raw)
 }
 
 /**
+ * Why the smallest conversion typed in Site Settings is refused: a third
+ * decimal other than 0. '' when it is taken. Plain text.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function pg_credit_points_smallest_refusal($raw)
+{
+    return pg_money_decimals_refusal(lang('Smallest conversion'), $raw, pg_shop_currency_code());
+}
+
+/**
  * The rate as the settings screen shows it, with the panel's decimal mark.
  *
  * @param string $stored  pg_credit_points_parse_rate()'s answer
@@ -586,9 +598,48 @@ function pg_credit_points_order_lines($order_id)
 }
 
 /**
- * The quantities of an order's lines its refunded returns gave back (a
- * return closed after its refund included), and the notes of the order
- * screen's refunds by lines that took points back.
+ * The units of an order's lines whose money went back, a unit both a refund
+ * by lines and a return recorded with 0 name once
+ * (pg_credit_points_units_taken()). Pure.
+ *
+ * @param array $counts pg_credit_points_lines_counted()
+ * @return array  order item id => units
+ */
+function pg_credit_points_units_back(array $counts)
+{
+    $units = array();
+
+    foreach ($counts as $item_id => $count) {
+        $units[(int) $item_id] = pg_credit_points_units_taken(PHP_INT_MAX, (array) $count);
+    }
+
+    return $units;
+}
+
+/**
+ * Units a screen asks about before their refund:
+ * pg_credit_points_order_refunded() counts them as given back until they are
+ * set to none.
+ *
+ * @param int        $order_id
+ * @param array|null $units    order item id => units to set, null to read
+ * @return array
+ */
+function pg_credit_points_units_asked($order_id, $units = null)
+{
+    static $asked = array();
+
+    if ($units !== null) {
+        $asked[(int) $order_id] = $units;
+    }
+
+    return $asked[(int) $order_id] ?? array();
+}
+
+/**
+ * The quantities of an order's lines its refunds gave back, by returns (one
+ * closed after its refund included) and by lines on the order screen, and
+ * the notes of the order screen's refunds by lines that took points back.
  *
  * @param int $order_id
  * @return array  returned (order item id => quantity), notes
@@ -596,19 +647,10 @@ function pg_credit_points_order_lines($order_id)
 function pg_credit_points_order_refunded($order_id)
 {
     $order_id = (int) $order_id;
-    $returned = array();
+    $returned = pg_credit_points_units_back(pg_credit_points_lines_counted($order_id));
 
-    if (pg_returns_ready()) {
-        $rows = db_items(
-            "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
-            FROM order_return_items
-            JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_returns.order_id = '" . $order_id . "' AND order_returns.refunded_at > 0
-            GROUP BY order_return_items.order_item_id");
-
-        foreach ((array) $rows as $row) {
-            $returned[(int) $row['order_item_id']] = (int) $row['quantity'];
-        }
+    foreach (pg_credit_points_units_asked($order_id) as $item_id => $units) {
+        $returned[(int) $item_id] = ($returned[(int) $item_id] ?? 0) + (int) $units;
     }
 
     $notes = pg_schema_has('order_refunds', 'notes')

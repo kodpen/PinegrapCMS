@@ -7,7 +7,7 @@ module: widgets_account, widgets_event_tickets, widgets_support_requests, widget
 ## What was opened?
 - My Account's sections `tickets` and `requests` (#17979), on the model of [[account-order-open-blocks]] and [[account-subscription-credit-open-blocks]]: "Convert to design elements" on the section's panel puts a list in its place. Before, a designer could not select or style a row, a title or a badge.
 - Trees: `pg_acct_part()` (`includes/fn/widgets_account.php`) and its twin `_sdAccountPart()`, compared by a test. Each row is a link with a title, a line of details and one badge per tone.
-- A saved page keeps its section and the same output; nothing converts by itself. Neither list is in a starter.
+- A saved page keeps its section and the same output; nothing converts by itself. Neither list is in a starter; the templates that sell tickets place the `tickets` section ([[design-template-all-templates-rules]]).
 
 ## Where do the rows come from?
 - Tickets: the list `account.tickets`, which existed already.

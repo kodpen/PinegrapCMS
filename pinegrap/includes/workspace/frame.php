@@ -583,7 +583,7 @@ function ws_mail_list_channels($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($cache[$key])) {
         return $cache[$key];
@@ -691,7 +691,19 @@ function ws_mail_box_settings($box)
  */
 function ws_viewer($user)
 {
-    $viewer = ws_rights($user);
+    return ws_viewer_rights(ws_rights($user), $user);
+}
+
+/**
+ * The rights on the site's modules beside the workspace's own, from an
+ * account's row read already.
+ *
+ * @param array $viewer ws_rights(), or at least id, role and member
+ * @param array $user   pg_load_user_row(), or its manage_* columns
+ * @return array
+ */
+function ws_viewer_rights($viewer, $user)
+{
     $staff = ($viewer['role'] < 3);
 
     $yes = function ($value) {
@@ -781,7 +793,8 @@ function ws_thread($channel_id)
     // The generation moves whenever the request writes ws_threads
     // (ws_thread_forget()), so a discussion concluded, followed or purged a
     // moment ago is never answered as it was before.
-    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . $channel_id;
+    // The same after ws_person_ask_again().
+    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . $channel_id;
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
@@ -1082,6 +1095,32 @@ function ws_mail_plain_box_ids()
 }
 
 // ── From mail_send.php ─────────────────────────────────────────────
+
+/**
+ * Days back ws_mail_send_orphans_run() looks for a waiting mail whose queue
+ * row is gone; under the seven days the queue keeps a sent row.
+ */
+define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
+
+/**
+ * The outgoing mails that wait on a queue row that is gone: what the general
+ * job's look (ws_mail_send_orphans_due()) and its pass
+ * (ws_mail_send_orphans_run()) read. Pure.
+ *
+ * @param int $now
+ * @return string SQL from FROM on, the items as i
+ */
+function ws_mail_send_orphans_from($now)
+{
+    return "FROM ws_mail_items AS i
+        LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id
+        WHERE
+            i.created_at > '" . ((int) $now - WS_MAIL_SEND_ORPHAN_DAYS * 86400) . "'
+            AND i.direction = 'out'
+            AND i.send_state = 'queued'
+            AND i.outbox_id > 0
+            AND o.id IS NULL";
+}
 
 /**
  * Whether the send state is kept: the columns of 11.0.185. Before that

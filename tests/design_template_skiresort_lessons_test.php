@@ -254,3 +254,16 @@ function test_skiresort_lessons_turkish_words()
 		}
 	}
 }
+
+/** Whatever the guest answers is read by who answers: the choice of e-mail or phone too. */
+function test_skiresort_lessons_staff_read_every_answer()
+{
+	$w = _test_skl_load()['widgets'];
+	$answers = array_diff(array_keys(_test_skl_controls($w['lesson_form']['tree'])), array('status', 'consent'));
+	foreach (array('email_lesson_admin' => $answers, 'lesson_detail' => array_diff($answers, array('email', 'phone'))) as $key => $wanted) {
+		$tree = json_encode($w[$key]['tree']);
+		foreach ($wanted as $field) {
+			pg_assert_true((strpos($tree, '"' . $field . '"') !== false) || (strpos($tree, '"' . $field . '__file_name"') !== false), "$key says $field");
+		}
+	}
+}

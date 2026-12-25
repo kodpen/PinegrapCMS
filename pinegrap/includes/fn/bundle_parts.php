@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The most names a notice lists; the others are counted.
 define('PG_BUNDLE_NAMES_MAX', 5);
 

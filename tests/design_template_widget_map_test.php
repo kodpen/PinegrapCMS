@@ -307,8 +307,7 @@ function test_design_template_widget_map_chance_prices_are_no_sign()
 	}
 }
 
-// The code the sender reads out finds the record in the staff's list. The
-// four lists left name only fields of their form.
+// The code the sender reads out finds the record in the staff's list.
 function test_design_template_widget_map_staff_search_reads_the_code()
 {
 	$count = 0;
@@ -320,5 +319,5 @@ function test_design_template_widget_map_staff_search_reads_the_code()
 		}
 	}
 	pg_assert_true($count > 80, 'the staff lists are found: ' . $count);
-	pg_assert_same(array('pinegrap-cafe: staff_reservations', 'pinegrap-clinic: staff_appointments', 'pinegrap-forum: staff_docs_all', 'pinegrap-forum: staff_reports_all'), $without, 'staff lists that do not name the reference code');
+	pg_assert_same(array(), $without, 'staff lists that do not name the reference code');
 }

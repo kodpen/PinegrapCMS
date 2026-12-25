@@ -84,6 +84,34 @@ function pg_customer_rhythm_days_between($from, $to)
 }
 
 /**
+ * The closed periods of the shop as times (includes/fn/shop_closed_periods.php),
+ * up to a year ahead; none for a shop without one.
+ *
+ * @param int $now
+ * @return array  pg_shop_closed_ranges()
+ */
+function pg_customer_rhythm_closed($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_closed_periods.php');
+
+    return pg_shop_closed_ranges(pg_shop_closed_periods(), (int) $now + (366 * 86400));
+}
+
+/**
+ * The seconds between two times that count: those of a closed period of the
+ * shop are no silence. Pure.
+ *
+ * @param int   $from
+ * @param int   $to
+ * @param array $closed  pg_customer_rhythm_closed()
+ * @return int
+ */
+function pg_customer_rhythm_counted($from, $to, $closed)
+{
+    return $closed ? pg_shop_counted_seconds($closed, $from, $to) : ((int) $to - (int) $from);
+}
+
+/**
  * Each product's purchases per customer: one entry per purchase time, the
  * quantities of one order added up, in time order. Purchases less than a day
  * apart are one visit. Pure.
@@ -293,17 +321,19 @@ function pg_customer_rhythm_from_pairs($pairs, $from)
  * days, the own interval (median of the gaps), the days since the last
  * order, the average order and the best 365 days. Only orders that count
  * and are not marketplace orders are read; orders less than a day apart are
- * one visit, so they make no gap. With no gap the interval is the store's
- * median days to a second order ('own' false); null when the store has
- * none either. Pure.
+ * one visit, so they make no gap. The days the shop was closed are left out
+ * of the gaps and of the days since the last order. With no gap the interval
+ * is the store's median days to a second order ('own' false); null when the
+ * store has none either. Pure.
  *
  * @param array      $orders        order_date, total, refunded_amount,
  *                                  status, cancelled_at, type
  * @param float|null $store_median  pg_customer_rhythm_store_median()
  * @param int        $now
+ * @param array      $closed        pg_customer_rhythm_closed()
  * @return array
  */
-function pg_customer_rhythm_customer($orders, $store_median, $now)
+function pg_customer_rhythm_customer($orders, $store_median, $now, $closed = array())
 {
     $times = array();
     $amounts = array();
@@ -323,8 +353,10 @@ function pg_customer_rhythm_customer($orders, $store_median, $now)
     $gaps = array();
 
     for ($i = 1, $n = count($times); $i < $n; $i++) {
-        if (($times[$i] - $times[$i - 1]) >= 86400) {
-            $gaps[] = pg_customer_rhythm_days_between($times[$i - 1], $times[$i]);
+        $counted = pg_customer_rhythm_counted($times[$i - 1], $times[$i], $closed);
+
+        if ($counted >= 86400) {
+            $gaps[] = pg_customer_rhythm_days_between(0, $counted);
         }
     }
 
@@ -345,7 +377,7 @@ function pg_customer_rhythm_customer($orders, $store_median, $now)
         'first_gap' => $own ? $gaps[0] : null,
         'interval' => $interval,
         'own' => $own,
-        'days' => $last ? (int) floor(((int) $now - $last) / 86400) : 0,
+        'days' => $last ? (int) floor(pg_customer_rhythm_counted($last, $now, $closed) / 86400) : 0,
         'average' => $times ? (int) round($total / count($times)) : 0,
         'best_year' => pg_customer_rhythm_best_year($amounts),
     );
@@ -563,21 +595,23 @@ function pg_customer_rhythm_chance($curve, $days, $interval)
 
 /**
  * Expected spend in the next 12 months (H5): chance x 365 / interval x the
- * average order, at most twice the best 365 days; minor units. Pure.
+ * average order, at most twice the best 365 days; minor units. A shop with
+ * closed periods has fewer days in its year, as the interval has. Pure.
  *
  * @param float      $chance
  * @param float|null $interval
  * @param int        $average
  * @param int        $best_year
+ * @param int|float  $year       the days of the next 12 months that count
  * @return int
  */
-function pg_customer_rhythm_expected($chance, $interval, $average, $best_year)
+function pg_customer_rhythm_expected($chance, $interval, $average, $best_year, $year = 365)
 {
     if (($interval === null) || ($interval <= 0)) {
         return 0;
     }
 
-    return (int) round(min($chance * 365 / $interval * $average, 2 * $best_year));
+    return (int) round(min($chance * $year / $interval * $average, 2 * $best_year));
 }
 
 /**

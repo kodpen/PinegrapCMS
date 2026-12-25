@@ -796,6 +796,8 @@ function bs6_site_functions()
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
+		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
+		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
 		'includes/fn/custom_form_steps.php' => array('_pg_cf_steps_progress_html', '_pg_cf_steps_nav_html', 'pg_cf_steps_script'),
 		'includes/fn/design_themes.php' => array('pg_design_looks'),
@@ -1218,7 +1220,7 @@ function bs6_scope_kind($path)
 
 	$site_assets = array(
 		'assets/js/payment_hosted.js', 'assets/js/pg_ai_summary.js', 'assets/js/pg_carousel_calm.js', 'assets/js/pg_consent.js', 'assets/js/pg_lightbox.js',
-		'assets/js/pg_search_highlight.js', 'assets/js/pg_civ_variants.js', 'assets/js/pg_scroller.js', 'assets/js/pg_page_scroll.js',
+		'assets/js/pg_search_highlight.js', 'assets/js/pg_civ_variants.js', 'assets/js/pg_scroller.js', 'assets/js/pg_page_scroll.js', 'assets/js/pg_turning_object.js',
 		'assets/js/pg_theme_switcher.js', 'assets/js/pg_booking.js', 'assets/js/pg_map.js', 'assets/js/pg_course.js', 'assets/css/pg_carousel_layout.css', 'assets/css/pg_consent.css',
 		'assets/css/pg_lightbox.css', 'assets/css/pg_rtl.css', 'assets/css/pg_datetime_site.css', 'assets/css/site_print.css',
 		// The page built from a document's rows (the designer's starters).

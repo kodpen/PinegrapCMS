@@ -27,8 +27,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
 // Most addresses the "or pick an address" list offers.
 if (!defined('PG_PACK_CHOICES_MAX')) {
@@ -43,7 +46,8 @@ if (!defined('PG_PACK_CHOICES_MAX')) {
  * @return array|null ship_to_id, order_id, order_number, recipient, ship_by,
  *                    parcel (it has a tracking number or a shipped unit), wave_id
  *                    (its open wave, 0 none), location_id (the order's stock
- *                    location, 0 without locations)
+ *                    location, 0 without locations), held (why it is not to
+ *                    be packed, '' for nothing)
  */
 function pg_pack_address($ship_to_id)
 {
@@ -69,6 +73,7 @@ function pg_pack_address($ship_to_id)
         'parcel' => (bool) $row['parcel'],
         'wave_id' => $wave_id,
         'location_id' => (int) $row['location_id'],
+        'held' => !empty($row['proof']) ? pg_order_proof_ship_text(pg_order_proof_ship_lines($row['order_id'], $row['ship_to_id'])) : '',
     );
 }
 
@@ -947,7 +952,7 @@ function pg_pack_held_rows($product_id)
     $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
     $waiting = "orders.status IN ('complete', 'exported')
             AND " . pg_pick_payment_ready_sql() . "
-            AND orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
+            AND " . pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time()) . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id AND " . pg_shipment_left_shop_sql('tracking') . ")
             AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();
     $sql = "SELECT ship_tos.id AS ship_to_id, orders.stock_location_id, " . $line_taken . " AS units

@@ -12,7 +12,7 @@ module: form_finish, form_gives
 
 ## And the fee?
 - Architect (2026-12-25): its sender's finish works the fee out from the answers as they stand, at today's price, refuses an amount as Submit does, writes the one order and leads to the payment alone on the form's page (`pg_form_finish_pay()`), which the classic page draws too. A second press finds the same order.
-- Contact, group, membership, folder and key code are given at once, the e-mails wait, as after Submit.
+- The contact is written at once; what the form gives and the e-mails wait for the payment, as after Submit (`custom-form-fee-gives.md`).
 - Staff's finish (Edit, the list, Publish) writes an unpaid offline order, as Add Submitted Form (`typed-submission-fee.md`). The API's `complete` writes none.
 - Records finished before this have no order and show no Payment: nothing tells them from ones sent before the form had a fee.
 
@@ -22,6 +22,7 @@ module: form_finish, form_gives
 ## How is "once" known without a column?
 - From `audit_log` lines of type `submitted_form`, labelled with the reference code: `finished` (the sender's), and `update` with `complete` for every other status change (`pg_form_status_keep()`: Edit, the list, designer Publish, API, Workspace). A new door that changes `forms.complete` calls it.
 - `pg_form_finish_given()`: given when a `finished` line exists or the first status change took a complete record back (it was sent in one go). A draft staff completed and took back was given nothing, so its sender's finish gives.
+- The fee alone is asked again of a record whose unpaid order was ended when its account left it (line `fee_order_ended`, `core/record-leaves-its-account-whole.md`).
 - A record taken back before the lines were kept: its `form_submited` bell row, or a contact with its reference code as member number.
 - The `finished` line is written first; without it nothing is given.
 

@@ -89,6 +89,8 @@ function api_current_app() { return array('name' => 'App', 'api_key' => 'k', 'ow
 function api_customer_create_group_or_fail($owner, $sent) { return ((int) $sent > 0) ? db_item("SELECT id, 'List' AS name, email_subscription FROM contact_groups WHERE id = " . (int) $sent) : null; }
 function api_customer_select() { return "SELECT * FROM contacts"; }
 function api_customer_present($row) { return $row; }
+function api_customer_exemptions_sent($params) { return null; }
+function api_customer_rows_exemptions(array $rows) { return $rows; }
 function api_dry_run_stop($verb, $object, $detail) { }
 function api_ok($data, $status = 200) { global $pg_unasked_answer; $pg_unasked_answer = $data; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -96,6 +98,8 @@ function log_activity($text, $user = '') { }
 function pg_announce($event, $data, $options = array()) { }
 function pg_announce_contact_group_members($group_id, $added, $removed, $name = '') { }
 function pg_audit_created_rows($ids) { return array(); }
+function pg_audit_actor() { return array('source' => ''); }
+function ws_contact_opt_in_logged_back($plan) { }
 function pg_consent_log_record($event) { global $pg_unasked_log; $pg_unasked_log[] = $event['status'] . ' ' . $event['email']; return 1; }
 function pg_import_contact_lengths() { return array(); }
 function pg_import_contact_joins_hold($contact_id, array $group_ids) { }
@@ -118,7 +122,7 @@ foreach (array(
 	'includes/fn/mailchimp_opt_out.php' => array('pg_mailchimp_opt_out_query'),
 	'includes/fn/custom_form.php' => array('pg_cf_group_is_list', 'pg_cf_new_contact_opt_in_sql', 'pg_cf_new_contact_keeps_opt_out', 'pg_cf_new_contact_keep_opt_out'),
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
-	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
+	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_log_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
 	'includes/fn/contacts.php' => array('pg_contact_import_list_opt_outs', 'pg_contact_import_keep_list_opt_outs'),
 	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_contact_sms_record', 'pg_import_precheck_contact', 'pg_import_write_contact'),
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),

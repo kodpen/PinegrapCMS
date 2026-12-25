@@ -281,7 +281,8 @@ function pg_panel_backend_search($request, $action)
         // one found only by its words last.
         $rows = $find('product', 'products.name, products.short_description, products.image_name, ' . pg_product_search_rank_sql($words) . ' AS found', '', pg_product_search_order_sql($words) . 'products.id');
         $found_scores = array(90, 0, 10, 0);
-        foreach ($rows as $r) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        foreach (pg_product_rows_pictures_shown($rows) as $r) {
             $add(
                 'product',
                 $r['id'],
@@ -309,7 +310,10 @@ function pg_panel_backend_search($request, $action)
                 $score_fn($r['code'], $r['description'])
             );
         }
+    }
 
+    // ── Orders (the same people; a shop switched off keeps those it has) ─
+    if ($gate['orders']) {
         // Orders: the customer is the contact, else who was billed (an
         // order placed without an account).
         $rows = $find(

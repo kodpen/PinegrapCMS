@@ -1125,9 +1125,35 @@ $(function () {
 
     window.pgMoneySeparator = { follow: follow, meant: meant };
 
+    // The decimals a box is left with (pgDecimals, pg_money_box_mask()): 12.5
+    // becomes 12.50. '' when the box has them, or holds nothing.
+    var filled = function (text, opts) {
+        var least = parseInt(opts.pgDecimals, 10) || 0;
+        var parts = text.split(opts.radixPoint);
+
+        if ((least === 0) || !/[0-9]/.test(text) || ((parts[1] || '').length >= least)) {
+            return '';
+        }
+
+        return (parts[0] || '0') + opts.radixPoint + ((parts[1] || '') + '000000').slice(0, least);
+    };
+
+    // A pasted figure, written with the box's own marks: read as the server
+    // reads it, or 12.345,67 pasted on an English panel would be 12.35. ''
+    // when the text holds none.
+    var pasted = function (text, opts) {
+        var number = window.pgTypedAmount ? window.pgTypedAmount(text, { decimal: opts.radixPoint }) : null;
+
+        return (number === null) ? '' : String(number).replace('.', opts.radixPoint);
+    };
+
     var settle = function (box) {
         var mask = box && box.inputmask;
         var value = (mask && mask.pgSeparator) ? meant(mask.pgSeparator, box.value, mask.opts) : '';
+
+        if (mask && mask.opts.pgDecimals) {
+            value = filled(value || box.value, mask.opts) || value;
+        }
 
         if (mask) {
             mask.pgSeparator = null;
@@ -1140,6 +1166,30 @@ $(function () {
             box.dispatchEvent(new Event('change', { bubbles: true }));
         }
     };
+
+    // The mask types a pasted text into the figure that stands in the box,
+    // selected or not. The pasted figure takes its place.
+    window.addEventListener('paste', function (event) {
+        var box = event.target;
+        var mask = box && box.inputmask;
+        var data = event.clipboardData;
+
+        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+            return;
+        }
+
+        var value = pasted(data.getData('text/plain'), mask.opts);
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (value !== '') {
+            box.value = value;
+            mask.pgSeparator = null;
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }, true);
 
     // An iPhone leaves the focus in the box when a button is tapped, and
     // Return sends the form from it, so leaving the box is not enough.
@@ -1161,6 +1211,7 @@ $(function () {
 
     Inputmask.extendAliases({
         currency: {
+            pgDecimals: '',
             preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
                 if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
                     // The buffer runs from the last digit to the first.
@@ -1688,7 +1739,8 @@ $(document).ready(function () {
                 checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
-                variant: value == 'Delete Selected' ? 'danger' : 'primary'
+                variant: value == 'Delete Selected' ? 'danger' : 'primary',
+                refused: answer.refused === true
             }).then(function (ok) {
                 if (ok) {
                     if (checkName !== '') {
@@ -7453,6 +7505,7 @@ function change_email_campaign_profile_action() {
     $('#contact_group_id_row').removeClass('show');
     $('#schedule_period').removeClass('show');
     $('#schedule_base').removeClass('show');
+    $('#schedule_base_help').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#shipment_fields_row').removeClass('show');
@@ -7483,6 +7536,7 @@ function change_email_campaign_profile_action() {
             $('#calendar_event_id_row').addClass('show');
             $('#schedule_period').addClass('show');
             $('#schedule_base').addClass('show');
+            $('#schedule_base_help').addClass('show');
             break;
 
         case 'custom_form_submitted':
@@ -7587,7 +7641,7 @@ var pg_campaign_profile_starts = {
 
         var asked = function () {
             var from_event = (fields.action.value === 'calendar_event_reserved')
-                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value.indexOf('calendar_event_') === 0));
 
             return self.of(starts, fields.action.value, from_event);
         };
@@ -12051,6 +12105,8 @@ function pgConfirmFocusAction(variant) {
      * button's data-confirm-link-href and data-confirm-link-text)
      * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
      * the soft rose one for danger, the filled one otherwise
+     * links: optional list of [words, href]: where the message holds the
+     * words they are a link, opened in a new tab so the question stays
      * check: optional {label, message, on}, a switch under a message, off
      * at the start unless on; message is what the line reads while it is
      * on, and
@@ -12058,6 +12114,8 @@ function pgConfirmFocusAction(variant) {
      * checks: optional list of {label, on, off}, further switches under it,
      * on at the start, each with its line while it is on and off; checked
      * holds each answer
+     * refused: true says the message and offers Close alone; the answer is
+     * always false
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -12066,7 +12124,8 @@ function pgConfirmFocusAction(variant) {
         var title = opts.title != null ? String(opts.title) : lang('Confirm');
         var message = opts.message != null ? String(opts.message) : '';
         var confirmText = opts.confirmText != null ? String(opts.confirmText) : lang('OK');
-        var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
+        var refused = (opts.refused === true);
+        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : lang('Cancel'));
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
         var lookA = (opts.look === 'a');
@@ -12077,6 +12136,10 @@ function pgConfirmFocusAction(variant) {
         var linkHtml = (opts.link && opts.link.href && opts.link.text)
             ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
             : '';
+
+        var messageHtml = function (text) {
+            return pgConfirmLinked(text, opts.links, escapeHtml);
+        };
 
         var check = (opts.check && opts.check.label && (message !== '')) ? opts.check : null;
         var checkHtml = check
@@ -12108,24 +12171,21 @@ function pgConfirmFocusAction(variant) {
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
-                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml((check && check.on && check.message) ? String(check.message) : message) + linkHtml + checkHtml + '</div>' : '') +
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body"><span data-pg-confirm-text>' + messageHtml((check && check.on && check.message) ? String(check.message) : message) + '</span>' + linkHtml + checkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
+            if (refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').remove();
+            }
             document.body.appendChild(modalEl);
 
             if (check) {
                 check.checked = !!check.on;
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
-                    // The message is the body's first text, before the link
-                    // and the switch, with the space that parts it from the
-                    // link.
-                    var text = modalEl.querySelector('.pg-confirm-body').firstChild;
-                    if (text && (text.nodeType === 3)) {
-                        text.nodeValue = ((this.checked && check.message) ? String(check.message) : message) + (linkHtml !== '' ? ' ' : '');
-                    }
+                    modalEl.querySelector('[data-pg-confirm-text]').innerHTML = messageHtml((this.checked && check.message) ? String(check.message) : message);
                 });
             }
 
@@ -12149,6 +12209,11 @@ function pgConfirmFocusAction(variant) {
             if (!modal) {
                 // Fallback: native confirm if Bootstrap not loaded
                 modalEl.remove();
+                if (refused) {
+                    window.alert(message);
+                    done(false);
+                    return;
+                }
                 // A question asked in its title alone is still asked.
                 done(window.confirm(message !== '' ? message : title));
                 return;
@@ -12166,13 +12231,15 @@ function pgConfirmFocusAction(variant) {
                 }
             }
 
-            modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
-                chosen = true;
-                if (!opts.afterClose) {
-                    done(true);
-                }
-                close();
-            });
+            if (!refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
+                    chosen = true;
+                    if (!opts.afterClose) {
+                        done(true);
+                    }
+                    close();
+                });
+            }
             modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
                 chosen = false;
                 close();
@@ -12183,14 +12250,15 @@ function pgConfirmFocusAction(variant) {
             });
             modal.show();
             // Focus a button once shown, for keyboard users: Cancel in a
-            // danger confirm, the confirm button otherwise.
+            // danger confirm, Close in a refusal, the confirm button otherwise.
             pgUI.dialog.on(modalEl, 'shown', function () {
                 shown = true;
                 if (hideWhenShown) {
                     modal.hide();
                     return;
                 }
-                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]');
+                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]')
+                    || modalEl.querySelector('[data-pg-action="cancel"]');
                 if (btn) btn.focus();
             });
         });
@@ -17153,6 +17221,55 @@ function pgConfirmQuestionParts(question, label) {
 }
 
 /**
+ * A question's message as markup, the words that lead somewhere as links.
+ * Each stands once; words the message does not hold are left out.
+ *
+ * @param {string} message plain text
+ * @param {?Array<Array<string>>} links [words, href] pairs
+ * @param {function(string): string} escape
+ * @return {string}
+ */
+function pgConfirmLinked(message, links, escape) {
+
+    var html = '';
+    var rest = String(message);
+
+    (Array.isArray(links) ? links : []).map(function (link) {
+        return { words: String(link[0]), href: String(link[1]), at: rest.indexOf(String(link[0])) };
+    }).filter(function (link) {
+        return (link.at !== -1) && (link.words !== '');
+    }).sort(function (a, b) {
+        return a.at - b.at;
+    }).forEach(function (link) {
+        var at = rest.indexOf(link.words);
+
+        if (at === -1) {
+            return;
+        }
+
+        html += escape(rest.substring(0, at)) + '<a href="' + escape(link.href) + '" target="_blank" rel="noopener">' + escape(link.words) + '</a>';
+        rest = rest.substring(at + link.words.length);
+    });
+
+    return html + escape(rest);
+}
+
+/**
+ * The pairs in a button's data-confirm-links, none when it has no list.
+ *
+ * @param {Element} el
+ * @return {Array<Array<string>>}
+ */
+function pgConfirmLinks(el) {
+
+    try {
+        return JSON.parse(el.getAttribute('data-confirm-links') || '[]');
+    } catch (error) {
+        return [];
+    }
+}
+
+/**
  * Whether this click is the one a yes in pgConfirmClick() sent again. The
  * mark lasts for that one click: every handler it reaches sees it, then it is
  * gone, so nothing stays answered for a later Return or Ctrl+S.
@@ -17240,6 +17357,7 @@ window.pgConfirmClick = function (el, event) {
         title: parts.title,
         message: parts.message,
         link: linkHref ? { href: linkHref, text: el.getAttribute('data-confirm-link-text') || '' } : null,
+        links: pgConfirmLinks(el),
         check: check,
         confirmText: label || lang('Confirm'),
         variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',

@@ -47,6 +47,8 @@ if (!defined('PG_INIT_LOADED')) {
 
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(dirname(__FILE__) . '/connectors/base.php');
 require_once(dirname(__FILE__) . '/webhooks.php');
 
@@ -274,6 +276,8 @@ function mp_import_claimed($account, $package, $map_id) {
 	// order.shipped or order.delivered of the same pass.
 	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status']);
 
+	mp_order_shop_off_tell($account, $order_id);
+
 	// The marketplace took the money, so the order is written paid: the
 	// invoice the ERP issues on its own once an order is paid, where the store
 	// invoices marketplace orders too. After the response, as at checkout.
@@ -285,6 +289,41 @@ function mp_import_claimed($account, $package, $map_id) {
 	mp_order_apply_status($account, $package, array('id' => $map_id, 'order_id' => $order_id));
 
 	return array('ok' => true, 'order_id' => $order_id, 'skipped' => false, 'error' => '');
+
+}
+
+// An order that comes in while the shop is switched off is taken like any
+// other, but the bell's order rows are not shown then, so the staff is told
+// by an alert, once an order: a package is written once.
+function mp_order_shop_off_tell($account, $order_id) {
+
+	if (!pg_shop_off()) {
+
+		return;
+
+	}
+
+	$line = mp_order_shop_off_line(mp_provider_name($account['provider']),
+		(string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int)$order_id) . "'"));
+
+	pg_ops_alert('marketplace_shop_off', $line, 'order:' . (int)$order_id, (int)$order_id);
+
+	// With the alerts switched off the Site Log is the only place that says it.
+	if (!pg_ops_alerts_enabled()) {
+
+		log_activity($line, 'SYSTEM');
+
+	}
+
+}
+
+// Its sentence. Pure but for the language.
+function mp_order_shop_off_line($provider_name, $order_number) {
+
+	return lang(array(
+		'string' => 'Order {var:1} came in from {var:2} although Commerce is switched off. It has to be sent like any other. To stop its sales, close the listings there.',
+		'vars'   => array((string)$order_number, (string)$provider_name),
+	));
 
 }
 
@@ -496,7 +535,7 @@ function mp_order_apply_tracking($order_id, $package, $account = null, $stage = 
 		'tracking_numbers' => array($recorded['number']),
 		'ship_date'        => null,
 		'parcels'          => pg_shipment_api_parcels((int)$ship_to_id, null, $recorded['number'])
-	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id))), array('listeners' => false));
+	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id), array($recorded['number']))), array('listeners' => false));
 
 	// A new number is the order shipped, as on the order screen: the invoice
 	// the ERP issues on its own once an order is shipped, where the store
@@ -594,7 +633,8 @@ function mp_order_mark_dates($order_id, $stage) {
 
 		$first = (mysqli_affected_rows(db::$con) > 0);
 
-		pg_shipment_delivered((int)$ship_to_id, $now, array('notify' => false, 'first' => $first));
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+		pg_shipment_delivered_address((int)$ship_to_id, $now, array('notify' => false, 'first' => $first));
 
 	}
 
@@ -1156,6 +1196,8 @@ function mp_order_date($package, $now) {
 // the map row.
 function mp_order_write($account, $package, $map_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
 	$lines = isset($package['lines']) ? (array)$package['lines'] : array();
 
 	if (!$lines) {
@@ -1224,6 +1266,11 @@ function mp_order_write($account, $package, $map_id) {
 		charged_currency = '" . e($charged['currency']) . "',
 		charged_rate    = '" . e($charged['rate']) . "',";
 
+	// The marketplace showed its own terms; the store's documents were not
+	// shown to this buyer.
+	$legal_sql = pg_schema_has('orders', 'legal_acceptance') ? "
+		legal_acceptance = '" . e(pg_order_no_document_shown_json(time())) . "'," : '';
+
 	// A marketplace order is a sale to a customer, so it is typed as one and
 	// shows up in the order list beside the web orders rather than behind a
 	// filter nobody changed.
@@ -1249,7 +1296,7 @@ function mp_order_write($account, $package, $map_id) {
 		shipping        = '" . e((int)$shipping) . "',
 		surcharge       = 0,
 		total           = '" . e((int)$total) . "',
-		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . "
+		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . $legal_sql . "
 		transaction_id  = '" . e(mb_substr((string)$package['remote_order_id'], 0, 50)) . "',
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',
@@ -1274,6 +1321,11 @@ function mp_order_write($account, $package, $map_id) {
 		return 0;
 
 	}
+
+	// This order never passes the checkout's completion, so each line is
+	// inserted with the proof mark of its product, once: a known package comes
+	// back without this function. One that already left waits for nothing.
+	$proof_open = (mp_order_stage($account, $package) === 'open');
 
 	// The recipient, when the marketplace told us where it goes and this shop
 	// ships at all. order_items.ship_to_id may be 0 and often is; what a
@@ -1307,7 +1359,7 @@ function mp_order_write($account, $package, $map_id) {
 			ship_to_id   = '" . e((int)$ship_to_id) . "',
 			product_id   = '" . e((int)$entry['product']['id']) . "',
 			product_name = '" . e(mb_substr((string)$entry['product']['name'], 0, 100)) . "',
-			quantity     = '" . e($quantity) . "',
+			quantity     = '" . e($quantity) . "'" . ($proof_open ? pg_order_proof_line_mark_sql($entry['product']['id']) : '') . ",
 			price        = '" . e((int)$line['price']) . "',
 			tax          = '" . e((int)$line['tax']) . "',
 			tax_total    = '" . e($line_tax['tax_total']) . "'" . $line_tax_sql . ",
@@ -1372,6 +1424,8 @@ function mp_order_write($account, $package, $map_id) {
 			'order_total' => $total,
 			'user'        => 'system'
 		));
+
+		pg_order_proof_notify_staff($order_id);
 
 	}
 

@@ -73,6 +73,8 @@ function ws_ai_parity_tools()
         'read_canvas'              => 'workspace.messages.canvas.get',
         'edit_canvas'              => 'workspace.messages.canvas.edit',
         'change_canvas'            => 'workspace.claude.requests.canvas',
+        'read_3d_guide'            => 'workspace.claude.requests.drawing_guide',
+        'draw_3d'                  => 'workspace.claude.requests.drawing_draft',
         'find_photos'              => 'workspace.canvas.photos',
         'make_live_page'           => 'workspace.channels.pages.create',
         'read_live_page'           => 'workspace.messages.page.get',

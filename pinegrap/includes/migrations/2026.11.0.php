@@ -369,7 +369,16 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
-	upgrade_2026_11_0_order_line_title();       // 11.0.383
+	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
+	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_named_taxes();            // 11.0.386
+	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
+	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
+	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_order_line_title();       // 11.0.NNN
 
 }
 
@@ -4958,7 +4967,7 @@ function upgrade_2026_11_0_mail_bounces() {
 
 	install_create_table('mail_bounces', "CREATE TABLE mail_bounces (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		address     VARCHAR(191) NOT NULL DEFAULT '',
+		address     VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		kind        ENUM('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
 		source      VARCHAR(40) NOT NULL DEFAULT '',
 		soft_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -7340,7 +7349,7 @@ function upgrade_2026_11_0_ws_mail_blocks() {
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id            INT UNSIGNED NOT NULL DEFAULT 0,
 		kind              ENUM('address','domain') NOT NULL DEFAULT 'address',
-		value             VARCHAR(255) NOT NULL DEFAULT '',
+		value             VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_by        INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
@@ -8968,7 +8977,7 @@ function upgrade_2026_11_0_application_review() {
 		program_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		user_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		name          VARCHAR(150) NOT NULL DEFAULT '',
-		email         VARCHAR(190) NOT NULL DEFAULT '',
+		email         VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		token_hash    CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
 		categories    TEXT NULL,
 		revoked_at    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -13224,7 +13233,376 @@ function upgrade_2026_11_0_market_price_history() {
 
 }
 
-// 11.0.383 - The product's name as the buyer saw it on an order line:
+// 11.0.383 - What a campaign profile's schedule counts from is plain text:
+// email_campaign_profiles.schedule_base, VARCHAR(40) with the default it had.
+// The bases are the list of pg_email_campaign_profile_schedule_bases(), which
+// the form, the import and the API check, so a new base needs no step. No row
+// is written and the column keeps its collation. The change copies the table,
+// so a spent pass leaves it to the next one. A column that is not an ENUM is
+// left alone.
+function upgrade_2026_11_0_campaign_base_text() {
+
+	$base = install_table_exists('email_campaign_profiles') ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name('email_campaign_profiles') . " WHERE Field = 'schedule_base'") : null;
+
+	if (!upgrade_2026_11_0_action_is_enum($base)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'email_campaign_profiles.schedule_base VARCHAR')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'email_campaign_profiles.schedule_base')));
+
+	}
+
+	$collation = (string) ($base['Collation'] ?? '');
+
+	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
+		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+		. " NOT NULL DEFAULT 'action'");
+
+}
+
+// 11.0.384 - A contact's tax exemption certificates: contact_tax_exemptions,
+// read by pg_contact_tax_exempt() alone (includes/fn/tax_exemption.php). An
+// empty country holds everywhere, an empty state in the whole country;
+// valid_until is the last day it holds, NULL for no end. The table starts
+// empty, and a contact without a row is taxed as before.
+function upgrade_2026_11_0_contact_tax_exemptions() {
+
+	install_create_table('contact_tax_exemptions', "CREATE TABLE contact_tax_exemptions (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		country            VARCHAR(50) NOT NULL DEFAULT '',
+		state              VARCHAR(50) NOT NULL DEFAULT '',
+		certificate_number VARCHAR(100) NOT NULL DEFAULT '',
+		valid_until        DATE NULL DEFAULT NULL,
+		note               VARCHAR(255) NOT NULL DEFAULT '',
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		created_user_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_contact (contact_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - A marketing refusal belongs to the address and is kept in the
+// consent log, whoever wrote it down: the answers staff and applications set on
+// contacts and the erasures of personal data that only the audit trail holds go
+// into consent_log once, each with its own time (includes/fn/consent_trail.php).
+// What is written from this version on goes there at once. No schema change and
+// nothing is announced.
+//
+// The trail is read by its primary key, 5,000 lines at a time. The config_text
+// row consent_from_trail keeps the last line read, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun reads nothing.
+function upgrade_2026_11_0_consent_from_trail() {
+
+	foreach (array('consent_log', 'audit_log', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'consent_from_trail'");
+
+	// Without the site's key no address has a token.
+	if (($place === 'done') || (pg_privacy_person_token('a@example.com') === '')) {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+		return;
+
+	}
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('consent_from_trail', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	static $written = 0;
+
+	$after = (int) $place;
+	$last = (int) db_value("SELECT MAX(id) FROM audit_log");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Consent log: the marketing answers of the audit trail are being copied, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$rows = pg_consent_trail_copy($after, $to);
+
+		if (($rows === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$written += $rows;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($written > 0) {
+
+		install_ran(lang(array('string' => 'Consent log: {var:1} marketing answers copied from the audit trail', 'vars' => $written)));
+
+	} else {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+	}
+
+}
+
+// 11.0.386 - The named taxes of a tax zone and what an order was charged under
+// each name (includes/fn/tax_parts.php).
+// tax_zone_taxes: the taxes of one zone in the order they print;
+// tax_zones.tax_rate stays their sum. order_tax_parts: a line's tax, or with
+// order_item_id NULL that of the order's charges, by name, as it was named the
+// day it was sold; amount in hundredths, below zero where tax is given back.
+// No row is written: a zone and an order without one are a single tax without
+// a name, as they were.
+function upgrade_2026_11_0_named_taxes() {
+
+	install_create_table('tax_zone_taxes', "CREATE TABLE tax_zone_taxes (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		tax_zone_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate         DECIMAL(6,3) UNSIGNED NOT NULL DEFAULT 0.000,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_tax_zone (tax_zone_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_tax_parts', "CREATE TABLE order_tax_parts (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED DEFAULT NULL,
+		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount         INT NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
+
+}
+
+// 11.0.387 - The proofs of order lines (includes/fn/order_proofs.php).
+// order_item_proofs: one row a version of one line's proof, kept as evidence.
+// status is sent, approved, changes or replaced; sent_by and answered_by are
+// user ids, answered_by 0 for the buyer; the times are Unix seconds, 0 for
+// not yet. products.proof_required marks a product made to order;
+// order_items.proof_required is the mark the line was sold with, written when
+// its order completes, and what makes it wait for an approved proof. Every
+// product and line there is stays at 0, so no order already placed waits.
+function upgrade_2026_11_0_order_item_proofs() {
+
+	install_create_table('order_item_proofs', "CREATE TABLE order_item_proofs (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		version        INT UNSIGNED NOT NULL DEFAULT 0,
+		file_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		note           TEXT COLLATE utf8mb4_unicode_ci NULL,
+		status         VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'sent',
+		sent_by        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		answered_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		answer_name    VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		answer_note    TEXT COLLATE utf8mb4_unicode_ci NULL,
+		answered_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminded_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminders      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_line_version (order_item_id, version),
+		KEY idx_order (order_id),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	foreach (array('products', 'order_items') as $table) {
+
+		if (!install_add_columns_instant($table, array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.proof_required')));
+
+			}
+
+			install_add_column($table, 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+		}
+
+	}
+
+	install_note(lang('Products: a product can be marked as needing a proof before it is made. No product is marked yet.'));
+
+}
+
+// 11.0.388 - The site search's index is written again once, from the next
+// scheduled run (pg_search_index_rebuild_soon()).  No schema change.
+function upgrade_2026_11_0_index_of_shown_fields() {
+
+	foreach (array('search_items', 'cron_runs', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'index_of_shown_fields'") === 'done') {
+
+		install_skipped(lang('Site search: the index has already been set to be built again'));
+
+		return;
+
+	}
+
+	if (!pg_search_index_rebuild_soon()) {
+
+		return;
+
+	}
+
+	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
+
+	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// The address columns of returned mail, of application reviewers and of the
+// Workspace's blocked senders (an address or a domain) compare exactly
+// (2026.11.0, 11.0.389; includes/fn/mail_bounces.php,
+// application_reviewers.php, includes/workspace/mail_blocks.php).
+//
+// Under the tables' accent-blind collation "josé@" and "jose@" were one
+// address: a bounce of one stopped the mail to the other, a juror invited
+// under one took the other's row, and the second could not be blocked. Letter
+// case is folded in the code. The steps that create the tables have the same
+// columns; this one is for a database that ran them before. idx_address,
+// uniq_program_person and uq_block (191 characters of the value) are rebuilt
+// by the MODIFY; two rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+function upgrade_2026_11_0_address_columns_exact() {
+
+	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190), 'ws_mail_blocks' => array('value', 255)) as $table => $address) {
+
+		list($name, $length) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			install_modify_column($table, $name, "VARCHAR(" . $length . ") CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.390 - What a form with a fee gives waits for its payment on the record:
+// forms.gives_waiting, JSON of setting ids, days and flags as they stood at
+// the send, NULL while nothing waits (includes/fn/form_gives.php). It is
+// written at the send and emptied by the payment. The records there are keep
+// NULL: they gave at the send. The column goes in place where the server can,
+// else it copies the table, as 11.0.158 does.
+function upgrade_2026_11_0_form_gives_waiting() {
+
+	if (!install_add_columns_instant('forms', array('gives_waiting' => "TEXT DEFAULT NULL"))) {
+
+		if (install_pass_spent() && !install_column_exists('forms', 'gives_waiting')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'forms.gives_waiting')));
+
+		}
+
+		install_add_column('forms', 'gives_waiting', "TEXT DEFAULT NULL");
+
+	}
+
+	install_note(lang('Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.'));
+
+}
+
+// 11.0.391 - What a product attribute is (includes/fn/product_attribute_kinds.php):
+// how its options are drawn (kind, unit), what it is for (role: a shopper's
+// choice, a quality of the product or a way to look at it; view_list and
+// view_product say where a view is offered) and what its options are
+// (meaning). An option gets two colors as six hex digits, a picture and the
+// number its label says; a product's option the picture of the product that
+// shows it. The product_attributes columns come last, view_product at the
+// end: it is the one the readers ask for. An attribute marked "A product can
+// have several of these" is a quality; every other one stays the shopper's
+// choice it was. The rows are asked, so a second run changes none.
+function upgrade_2026_11_0_attribute_kinds() {
+
+	install_add_column('products_attributes_xref', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_add_column('product_attribute_options', 'color', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'color2', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'amount', "DECIMAL(15,4) NOT NULL DEFAULT 0");
+
+	install_add_column('product_attributes', 'kind', "VARCHAR(16) NOT NULL DEFAULT 'text'");
+	install_add_column('product_attributes', 'role', "VARCHAR(16) NOT NULL DEFAULT 'choice'");
+	install_add_column('product_attributes', 'meaning', "VARCHAR(24) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'unit', "VARCHAR(16) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'view_list', "VARCHAR(8) NOT NULL DEFAULT 'switch'");
+	install_add_column('product_attributes', 'view_product', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 1");
+
+	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
+
+	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.NNN - The product's name as the buyer saw it on an order line:
 // order_items.product_title (includes/fn/order_line_title.php), written when
 // an order is placed. A line already there stays empty and shows the
 // product's name of today, so nothing is filled. The column goes in place

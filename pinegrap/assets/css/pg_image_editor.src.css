@@ -4740,6 +4740,115 @@ a.pgie-langthumb:focus-visible {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pgie-knob) 85%, transparent), 0 0 0 1px var(--pgie-line);
 }
 
+/* -- 3D drawings (pg_image_editor_drawing3d.js) -- */
+
+/* The panel's state line, a spinner before it while it is being drawn. */
+.pgie-d3state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--pgie-tx);
+}
+
+.pgie-d3state .pgie-followspin {
+  flex: none;
+}
+
+/* Why the address refused a recipe, as it said it. */
+.pgie-d3why {
+  overflow-wrap: anywhere;
+}
+
+/* A layer whose draft is awaited: what stood there, faded under a small
+   spinner. */
+.pgie-d3wait {
+  opacity: 0.45;
+}
+
+.pgie-d3spins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pgie-d3spin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  background: var(--pgie-surface);
+  box-shadow: var(--pgie-shadow);
+}
+
+/* The groups, as high as the Photos mode's topics. */
+.pgie .pgie-d3groups {
+  min-height: 36px;
+}
+
+/* The 3D mode's tiles: a see-through picture shown whole, the box where a
+   picture did not come. */
+.pgie-d3tile img {
+  padding: 6px;
+  object-fit: contain;
+}
+
+.pgie-d3blank {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  color: var(--pgie-muted);
+}
+
+.pgie .pgie-d3tile:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pgie-stkfiles .pgie-d3fold {
+  grid-column: 1 / -1;
+}
+
+/* A thing being drawn: its tile's picture where the drawing will stand. */
+.pgie-d3ghost {
+  position: absolute;
+}
+
+.pgie-d3ghost img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pgie-d3ghost .pgie-d3spin {
+  top: 50%;
+  left: 50%;
+}
+
+/* -- A 3D drawing changed by hand (pg_image_editor_drawing3dhand.js) -- */
+
+/* Five lights in one row. */
+.pgie-ratios.pgie-d3lights {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* A finger on a slider turns the thing and does not scroll the panel. */
+.pgie-d3slides .pgie-trackin {
+  touch-action: none;
+}
+
+/* A colour no dot can show: the assistant's own. */
+.pgie-d3odd {
+  background: repeating-linear-gradient(135deg, var(--pgie-line) 0 3px, var(--pgie-surface) 3px 6px);
+}
+
 /* -- Shadow (pg_image_editor_shadow.js) -- */
 
 /* A shadow's tile: a square of the panel's surface casting its kind's

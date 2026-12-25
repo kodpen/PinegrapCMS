@@ -86,7 +86,8 @@ function pg_connections_screen_state($row, $facts)
 
                     // The provider refused the site's application: the row
                     // stays active, but no call needing a new token works.
-                    if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+                    // The same when it refused to renew the account.
+                    if (pg_connections_screen_account_fails($account)) {
                         $reauth = true;
                     }
                 }
@@ -246,16 +247,31 @@ function pg_connections_screen_reader_file($function)
 {
     $files = array(
         'pg_ap_enabled' => 'includes/fn/activitypub.php',
+        'pg_drawing_3d_offered' => 'includes/fn/drawing_3d.php',
     );
 
     return isset($files[$function]) ? $files[$function] : '';
 }
 
 /**
+ * Whether an active account cannot get a new token: its last error says the
+ * provider refused the site's application (pg_connect_app_rejected()) or the
+ * account's renewal (pg_connect_renewal_refused()). Pure.
+ *
+ * @param array $account a pg_connect_accounts() row
+ * @return bool
+ */
+function pg_connections_screen_account_fails($account)
+{
+    $error = isset($account['last_error']) ? (string) $account['last_error'] : '';
+
+    return pg_connect_app_rejected($error) || pg_connect_renewal_refused($error);
+}
+
+/**
  * The state of an account provider's row: its own accounts (the site's) and
- * its application. An account in reauth, or one whose last error says the
- * provider refused the application (pg_connect_app_rejected()), needs
- * attention. Pure.
+ * its application. An account in reauth, or an active one that fails
+ * (pg_connections_screen_account_fails()), needs attention. Pure.
  *
  * @param array  $accounts the provider's accounts of the site (status, last_error)
  * @param string $app      ready, off or not_set_up
@@ -271,7 +287,7 @@ function pg_connections_screen_provider_state($accounts, $app)
         }
 
         if ($account['status'] === 'active') {
-            if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+            if (pg_connections_screen_account_fails($account)) {
                 return 'attention';
             }
 
@@ -898,7 +914,7 @@ function pg_connections_screen_name_translated($id)
 {
     return in_array((string) $id, array(
         'stripe_classic', 'openai_feed', 'microsoft_mail', 'signin_google', 'signin_microsoft', 'signin_apple',
-        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap',
+        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap', 'drawing_3d',
     ), true);
 }
 
@@ -1339,6 +1355,10 @@ function pg_connections_screen_page_cards($id, $can)
         $cards[] = 'details';
     } elseif (($id === 'cloudflare') && !empty($can['cloudflare'])) {
         $cards[] = 'details';
+    } elseif ($id === 'drawing_3d') {
+        // The day's numbers: figures, no settings, so for everybody who may
+        // open the page.
+        $cards[] = 'details';
     } elseif ((pg_connections_screen_mcp_connector($id) !== '') && !empty($can['mcp'])) {
         $cards[] = 'details';
     }
@@ -1369,7 +1389,7 @@ function pg_connections_screen_page_here($id, $extra)
 
     return in_array($id, (array) $extra, true)
         || in_array($id, array('indexnow', 'google_analytics', 'google_translate', 'whatsapp', 'iys', 'mailchimp', 'netgsm', 'iletimerkezi', 'twilio',
-            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'cloudflare', 'xero', 'quickbooks'), true)
+            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'cloudflare', 'xero', 'quickbooks', 'drawing_3d'), true)
         || in_array($id, pg_connections_screen_commerce_pages(), true)
         || in_array($id, pg_connections_screen_accounting_pages(), true)
         || (pg_connections_screen_mcp_connector($id) !== '');

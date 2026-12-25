@@ -36,6 +36,7 @@ require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
@@ -59,6 +60,9 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'barcode'           => (isset($row['barcode']) && $row['barcode'] !== '') ? $row['barcode'] : null,
 		'enabled'           => ((int)$row['enabled'] === 1),
 		'price'             => api_money($row['price']),
+		// The shop's setting, the same on every product: whether price is what
+		// a buyer pays, or the tax is added to it at the checkout.
+		'prices_include_tax' => pg_tax_note_setting(),
 		// The merchant's own "was" price for the article, in minor units, or
 		// null when it has none. It is not what the article sells at: an
 		// offer still changes the price paid without touching either field.
@@ -238,16 +242,20 @@ function api_product_extras($ids) {
 	// follows in the order the shop put it in.
 	$main = api_rows("SELECT id, image_name FROM products WHERE id IN (" . $in . ") AND image_name != ''");
 
+	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
+		WHERE product IN (" . $in . ") AND file_name != ''");
+
+	// A picture whose file was deleted is none: its address answers 404.
+	// Asked once for the pictures of the whole page.
+	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), array_column($gallery, 'file_name')));
+
 	foreach ($main as $row) {
 
-		$url = pg_product_picture_url($row['image_name'], $base);
+		$url = pg_product_picture_url(pg_product_picture_shown($row['image_name'], $here), $base);
 
 		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
 
 	}
-
-	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
-		WHERE product IN (" . $in . ") AND file_name != ''");
 
 	foreach ($gallery as $row) {
 
@@ -255,7 +263,7 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = pg_product_picture_url($row['file_name'], $base);
+		$url = pg_product_picture_url(pg_product_picture_shown($row['file_name'], $here), $base);
 
 		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 
@@ -1228,9 +1236,8 @@ function api_products_create_variant_set_hold($attributes, $group_ids, $attribut
 // one attribute, and a product carrying option "Red" under attribute "Size"
 // would list correctly in the panel and mean nothing on a marketplace. One
 // value per attribute, because two answers to "what size is it" is not a thing
-// the shop can act on; an attribute marked "A product can have several of
-// these" (the models a part fits) takes a row for each of its options, as the
-// product is read.
+// the shop can act on; an attribute a product may hold several of (the models
+// a part fits) takes a row for each of its options, as the product is read.
 function api_products_create_attributes($params) {
 
 	if (!array_key_exists('attributes', $params)) {
@@ -1240,7 +1247,7 @@ function api_products_create_attributes($params) {
 	}
 
 	$pairs  = array();
-	$marked = pg_product_attribute_several_ids();
+	$marked = pg_product_attribute_hold_ids();
 	$seen   = array();
 	$sent   = array();
 
@@ -2989,6 +2996,7 @@ function api_product_schema() {
 		'barcode'           => 'string?',
 		'enabled'           => 'boolean',
 		'price'             => 'integer',
+		'prices_include_tax' => 'boolean',
 		// NULL for none: a product made by any path starts without one.
 		'compare_at_price'  => 'integer?',
 		'title'             => 'string',

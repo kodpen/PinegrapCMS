@@ -113,6 +113,10 @@ function delete_order_locked($order_id, $put_stock_back) {
     // The order's return requests and their lines name its order lines by id.
     pg_returns_delete_for_order($order['id']);
 
+    // The proofs of its lines and their files.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    pg_order_proofs_delete_for_order($order['id']);
+
     // The order's event tickets: a row left behind would still pass at the
     // door.
     pg_event_tickets_delete_for_order($order['id']);
@@ -133,6 +137,9 @@ function delete_order_locked($order_id, $put_stock_back) {
         db("DELETE FROM erp_order_costs WHERE order_id = '" . e($order['id']) . "'");
         db("DELETE FROM erp_order_profit WHERE order_id = '" . e($order['id']) . "'");
     }
+
+    // What the order was charged under each named tax.
+    pg_order_tax_parts_delete($order['id']);
 
     // Cancel the order abandoned and review request auto campaigns of this
     // order that have not been sent yet: both would reach the customer about

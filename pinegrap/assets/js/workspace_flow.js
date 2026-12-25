@@ -1026,7 +1026,8 @@
         }
 
         if (node.kind === 'delay') {
-            return delayText(config);
+            // Its date by the value's name, as its chip reads.
+            return delayText(Object.assign({}, config, { at: valueLabel(node, String(config.at || '').trim()) }));
         }
 
         if ((node.kind === 'for_each') && (config.mode === 'count')) {
@@ -1735,11 +1736,14 @@
             return;
         }
 
+        // Kept here: it reports once more after an embedded drawing is gone.
+        var strip = ui.strip;
+
         new window.IntersectionObserver(function (entries) {
             var last = entries[entries.length - 1];
 
-            ui.strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
-        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(ui.strip);
+            strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
+        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(strip);
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
@@ -11253,7 +11257,12 @@
             config.title = value;
             refreshNode(node);
         }, false));
-        box.appendChild(field(t('fl_report_counts'), list));
+        // What a count takes in, for one its name does not tell.
+        box.appendChild(field(t('fl_report_counts'), list, stepLists().metrics.filter(function (metric) {
+            return metric.help;
+        }).map(function (metric) {
+            return metric.label + ': ' + metric.help;
+        }).join(' ')));
         channelField(box, node, t('fl_post_channel'), t('fl_task_no_channel'), true);
         reportToField(box, node);
     }
@@ -11592,7 +11601,7 @@
     }
 
     // How long a delay box waits, in words: "2 hours", or that none is set;
-    // in until mode "until <date>", with the time before it; a time of day
+    // in until mode "until <date>", with the time before or after it; a time of day
     // follows as ", at 09:00", alone as "until the next 09:00".
     function delayText(config) {
         var amount = parseInt(config.amount, 10);
@@ -11612,7 +11621,7 @@
             var at = String(config.at || '').trim();
             var until = at ? t('fl_delay_until', at) : t('fl_delay_none');
 
-            return (at && (amount > 0)) ? t('fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
+            return (at && (amount > 0)) ? t((config.side === 'after') ? 'fl_delay_until_after' : 'fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
         }
 
         var words = {
@@ -11629,7 +11638,7 @@
     }
 
     // A delay box: for a time, how long it waits and the unit counted in;
-    // until a date, the date (a value) and how long before it. At most 90
+    // until a date, the date (a value) and how long before or after it. At most 90
     // days (WS_FLOW_DELAY_MAX minutes).
     function delayFields(box, node) {
         var config = node.config;
@@ -11654,13 +11663,24 @@
                 config.at = value;
                 refreshNode(node);
             }, false, t('fl_delay_at_help')));
+
+            // Which side of the date its time lies on; before, as in boxes
+            // drawn before the choice.
+            var side = K.select([['before', t('fl_delay_side_before')], ['after', t('fl_delay_side_after')]], (config.side === 'after') ? 'after' : 'before');
+
+            side.addEventListener('change', function () {
+                config.side = side.value;
+                refreshNode(node);
+                redrawAmount();
+            });
+            box.appendChild(field(t('fl_delay_side'), side));
         }
 
         // The amount's field: with a time of day it may be 0, as its help says.
         var amountField = function () {
             amount.min = (until || config.time) ? '0' : '1';
 
-            return field(t(until ? 'fl_delay_before' : 'fl_delay_amount'), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
+            return field(t(!until ? 'fl_delay_amount' : ((config.side === 'after') ? 'fl_delay_after' : 'fl_delay_before')), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
         };
 
         amount.type = 'number';
@@ -11676,6 +11696,12 @@
         });
 
         var amountShown = box.appendChild(amountField());
+        var redrawAmount = function () {
+            var before = amountShown;
+
+            amountShown = before.parentNode.insertBefore(amountField(), before);
+            before.remove();
+        };
 
         box.appendChild(field(t('fl_delay_unit'), unit));
 
@@ -11691,10 +11717,7 @@
             refreshNode(node);
 
             if (was !== !!config.time) {
-                var before = amountShown;
-
-                amountShown = before.parentNode.insertBefore(amountField(), before);
-                before.remove();
+                redrawAmount();
             }
         });
 
@@ -15440,7 +15463,7 @@
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_cond_metric'), metric));
+        box.appendChild(field(t('fl_cond_metric'), metric, (info && info.help) || ''));
 
         if (info && (info.scope === 'channel')) {
             var place = channelPick({ channel_id: rule.param || 0 }, t('fl_cond_any_channel'));
@@ -15815,6 +15838,8 @@
             input.type = 'text';
             input.value = t('fl_change_answers');
             input.disabled = true;
+        } else if ((meta.kind === 'money') && meta.thousandths) {
+            input = dinarInput(value, onChange, meta.thousandths);
         } else if (meta.kind === 'money') {
             input = el('input', 'pg-input pg-input-sm');
             input.type = 'number';
@@ -15827,6 +15852,50 @@
         } else {
             input = textInput((value === null || value === undefined) ? '' : String(value), (meta.kind === 'long') ? 20000 : 4000, onChange, meta.kind === 'long');
         }
+
+        return input;
+    }
+
+    // An amount in a currency counted in thousandths: a text box, as a number
+    // box drops the site's decimal comma. "1.250" is kept as 125; a third
+    // decimal other than 0 is kept as it was typed, marked in the box with the
+    // sentence that tells the limit, and refused by name when the flow is
+    // published (ws_flow_condition_money_problems(), ws_change_value()).
+    function dinarInput(value, onChange, thousandths) {
+        var kept = (value === null || value === undefined) ? '' : String(value);
+        var input = el('input', 'pg-input pg-input-sm');
+        var note = el('div', 'pg-field-help pg-field-error', thousandths.note);
+
+        note.setAttribute('role', 'alert');
+
+        function mark() {
+            var number = siteNumber(input.value);
+            var refused = (input.value.trim() !== '') && ((number === null) || /\.\d{3,}$/.test(number));
+
+            input.classList.toggle('is-invalid', refused);
+            input.setAttribute('aria-invalid', refused ? 'true' : 'false');
+
+            if (!refused && note.parentNode) {
+                note.parentNode.removeChild(note);
+            } else if (refused && input.parentNode && !note.parentNode) {
+                input.parentNode.insertBefore(note, input.nextSibling);
+            }
+
+            return refused;
+        }
+
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.autocomplete = 'off';
+        input.value = /^\d+$/.test(kept) ? siteShown((parseInt(kept, 10) / 100).toFixed(3)) : kept;
+        input.addEventListener('input', function () {
+            var number = siteNumber(input.value);
+
+            // Letters keep nothing, as in the box of any other currency.
+            onChange((number === null) ? '' : (mark() ? input.value.trim() : Math.round(Number(number) * 100)));
+            mark();
+        });
+        mark();
 
         return input;
     }

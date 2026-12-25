@@ -270,18 +270,14 @@ function pg_vat_order_id($order_id)
  *
  * @param liveform      $form        the billing or express order form
  * @param int           $tax_exempt  the posted tax-exempt box (0 or 1); counts only
- *                                   where the store offers it (pg_tax_exempt_box())
+ *                                   where the store offers it (pg_checkout_exempt_posted())
  * @param string|int    $order_id
  * @param liveform|null $notice_form where the notice is shown; null: $form
  * @return int
  */
 function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = null)
 {
-    $tax_exempt = pg_tax_exempt_box(
-        $tax_exempt,
-        defined('ECOMMERCE_TAX') && ECOMMERCE_TAX,
-        defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT
-    );
+    $tax_exempt = pg_checkout_exempt_posted($tax_exempt, $order_id);
 
     if (!defined('ECOMMERCE_TAX') || !ECOMMERCE_TAX || !pg_vat_order_ready() || !$form->field_in_session('tax_number')) {
         // No check stands behind this submit: a reverse charge confirmed on
@@ -343,7 +339,8 @@ function pg_vat_order_stale($order, $now)
  * preview page for weeks would otherwise be sold without VAT on an id given
  * up since. An id VIES still confirms gets its new time; for any other answer
  * the order is taxed and the notice says why. Called before the order's tax
- * is taken; a placed order is never asked about.
+ * is taken; a placed order is never asked about, nor one somebody else is
+ * paying: it keeps the billing details its payment was started with.
  *
  * @param string|int $order_id
  * @param array      $options pg_vat_check()'s
@@ -371,15 +368,17 @@ function pg_vat_order_recheck($order_id, array $options = array())
     }
 
     $outcome = pg_vat_checkout_outcome($check, $decision);
-    pg_vat_order_write($order_id, $outcome['fields']);
 
-    if ($outcome['tax_exempt'] === 1) {
-        return '';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+    $written = pg_order_under_payment_bill((int) $order_id, function () use ($order_id, $outcome) {
+        pg_vat_order_write($order_id, $outcome['fields']);
 
-    db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+        if ($outcome['tax_exempt'] !== 1) {
+            db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+        }
+    });
 
-    return $outcome['notice'];
+    return ($written && ($outcome['tax_exempt'] !== 1)) ? $outcome['notice'] : '';
 }
 
 /**
@@ -594,7 +593,7 @@ function pg_vat_outside_note(array $countries)
  *
  * @param array $order          tax_exempt, and vat_id, vat_checked_at,
  *                              vat_request_id when the columns exist,
- *                              outside_countries when read
+ *                              outside_countries and exempt_in_part when read
  * @param bool  $exempt_offered the store offers the tax-exempt box
  * @return array ('tax_exempt' => bool, 'note' => string)
  */
@@ -603,6 +602,10 @@ function pg_vat_customer_billing(array $order, $exempt_offered)
     $note = pg_vat_order_note($order);
     // The flag a confirmed id set is the reverse charge, shown by its note.
     $flag = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', $order['vat_id'] ?? '') === 'exempt';
+
+    if ($flag && !empty($order['exempt_in_part'])) {
+        return array('tax_exempt' => true, 'note' => pg_order_exempt_in_part_note());
+    }
 
     return array(
         'tax_exempt' => ($note !== '') || ($exempt_offered && $flag),
@@ -613,7 +616,8 @@ function pg_vat_customer_billing(array $order, $exempt_offered)
 /**
  * What pg_vat_customer_billing() reads beside the exemption: the order's VAT
  * check columns (vat_id, vat_checked_at, vat_request_id), where the orders
- * table has them, and the countries outside the shop's tax area it went to.
+ * table has them, the countries outside the shop's tax area it went to, and
+ * whether an exempt order has taxed lines too.
  *
  * @param int $order_id
  * @return array
@@ -626,7 +630,7 @@ function pg_vat_order_columns($order_id)
         return array();
     }
 
-    $outside = array('outside_countries' => pg_vat_order_outside_countries($order_id));
+    $outside = array('outside_countries' => pg_vat_order_outside_countries($order_id), 'exempt_in_part' => pg_order_exempt_in_part($order_id));
 
     if (!pg_vat_order_ready()) {
         return $outside;
@@ -819,6 +823,21 @@ function pg_vat_tax_number_hint($store_country)
     return (pg_vat_tax_number_width($store_country) === 11)
         ? ''
         : lang('Your tax number; an EU VAT id with its country prefix, for example DE123456789.');
+}
+
+/**
+ * The hint a designed checkout shows under its tax number box: '' for a
+ * Turkish store (the box keeps the digits hint), the VAT id hint in the EU;
+ * a VAT id says nothing to a buyer of a store elsewhere.
+ *
+ * @param string $store_country ISO code
+ * @return string
+ */
+function pg_vat_tax_number_box_hint($store_country)
+{
+    $hint = pg_vat_tax_number_hint($store_country);
+
+    return (($hint === '') || pg_vat_tax_boxes_offered($store_country)) ? $hint : lang('Your tax number, printed on the invoice.');
 }
 
 /**

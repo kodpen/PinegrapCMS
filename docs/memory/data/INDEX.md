@@ -58,8 +58,10 @@
 - form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out [decision: decisions-made-product-303.md]
 - form-reply-mail-quote.md: What the e-mail of a reply to a form submission carries under the typed text: the visitor's text area answers and the reference code, in which language, cut where, and what is never added
 - form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test [decision: decisions-made-product-305.md, decisions-made-schema-58.md]
+- form-request-source-index.md: Why ws_mail_conversations has no index on source_id and source: the Submitted Forms list measured on MariaDB and MySQL, the 20 ms condition not met [decision] [decision: decisions-made-schema-114.md]
 - innodb-conversion-marker.md: How pg_innodb_convert_table() remembers a MyISAM-to-InnoDB conversion that died, and why an aborted table survives the next table's conversion
 - menu-tree-queries.md: Classic menus (get_menu_content(), get_menu_sequence()) read a menu once per request through pg_menu_tree(): two queries, printing order, children counted across menus, what the output must keep
+- mysql-session-offset.md: The MySQL session's time zone offset: the one function that sends it, zones past +13:00 (Kiritimati, Chatham) that MariaDB refuses, what reads an hour behind there
 - orders-table-write-traps.md: Traps when INSERTing into orders, the next_order_number lock and where it is taken, when the Commerce settings save writes the next number, and the orders.type values.
 - personal-data-hunt.md: Bug hunt of the personal data export and erasure (2026-12-17): store subscriptions were neither erased nor exported; what read clean, what was left
 - product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost [decision: here]
@@ -69,6 +71,7 @@
 - slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name [decision: here]
 - sql-mysql8-reserved-words.md: A column or table alias that MySQL 8 reserves (stored, rank, row, groups…) runs on MariaDB and is a syntax error on MySQL 8; the guard test, the two Workspace queries it broke.
 - sql-silent-wrong-results.md: SQL that runs without an error but reads or writes the wrong thing: an INT or DATE compared to '', GREATEST() of a number and '', SET order, SELECT * vs a column list, migration columns, table traps.
+- sql-unsigned-subtraction.md: Subtracting an INT UNSIGNED column (created_timestamp and the like) fails with error 1690 when the result is below zero, before GREATEST(0, …) sees it; the forms to write instead (#20994)
 - start-and-end-times-hunt.md: Bug hunt of what starts and ends at a set time (2026-12-23): offers, gift cards, events, programmes and feeds in the minutes around both ends; what was fixed, what read clean, what was left
 - submitted-form-delete-thread.md: What deleting a submitted form removes besides forms/form_data (comments, attachments, notifications, watchers, counters), the shared helper and the three delete paths.
 - table-engines-and-row-size.md: Table engines since 2026.4.8 (InnoDB, MyISAM left over the limits), why a write over several tables validates first, InnoDB's 8126-byte row rule, pg_innodb_row_estimate(), maintenance code.

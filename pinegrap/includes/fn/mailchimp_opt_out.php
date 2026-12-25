@@ -43,7 +43,7 @@ function pg_mailchimp_opt_out_query()
             AND NOT EXISTS (
                 SELECT 1 FROM contacts AS in_contact
                 WHERE
-                    " . pg_email_address_columns_sql('in_contact.email_address', 'out_contact.email_address') . "
+                    " . pg_email_address_outer_sql('in_contact.email_address', 'out_contact.email_address', 'out_contact.id') . "
                     AND (in_contact.opt_in = '1'))";
 }
 

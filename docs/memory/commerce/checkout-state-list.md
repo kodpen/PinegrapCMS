@@ -20,8 +20,11 @@ module: widgets_express_order, widgets_shipping_address
 ## When are a state and a zip code required?
 - By the address's country: [[checkout-required-by-country]].
 
+## And the rows the server draws itself?
+- A layout without address fields gets `_eo_render_shipping_section()` and `_eo_render_billing_address()`. Both draw the state with `_eo_state_row_html()`: a text box and a pick list, the star and `required` only for a country with states, in the markup already; `_eo_state_list_scripts()` switches them (PR #20446).
+- Before, the billing state was a required text box in every country (issue #20294), and the shipping state had no star and never its list: a second script moved it back to the text box.
+
 ## What is not changed?
-- The server-drawn rows used when a layout has no address fields: `_eo_render_shipping_section()`'s address part (its list stays off) and `_eo_render_billing_address()` (a text box). Their zip code follows the country (`_eo_zip_star_html()` marks the address for `_eo_state_list_scripts()`); their billing state is always required.
 - The editor's canvas shows the starter's text box; the list is added at render.
 
 ## What else came with it?

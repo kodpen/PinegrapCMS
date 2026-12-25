@@ -44,6 +44,7 @@
     var notes = document.getElementById('check_in_notes');
     var said = document.getElementById('check_in_said');
     var listNote = document.getElementById('check_in_list_note');
+    var member = document.getElementById('check_in_member');
     var moreButton = document.getElementById('check_in_more');
     var reloadButton = document.getElementById('check_in_reload');
     var csvLink = document.getElementById('check_in_csv');
@@ -162,14 +163,17 @@
 
     // The answer card: the whole of it in the answer's tone, read at arm's
     // length in the sun, and in view wherever the page was scrolled to.
-    function drawCard(state, title, detail, tone) {
+    function drawCard(state, title, detail, tone, awaiting) {
         var pill = document.getElementById('check_in_answer_pill');
+        var awaitingPill = document.getElementById('check_in_answer_awaiting');
 
         ['gray', 'teal', 'amber', 'rose'].forEach(function (name) {
             answer.classList.toggle('pg-tone-' + name, name === tone);
         });
         pill.className = 'pg-pill pg-tone-' + tone;
         pill.textContent = state;
+        awaitingPill.textContent = awaiting || '';
+        awaitingPill.classList.toggle('d-none', !awaiting);
         document.getElementById('check_in_answer_title').textContent = title;
         document.getElementById('check_in_answer_detail').textContent = detail;
         answer.classList.remove('d-none');
@@ -205,7 +209,7 @@
     function showAnswer(data) {
         var text = data.text || { pill: '!', title: data.message || texts.failed, detail: '', tone: 'rose' };
 
-        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray');
+        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray', text.awaiting);
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
@@ -344,15 +348,27 @@
         var drawn = rows[row.id];
         var head = make('div', 'pg-list-row-head pg-list-row-head-wrap');
         var main = make('div', 'pg-list-row-main');
+        // Together, so that two of them wrap under the name side by side.
+        var marks = make('span', 'd-flex flex-wrap gap-1');
 
         drawn.row = row;
         drawn.button = null;
         head.appendChild(make('span', 'pg-list-row-title', row.name));
 
         if (problem) {
-            head.appendChild(make('span', 'pg-pill pg-tone-rose', '!'));
+            marks.appendChild(make('span', 'pg-pill pg-tone-rose', '!'));
         } else if (row.pill) {
-            head.appendChild(make('span', 'pg-pill pg-tone-' + row.tone, row.pill));
+            marks.appendChild(make('span', 'pg-pill pg-tone-' + row.tone, row.pill));
+        }
+
+        // The order's payment has not come: a mark beside the guest, which
+        // changes nothing about the row's button.
+        if (row.awaiting) {
+            marks.appendChild(make('span', 'pg-pill pg-tone-gray', row.awaiting));
+        }
+
+        if (marks.children.length) {
+            head.appendChild(marks);
         }
 
         main.appendChild(head);
@@ -458,7 +474,7 @@
                     now.button.focus();
                 }
 
-                said.textContent = [now.row.name, problem || now.row.pill || texts.undone, problem ? '' : now.row.note].filter(Boolean).join(', ');
+                said.textContent = [now.row.name, problem || now.row.pill || texts.undone, problem ? '' : now.row.note, now.row.awaiting].filter(Boolean).join(', ');
             }
 
             // The card above still offered to undo what the row took back.
@@ -472,6 +488,37 @@
                 navigator.vibrate(went ? 120 : [80, 60, 80]);
             }
         });
+    }
+
+    // Whoever holds the typed text as their member number: a card under the
+    // guests, which are the first answer, and nothing to press on it. The
+    // box around it stays on the page, so that a screen reader reads it out.
+    function drawMember(found) {
+        member.textContent = '';
+
+        if (!found) {
+            return;
+        }
+
+        var card = make('div', 'pg-card-inner mt-3');
+
+        if (found.note) {
+            card.appendChild(make('div', 'pg-card-inner-row pg-text-2', found.note));
+        }
+
+        found.rows.forEach(function (row) {
+            var line = make('div', 'pg-card-inner-row');
+            var text = make('div', 'flex-grow-1');
+
+            text.appendChild(make('div', 'pg-list-row-title', row.name));
+            text.appendChild(make('div', 'pg-text-2' + (row.ended ? ' fg-danger' : ''), row.end));
+            line.appendChild(text);
+            line.appendChild(make('span', 'pg-pill flex-shrink-0 pg-tone-' + row.tone, row.pill));
+            card.appendChild(line);
+        });
+
+        member.appendChild(make('h3', 'pg-field-label mt-5 mb-0', found.title));
+        member.appendChild(card);
     }
 
     function showListNote(text) {
@@ -529,6 +576,7 @@
                 (data.notes || []).forEach(function (text) {
                     notes.appendChild(make('p', 'mb-3', text));
                 });
+                drawMember(data.member);
             }
 
             listClosed = data.closed === true;
@@ -562,6 +610,7 @@
         results.textContent = '';
         notes.textContent = '';
         said.textContent = '';
+        drawMember(null);
         moreButton.classList.add('d-none');
     }
 

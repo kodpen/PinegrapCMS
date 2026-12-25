@@ -22,8 +22,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The order a completed sale writes (shared with the external API).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_required.php');
 
 /* ---------------------------------------------------------------------
    Who may do what
@@ -274,8 +277,9 @@ function local_sale_tax_label($which = 'tax')
  * way a register reads where sales tax is charged on top (config
  * local_sale_prices = 'net'). By default it shows them with VAT included,
  * the way shelf prices are written where VAT applies. The sale itself is the
- * same either way: product prices are kept without tax and the tax is worked
- * out on the line; only what the till view shows changes.
+ * same either way: the tax is worked out on the line, on top of the product's
+ * price or, in a shop whose prices hold their tax, out of it; only what the
+ * till view shows changes.
  *
  * @return bool
  */
@@ -367,10 +371,10 @@ function local_sale_line_tax($item)
 /**
  * The cart's lines with their figures worked out.
  *
- * net / tax / gross are the line's; unit_gross is the price with VAT a shelf
- * label would carry, for display only. agreed says the account's terms set
- * the line's price; unit_list and unit_list_till are then what it costs
- * everybody else, without and as the till view shows it.
+ * The figures are pg_local_order_lines()'s, by the shop's rule of now. agreed
+ * says the account's terms set the line's price; unit_list and unit_list_till
+ * are then what it costs everybody else, without tax and as the till view
+ * shows it.
  *
  * @param int $order_id
  * @param int $account_id  local_sale_price_account(), 0 for the list prices
@@ -385,7 +389,8 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
         return array();
     }
 
-    $agreed = local_sale_reprice($order_id, $account_id);
+    $include = pg_prices_include_tax() ? 1 : 0;
+    $agreed = local_sale_reprice($order_id, $account_id, $exempt, $include);
 
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
@@ -397,17 +402,17 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
          ORDER BY oi.id"
     );
 
-    $lines = pg_local_order_lines((array) $rows, $exempt);
+    $lines = pg_local_order_lines((array) $rows, $exempt, $include);
 
     foreach ($lines as $index => $line) {
-        $list = pg_local_order_round($line['list_price']);
+        $list = $agreed[(int) $line['id']] ?? $line['price'];
 
-        $lines[$index]['agreed'] = in_array((int) $line['id'], $agreed, true);
-        $lines[$index]['unit_list'] = $list;
-        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : pg_local_order_unit_gross($list, $line['rate']);
+        $lines[$index]['agreed'] = isset($agreed[(int) $line['id']]);
+        $lines[$index]['unit_list'] = pg_local_order_unit_shown($list, $line['rate'], $include, true);
+        $lines[$index]['unit_list_till'] = pg_local_order_unit_shown($list, $line['rate'], $include, local_sale_prices_net());
     }
 
-    return $lines;
+    return pg_counter_required_marks($lines, pg_counter_requirements(array_column($lines, 'product_id')));
 }
 
 /**
@@ -423,9 +428,12 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
  *
  * @param int $order_id
  * @param int $account_id  local_sale_price_account(), 0 for the list prices
- * @return array  the ids of the lines at an agreed price
+ * @param bool  $exempt    the sale is without tax (local_sale_tax_exempt())
+ * @param mixed $include   whether the prices hold their tax
+ * @return array  id => what the line would cost at the list price, for the
+ *                lines at an agreed one
  */
-function local_sale_reprice($order_id, $account_id = 0)
+function local_sale_reprice($order_id, $account_id = 0, $exempt = false, $include = 0)
 {
     $order_id = (int) $order_id;
     $account_id = (int) $account_id;
@@ -437,7 +445,7 @@ function local_sale_reprice($order_id, $account_id = 0)
 
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.price, oi.added_by_offer, oi.offer_id,
-                p.price AS list_price, p.selection_type, p.gift_card
+                p.price AS list_price, p.selection_type, p.gift_card, p.taxable, p.tax_rate" . pg_shop_tax_class_sql('p.') . "
          FROM order_items oi
          INNER JOIN products p ON p.id = oi.product_id
          INNER JOIN orders o ON o.id = oi.order_id
@@ -447,10 +455,11 @@ function local_sale_reprice($order_id, $account_id = 0)
 
     foreach ((array) $rows as $row) {
         $terms = ($account_id > 0) ? erp_account_price_terms($account_id, (int) $row['product_id']) : null;
-        $pick = local_sale_line_price($row, $terms);
+        $untaxed_rate = pg_local_order_untaxed_rate($row, $exempt, $include);
+        $pick = local_sale_line_price($row, $terms, $untaxed_rate);
 
         if ($pick['agreed']) {
-            $agreed[] = (int) $row['id'];
+            $agreed[(int) $row['id']] = local_sale_line_price($row, null, $untaxed_rate)['price'];
         }
 
         if ($pick['price'] !== (int) $row['price']) {
@@ -468,15 +477,19 @@ function local_sale_reprice($order_id, $account_id = 0)
 
 /**
  * @param array $lines  from local_sale_lines()
- * @return array  count, units, net, tax, gross, rates (rate => VAT)
+ * @return array  count, units, amount (the lines as they are priced), net,
+ *                tax, gross, rates (rate => VAT), include_tax (1: the prices
+ *                hold their tax)
  */
 function local_sale_totals($lines)
 {
-    $totals = array('count' => 0, 'units' => 0, 'net' => 0, 'tax' => 0, 'gross' => 0, 'rates' => array());
+    $totals = array('count' => 0, 'units' => 0, 'amount' => 0, 'net' => 0, 'tax' => 0, 'gross' => 0, 'rates' => array(), 'include_tax' => 0);
 
     foreach ($lines as $line) {
         $totals['count']++;
         $totals['units'] += (int) $line['quantity'];
+        $totals['amount'] += (int) $line['amount'];
+        $totals['include_tax'] = (int) $line['include_tax'];
         $totals['net'] += (int) $line['net'];
         $totals['tax'] += (int) $line['tax'];
         $totals['gross'] += (int) $line['gross'];
@@ -657,7 +670,8 @@ function local_sale_find_product($code)
     }
 
     if (defined('BARCODE_ENABLED') && BARCODE_ENABLED) {
-        $scan = pg_barcode_scan_product($code);
+        // The GTIN and MPN are looked for below, among the products on sale.
+        $scan = pg_barcode_scan_product($code, false);
 
         if ($scan['refusal'] !== '') {
             return array('product' => null, 'matches' => 0, 'refusal' => $scan['refusal']);
@@ -854,7 +868,11 @@ function local_sale_add_item($code, $product_id, $quantity)
             WHERE id = '" . $line_id . "' AND order_id = '" . (int) $order_id . "'");
     }
 
-    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id));
+    // Once, as the product comes onto the cart: one more scan of it does not
+    // bring back a required product that was taken off.
+    $required = ($in_cart === 0) ? pg_counter_required_add($product, $line_id) : array();
+
+    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id) + $required);
 }
 
 /**
@@ -932,7 +950,9 @@ function local_sale_set_qty($item_id, $quantity)
 
     if ($quantity <= 0) {
         db("DELETE FROM order_items WHERE id = '" . (int) $item['id'] . "' AND order_id = '" . $order_id . "'");
-        return local_sale_ok(lang(array('string' => '{var:1} removed from the cart.', 'vars' => array(local_sale_product_label($item)))), array('level' => 'info'));
+        $notice = pg_counter_required_removed($order_id, (int) $item['product_id'], (string) ($_SESSION['sessionusername'] ?? ''));
+
+        return local_sale_ok(lang(array('string' => '{var:1} removed from the cart.', 'vars' => array(local_sale_product_label($item)))), array('level' => 'info', 'notice' => $notice));
     }
 
     // A gift card line issues one card per unit and a product form asked per
@@ -976,6 +996,8 @@ function local_sale_clear_cart()
     if ($order_id > 0) {
         db("DELETE FROM order_items WHERE order_id = '" . $order_id . "'");
     }
+
+    unset($_SESSION['ecommerce']['local_sale_required']);
 
     return local_sale_ok(lang('The cart was emptied.'), array('level' => 'info'));
 }
@@ -1162,8 +1184,11 @@ function local_sale_tax_exempt()
  */
 function local_sale_set_tax_exempt($user, $on)
 {
-    if ($on && !pg_tax_exempt_offered()) {
-        return local_sale_fail(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), array('level' => 'warning'));
+    $customer = local_sale_customer();
+    $refusal = $on ? pg_local_order_exempt_refusal($customer ? $customer['contact_id'] : 0) : '';
+
+    if ($refusal !== '') {
+        return local_sale_fail($refusal, array('level' => 'warning'));
     }
 
     $_SESSION['ecommerce']['local_sale_tax_exempt'] = array('on' => (bool) $on, 'by' => (string) ($user['username'] ?? ''));
@@ -1182,6 +1207,12 @@ function local_sale_set_tax_exempt($user, $on)
 function local_sale_drop_tax_exempt($before)
 {
     $after = local_sale_customer();
+
+    // Switched off with no customer yet says nothing of the first one's
+    // certificate.
+    if (!$before && (local_sale_tax_exempt_switched() === false)) {
+        unset($_SESSION['ecommerce']['local_sale_tax_exempt']);
+    }
 
     if (!$before || ($after && ($after['contact_id'] === $before['contact_id']) && ($after['account_id'] === $before['account_id']))) {
         return '';
@@ -1348,7 +1379,7 @@ function local_sale_quick_account($user, $data)
 
     // The counter opens customers only; whatever kind was posted is ignored.
     $data['kind'] = 'customer';
-    $created = erp_account_quick_create($user, $data);
+    $created = erp_account_quick_create($user, $data, true);
 
     if (!$created['success']) {
         return local_sale_fail($created['error'], !empty($created['field_errors']) ? array('field_errors' => $created['field_errors']) : array());
@@ -1359,6 +1390,60 @@ function local_sale_quick_account($user, $data)
     unset($_SESSION['ecommerce']['local_sale_customer_left']);
 
     return local_sale_ok(lang(array('string' => 'Account “{var:1}” opened and picked for this sale.', 'vars' => array($created['title']))) . local_sale_drop_tax_exempt($before), array('customer_changed' => true));
+}
+
+/**
+ * The condition, to append to a search of contacts, that finds a contact by
+ * the tax number of the ERP account it is linked to: its own card may hold
+ * none. '' for a text that is no tax number.
+ *
+ * @param string $column  the contact id column of the caller's query
+ * @param string $text    what was typed
+ * @return string
+ */
+function local_sale_account_number_or_sql($column, $text)
+{
+    $number = erp_tax_number_search_or_sql('a.tax_number', $text);
+
+    return ($number === '') ? '' : (' OR ' . $column . ' IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND (1 = 0' . $number . '))');
+}
+
+/**
+ * Whether what was typed in the customer search is the tax number of an
+ * account, for who may open accounts here: a second one of that number is
+ * refused, so the search does not offer it. An account of a contact the sale
+ * may not be made to counts as one that is not there
+ * (pg_local_order_customer()).
+ *
+ * @param array  $user
+ * @param string $text
+ * @return array  held (bool), note (what to do when the search does not list
+ *                the account, '' when it does)
+ */
+function local_sale_number_held($user, $text)
+{
+    $none = array('held' => false, 'note' => '');
+
+    // A number the search does not look for (too short) is a name.
+    if (!local_sale_can_erp($user) || (erp_tax_number_search_key($text) === '')) {
+        return $none;
+    }
+
+    $accounts = array_values(array_filter(erp_accounts_by_tax_number($text), function ($account) use ($user) {
+        return ((int) $account['contact_id'] <= 0) || pg_local_order_contact_open($user, (int) $account['contact_id']);
+    }));
+
+    if (!$accounts) {
+        return $none;
+    }
+
+    foreach ($accounts as $account) {
+        if (erp_account_number_unlisted($account, true) === '') {
+            return array('held' => true, 'note' => '');
+        }
+    }
+
+    return array('held' => true, 'note' => erp_account_number_taken_text($accounts, true));
 }
 
 /**
@@ -1654,6 +1739,7 @@ function local_sale_complete($user, $input)
     $cart_id = local_sale_order_id();
     $input['price_account_id'] = local_sale_price_account();
     $input['tax_exempt'] = local_sale_tax_exempt_switched();
+    $left_out = pg_counter_required_left_out($cart_id);
     $res = pg_local_order_complete($user, local_sale_order_id(), local_sale_customer(), $input);
 
     if (!$res['ok']) {
@@ -1669,9 +1755,12 @@ function local_sale_complete($user, $input)
         local_sale_log_tax_exempt($res['result'], (string) ($_SESSION['ecommerce']['local_sale_tax_exempt']['by'] ?? ''));
     }
 
+    pg_counter_required_log($res['result'], $left_out, (string) ($user['username'] ?? ''));
+
     unset($_SESSION['ecommerce']['local_sale_order_id']);
     unset($_SESSION['ecommerce']['local_sale_customer']);
     unset($_SESSION['ecommerce']['local_sale_tax_exempt']);
+    unset($_SESSION['ecommerce']['local_sale_required']);
 
     $_SESSION['ecommerce']['local_sale_finished'] = array('cart_id' => $cart_id, 'result' => $res['result']);
 
@@ -1685,15 +1774,18 @@ function local_sale_complete($user, $input)
 
 /**
  * A sale without tax leaves its line in the Site Log and in the audit trail,
- * with the person who switched the tax off.
+ * with the person who switched the tax off, or the customer's certificate.
  *
  * @param array  $result pg_local_order_complete()'s result
- * @param string $by     the user name of that person, '' for the operator
+ * @param string $by     the user name of that person, '' where nobody switched it
  */
 function local_sale_log_tax_exempt($result, $by)
 {
+    // Nobody touched the switch: the customer's certificate had it on.
     log_activity(pg_log_lang(array(
-        'string' => 'Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.',
+        'string' => ($by === '')
+            ? 'Order ({var:1}) was sold at the counter without tax: the customer has a tax exemption certificate.'
+            : 'Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.',
         'vars' => array((string) $result['order_number']),
     )), ($by !== '') ? $by : ($_SESSION['sessionusername'] ?? ''));
 
@@ -1795,6 +1887,17 @@ function local_sale_number_separators()
 }
 
 /**
+ * The hint of an empty amount box: 0.00, with a third decimal in a currency
+ * counted in thousandths.
+ *
+ * @return string
+ */
+function local_sale_amount_hint()
+{
+    return '0' . local_sale_number_separators()['decimal'] . str_repeat('0', max(2, pg_currency_written_decimals(pg_shop_currency_code())));
+}
+
+/**
  * The same amount as plain text, for JSON a script puts in with
  * textContent: the currency symbol is stored as an HTML entity (&#8378;).
  *
@@ -1847,6 +1950,11 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $output = '';
     $number = 0;
 
+    // A picture deleted in the File Manager leaves image_name behind; the
+    // row then keeps the placeholder.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $lines = pg_product_rows_pictures_shown($lines);
+
     foreach ($lines as $line) {
         $number++;
         $id = (int) $line['id'];
@@ -1856,11 +1964,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);
 
-        // A picture deleted in the File Manager leaves image_name behind; the
-        // row then keeps the placeholder instead of an empty grey box. One on
-        // another site has no file here and is drawn by its own address.
-        $image = ((pg_product_picture_outside($line['image_name']) !== '')
-            || ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name']))))
+        $image = ((string) ($line['image_name'] ?? '') !== '')
             ? '<img class="pg-sale-thumb" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image_name']))) . '" alt="" loading="lazy" width="40" height="40">'
             : '<span class="pg-sale-thumb" aria-hidden="true"><i class="bi bi-box-seam"></i></span>';
 
@@ -1885,14 +1989,14 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>'
-                . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span> / ' . lang('each') . '</span></td>'
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_required_text($line)
+                . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
                 . '<input type="text" inputmode="numeric" value="' . (int) $line['quantity'] . '" data-sale-qty="' . $id . '" aria-label="' . h(lang(array('string' => 'Quantity of {var:1}', 'vars' => array($label)))) . '">'
                 . '<button type="button" class="no-submit" data-sale-inc="' . $id . '" aria-label="' . h(lang('Increase')) . '"' . ($at_limit ? ' disabled' : '') . '><i class="bi bi-plus-lg" aria-hidden="true"></i></button>'
                 . '</span>' . (($error !== '') ? '<span class="pg-sale-linemsg" role="alert">' . h($error) . '</span>' : '') . '</td>'
-            . '<td class="pg-sale-c-unit text-end">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span></td>'
+            . '<td class="pg-sale-c-unit text-end">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span></td>'
             . '<td class="pg-sale-c-rate text-end pg-belge">' . h(local_sale_percent($line['rate'])) . '</td>'
             . '<td class="pg-sale-c-tax text-end pg-belge">' . local_sale_money($line['tax']) . '</td>'
             . '<td class="pg-sale-c-amount text-end"><strong><span class="pg-kasa-inline">' . local_sale_money($line['amount_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['net']) . '</span></strong></td>'
@@ -2063,7 +2167,7 @@ function local_sale_render_customer($user)
         $sub = array(lang('Ledger account'));
         if ($account) {
             $sub[] = trim((string) $account['city']);
-            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : $account['email']));
+            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : pg_privacy_shown_address($account['email'], 'words')));
         }
     }
 
@@ -2079,7 +2183,8 @@ function local_sale_render_customer($user)
 
 /**
  * The "Tax-Exempt" switch under the customer, '' while the shop does not
- * offer it.
+ * offer it. On by itself for a customer whose certificate holds here today;
+ * a line in its place where only such a customer is sold to without tax.
  *
  * @return string
  */
@@ -2089,10 +2194,21 @@ function local_sale_render_tax_exempt()
         return '';
     }
 
+    $customer = local_sale_customer();
+    $contact_id = $customer ? (int) $customer['contact_id'] : 0;
+
+    if (pg_local_order_exempt_refusal($contact_id) !== '') {
+        return '<p class="pg-field-help mt-4 mb-0">' . lang('Tax-exempt sales are for customers with a tax exemption certificate that holds here today.') . '</p>';
+    }
+
+    $help = pg_local_order_tax_exempt($contact_id, null)
+        ? lang('This customer has a tax exemption certificate that holds here today.')
+        : lang('Sells without tax to a buyer who is exempt. Off again for the next sale.');
+
     return '<div class="d-flex align-items-start gap-3 mt-4">'
         . '<input type="checkbox" class="pg-switch" role="switch" id="pg_sale_tax_exempt_switch" data-sale-exempt="1" aria-describedby="pg_sale_tax_exempt_help"' . (local_sale_tax_exempt() ? ' checked' : '') . '>'
         . '<div><label class="pg-text-2" for="pg_sale_tax_exempt_switch">' . lang('Tax-Exempt') . '</label>'
-        . '<p class="pg-field-help mb-0" id="pg_sale_tax_exempt_help">' . lang('Sells without tax to a buyer who is exempt. Off again for the next sale.') . '</p></div></div>';
+        . '<p class="pg-field-help mb-0" id="pg_sale_tax_exempt_help">' . $help . '</p></div></div>';
 }
 
 /**
@@ -2270,7 +2386,7 @@ function local_sale_render_pay($user)
         foreach (array(1, 2) as $part) {
             $parts .= '<div class="row g-1 mb-1" data-sale-part="' . $part . '">'
                 . '<div class="col-6"><select class="form-control form-control-sm" data-part-method aria-label="' . h(lang(array('string' => 'Part {var:1}: how it is paid', 'vars' => $part))) . '">' . $part_methods . '</select></div>'
-                . '<div class="col-6"><input type="text" class="form-control form-control-sm text-end fw-semibold" data-part-amount inputmode="decimal" autocomplete="off" placeholder="0' . h(local_sale_number_separators()['decimal']) . '00" aria-label="' . h(lang(array('string' => 'Part {var:1}: amount', 'vars' => $part))) . '"></div>'
+                . '<div class="col-6"><input type="text" class="form-control form-control-sm text-end fw-semibold" data-part-amount inputmode="decimal" autocomplete="off" placeholder="' . h(local_sale_amount_hint()) . '" aria-label="' . h(lang(array('string' => 'Part {var:1}: amount', 'vars' => $part))) . '"></div>'
                 . '<div class="col-12"><select class="form-control form-control-sm" data-part-till aria-label="' . h(lang(array('string' => 'Part {var:1}: till or bank account', 'vars' => $part))) . '">' . $part_tills . '</select></div>'
                 . '</div>';
         }
@@ -2295,13 +2411,16 @@ function local_sale_render_pay($user)
     // it is stored.
     $output .= '<div class="pg-kasa pg-sale-recv" data-sale-when="cash"><label class="form-label" for="pg_sale_received">' . lang('Received') . '</label>'
         . '<label class="form-control form-control-lg form-adorn"><span class="form-adorn-text" aria-hidden="true">' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '</span>'
-        . '<input type="text" class="form-ghost fw-semibold" id="pg_sale_received" inputmode="decimal" autocomplete="off" placeholder="0' . h(local_sale_number_separators()['decimal']) . '00"></label>'
+        . '<input type="text" class="form-ghost fw-semibold" id="pg_sale_received" inputmode="decimal" autocomplete="off" placeholder="' . h(local_sale_amount_hint()) . '"></label>'
         . '<div class="pg-sale-quick" id="pg_sale_quick"></div>'
         . '<div class="pg-sale-change" id="pg_sale_change" hidden><span></span><b></b></div>'
         . (!$erp ? '<div class="pg-sale-note mt-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('This amount is not stored; it only works out the change.') . '</span></div>' : '')
         . '</div>';
 
-    $output .= '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>'
+    // Under the invoice's note, who owes what a sale without a customer
+    // leaves unpaid; the script fills it (refreshWalkin()).
+    $invoice = '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
+    $output .= ($erp ? '<div>' . $invoice . '<div aria-live="polite"><div class="pg-sale-note" id="pg_sale_walkin" hidden><i class="bi bi-person-x" aria-hidden="true"></i><span></span></div></div></div>' : $invoice)
         . '<div id="pg_sale_credit" data-sale-when="later"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
@@ -2477,6 +2596,7 @@ function local_sale_payload($user, $res, $with_customer)
         'level' => (string) $res['level'],
         'field' => (string) $res['field'],
         'line_id' => (int) $res['line_id'],
+        'notice' => (string) ($res['notice'] ?? ''),
         'field_errors' => isset($res['field_errors']) ? $res['field_errors'] : new stdClass(),
         'cart' => array(
             'id' => $order_id,

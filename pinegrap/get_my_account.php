@@ -69,6 +69,10 @@ function get_my_account($properties) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
     $privacy_request = pg_privacy_request_account_view();
 
+    // The button that confirms the account's address, beside the address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+    $confirm_address = pg_confirm_address_block(USER_ID, 'address', '', 'classic');
+
     $contact = db_item(
         "SELECT
             first_name,
@@ -212,6 +216,8 @@ function get_my_account($properties) {
                 $affiliate_commission_rate = AFFILIATE_DEFAULT_COMMISSION_RATE;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+
             $affiliate_pending_total = db_value(
                 "SELECT SUM(amount) as pending_total
                 FROM commissions
@@ -227,7 +233,7 @@ function get_my_account($properties) {
                     AND (affiliate_code = '" . e($affiliate_code) . "')") / 100;
 
             $affiliate_paid_total = db_value(
-                "SELECT SUM(amount) as paid_total
+                "SELECT SUM(" . pg_base_move_past_commission_sql(pg_base_move_past()) . ") as paid_total
                 FROM commissions
                 WHERE
                     (status = 'paid')
@@ -237,24 +243,33 @@ function get_my_account($properties) {
             $commissions = db_items(
                 "SELECT
                     reference_code,
-                    (amount / 100) AS amount,
+                    amount,
                     status,
-                    created_timestamp
+                    affiliate_code,
+                    created_timestamp,
+                    last_modified_timestamp
                 FROM commissions
                 WHERE affiliate_code = '" . e($affiliate_code) . "'
                 ORDER BY created_timestamp DESC");
 
             // The status label in the visitor's language, as the panel list
             // prints it.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
-
             foreach ($commissions as $key => $commission) {
                 $commission['status_label'] = pg_commission_status_label($commission['status']);
+
+                // One paid out before a move to another base currency prints in
+                // the currency it was paid in; amount is in the base, for a
+                // custom layout that prints it under the base's symbol.
+                $commission['amount_info'] = h(pg_base_move_past_commission_text($commission));
+                $commission['amount'] = pg_base_move_past_commission_base($commission, pg_base_move_past()) / 100;
 
                 $commissions[$key] = $commission;
             }
         }
+    }
 
+    // The member's own orders, also while the shop is off and holds some.
+    if (pg_shop_part_open('orders')) {
         // A market's order keeps its total in the currency it was charged
         // in: the rows read that currency and print the total in it, as the
         // designer's order history does (pg_sw_list_account_order_total()).
@@ -294,7 +309,8 @@ function get_my_account($properties) {
                 AND (status = 'cancelled')
             ORDER BY order_date DESC");
 
-        $incomplete_orders = db_items(
+        // A cart is opened again only while the shop is on.
+        $incomplete_orders = pg_shop_off() ? array() : db_items(
             "SELECT
                 id,
                 reference_code,
@@ -303,6 +319,7 @@ function get_my_account($properties) {
             WHERE
                 (user_id = '" . USER_ID . "')" . $no_till_sql . "
                 AND (status = 'incomplete')
+                AND " . pg_cart_started_sql() . "
             ORDER BY order_date DESC");
 
         // If there is at least one complete, canceled, or incomplete order, then continue to prepare them.
@@ -389,7 +406,9 @@ function get_my_account($properties) {
             }
 
         }
+    }
 
+    if (ECOMMERCE) {
         // If shipping is enabled, then prepare address book.
         if (ECOMMERCE_SHIPPING) {
             $address_book = true;
@@ -454,6 +473,7 @@ function get_my_account($properties) {
         'store_credit' => $store_credit,
         'privacy_request' => $privacy_request,
         'bought_access' => $bought_access,
+        'confirm_address' => $confirm_address,
         'my_account_profile_url' => get_page_type_url('my account profile'),
         'first_name' => $first_name,
         'last_name' => $last_name,
@@ -489,12 +509,25 @@ function get_my_account($properties) {
         'update_address_book_url' => get_page_type_url('update address book'),
         'recipients' => $recipients));
 
+    // A layout file of the site's own from before the cancelled orders were
+    // given to it does not list them: they stand under it.
+    if ($canceled_orders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
+        $render_context = pg_sw_render_context();
+        $output .= pg_my_account_cancelled_under($canceled_orders, pg_my_account_own_layout_source($page_id), !empty($render_context['email']));
+    }
+
     // The page asks before an address is removed, a site's own layout too.
     // It names the subscriptions delivered there.
     $recipients = pg_subscription_address_book_uses($recipients, USER_ID);
     $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
 
     $form->remove();
+
+    // A layout written before the button does not print it.
+    if (($confirm_address !== '') && (strpos($output, 'pg-confirm-address') === false)) {
+        $output = $confirm_address . $output;
+    }
 
     // Outside the layout, so that a page with a saved layout of its own says
     // it too.

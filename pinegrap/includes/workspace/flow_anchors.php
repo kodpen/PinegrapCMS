@@ -418,7 +418,7 @@ function ws_flow_event_outputs()
         $value('name', 'text', lang('Guest\'s name')));
     // Volunteer shifts (pg_volunteer_event_payload()).
     $volunteer = array($value('programme', 'text', lang('Programme')), $value('contact_id', 'number', lang('Contact')));
-    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', lang('Role')), $value('place', 'text', lang('Place')),
+    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start'))));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
@@ -430,6 +430,9 @@ function ws_flow_event_outputs()
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
+
+    // A proof of an order line (pg_order_proof_event_payload()).
+    $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
     return array(
         'order.created'          => array($order),
@@ -443,6 +446,9 @@ function ws_flow_event_outputs()
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.proof.sent'       => $proof,
+        'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
+        'order.proof.changes_requested' => $proof,
         'marketplace.order.imported' => array($order, $value('provider', 'text', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
         'shipment.problem_resolved' => array_merge($problem, array($value('reason', 'text', lang('What settled it')))),
@@ -485,7 +491,7 @@ function ws_flow_event_outputs()
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
         'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start'))),
+            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end'))),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,
@@ -507,7 +513,8 @@ function ws_flow_event_outputs()
         'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
             $value('supplier_title', 'text', lang('Supplier')), $value('supplier_tax_number', 'text', lang('Tax number')), $value('currency', 'text', lang('Currency'))),
         'erp.quote.accepted'     => $quote,
-        'erp.quote.rejected'     => $quote,
+        'erp.quote.rejected'     => array_merge($quote, array($value('answered_by', 'text', lang('Answered by')), $value('note', 'text', lang('Note')))),
+        'erp.quote.change_requested' => array_merge($quote, array($value('note', 'text', lang('Note')))),
         'course.completed'       => array($value('name', 'text', lang('Course')), $value('user_id', 'number', lang('User')), $value('contact_id', 'number', lang('Contact')),
             $value('completed_at', 'text', lang('Completed on'))),
         'feedback.received'      => $feedback,

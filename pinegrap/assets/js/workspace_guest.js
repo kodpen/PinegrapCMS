@@ -31,6 +31,11 @@
         csrf: '',
         signature: '',
         messages: [],
+        // The first line read, whether others come before it, and whether
+        // earlier lines than the newest are held (showEarlier()).
+        first: 0,
+        more: false,
+        earlier: false,
         replyTo: null,
         sending: false,
         timer: null,
@@ -130,6 +135,12 @@
             payload.csrf = state.csrf;
         }
 
+        // The answer brings what changed in the earlier lines held here.
+        if (state.earlier && (action !== 'earlier')) {
+            payload.from = state.first;
+            payload.signature = state.signature;
+        }
+
         return fetch(CONF.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
@@ -139,6 +150,11 @@
             body: JSON.stringify(payload)
         }).then(function (response) {
             return response.json();
+        }).catch(function (error) {
+            // No whole answer came: whether the server did the work is not
+            // known (workspace_send_key.js).
+            error.lost = true;
+            throw error;
         });
     }
 
@@ -336,6 +352,95 @@
         return (log.scrollHeight - log.scrollTop - log.clientHeight) < 80;
     }
 
+    // The lines held with the newest ones sent: an earlier line that changed
+    // is replaced, one no longer shown goes. Without changed (nothing earlier
+    // held, or let go) the newest stand alone. Pure.
+    function joinLines(held, changed, first, newest) {
+        if (!changed) {
+            return newest;
+        }
+
+        var lines = {};
+
+        held.forEach(function (one) {
+            if ((one.id < first) && (changed.ids.indexOf(one.id) === -1)) {
+                lines[one.id] = one;
+            }
+        });
+
+        changed.messages.concat(newest).forEach(function (one) {
+            lines[one.id] = one;
+        });
+
+        return Object.keys(lines).map(function (id) {
+            return lines[id];
+        }).sort(function (a, b) {
+            return a.id - b.id;
+        });
+    }
+
+    // The lines an answer brought, over what is held.
+    function takeMessages(data) {
+        var changed = state.earlier ? (data.earlier || null) : null;
+        var messages = joinLines(state.messages, changed, data.first, data.messages);
+
+        if (!changed) {
+            state.earlier = false;
+            state.first = data.first;
+            state.more = !!data.more;
+        }
+
+        drawMessages(messages);
+    }
+
+    // The page of lines before the first one held, drawn over it; what is on
+    // the screen stays where it is.
+    function showEarlier(pressed) {
+        pressed.disabled = true;
+
+        var asked = state.first;
+
+        post('earlier', { before: asked }).then(function (data) {
+            if (!data || (data.status !== 'ok')) {
+                apply(data);
+                pressed.disabled = false;
+                return;
+            }
+
+            // Let go meanwhile by an answer that came first.
+            if (state.first !== asked) {
+                pressed.disabled = false;
+                return;
+            }
+
+            var fromEnd = log.scrollHeight - log.scrollTop;
+
+            state.earlier = true;
+            state.first = data.first || asked;
+            state.more = !!data.more;
+            drawMessages(joinLines(state.messages, { ids: [], messages: data.messages }, Infinity, []));
+            log.scrollTop = log.scrollHeight - fromEnd;
+
+            var next = log.querySelector('.pg-guest-earlier button');
+
+            if (next) {
+                next.focus({ preventScroll: true });
+            }
+        }).catch(function () {
+            pressed.disabled = false;
+            toast(t('error'));
+        });
+    }
+
+    function drawEarlier() {
+        var row = el('div', 'pg-guest-earlier');
+        var more = button('pg-button pg-button-quiet pg-button-sm', t('earlier'));
+
+        more.addEventListener('click', function () { showEarlier(more); });
+        row.appendChild(more);
+        log.insertBefore(row, log.firstChild);
+    }
+
     function drawMessages(messages) {
         var stay = nearEnd() || !state.messages.length;
         var before = log.scrollTop;
@@ -388,6 +493,10 @@
 
             log.insertBefore(drawMessage(message), anchor);
         });
+
+        if (state.more) {
+            drawEarlier();
+        }
 
         if (stay) {
             log.scrollTop = log.scrollHeight;
@@ -855,11 +964,12 @@
 
         var list = el('div', 'pg-guest-poll-options');
         var words = el('div', 'pg-guest-poll-other');
-        var field = el('input', 'pg-input');
+        var field = el('textarea', 'pg-input pg-guest-words');
         var send = el('button', 'pg-button pg-button-quiet', t('send'));
 
-        field.type = 'text';
+        field.rows = 1;
         field.maxLength = 255;
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
         field.placeholder = t('poll_other');
         field.setAttribute('aria-label', t('poll_other'));
         field.value = otherText;
@@ -887,11 +997,15 @@
 
         send.addEventListener('click', submit);
         field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+            if (enterSends(event, touchScreen())) {
                 event.preventDefault();
-                submit();
+
+                if (!event.repeat) {
+                    submit();
+                }
             }
         });
+        growWords(field);
 
         poll.options.forEach(function (option) {
             var row = el(open ? 'label' : 'div', 'pg-guest-poll-option' + (option.leading && total ? ' leading' : ''));
@@ -1262,7 +1376,7 @@
 
             if (!data.same && data.messages) {
                 state.signature = data.signature;
-                drawMessages(data.messages);
+                takeMessages(data);
             }
 
             return;
@@ -1325,6 +1439,8 @@
         }
     });
 
+    var sendKeys = window.PGWsSendKey.keeper();
+
     function send() {
         var words = text.value.trim();
 
@@ -1332,10 +1448,15 @@
             return;
         }
 
+        var parent = state.replyTo ? state.replyTo.id : 0;
+
         state.sending = true;
         sendButton.disabled = true;
 
-        post('send', { text: words, parent_id: state.replyTo ? state.replyTo.id : 0 }).then(function (data) {
+        // A message whose answer is lost is sent again as the same one.
+        sendKeys.send(parent + ' ' + words, function (key) {
+            return post('send', { text: words, parent_id: parent, send_key: key });
+        }).then(function (data) {
             state.sending = false;
             sendButton.disabled = false;
 
@@ -1380,11 +1501,40 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends, in the message box and in a poll's "Other" field:
+    // Enter without Shift, not on a touch screen, where the button sends.
+    // Safari marks the Enter that ends a word of an input method by its
+    // keyCode alone. Pure.
+    function enterSends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // A browser that sizes no field by its content is told the height of the
+    // "Other" field; the stylesheet stops it at four lines.
+    function growWords(field) {
+        var width = 0;
+
+        if (!window.ResizeObserver || (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            return;
+        }
+
+        function fit() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.addEventListener('input', fit);
+        new ResizeObserver(function () {
+            if (field.offsetWidth !== width) {
+                width = field.offsetWidth;
+                fit();
+            }
+        }).observe(field);
+    }
+
     text.addEventListener('input', grow);
     text.addEventListener('keydown', function (event) {
-        // Safari marks the Enter that ends a word of an input method by its
-        // keyCode alone.
-        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touchScreen()) {
+        if (enterSends(event, touchScreen())) {
             event.preventDefault();
             send();
         }

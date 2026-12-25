@@ -10,6 +10,8 @@ module: returns_stock, returns_stock_form
 - Said later or put right: the card "Goods in Stock" (`pg_return_stock_save()`), while the return is received, refunded or closed. Only the difference moves.
 - A counter sale's form asks the short way: one place for all, a box a line where some are not fit; checked before the return is written.
 
+- The units not fit are a loss in Profit and loss, in the month the goods were received (`erp/erp-profit-goods-lost.md`).
+
 ## Where is it kept?
 - `pg_stock_change()` alone, reason `return`, ref `return:<return>:<line>` or `return_unfit:<return>:<line>`. Where the units stand is read back from there; nowhere = said, and no unfit move. `stock_moves.ref` has no index: ask with `product_id`.
 - `fit_quantity` of a set counts complete sets fit; the pieces of each part are in the moves only.

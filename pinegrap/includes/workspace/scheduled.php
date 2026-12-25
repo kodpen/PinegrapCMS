@@ -617,9 +617,10 @@ function ws_scheduled_record_types()
  *
  * kind: count | money | minutes. scope: '' | channel (a channel's tasks only) |
  * threshold (a number the count is measured against). right: what the
- * creator must be able to see.
+ * creator must be able to see. help: what is counted, for a count its label
+ * does not tell.
  *
- * @return array key => label, kind, scope, right, group
+ * @return array key => label, kind, scope, right, group, help (optional)
  */
 function ws_scheduled_metrics()
 {
@@ -634,7 +635,8 @@ function ws_scheduled_metrics()
         'tasks_overdue'     => array('label' => lang('Overdue tasks'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_due_today'   => array('label' => lang('Tasks due today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_done_today'  => array('label' => lang('Tasks done today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
-        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web'),
+        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web',
+            'help' => lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.')),
         'comments_pending'  => array('label' => lang('Comments waiting for approval'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'visitors_yesterday' => array('label' => lang('Visitors yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'views_yesterday'   => array('label' => lang('Page views yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
@@ -776,7 +778,9 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'forms_new':
-            $value = (int) db_value("SELECT COUNT(*) FROM forms WHERE complete = '1' AND submitted_timestamp > '" . $since . "'");
+            // What visitors sent, counted from the second after the last run.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            $value = pg_form_visitor_count($since + 1)['count'];
             break;
 
         case 'comments_pending':
@@ -1043,7 +1047,14 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 }
             }
 
-            $out[$name] = array(
+            // The site's decimal mark tells "1.250" from a thousand and more
+            // in the box (ws_quick_edit_field_meta()).
+            $decimal = ($field[0] === 'money') ? array('decimal' => pg_number_separators()['decimal']) : array();
+            $thousandths = (($field[0] === 'money') && pg_currency_thousandths(pg_shop_currency_code()))
+                ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
+                : array();
+
+            $out[$name] = $thousandths + $decimal + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.
@@ -1330,6 +1341,24 @@ function ws_scheduled_count_number($typed, $money)
 }
 
 /**
+ * Why the sum a count of money is compared with is refused: a third decimal in
+ * a currency counted in thousandths. An int or a float is a number already
+ * read, so its point is the decimal mark whatever the site writes. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @return string  '' when it can be kept
+ */
+function ws_scheduled_money_refusal($label, $typed)
+{
+    if (is_float($typed)) {
+        $typed = str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(sprintf('%.8F', $typed), '0'), '.'));
+    }
+
+    return is_string($typed) ? pg_money_thousandth_refusal($label, $typed, pg_shop_currency_code()) : '';
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1581,6 +1610,13 @@ function ws_scheduled_rule_input($viewer, $rule)
             if ($value === null) {
                 return $fail(lang('The number the count is compared with is too large.'));
             }
+
+            $fraction = ($metric['kind'] === 'money') ? ws_scheduled_money_refusal($metric['label'], $rule['value'] ?? '') : '';
+
+            if ($fraction !== '') {
+                return $fail($fraction);
+            }
+
             $param = max(0, (int) ($rule['param'] ?? 0));
 
             if (($metric['scope'] === 'channel') && ($param > 0)) {
@@ -3686,6 +3722,30 @@ function ws_scheduled_set_status($viewer, $row, $to)
 // ─── Running ────────────────────────────────────────────────────────────
 
 /**
+ * The scheduled actions whose time has come: the condition of the look
+ * (ws_scheduled_due()) and of the pass (ws_scheduled_run()).
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_due_where($now)
+{
+    return "status = 'active' AND next_run_at > 0 AND next_run_at <= '" . (int) $now . "'
+        AND running_at < '" . ((int) $now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only();
+}
+
+/**
+ * The queued starts whose time has come, for the same two.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_queue_due_where($now)
+{
+    return "status = 'waiting' AND due_at <= '" . (int) $now . "'" . ws_scheduled_queue_running_only();
+}
+
+/**
  * Is something due? Indexed reads, for ws_sync to tell an open screen to
  * start a run, and for the general job. With the Workspace off only what
  * flows run is asked about (ws_scheduled_running_only()).
@@ -3721,13 +3781,12 @@ function ws_scheduled_due()
     $now = time();
 
     if (db_value("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . " LIMIT 1")) {
+        WHERE " . ws_scheduled_due_where($now) . " LIMIT 1")) {
         return true;
     }
 
     return ws_scheduled_chains_ready()
-        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . $now . "'" . ws_scheduled_queue_running_only() . " LIMIT 1");
+        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where($now) . " LIMIT 1");
 }
 
 /**
@@ -3792,8 +3851,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     $left = max(1, (int) $limit);
 
     foreach ((array) db_values("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . "
+        WHERE " . ws_scheduled_due_where($now) . "
         ORDER BY next_run_at LIMIT " . $left) as $id) {
 
         $status = ws_scheduled_execute((int) $id, false);
@@ -3814,7 +3872,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     // Round by round: a start written by this run with no wait is read in
     // the next round, as long as the batch has room.
     for ($round = 0; ($round < WS_SCHEDULED_CHAIN_DEPTH) && ($left > 0); $round++) {
-        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . time() . "'" . ws_scheduled_queue_running_only() . " ORDER BY due_at, id LIMIT " . max(1, $left));
+        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where(time()) . " ORDER BY due_at, id LIMIT " . max(1, $left));
 
         if (empty($queue)) {
             break;
@@ -5759,26 +5817,21 @@ function ws_scheduled_start_text($name, $delay, $due)
 function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named, $own = false)
 {
     $kind = $types[$type];
-    $numbered = $kind['label'] . ' #' . (int) $record_id;
+    $numbered = ws_change_decision_unnamed($kind, $type, $record_id);
+
+    // A name the change gives is a value too.
+    $name = ws_change_said_name($kind, $type, $action, $named ? $values : array(), $record, $record_id, $label, $named, $own);
 
     if ((string) $action === 'delete') {
-        $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-        $name = ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
-
         return array(
             'body' => lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array($name, $action_name))),
             'text' => lang(array('string' => '{var:1} deleted', 'vars' => $name)),
         );
     }
 
-    if ($named) {
-        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines'];
-    } else {
-        // A name the change gives is a value too.
-        $name = ws_change_decision_name($kind, $type, '', $record_id);
-        $lines = ws_change_decision_changed($kind, $type, $fields);
-    }
+    $lines = $named
+        ? ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines']
+        : ws_change_decision_changed($kind, $type, $fields);
 
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
     $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));
@@ -5884,6 +5937,7 @@ function ws_scheduled_change($viewer, $row, $action)
     $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
+    $named = true;
 
     // Written in a channel, the run's sentence is read there as well
     // (ws_scheduled_report(), {{result}} in a follow-up): it keeps the
@@ -5891,11 +5945,11 @@ function ws_scheduled_change($viewer, $row, $action)
     // flow's box, which has no channel (ws_step_result_shown()).
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
-        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel),
+        $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => $change['action'], 'id' => (int) $action['id'], 'values' => $values));
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, $named,
             ws_ai_pk_own_talk($channel, (int) $viewer['id']));
-        $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
-        $text = $said['text'];
-        $text .= $beside;
+        $said['body'] = implode("\n", array_merge(array($said['body']), $named ? $notice : array()));
+        $text = $said['text'] . ($named ? $beside : '');
     }
 
     // A product taken off sale that goes on being sold: nobody is at the
@@ -5908,7 +5962,9 @@ function ws_scheduled_change($viewer, $row, $action)
     if ($goes_on !== '') {
         $plain = pg_product_off_sale_sentence($off_sale, false);
         $log .= '. ' . $plain;
-        $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
+        // Beside a record the channel's readers could not open, neither.
+        $goes_on = $named ? $goes_on : '';
+        $text .= ($goes_on === '') ? '' : '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
     }
 
     // The other ways in of an account given another e-mail address: the log

@@ -165,13 +165,18 @@ function _order_part_payment_db()
 		return null;
 	}
 
-	$db = new PDO('sqlite::memory:');
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
+	$db->$define('GREATEST', 'max', 2);
+	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, gift_card_short INT, erp_on_account INT, erp_invoice_id INT, order_date INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT)');
 	$db->exec('CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, parent_invoice_id INT, doc_type TEXT, status TEXT, grand_total INT)');
 	$db->exec("INSERT INTO erp_account_transactions VALUES (1, 'collection'), (2, 'gift_card')");
-	// status, method, paid_at, total, gift_card_short, on account, receipts, gift card, returned
+	// status, method, paid_at, total, gift_card_short, on account, receipts, gift card, returned, refunded
 	$orders = array(
 		1 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0),
 		2 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 0, 0, 0),
@@ -187,10 +192,12 @@ function _order_part_payment_db()
 		12 => array('complete', 'Offline Payment', 0, 9800, 500, 0, 3000, 0, 0),
 		13 => array('complete', 'Credit/Debit Card', 1765000000, 9800, 0, 0, 3000, 0, 0),
 		14 => array('incomplete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0),
+		15 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0, 2000),
+		16 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 8800, 2000),
 	);
 
 	foreach ($orders as $id => $o) {
-		$db->prepare("INSERT INTO orders VALUES (?, ?, ?, '', ?, ?, 0, ?, ?, ?, 1790000000)")->execute(array($id, $o[0], $o[1], $o[2], $o[3], $o[4], $o[5], 100 + $id));
+		$db->prepare("INSERT INTO orders VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1790000000)")->execute(array($id, $o[0], $o[1], $o[2], $o[3], $o[9] ?? 0, $o[4], $o[5], 100 + $id));
 		foreach (array(1 => $o[6], 2 => $o[7]) as $txn => $amount) {
 			if ($amount) {
 				$db->prepare('INSERT INTO erp_settlements VALUES (?, ?, ?)')->execute(array(100 + $id, $txn, $amount));
@@ -244,7 +251,7 @@ function test_order_list_payment_search_says_partially_paid_as_the_pill_does()
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
-	$word = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', pg_order_gift_card_short_waits_sql('orders'),
+	$word = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), pg_order_gift_card_short_waits_sql('orders'),
 		pg_order_list_quick_sql('awaiting_payment', '2026-11-22', true, true, false, false, false, true), '', pg_order_part_payment_unmarked_sql());
 	$labels = array('part' => lang('Partially paid'), 'offline' => lang('Awaiting bank transfer'), 'account_waits' => lang('On account'), 'paid' => lang('Paid'), 'not_received' => lang('No payment received'), '' => '');
 	$partly = array();
@@ -266,7 +273,7 @@ function test_order_list_payment_search_says_partially_paid_as_the_pill_does()
 		}
 	}
 
-	pg_assert_same(array(1, 4, 7), $partly);
+	pg_assert_same(array(1, 4, 7, 15, 16), $partly);
 }
 
 // The Order View widget and the printed order summary.

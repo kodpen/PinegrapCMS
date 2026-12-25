@@ -1263,59 +1263,27 @@ function pg_product_feed_site($options = array())
     return $site;
 }
 
-// The product groups the shop's catalogs show, as the sitemap finds them: the
-// group of each legacy catalog page and of each Catalog widget on a designed
-// page (0 there means the top-level group), when the page sits in a folder
-// visitors can open. A page in the Recycle Bin is left out by
-// pg_sw_widget_pages().
+// The product groups the shop's catalogs show: the group of each Catalog page
+// and of the first Catalog widget of each designed page (none chosen there
+// means the top-level group), when the page sits in a folder visitors can
+// open. Read from what the shop's own pages ask (catalog_reach.php).
 function pg_product_feed_catalog_roots()
 {
-    $top_group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' ORDER BY id ASC LIMIT 1");
-    $public = array();
-
-    $is_public = function ($folder_id) use (&$public) {
-        $folder_id = (int) $folder_id;
-
-        if (!isset($public[$folder_id])) {
-            $public[$folder_id] = ($folder_id > 0) && (get_access_control_type($folder_id) === 'public');
-        }
-
-        return $public[$folder_id];
-    };
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 
     $roots = array();
 
-    foreach (db_items(
-        "SELECT catalog_pages.product_group_id, page.page_folder
-        FROM catalog_pages
-        INNER JOIN page ON page.page_id = catalog_pages.page_id
-        WHERE page.page_type = 'catalog'") as $row) {
-        $group_id = ((int) $row['product_group_id'] > 0) ? (int) $row['product_group_id'] : $top_group_id;
+    foreach (pg_catalog_reach_map()['listers'] as $lister) {
+        list($group_id, $folder_id, $kind) = $lister;
 
-        if (($group_id > 0) && $is_public($row['page_folder'])) {
-            $roots[$group_id] = true;
+        if (($kind !== 'catalog') || ($folder_id <= 0) || (get_access_control_type($folder_id) !== 'public')) {
+            continue;
         }
-    }
 
-    if (function_exists('pg_sw_widget_pages') && function_exists('_pg_find_system_widget_on_page')) {
-        foreach (pg_sw_widget_pages('catalog_listing') as $host) {
-            $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $host['page_id'] . "' LIMIT 1");
+        $group_id = ($group_id > 0) ? $group_id : pg_catalog_reach_top_group();
 
-            if (!$is_public($folder_id)) {
-                continue;
-            }
-
-            $listing = _pg_find_system_widget_on_page((int) $host['page_id'], 'catalog_listing');
-
-            if (!$listing) {
-                continue;
-            }
-
-            $group_id = ((int) $listing['product_group_id'] > 0) ? (int) $listing['product_group_id'] : $top_group_id;
-
-            if ($group_id > 0) {
-                $roots[$group_id] = true;
-            }
+        if ($group_id > 0) {
+            $roots[$group_id] = true;
         }
     }
 

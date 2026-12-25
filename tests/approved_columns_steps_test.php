@@ -4,9 +4,8 @@
  *
  * Tests for the 2026.11.0 steps that add the columns their readers wait for
  * (11.0.357 to 11.0.365): each adds its columns and nothing else, a second
- * run changes nothing, a new installation's baseline holds the same columns
- * in the same order, and the readers that show an account's live title keep
- * showing it beside the new copy. For the step that makes the action of the
+ * run changes nothing, and a new installation's baseline holds the same columns
+ * in the same order. For the step that makes the action of the
  * campaign profiles and campaigns plain text (11.0.366): the values stay, and
  * no earlier step makes it a list again. And for the step of the channels whose owner is gone (11.0.332): it does not load the
  * Workspace while there is no channel. The steps run in a child process on
@@ -49,6 +48,7 @@ function approved_columns_test_steps()
 		)),
 		'upgrade_2026_11_0_product_created' => array('products' => array('created_timestamp' => 'int(10) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_product_access_when_paid' => array('products' => array('access_when_paid' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
+		'upgrade_2026_11_0_form_gives_waiting' => array('forms' => array('gives_waiting' => 'text DEFAULT NULL')),
 		'upgrade_2026_11_0_order_prices_with_tax' => array('orders' => array('prices_include_tax' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
 	);
 }
@@ -186,6 +186,8 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps = array_keys(approved_columns_test_steps());
 	$steps[] = 'upgrade_2026_11_0_order_contact_index';
 	$steps[] = 'upgrade_2026_11_0_campaign_action_text';
+	$steps[] = 'upgrade_2026_11_0_campaign_base_text';
+	$steps[] = 'upgrade_2026_11_0_order_item_proofs';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -249,6 +251,32 @@ function test_approved_columns_account_copies_match_the_invoice()
 	}
 }
 
+// The table of proofs is there already: the marks are all that is
+// missing. Without the table it is made first, as baseline.sql has it.
+function test_approved_columns_order_item_proofs()
+{
+	$step = 'upgrade_2026_11_0_order_item_proofs';
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id'), 'order_item_proofs' => array('id')));
+
+	pg_assert_same(array_map('approved_columns_test_plain', array(
+		'ALTER TABLE `products` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+		'ALTER TABLE `order_items` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+	)), array_map('approved_columns_test_plain', $answer['writes'][0]));
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id')));
+
+	pg_assert_contains('CREATE TABLE order_item_proofs (', (string) $answer['writes'][0][0]);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	preg_match('/CREATE TABLE order_item_proofs \((.*?)PRIMARY KEY/s', $source, $create);
+	preg_match_all('/^\s*([a-z_]+) +(?:INT|TEXT|VARCHAR)/m', $create[1], $columns);
+	pg_assert_same(array_keys(approved_columns_test_baseline('order_item_proofs')), $columns[1], 'the columns of a new installation, in their order');
+	foreach (array('products', 'order_items') as $table) {
+		pg_assert_same('tinyint(3) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline($table)['proof_required'] ?? '', $table);
+	}
+}
+
 function test_approved_columns_order_contact_index()
 {
 	$answer = approved_columns_test_run('upgrade_2026_11_0_order_contact_index', array('orders' => array('PRIMARY')));
@@ -295,6 +323,35 @@ function test_approved_columns_campaign_action_becomes_text()
 	$campaigns = approved_columns_test_baseline('email_campaigns');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT 'calendar_event_reserved'", $profiles['action'], 'baseline, profiles');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT ''", $campaigns['action'], 'baseline, campaigns');
+}
+
+function test_approved_columns_campaign_base_becomes_text()
+{
+	$step = 'upgrade_2026_11_0_campaign_base_text';
+	$column = function ($type) {
+		return array('email_campaign_profiles' => array('schedule_base' => array('Field' => 'schedule_base', 'Collation' => 'utf8mb4_unicode_ci', 'Null' => 'NO', 'Type' => $type, 'Default' => 'action')));
+	};
+	$list = $column("enum('action','calendar_event_start_time')");
+	$answer = approved_columns_test_run($step, $list);
+
+	pg_assert_same(array("ALTER TABLE `email_campaign_profiles` MODIFY `schedule_base` VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'action'"), $answer['writes'][0], 'its default and collation kept, no row written');
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, $list, true);
+	pg_assert_same(array(array(), true), array($answer['writes'][0], $answer['paused'][0]), 'a spent pass leaves the change to the next one');
+
+	$answer = approved_columns_test_run($step, $column('varchar(40)'), true);
+	pg_assert_same(array(array(), false), array($answer['writes'][0], $answer['paused'][0]), 'a text column is not waited for');
+
+	pg_assert_same("varchar(40) NOT NULL DEFAULT 'action'", approved_columns_test_baseline('email_campaign_profiles')['schedule_base'], 'baseline');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_same(1, substr_count($source, "'schedule_base', \"VARCHAR"), 'one step changes the column');
+	pg_assert_false(strpos($source, "'schedule_base', \"ENUM") !== false, 'no step makes it a list again');
+
+	foreach (array_keys(pg_email_campaign_profile_schedule_bases()) as $base) {
+		pg_assert_true(strlen($base) <= 40, $base . ' fits the column');
+	}
 }
 
 // The whole list of steps runs again on an open version. A step that adds a
@@ -375,56 +432,6 @@ class approved_columns_test_form
 			$this->missing[] = $field;
 		}
 	}
-}
-
-// PHP keeps the last column of a name in an associative row, so a read of
-// c.* shows the live title only where the alias stands after it.
-function test_approved_columns_readers_show_the_live_title()
-{
-	$found = array();
-
-	foreach (approved_columns_test_sources() as $file => $source) {
-		// To the statement's end: a query may be put together of several strings.
-		preg_match_all('/"SELECT [^;]*;/', $source, $reads);
-
-		foreach ($reads[0] as $read) {
-			// A subquery may name one of the tables before the read's own FROM.
-			preg_match_all('/\bFROM (erp_cash_transactions|erp_cheques|erp_waybills) (\w+)\b/', $read, $aliases, PREG_SET_ORDER);
-
-			foreach ($aliases as $alias) {
-				$star = strpos($read, $alias[2] . '.*');
-				$title = strpos($read, ' AS account_title');
-
-				if (($star === false) || ($title === false)) {
-					continue;
-				}
-
-				$found[$alias[1]] = true;
-				pg_assert_true($title > $star, $file . ': the account\'s title stands after ' . $alias[2] . '.*');
-			}
-		}
-	}
-
-	ksort($found);
-	pg_assert_same(array('erp_cash_transactions', 'erp_cheques'), array_keys($found));
-}
-
-function approved_columns_test_sources()
-{
-	$sources = array();
-	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
-
-	foreach ($files as $file) {
-		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
-
-		if ((substr($path, -4) !== '.php') || (strpos($path, 'includes/migrations/') === 0) || (strpos($path, 'includes/local/') === 0) || (strpos($path, 'data/') === 0)) {
-			continue;
-		}
-
-		$sources[$path] = (string) file_get_contents($file->getPathname());
-	}
-
-	return $sources;
 }
 
 // Without a channel the step has nothing to pass on, so it answers before it

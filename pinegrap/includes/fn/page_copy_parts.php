@@ -292,6 +292,11 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
             return array((string) $option['value'], (string) $option['label']);
         }, pg_cf_option_list($field['options'] ?? array()));
     };
+    // What a field asks of a visitor: a rule the draft adds beside one the
+    // page's own field has already is a change too.
+    $asks = function ($field) {
+        return pg_cf_visitor_rules($field['rules'] ?? array(), (string) ($field['type'] ?? ''));
+    };
     $own = array();
     $out = array();
     $new = 0;
@@ -312,12 +317,13 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
             // A field that comes back into the design is asked for again, and
             // the site takes only the choices the page's own field has.
             if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
-                || (!empty($field['rules']) && empty($own[$name]['rules']))
+                || ($asks($field) !== $asks($own[$name]))
                 || ($choices($field) !== $choices($own[$name])))) {
                 $dropped++;
             }
 
-            $field = $beside ? $own[$name] : array_merge($field, array('id' => (int) $own[$name]['id']));
+            // Drawn again, so asked again.
+            $field = $beside ? array_merge($own[$name], array('retired' => false)) : array_merge($field, array('id' => (int) $own[$name]['id']));
         } else {
             $field['id'] = 0;
             $new++;
@@ -387,7 +393,7 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
             $stored = json_decode((string) ($rules[$field['id']] ?? ''), true);
             // Not the values its options had, which are no rule and which the
             // writer keeps by itself.
-            $own[$i]['rules'] = is_array($stored) ? array_diff_key($stored, array('earlier' => true, 'option_keys' => true)) : array();
+            $own[$i]['rules'] = is_array($stored) ? array_diff_key($stored, array('earlier' => true, 'option_keys' => true, 'retired' => true)) : array();
         }
     }
 
@@ -508,6 +514,17 @@ function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $use
     }
 
     if (!check_for_page_type_properties($page_type)) {
+        // A designed checkout page keeps its settings in a row of its own, which
+        // the copy would otherwise start anew: its Terms Page and whether it
+        // offers offline payment on every order.
+        if (pg_checkout_page_widget($to, 'express_order') !== null) {
+            $checkout = db_item("SELECT * FROM express_order_pages WHERE page_id = '" . $from . "'");
+
+            if ($checkout) {
+                pg_cf_insert_copied_row('express_order_pages', pg_cf_copy_row($checkout, array('page_id' => $to)));
+            }
+        }
+
         return;
     }
 

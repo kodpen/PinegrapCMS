@@ -19,35 +19,24 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collections.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
-function test_small_ads_a_record_older_than_the_list_is_a_choice()
+function test_small_ads_an_older_record_is_told_from_a_deleted_one()
 {
-	$choices = array('NEW1' => 'New bike', 'NEW2' => 'New sofa');
-	$label_of = function ($code) {
-		return ($code === 'OLD1') ? 'Old lamp' : null;
-	};
+	// NEW1 is listed; OLD1 is older than the list and asked for by itself.
+	$choices = pg_reference_with_asked(array('NEW1' => 'New bike'), 'OLD1,GONE', function ($codes) {
+		return array_intersect_key(array('OLD1' => 'Old lamp'), array_flip($codes));
+	});
 
-	pg_assert_same(array(), pg_coll_choices_unknown('NEW1', $choices, $label_of), 'offered');
-	pg_assert_same(array(), pg_coll_choices_unknown('NEW1, OLD1', $choices, $label_of), 'older, in a text box of several');
-	pg_assert_same(array(), pg_coll_choices_unknown(array('OLD1', ''), $choices, $label_of), 'older, in a check box group');
-	pg_assert_same(array('GONE'), pg_coll_choices_unknown('OLD1,GONE', $choices, $label_of), 'a deleted record is still refused');
-	pg_assert_same(array('OLD1'), pg_coll_choices_unknown('OLD1', $choices), 'a list that is the whole answer');
-	pg_assert_same(array(''), pg_coll_choices_unknown(array(array('NEW1')), $choices, $label_of), 'no code at all');
+	pg_assert_same(array('NEW1' => 'New bike', 'OLD1' => 'Old lamp'), $choices);
+	pg_assert_same(array(), pg_coll_choices_unknown('NEW1, OLD1', $choices), 'older, in a text box of several');
+	pg_assert_same(array(), pg_coll_choices_unknown(array('OLD1', ''), $choices), 'older, in a check box group');
+	pg_assert_same(array('GONE'), pg_coll_choices_unknown('OLD1,GONE', $choices), 'a deleted record is still refused');
+	pg_assert_same(array(''), pg_coll_choices_unknown(array(array('NEW1')), $choices), 'no code at all');
 }
 
 function test_small_ads_the_stored_older_record_is_drawn_as_a_choice()
 {
-	$choices = array('NEW1' => 'New bike');
-	$label_of = function ($code) {
-		return ($code === 'OLD1') ? 'Old lamp' : null;
-	};
-
-	pg_assert_same(array('NEW1' => 'New bike', 'OLD1' => 'Old lamp'), pg_coll_choices_with_held($choices, 'OLD1', $label_of));
-	pg_assert_same(array('NEW1' => 'New bike', 'OLD1' => 'Old lamp'), pg_coll_choices_with_held($choices, array('NEW1', 'OLD1'), $label_of));
-	pg_assert_same($choices, pg_coll_choices_with_held($choices, 'GONE', $label_of), 'a deleted record is no choice');
-	pg_assert_same($choices, pg_coll_choices_with_held($choices, '', $label_of));
-
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
-	pg_assert_contains('pg_coll_choices_with_held($coll_choices, $liveform->get_field_value($field[\'id\'])', $screen, 'Add / Edit Submitted Form');
+	pg_assert_contains('pg_coll_choices_asked($coll_kind, $liveform->get_field_value($field[\'id\']))', $screen, 'Add / Edit Submitted Form');
 }
 
 function test_small_ads_a_visitors_choices_stay_the_whole_answer()

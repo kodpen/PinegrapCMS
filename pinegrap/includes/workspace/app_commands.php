@@ -347,7 +347,7 @@ function ws_app_command_payload($channel, $thread, $app_id, $name, $user_id, $te
 function ws_app_command_send($viewer, $channel, $row, $rest, $parent_id = 0)
 {
     $owner = pg_load_user_row((int) $row['owner_user_id']);
-    $reader = is_array($owner) ? ws_viewer($owner) : null;
+    $reader = is_array($owner) ? ws_viewer_of_app(ws_viewer($owner), $row) : null;
 
     if (!ws_app_reads_channel($reader, $channel) || !function_exists('pg_announce')) {
         return null;

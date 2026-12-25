@@ -35,7 +35,7 @@ function test_import_unused_named_screens_read_the_header_separator()
 		pg_assert_same(0, preg_match('/fgetcsv\([^;]*?,\s*[\'"],[\'"]/', $source), $file . ' has no fgetcsv() with a fixed comma');
 		// Import Submitted Forms reads its rows without a length cap
 		// (pg_submitted_form_import_row()), Import Campaign Profiles too.
-		pg_assert_true(preg_match_all('/(fgetcsv\(\$handle, (100000|0)|pg_submitted_form_import_row\(\$handle|pg_products_import_read_row\(\$handle), \$separator/', $source) >= 2, $file . ' reads header and rows with $separator');
+		pg_assert_true(preg_match_all('/(fgetcsv\(\$handle, (100000|0)|pg_submitted_form_import_row\(\$handle|pg_products_import_read_row\(\$handle|pg_list_run_form_rows\(\$handle|pg_product_run_rows\(\$handle), \$separator/', $source) >= 2, $file . ' reads header and rows with $separator');
 	}
 }
 
@@ -61,7 +61,8 @@ function test_import_unused_named_unknown_headings_listed()
 	foreach ($expect as $file => $warning) {
 		$source = import_unused_named_test_source($file);
 
-		pg_assert_true(strpos($source, 'pg_csv_headings_text($unknown_headings)') !== false, $file . ' names unknown headings');
+		// Import Submitted Forms says it before the import too, by the same function.
+		pg_assert_true(strpos($source, ($file === 'import_submitted_forms.php') ? '$notes = pg_submitted_form_import_notes($map);' : 'pg_csv_headings_text($unknown_headings)') !== false, $file . ' names unknown headings');
 		pg_assert_true(strpos($source, $warning) !== false, $file . ' warns on the result screen');
 		pg_assert_true(strpos($source, "array_map('h', pg_csv_problem_list(") !== false || $file === 'import_email_campaign_profiles.php', $file . ' lists skipped lines escaped');
 	}
@@ -85,7 +86,8 @@ function test_import_unused_named_submitted_forms_file_cells_named()
 {
 	$source = import_unused_named_test_source('import_submitted_forms.php');
 
-	pg_assert_true(strpos($source, '$file_problems[] = array($line,') !== false, 'unresolved file cell recorded');
+	pg_assert_true(strpos($source, '$name_row($line, lang(') !== false, 'unresolved file cell recorded');
+	pg_assert_same(false, strpos($source, '$file_problems[]'), 'every problem is noted with its row, so an import that goes on keeps it');
 	pg_assert_true(strpos($source, 'pg_csv_problem_list($file_problems)') !== false, 'unresolved file cells listed');
-	pg_assert_true(strpos($source, '$next_line += pg_csv_row_lines($row);') !== false, 'rows numbered by file line');
+	pg_assert_true(strpos($source, "\$line = \$entry['line'];") !== false, 'rows numbered by file line');
 }

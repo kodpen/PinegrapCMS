@@ -212,7 +212,8 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  */
 function pg_oss_report_add($report, $order, $lines)
 {
-    $taxes = pg_order_line_charged_taxes($lines, (int) ($order['discount'] ?? 0), (int) ($order['tax'] ?? 0));
+    $include = $order['prices_include_tax'] ?? 0;
+    $taxes = pg_order_line_charged_taxes($lines, (int) ($order['discount'] ?? 0), (int) ($order['tax'] ?? 0), 1, $include);
     $shares = pg_order_discount_shares((int) ($order['discount'] ?? 0), array_filter($lines, function ($line) {
         return empty($line['alone']);
     }));
@@ -224,7 +225,7 @@ function pg_oss_report_add($report, $order, $lines)
 
         $rate = (isset($line['rate']) && ($line['rate'] !== ''))
             ? (float) $line['rate']
-            : pg_oss_line_rate((int) $line['amount'], (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''));
+            : pg_oss_line_rate(pg_line_amount_without_tax($include, $line['amount'], $line['tax']), (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''));
         $part = !empty($line['stored']) ? 'stored' : 'apart';
         $supply = !empty($line['goods']) ? 'goods' : 'services';
         $key = $line['country'] . '|' . $supply . '|' . number_format($rate, 3, '.', '');
@@ -241,8 +242,9 @@ function pg_oss_report_add($report, $order, $lines)
             );
         }
 
-        $report[$part][$key]['taxable'] += (int) $line['amount'] - (int) ($line['share'] ?? $shares[$id] ?? 0);
-        $report[$part][$key]['tax'] += (int) ($line['charged_tax'] ?? $taxes[$id] ?? 0);
+        $tax = (int) ($line['charged_tax'] ?? $taxes[$id] ?? 0);
+        $report[$part][$key]['taxable'] += pg_line_amount_without_tax($include, (int) $line['amount'] - (int) ($line['share'] ?? $shares[$id] ?? 0), $tax);
+        $report[$part][$key]['tax'] += $tax;
         $report[$part][$key]['lines']++;
         $report[$part][$key]['orders'][(int) ($order['id'] ?? 0)] = true;
     }
@@ -279,7 +281,7 @@ function pg_oss_order_in_base($order, $lines, $base)
             return empty($line['alone']);
         });
         $figures = array(
-            'charged_tax' => pg_order_line_charged_taxes($charged, $discount, $tax, $step),
+            'charged_tax' => pg_order_line_charged_taxes($charged, $discount, $tax, $step, $order['prices_include_tax'] ?? 0),
             'share' => pg_order_discount_shares($discount, $charged, $step),
         );
 
@@ -301,7 +303,7 @@ function pg_oss_order_in_base($order, $lines, $base)
 
         foreach ($charged as $id => $line) {
             if ((!isset($line['rate']) || ($line['rate'] === '')) && ((string) $line['country'] !== '')) {
-                $lines[$id]['rate'] = pg_oss_line_rate((int) $line['amount'], (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''), $step);
+                $lines[$id]['rate'] = pg_oss_line_rate(pg_line_amount_without_tax($order['prices_include_tax'] ?? 0, $line['amount'], $line['tax']), (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''), $step);
             }
         }
     }
@@ -523,7 +525,7 @@ function pg_oss_report_read($from, $to)
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     $orders = (array) db_items(
-        "SELECT id, discount, tax, order_date, billing_country, tax_exempt" . ($charged ? ", charged_currency, charged_rate" : "") . "
+        "SELECT id, discount, tax, order_date, billing_country, tax_exempt" . ($charged ? ", charged_currency, charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ", prices_include_tax" : "") . "
          FROM orders
          WHERE status IN ('complete', 'exported')
            AND order_date >= '" . $start . "' AND order_date <= '" . $end . "'

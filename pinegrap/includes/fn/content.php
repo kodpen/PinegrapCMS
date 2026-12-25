@@ -1362,10 +1362,9 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where_office_use_only
 
         ORDER BY sort_order";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    $fields = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $fields[] = $row;
+    $fields = db_items($query);
+    if ($form_type == 'custom') {
+        $fields = array_values(pg_cf_asked_fields($fields, (int) $page_id));
     }
     // No SMS, no number, no box: outside edit mode the SMS question goes
     // when the visitor cannot be asked it.
@@ -1461,9 +1460,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                 WHERE form_field_id = ?
 
                 ORDER BY sort_order";
-            $result = db_q($query, array((string) $field['id'])) or output_error(lang('Query failed.'));
             $options = array();
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach (db_q_rows($query, array((string) $field['id'])) as $row) {
                 // If there are not target options for this field,
                 // or this option is a target option, then include this option.
                 // Target options in this case are the only options that a different office use only field require to appear in pick list.
@@ -1563,6 +1561,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                             page_id = '" . $submitted_form['page_id'] . "'
 
                             AND (rss_field = 'title')
+
+                            AND (office_use_only = 0)
 
                         ORDER BY sort_order");
                     $title = get_submitted_form_title($submitted_form['id']);
@@ -2151,6 +2151,8 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             " . pg_pfu_order_file_name_sql() . " AS file_name,
 
+            " . pg_pfu_order_file_given_sql() . " AS file_given,
+
             " . pg_form_data_name_sql() . " AS name,
 
             " . pg_form_data_label_sql() . " AS label,
@@ -2209,7 +2211,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         // A File Upload answer (one value) prints its file: a link, a panel
         // thumbnail for an image, or its name in an e-mail.
-        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface);
+        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface, $form_data_item['file_given']);
         // A file prints as drawn; if form data item type is html, then don't prepare output for html, because data is already html
         if ($file_html !== '') {
             $output_data = $file_html;
@@ -3187,6 +3189,9 @@ function get_catalog_search_results($search_query, $product_group_id, $details =
         $products_product_groups_xrefs[] = $row;
     }
     $items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($product_group_id, $product_groups, $products_product_groups_xrefs);
+    // without what only pages closed to the visitor list
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $items_that_can_appear_in_search_results = pg_catalog_open_search_ids($items_that_can_appear_in_search_results);
     // the rows are in the lists of ids now; a large shop's are let go before the search
     unset($product_groups, $products_product_groups_xrefs);
     // initialize array for storing product groups and products that have been added to the items array, so that we don't add duplicate items
@@ -4029,6 +4034,19 @@ function get_catalog_item_from_url($forget = false)
             $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
+    // What only pages closed to the visitor list is not there. A background
+    // pass that names an item scores its page for the site's own reports.
+    if (($item_id !== '') && !pg_seo_rendering()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        if (($item_type === 'product group') ? pg_catalog_group_closed($item_id) : pg_catalog_product_closed($item_id)) {
+            $item_id = $item_image_name = $item_type = $item_name = $item_enabled = $item_short_description = $item_full_description = '';
+            $item_address_name = $item_price = $item_selection_type = $item_brand = $item_meta_description = $item_mpn = $item_gtin = '';
+            $item_inventory = $item_inventory_quantity = $item_backorder = '';
+            $item_preorder = array();
+        }
+    }
+
     // Tell visitor tracking which catalog item this request actually showed.
     // Without this the hourly report only ever sees the host page name, which
     // is the same string ('urun-detay') for every product on the site.
@@ -4701,7 +4719,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 // get values differently based on the field group
                 switch ($field_group) {
                     case 'standard':
-                        $data = $submitted_form[$field_name] ?? '';
+                        $data = pg_form_standard_shown($field_name, $submitted_form[$field_name] ?? '');
                         // The newest comment is cut before it is escaped, so the cut
                         // never splits an entity or a line break's <br />.
                         if ($field_name == 'newest_comment') {

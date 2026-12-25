@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+require_once(__DIR__ . '/helpers/shipped_units_columns.php');
 
 function florist_week_line($name, $quantity, $shipped, $to_send)
 {
@@ -70,15 +71,17 @@ function test_florist_week_no_date_list_leaves_refunded_orders_out()
 	if (class_exists($driver_class)) {
 		$db = new $driver_class('sqlite::memory:');
 		$db->createFunction('CONCAT', $concat);
+		$db->createFunction('UNIX_TIMESTAMP', 'strtotime');
 	} else {
 		$db = new PDO('sqlite::memory:');
 		$db->sqliteCreateFunction('CONCAT', $concat);
+		$db->sqliteCreateFunction('UNIX_TIMESTAMP', 'strtotime');
 	}
 
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 	$db->exec('CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT)');
 	$db->exec('CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT)');
 	$db->exec('CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)');
@@ -86,6 +89,7 @@ function test_florist_week_no_date_list_leaves_refunded_orders_out()
 	$db->exec("INSERT INTO ship_tos VALUES (1, '0000-00-00'), (2, '0000-00-00'), (3, '0000-00-00')");
 	$db->exec('INSERT INTO order_items VALUES (1, 1, 1, 1, 0, 0), (2, 2, 2, 2, 0, 0), (3, 3, 3, 1, 1, 1)');
 	$db->exec("INSERT INTO order_refunds VALUES (1, 1, 'refund', 'lines:1=1'), (2, 2, 'refund', 'lines:2=1')");
+	pg_test_shipped_units_columns($db);
 
 	foreach (array('unshipped' => array(2), 'shipped' => array(3), 'any' => array(2, 3)) as $status => $ids) {
 		$list = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_no_ship_date_sql($status, true, true) . ' ORDER BY orders.id');

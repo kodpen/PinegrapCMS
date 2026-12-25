@@ -12,6 +12,10 @@
 # installation is run twice: the second run is a reinstallation into the same
 # database, over the tables of the first.
 #
+# Then a backup of that site, with older character sets, is restored through the
+# same screen. After every run each column must have the character set and
+# comparison an upgraded site has (tools/check_exact_columns.php).
+#
 # With PANEL_SMOKE=1 it then signs in to the panel and opens the dashboard and
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
@@ -188,7 +192,27 @@ install_once() {
 		return 1
 	fi
 
-	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version."
+	if ! php "$ROOT/tools/check_exact_columns.php" check > "$WORK/columns_$label.txt" 2>&1; then
+		echo "FAIL ($label): columns without their character set or comparison:" >&2
+		head -20 "$WORK/columns_$label.txt" >&2
+		return 1
+	fi
+
+	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version. $(tail -1 "$WORK/columns_$label.txt")"
+}
+
+# A backup whose columns have older character sets, restored over the site.
+restore_old_backup() {
+	local folder="check_install_old"
+
+	if ! php "$ROOT/tools/check_exact_columns.php" old-backup "$folder" > "$WORK/backup.txt" 2>&1; then
+		echo "FAIL (restore): the backup was not written." >&2
+		tail -5 "$WORK/backup.txt" >&2
+		return 1
+	fi
+
+	STARTER="$folder" install_once restore || return 1
+	rm -rf "${WEB_ROOT:?}/data/backups/$folder"
 }
 
 # A new site with the Online Store template, for a shop in Australia, while
@@ -329,6 +353,7 @@ panel_smoke() {
 
 install_once install
 install_once reinstall
+restore_old_backup
 
 # One database server of the CI matrix runs it (PANEL_SMOKE=1): the others
 # would repeat the same PHP.

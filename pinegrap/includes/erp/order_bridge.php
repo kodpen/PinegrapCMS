@@ -46,6 +46,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
@@ -163,6 +165,15 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * customer's account. A refund of the order's lines leaves it off and gives
  * back what was paid.
  *
+ * Where the order's prices hold their tax (orders.prices_include_tax) each
+ * line is worked out as it was charged and then written without its tax: the
+ * line total, the discount and the tax still come to what the customer paid.
+ * The unit price is the line's divided by its quantity, to the hundredth, so
+ * the two multiplied can be a little off the line total; the line total holds
+ * (erp_line_at_its_price() for a reader that multiplies them). Such a line
+ * carries tax_inside, for what a returned part of it gives back
+ * (erp_return_build()).
+ *
  * @param array     $order           Order row
  * @param array     $items           order_items rows (saved_for_later already excluded), with
  *                                   product_selection_type (products.selection_type)
@@ -175,6 +186,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 {
     $lines = array();
     $sharing = array();
+    $include = !empty($order['prices_include_tax']);
 
     foreach ($items as $index => $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -190,7 +202,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         $stored_rate = $item['tax_rate'] ?? null;
         $rate = (($stored_rate !== null) && ($stored_rate !== ''))
             ? (float) $stored_rate
-            : erp_line_tax_rate($line_total, $tax_total, $item['product_tax_rate'] ?? null);
+            : erp_line_tax_rate(pg_line_amount_without_tax($include, $line_total, $tax_total), $tax_total, $item['product_tax_rate'] ?? null);
 
         $lines[] = array(
             'product_id' => (int) $item['product_id'],
@@ -217,11 +229,24 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     // takes none, but in an order placed before the site began to spare it.
     $discount = (int) ($order['discount'] ?? 0);
     $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
-    $weights = ($discount > 0)
-        ? pg_order_discount_amounts(pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)))
-        : array();
+    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)) : $sharing;
+    $weights = ($discount > 0) ? pg_order_discount_amounts($sharing) : array();
 
-    if (($discount > 0) && !empty($weights)) {
+    if ($include && ($discount > 0) && !empty($weights)) {
+        // The tax inside what the discount leaves, as the checkout took it.
+        $charged = array();
+
+        foreach ($lines as $index => $line) {
+            $charged[$index] = array('rate' => $line['tax_rate'], 'tax' => $line['tax_total']) + $sharing[$index];
+        }
+
+        $taxes = pg_order_line_charged_taxes($charged, $discount, (int) ($order['tax'] ?? 0), $money_step, $include);
+
+        foreach (pg_order_discount_shares($discount, $charged, $money_step) as $index => $share) {
+            $lines[$index]['discount_amount'] = (int) $share;
+            $lines[$index]['tax_total'] = (int) $taxes[$index];
+        }
+    } elseif (($discount > 0) && !empty($weights)) {
         $shares = erp_allocate($discount, $weights);
 
         foreach ($shares as $index => $share) {
@@ -308,6 +333,13 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         for ($i = 0; ($residual !== 0) && ($i < $limit); $i++) {
             $lines[$indexes[$i % count($indexes)]]['tax_total'] += $step;
             $residual -= $step;
+        }
+    }
+
+    // The amounts are what was paid until here; the document's are without tax.
+    if ($include) {
+        foreach ($lines as $index => $line) {
+            $lines[$index] = erp_order_line_without_tax($line, (int) $items[$index]['tax_total']);
         }
     }
 
@@ -410,6 +442,68 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     );
 
     return array('lines' => $lines, 'totals' => $totals);
+}
+
+/**
+ * A line of an order whose prices hold their tax as its invoice carries it:
+ * the amount paid is the line total less the discount plus the tax, before
+ * and after. The discount given comes off a price that held tax, so what it
+ * took of the tax is no part of the document's discount. Pure.
+ *
+ * @param array $line  a line of erp_order_lines(), its amounts with their tax,
+ *                     tax_total the tax after the discount
+ * @param int   $tax   the line's tax before the discount
+ * @return array
+ */
+function erp_order_line_without_tax($line, $tax)
+{
+    $given = (int) $line['discount_amount'];
+    $net = pg_line_amount_without_tax(true, (int) $line['line_total'] - $given, (int) $line['tax_total']);
+
+    // A rate's tax shared over its lines again can move a cent to a line the
+    // discount passes by: that line still has no discount.
+    $discount = pg_line_amount_without_tax(true, $given, (int) $tax - (int) $line['tax_total']);
+    $discount = ($given >= 0) ? max(0, min($given, $discount)) : min(0, max($given, $discount));
+
+    $line['discount_amount'] = $discount;
+    $line['line_total'] = $net + $discount;
+    $line['unit_price'] = (int) erp_multiply_units($line['line_total'], 1, max(1, (int) $line['quantity']));
+    $line['tax_inside'] = 1;
+
+    return $line;
+}
+
+/**
+ * A line whose quantity times its unit price is not its line total, for a
+ * reader that multiplies the two and is told no line total: the unit price a
+ * hundredth or so up and the difference as a discount, so that the reader
+ * comes to the line's own amount and keeps its quantity. Any other line, one
+ * below zero included, is given back as it is. Pure.
+ *
+ * @param array $line  quantity, unit_price, line_total, discount_amount
+ * @return array
+ */
+function erp_line_at_its_price($line)
+{
+    $total = (int) ($line['line_total'] ?? 0);
+    $units = (int) erp_decimal_units($line['quantity'] ?? 0, 4);
+
+    if (!isset($line['line_total']) || ($total <= 0) || ($units <= 0)
+        || ((int) erp_line_total((int) $line['unit_price'], $line['quantity']) === $total)) {
+        return $line;
+    }
+
+    $price = intdiv($total * 10000 + $units - 1, $units);
+    $line['unit_price'] = $price;
+    $line['line_total'] = (int) erp_line_total($price, $line['quantity']);
+    $line['discount_amount'] = (int) ($line['discount_amount'] ?? 0) + $line['line_total'] - $total;
+
+    // The discount is no longer the typed rate's alone.
+    if (isset($line['discount_rate']) && ($line['line_total'] !== $total)) {
+        $line['discount_rate'] = 0;
+    }
+
+    return $line;
 }
 
 /**
@@ -810,7 +904,7 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $parcels = (array) db_items("SELECT ship_to_id, number"
-        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        . (pg_shipment_rows_ready() ? ', source, status, status_at, shipped_at, delivered_at' : '') . "
         FROM shipping_tracking_numbers
         WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
         ORDER BY id ASC");
@@ -2185,7 +2279,7 @@ function erp_order_invoice_notes($order, $turkish = null)
 
     return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
         if ($exempt) {
-            return lang('Tax-Exempt');
+            return pg_order_exempt_in_part((int) ($order['id'] ?? 0)) ? pg_order_exempt_in_part_note() : lang('Tax-Exempt');
         }
 
         $note = pg_vat_order_note($order);

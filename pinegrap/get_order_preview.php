@@ -57,7 +57,7 @@ function get_order_preview_content($properties) {
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($terms_page_id);
     $submit_button_label = $properties['submit_button_label'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
 
     $layout_type = $layout_data_only ? 'custom' : get_layout_type($page_id);
@@ -96,6 +96,7 @@ function get_order_preview_content($properties) {
     // so there is no row: no offer code and no offline payment setting.
     $discount_offer_id = $row['discount_offer_id'] ?? '';
     $offline_payment_allowed = $row['offline_payment_allowed'] ?? '';
+    $offline_payment_offered = pg_offline_payment_offered($offline_payment_always_allowed, $offline_payment_allowed);
     
     $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
@@ -108,6 +109,11 @@ function get_order_preview_content($properties) {
     if (ECOMMERCE_TAX == true) {
         // A VAT id confirmed on an earlier day is asked about again first.
         $vat_notice = pg_vat_order_recheck($order_id);
+
+        // And a certificate that ran out, or holds nowhere the order goes.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($order_id);
+        }
 
         if ($vat_notice !== '') {
             $vat_form = new liveform('order_preview');
@@ -381,7 +387,7 @@ function get_order_preview_content($properties) {
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -423,11 +429,11 @@ function get_order_preview_content($properties) {
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
                     
-                    // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule fieldset
-                    if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                    // if the line's payment schedule is to be told, then output recurring schedule fieldset
+                    if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
-                            $output_recurring_number_of_payments = '[no limit]';
+                            $output_recurring_number_of_payments = '[' . h(lang('no limit')) . ']';
                             
                         // else the number of payments is greater than 0, so show value
                         } else {
@@ -452,7 +458,7 @@ function get_order_preview_content($properties) {
                                     <table>
                                         <tr>
                                             <td>' . h(lang('Frequency')) . ':</td>
-                                            <td>' . h($recurring_payment_period) . '</td>
+                                            <td>' . h(lang($recurring_payment_period)) . '</td>
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . ':</td>
@@ -661,8 +667,8 @@ function get_order_preview_content($properties) {
                                 <td class="mobile_hide"></td>';
                         } else {
                             $output_products .=
-                                '<td class="mobile_left" style="vertical-align: top; margin-right: .5em">' . $output_quantity . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-right: .5em">' . $output_product_price . '</td>';
+                                '<td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-inline-end: .5em">' . $output_product_price . '</td>';
                         }
 
                         $output_products .=
@@ -733,9 +739,9 @@ function get_order_preview_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h($recurring_payment_period) . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
-                                <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
+                                <td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . h(lang($recurring_payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: center; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
                             </tr>
                             ' . $output_recurring_schedule_row . '
@@ -1393,14 +1399,7 @@ function get_order_preview_content($properties) {
                 || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
                 || ($payment_driver_methods !== array())
                 ||
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                    &&
-                    (
-                        ($offline_payment_allowed == '1')
-                        || ($offline_payment_always_allowed == 1)
-                    )
-                )
+                $offline_payment_offered
                 || ($on_account_option !== null)
                 || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
             )
@@ -1437,14 +1436,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $credit_debit_card_checked = 'checked';
                     
@@ -1518,14 +1510,7 @@ function get_order_preview_content($properties) {
                         || ($show_pay_with_iyzico_payment_method)
                         || ($payment_driver_methods !== array())
                         ||
-                        (
-                            (ECOMMERCE_OFFLINE_PAYMENT)
-                            &&
-                            (
-                                ($offline_payment_allowed == '1')
-                                || ($offline_payment_always_allowed == 1)
-                            )
-                        )
+                        $offline_payment_offered
                     ) {
                         // Output surcharge percentage with unnecessary zeros removed.
                         $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
@@ -1668,14 +1653,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $paypal_express_checkout_checked = 'checked';
 
@@ -1694,14 +1672,7 @@ function get_order_preview_content($properties) {
                     && ($show_paypal_express_checkout_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $pay_with_iyzico_checked = 'checked';
 
@@ -1722,28 +1693,14 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && (count($payment_driver_methods) == 1)
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) ? 'checked' : '';
 
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>$payment_driver_method_id, 'value'=>$payment_driver_method, 'checked'=>$payment_driver_method_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . h($payment_driver_method_id) . '"> ' . h($payment_driver_label) . '</label></div>';
             }
 
             // if allow offline orders is on, and if this order is allowed to be paid for offline, then output the offline payment method
-            if (
-                (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                &&
-                (
-                    ($offline_payment_allowed == '1')
-                    || ($offline_payment_always_allowed == 1)
-                )
-            ) {
+            if ($offline_payment_offered) {
                 // if the offline payment label is blank, then default it to the default label
                 if ($offline_payment_label == '') {
                     $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
@@ -1821,14 +1778,7 @@ function get_order_preview_content($properties) {
                     )
                 )
                 &&
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                    ||
-                    (
-                        ($offline_payment_allowed == '0')
-                        && ($offline_payment_always_allowed == 0)
-                    )
-                )
+                !$offline_payment_offered
             )
         ) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
@@ -2122,6 +2072,10 @@ function get_order_preview_content($properties) {
             // so that we can determine if out of stock message should be shown for an order item
             $inventory_quantities = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 // The layout templates always read these, and 'name' is also read while it is being
@@ -2257,9 +2211,8 @@ function get_order_preview_content($properties) {
 
                     $item['recurring_schedule'] = false;
 
-                    // If this is a recurring item and the schedule is editable
-                    // by the customer, then remember that.
-                    if ($item['recurring'] and $item['recurring_schedule_editable_by_customer']) {
+                    // If the line's payment schedule is to be told, then remember that.
+                    if (pg_order_view_schedule_told($item['recurring'], $item['recurring_schedule_editable_by_customer'], $item['recurring_number_of_payments'])) {
                         $item['recurring_schedule'] = true;
                     }
 
@@ -2304,6 +2257,8 @@ function get_order_preview_content($properties) {
 
                     $item['image_url'] = '';
 
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
+
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
@@ -2338,7 +2293,7 @@ function get_order_preview_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -2820,14 +2775,7 @@ function get_order_preview_content($properties) {
                     || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                        &&
-                        (
-                            ($order_offline_payment_allowed)
-                            || ($offline_payment_always_allowed)
-                        )
-                    )
+                    $offline_payment_offered
                     || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
@@ -2866,14 +2814,7 @@ function get_order_preview_content($properties) {
 
                 // If offline payment method should be available to this order,
                 // then remember that.
-                if (
-                    ECOMMERCE_OFFLINE_PAYMENT
-                    and
-                    (
-                        $order_offline_payment_allowed
-                        or $offline_payment_always_allowed
-                    )
-                ) {
+                if ($offline_payment_offered) {
                     $offline_payment = true;
                     $number_of_payment_methods++;
                 }
@@ -3182,14 +3123,7 @@ function get_order_preview_content($properties) {
                         )
                     )
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                        ||
-                        (
-                            ($order_offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 )
             ) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));

@@ -78,7 +78,7 @@ if ($request !== '') {
         $ids = pg_pack_find_code($code);
 
         if (!$ids) {
-            pack_json(array('ok' => false, 'message' => pg_cod_event_on() ? lang('No order ready to be sent has this code.') : lang('No paid order waiting to be sent has this code.')));
+            pack_json(array('ok' => false, 'message' => lang('No order ready to be sent has this code.')));
         }
 
         // An order sent to two addresses is two parcels: the packer picks one.
@@ -87,8 +87,7 @@ if ($request !== '') {
         $recipients = pg_pick_recipients($ids);
 
         foreach ($ids as $index => $id) {
-            $name = $recipients[(int) $id] ?? '';
-            $choices[] = array('url' => 'pack.php?ship_to=' . $id, 'label' => lang(array('string' => 'Address {var:1}', 'vars' => array($index + 1))) . (($name !== '') ? ' · ' . $name : ''));
+            $choices[] = array('url' => 'pack.php?ship_to=' . $id, 'label' => lang(array('string' => 'Address {var:1}', 'vars' => array($index + 1))) . pg_pick_recipient_beside($recipients[(int) $id] ?? ''));
         }
 
         pack_json(array('ok' => true, 'url' => (count($ids) === 1) ? $choices[0]['url'] : '', 'choices' => $choices));
@@ -98,8 +97,8 @@ if ($request !== '') {
         $ship_to_id = (isset($_POST['ship_to']) && is_string($_POST['ship_to']) && ctype_digit($_POST['ship_to'])) ? (int) $_POST['ship_to'] : 0;
         $address = pg_pack_address($ship_to_id);
 
-        if (!$address) {
-            pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
+        if (!$address || ($address['held'] !== '')) {
+            pack_json(array('ok' => false, 'message' => $address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')), $address ? 409 : 404);
         }
 
         $result = pg_pack_scan($address, $code, (int) $user['id'], (isset($_POST['drawn']) && is_string($_POST['drawn'])) ? $_POST['drawn'] : null);
@@ -136,8 +135,8 @@ if ($request !== '') {
         $ship_to_id = (isset($_POST['ship_to']) && is_string($_POST['ship_to']) && ctype_digit($_POST['ship_to'])) ? (int) $_POST['ship_to'] : 0;
         $address = pg_pack_address($ship_to_id);
 
-        if (!$address) {
-            pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
+        if (!$address || ($address['held'] !== '')) {
+            pack_json(array('ok' => false, 'message' => $address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')), $address ? 409 : 404);
         }
 
         // "Finish the pack": the scans are kept, the missing units scanned;
@@ -298,6 +297,13 @@ function pack_refunded_card(array $pack)
 
 $ship_to_id = (isset($_GET['ship_to']) && is_string($_GET['ship_to']) && ctype_digit($_GET['ship_to'])) ? (int) $_GET['ship_to'] : 0;
 $address = ($ship_to_id > 0) ? pg_pack_address($ship_to_id) : null;
+$held = $address ? $address['held'] : '';
+
+// An address that is held back is not opened: the screen says why.
+if ($held !== '') {
+    $address = null;
+}
+
 $heading = lang('Pack');
 $description = lang('Scan the order\'s code on its packing slip or pick list, then each product as it goes into the box.');
 $foot = '';
@@ -305,13 +311,18 @@ $foot = '';
 $slip = ($address && pg_pack_slip_ids($user, array($address['ship_to_id'])))
     ? pg_screen_toolbar(array('secondary' => pg_pack_slip_button($address['ship_to_id'])))
     : '';
+// Whom the box is for, on a line of its own: the heading stands in the top
+// bar, which cuts a person and a firm short. It stays after the last scan.
+$recipient = ($address && ($address['recipient'] !== ''))
+    ? '<p class="pg-pack-recipient pg-title-section text-break">' . pg_rtl_isolate(h($address['recipient'])) . '</p>'
+    : '';
 
 if ($ship_to_id > 0 && !$address) {
-    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
+    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(($held !== '') ? $held : lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
         <a class="pg-button pg-button-fill" href="pack.php">' . h(lang('Next order')) . '</a></div>';
 } elseif ($address) {
     $pack = pg_pack_read($address);
-    $heading = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number']))) . (($address['recipient'] !== '') ? ' · ' . $address['recipient'] : '');
+    $heading = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number'])));
     $description = ($address['ship_by'] > 0)
         ? lang(array('string' => 'Ship by {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $address['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))))
         : lang('Ship-by day not known');
@@ -335,6 +346,9 @@ if ($ship_to_id > 0 && !$address) {
     $note_link = ($note !== '' || $line_forms)
         ? '<a class="pg-pill pg-tone-amber" href="#' . (($note !== '') ? 'pack_note' : 'pack_line_' . (int) key($line_forms)) . '">' . h(lang('Read the buyer\'s note')) . '</a>'
         : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $pack['lines'] = pg_product_rows_pictures_shown($pack['lines'], 'image');
 
     // A full line turns green and sinks to the end.
     $cards = '';
@@ -430,7 +444,7 @@ if ($ship_to_id > 0 && !$address) {
     foreach (pg_pack_choices() as $choice) {
         $day = ($choice['ship_by'] > 0) ? get_absolute_time(array('timestamp' => $choice['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')) : lang('Not known');
         $options .= '<option value="' . (int) $choice['ship_to_id'] . '">'
-            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => ($choice['units'] === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
+            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . pg_pick_recipient_beside($choice['recipient']) . ' · ' . $day . ' · ' . lang(array('string' => ($choice['units'] === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
     }
 
     $body = '
@@ -454,7 +468,7 @@ echo pg_page_shell(array(
 )) . '
 <main id="content" class="container-fluid">
     <style>@media (pointer: coarse) { #content .pg-button { min-height: 44px; } }</style>
-    ' . $slip . '
+    ' . $slip . $recipient . '
     <div class="pg-pack" id="pack" data-pg-pack data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '" data-drawn="' . ($address ? h(pg_pack_drawn($pack)) : '') . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '

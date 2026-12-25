@@ -333,6 +333,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/user_number.php');
 
+// The columns with a character set of their own, kept when a loaded dump is converted
+require_once(dirname(__FILE__) . '/../includes/fn/exact_columns.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -5668,57 +5671,13 @@ else {
 			pg_db_forget_health_caches();
 		}
 
-		// If the MySQL server supports utf8mb4, then convert all tables that were
-		// created above from utf8 to utf8mb4.  The sql.sql file has utf8 set by default
-		// so that is why this is necessary.  A table that is already in the right character
-		// set is left alone: converting it changes nothing, and on MySQL it copies the whole
-		// table, which on a large table takes longer than a request may run.
-		$character_set = (version_compare(preg_replace('#[^0-9\.]#', '', mysqli_get_server_info(db::$con)), '5.5.3', '>=') == true) ? 'utf8mb4' : 'utf8';
+		// The loaded tables are brought to utf8mb4: an old dump is utf8 or latin1. A column
+		// that is ASCII or utf8mb4_bin on an upgraded site is kept so, or made so again
+		// (includes/fn/exact_columns.php), and a table that is right already is left alone:
+		// a copy of a large table takes longer than a request may run.
+		if (version_compare(preg_replace('#[^0-9\.]#', '', mysqli_get_server_info(db::$con)), '5.5.3', '>=') == true) {
 
-		if ($character_set == 'utf8mb4') {
-
-			$tables = db_values(
-				"SELECT t.TABLE_NAME
-				FROM information_schema.TABLES AS t
-				WHERE
-					(t.TABLE_SCHEMA = DATABASE())
-					AND (t.TABLE_TYPE = 'BASE TABLE')
-					AND (
-						(t.TABLE_COLLATION <> 'utf8mb4_unicode_ci')
-						OR (t.TABLE_COLLATION IS NULL)
-						OR EXISTS (
-							SELECT 1
-							FROM information_schema.COLUMNS AS c
-							WHERE
-								(c.TABLE_SCHEMA = t.TABLE_SCHEMA)
-								AND (c.TABLE_NAME = t.TABLE_NAME)
-								AND (c.COLLATION_NAME IS NOT NULL)
-								AND (c.COLLATION_NAME <> 'utf8mb4_unicode_ci')))");
-
-			foreach ($tables as $table) {
-
-				db(
-
-				"ALTER TABLE `" . $table . "`
-
-					CONVERT TO CHARACTER SET " . $character_set . "
-
-					COLLATE " . $character_set . "_unicode_ci");
-
-				// We were having an issue with MariaDB (and maybe MySQL)
-				// where the default character set was not set for tables
-				// with only number type columns after the command above was run,
-				// so we have to run the following similar command also.
-				// We don't know why.
-				db(
-
-				"ALTER TABLE `" . $table . "`
-
-					CHARACTER SET " . $character_set . "
-
-					COLLATE " . $character_set . "_unicode_ci");
-
-			}
+			pg_exact_columns_convert(get_tables());
 
 		}
 
@@ -6014,6 +5973,15 @@ else {
 					submitted_timestamp = UNIX_TIMESTAMP(),
 
 					last_modified_timestamp = UNIX_TIMESTAMP()");
+
+			// the starter's sample records belong to the administrator, not to visitors
+			$install_samples_owner_sql = pg_install_samples_owner_sql($install_new_site_language, $user_id);
+
+			if ($install_samples_owner_sql !== '') {
+
+				db($install_samples_owner_sql);
+
+			}
 
 			$query = "UPDATE key_codes SET timestamp = UNIX_TIMESTAMP()";
 
@@ -8954,6 +8922,7 @@ function get_tables() {
 		'contact_groups_sms_campaigns_xref',
 		'contact_journey',
 		'contact_scores',
+		'contact_tax_exemptions',
 		'contacts',
 		'contacts_contact_groups_xref',
 		'containers',
@@ -9098,6 +9067,7 @@ function get_tables() {
 		'order_documents',
 		'order_form_pages',
 		'order_item_gift_cards',
+		'order_item_proofs',
 		'order_items',
 		'order_packs',
 		'order_preview_pages',
@@ -9106,6 +9076,7 @@ function get_tables() {
 		'order_reports',
 		'order_return_items',
 		'order_returns',
+		'order_tax_parts',
 		'orders',
 		'page',
 		'page_bundle',
@@ -9176,6 +9147,7 @@ function get_tables() {
 		'tag_cloud_keywords',
 		'tag_cloud_keywords_xref',
 		'target_options',
+		'tax_zone_taxes',
 		'tax_zones',
 		'tax_zones_countries_xref',
 		'tax_zones_states_xref',

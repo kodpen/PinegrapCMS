@@ -268,18 +268,22 @@ function pg_notification_visible($notification, $rights)
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
 	// or membership found no account to go to (pg_order_access_notify()), or
-	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card')) {
+	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()),
+	// or a line of which needs a proof (pg_order_proof_notify_staff()).
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
 
-		return ((ECOMMERCE === true) && $rights['manage_ecommerce']);
+		// While the shop is off the lines about what it still owes stay.
+		$parts = array('order_return' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
+
+		return $rights['manage_ecommerce'] && (isset($parts[$action]) ? pg_shop_part_open($parts[$action]) : (ECOMMERCE === true));
 	}
 
 	// A submission is for whoever may open it: edit_submitted_form.php also
@@ -489,9 +493,9 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written, and a sales quote
-	// signed through its link: for whoever may use the ERP.
-	if (($action == 'erp_invoice_repeat') || ($action == 'erp_quote_signed')) {
+	// A repeating invoice that ended or was not written, and what a customer
+	// did with a sales quote through its link: for whoever may use the ERP.
+	if (in_array($action, array('erp_invoice_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -929,7 +933,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the order number, order_total what happened (requested;
 		// shipped when the customer sent the goods back; refund_due and
-		// refund_overdue from the daily reminder) and form_id the return
+		// refund_overdue from the daily reminder, refund_unrecorded in place
+		// of either while no payment is recorded) and form_id the return
 		// (pg_return_notify_staff()), whose screen the line opens.
 		$number = h($notification['title']);
 		switch ((string) ($notification['order_total'] ?? '')) {
@@ -944,6 +949,10 @@ function pg_notification_display($notification, $reader_role = null)
 			case 'refund_overdue':
 				$display['title'] = lang('The refund of a return is overdue.');
 				$display['short'] = lang(array('string' => 'Refund overdue #{var:1}', 'vars' => array($number)));
+				break;
+			case 'refund_unrecorded':
+				$display['title'] = lang('Payment not recorded: check it, then refund or close the return');
+				$display['short'] = lang(array('string' => 'Payment not recorded #{var:1}', 'vars' => array($number)));
 				break;
 			default:
 				$display['title'] = lang('A customer asked to return goods.');
@@ -1019,6 +1028,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = lang('Order Number') . ': #' . $number;
 		$display['short']   = lang(array('string' => 'Gift cards wait #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'order_proof') {
+
+		// title is the order number (pg_order_proof_notify_staff()).
+		$number = h($notification['title']);
+		$display['title']   = lang('A proof is to be sent');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Proof to send #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The buyer has to approve a proof before the order is made.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
@@ -1503,19 +1525,29 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['glyph']       = 'bi-arrow-repeat';
 		$display['action']      = $action;
 
-	} elseif ($action == 'erp_quote_signed') {
+	} elseif (($action == 'erp_quote_signed') || ($action == 'erp_quote_declined') || ($action == 'erp_quote_change')) {
 
 		// title is the account, form_id the quote and order_total its total
-		// (erp_alert_quote_signed(), includes/erp/alerts.php).
+		// (erp_alert_quote_answered(), includes/erp/alerts.php).
 		$quote_id = (int) ($notification['form_id'] ?? 0);
 		$number   = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
+		$vars     = array(h($notification['title']), h($number), h($notification['order_total'] ?? ''));
 
-		$display['title']       = lang('A sales quote was signed');
-		$display['description'] = lang(array('string' => '{var:1} signed and accepted quote {var:2} ({var:3}) through its link.', 'vars' => array(h($notification['title']), h($number), h($notification['order_total'] ?? ''))));
+		if ($action == 'erp_quote_declined') {
+			$display['title']       = lang('A sales quote was declined');
+			$display['description'] = lang(array('string' => '{var:1} declined quote {var:2} ({var:3}) through its link.', 'vars' => $vars));
+		} elseif ($action == 'erp_quote_change') {
+			$display['title']       = lang('A change of a sales quote is asked for');
+			$display['description'] = lang(array('string' => '{var:1} asks for a change of quote {var:2} ({var:3}) through its link.', 'vars' => $vars));
+		} else {
+			$display['title']       = lang('A sales quote was signed');
+			$display['description'] = lang(array('string' => '{var:1} signed and accepted quote {var:2} ({var:3}) through its link.', 'vars' => $vars));
+		}
+
 		$display['url']         = 'edit_erp_quote.php?id=' . $quote_id;
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
-		$display['glyph']       = 'bi-pen';
+		$display['glyph']       = ($action == 'erp_quote_signed') ? 'bi-pen' : (($action == 'erp_quote_declined') ? 'bi-x-circle' : 'bi-chat-left-text');
 		$display['action']      = $action;
 
 	} elseif (($action == 'mail_failed') && ((string) ($notification['order_total'] ?? '') === 'erp_invoice')) {
@@ -2083,7 +2115,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

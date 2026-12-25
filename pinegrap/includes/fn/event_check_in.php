@@ -481,7 +481,7 @@ function pg_check_in_ticket_event(array $ticket)
  * asked for that unit, else the buyer's. Pure.
  *
  * @param array $form  contact_field => value of the unit's form
- * @param array $buyer billing_first_name, billing_last_name
+ * @param array $buyer billing_first_name, billing_last_name, billing_country
  * @return string
  */
 function pg_check_in_guest_name(array $form, array $buyer)
@@ -559,7 +559,7 @@ function pg_check_in_rows($sql, array $params)
 /** The columns a ticket is read with, its order's and its checker's. */
 define('PG_CHECK_IN_TICKET_COLUMNS', "t.id, t.order_id, t.order_item_id, t.unit, t.product_id, t.calendar_event_id,
     t.recurrence_number, t.state, t.used_at, t.used_by, orders.order_number, orders.status AS order_status, orders.billing_first_name,
-    orders.billing_last_name, user.user_username AS used_by_name,
+    orders.billing_last_name, orders.billing_country, user.user_username AS used_by_name,
     (SELECT COUNT(*) FROM event_tickets AS s WHERE s.order_item_id = t.order_item_id) AS line_tickets");
 
 /**
@@ -594,7 +594,7 @@ function pg_check_in_ticket_find($column, $value, $pick = null)
     }
 
     $rows = pg_check_in_rows(
-        "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . "
+        "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . ", " . pg_check_in_payment_columns_sql() . "
         FROM event_tickets AS t
         LEFT JOIN orders ON orders.id = t.order_id
         LEFT JOIN user ON user.user_id = t.used_by
@@ -641,7 +641,7 @@ function pg_check_in_with_names(array $tickets)
  * buyer's. Pure.
  *
  * @param array $tickets   rows with order_item_id, unit, billing_first_name,
- *                         billing_last_name
+ *                         billing_last_name, billing_country
  * @param array $form_rows the lines' form_data rows with contact_field
  * @return array the tickets with guest_name
  */
@@ -1025,7 +1025,8 @@ function pg_check_in_detail_join(array $parts)
  * @param array|null $ticket the row with guest_name
  * @param string     $for    for another event: the event or product the
  *                           ticket is for
- * @return array pill, title, detail, tone
+ * @return array pill, title, detail, tone; an answer that names the guest
+ *               has awaiting too (pg_check_in_awaiting_text())
  */
 function pg_check_in_answer_text($answer, $ticket, $for = '')
 {
@@ -1033,9 +1034,11 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
     $of = is_array($ticket) ? lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array((int) $ticket['unit'], max((int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0))))) : '';
     $order = is_array($ticket) ? lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))) : '';
 
+    $awaiting = pg_check_in_awaiting_text($ticket);
+
     switch ($answer) {
         case 'valid':
-            return array('pill' => lang('Checked in'), 'title' => lang('Valid ticket'), 'detail' => pg_check_in_detail_join(array($name, $of, $order)), 'tone' => 'teal');
+            return array('pill' => lang('Checked in'), 'title' => lang('Valid ticket'), 'detail' => pg_check_in_detail_join(array($name, $of, $order)), 'tone' => 'teal', 'awaiting' => $awaiting);
 
         case 'used':
             return array(
@@ -1043,10 +1046,11 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
                 'title'  => lang('Already checked in'),
                 'detail' => pg_check_in_detail_join(array($name, $of, pg_check_in_used_text($ticket))),
                 'tone'   => 'amber',
+                'awaiting' => $awaiting,
             );
 
         case 'other':
-            return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => pg_check_in_detail_join(array($for, $name, $order)), 'tone' => 'rose');
+            return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => pg_check_in_detail_join(array($for, $name, $order)), 'tone' => 'rose', 'awaiting' => $awaiting);
 
         case 'void':
             return array('pill' => lang('Voided'), 'title' => lang('Void ticket'), 'detail' => trim(pg_check_in_void_text($ticket) . ' ' . $order), 'tone' => 'rose');

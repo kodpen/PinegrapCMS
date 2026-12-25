@@ -18,6 +18,7 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_member.php');
 
 $request = (isset($_POST['request']) && is_string($_POST['request'])) ? $_POST['request'] : '';
 
@@ -117,6 +118,7 @@ if ($request !== '') {
             'closed' => $closed,
             'empty'  => pg_check_in_list_empty_text($show, $q),
             'notes'  => ($after_id === 0) ? pg_check_in_list_notes($pick) : array(),
+            'member' => ($after_id === 0) ? pg_check_in_member_answer($q, date('Y-m-d')) : null,
         ));
     }
 
@@ -278,6 +280,7 @@ if (!pg_event_tickets_ready()) {
     <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
         <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
             <span class="pg-pill" id="check_in_answer_pill"></span>
+            <span class="pg-pill pg-tone-gray d-none" id="check_in_answer_awaiting"></span>
             <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
             <p class="mb-0" id="check_in_answer_detail"></p>
             ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
@@ -301,13 +304,14 @@ if (!pg_event_tickets_ready()) {
                 <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h(lang('Guests')) . '</h2>
                 <button type="button" class="pg-icon-button pg-print-none" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
             </div>
-            <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone or order number')) . '" autocomplete="off">
+            <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone, order or member number')) . '" autocomplete="off">
             <div class="pg-seg pg-seg-tall pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Filter guests')) . '">' . $filters . '</div>
             <div id="check_in_notes" class="pg-text-2"></div>
             <p class="visually-hidden" id="check_in_said" role="status"></p>
             <div id="check_in_results"></div>
             <p class="pg-text-2 mt-3 mb-0 d-none" id="check_in_list_note" role="status"></p>
             <button type="button" class="pg-button pg-button-quiet w-100 mt-3 d-none" id="check_in_more">' . h($texts['more']) . '</button>
+            <div id="check_in_member" class="pg-print-none" role="status"></div>
             <div class="d-flex flex-wrap gap-2 mt-3 pg-print-none">
                 <a class="pg-button pg-button-ghost" id="check_in_csv" href="' . h($file_url) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i>' . h(lang('Download CSV')) . '</a>
                 <span id="check_in_excel">' . pg_list_excel_link($file_url, 'pg-button pg-button-ghost') . '</span>

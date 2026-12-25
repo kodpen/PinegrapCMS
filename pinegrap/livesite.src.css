@@ -514,6 +514,31 @@ a.ui-slider-handle {
 
 
 /*
+    The totals of the classic order pages at a small mobile width: a theme
+    floats the word and the amount (.mobile_left, .mobile_right) and draws the
+    row's lines on its cells, so each line was as short as its text. The word's
+    cell takes the rest of the row, and the lines run across it. 768 px is
+    where the shipped themes begin to float.
+*/
+
+@media only screen and (max-width: 768px) {
+    .software_order_view tr.order_totals.data,
+    .software_order_receipt tr.order_totals.data,
+    .software_order_preview tr.order_totals.data {
+        display: flex;
+    }
+
+    .software_order_view tr.order_totals.data > td:first-child,
+    .software_order_receipt tr.order_totals.data > td:first-child,
+    .software_order_preview tr.order_totals.data > td:first-child {
+        flex: 1 1 auto;
+        text-align: start !important;
+    }
+}
+
+
+
+/*
     Fixes an issue where Firefox and some other browsers don't support max-width: 100%
     (e.g. Bootstrap's .img-responsive) for images in a table.
 */

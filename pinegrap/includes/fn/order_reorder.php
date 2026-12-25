@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The lines of a placed order to order again: the shopper's own ones (an
 // offer puts its gifts into the new cart itself). Each keeps the calendar
 // event date it reserved a place on; without it the shopper would pay for the
@@ -54,6 +56,36 @@ function pg_order_reorder_lines($order_id)
             (order_items.order_id = '" . (int) $order_id . "')
             AND (order_items.added_by_offer = '0')
         ORDER BY order_items.ship_to_id, order_items.id");
+}
+
+// What an order pays for when its line is no goods but the money of a record:
+// 'booking' (a booking's deposit), 'form' (a form's fee) or '' for any other
+// order. Its line ordered again would be paid with no booking or form behind
+// it.
+function pg_order_reorder_paid_record($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return '';
+    }
+
+    if (pg_booking_deposit_ready() && ((int) db_value("SELECT COUNT(*) FROM bookings WHERE order_id = '" . $order_id . "'") > 0)) {
+        return 'booking';
+    }
+
+    return (pg_form_payment_ready() && ((int) db_value("SELECT COUNT(*) FROM forms WHERE order_id = '" . $order_id . "'") > 0)) ? 'form' : '';
+}
+
+// What the shopper reads when that order is ordered again, '' for an order
+// that can be. Plain text. Pure.
+function pg_order_reorder_paid_record_message($record)
+{
+    if ($record === 'booking') {
+        return lang('This order is the deposit of a booking. Please make a new booking.');
+    }
+
+    return ($record === 'form') ? lang('This order is the fee of a form. Please fill in the form again.') : '';
 }
 
 // Whether a line's product can be ordered now: it is still there, switched

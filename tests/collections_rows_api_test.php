@@ -181,12 +181,11 @@ function test_collections_rows_api_import_skips_the_rows_cell()
 	pg_assert_same(false, pg_coll_is_rows_field(7, _collections_rows_api_kinds()), 'a reference');
 	pg_assert_same(false, pg_coll_is_rows_field(4, _collections_rows_api_kinds()), 'a plain field');
 
-	$import = file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
-	$map = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
-	$skip = strpos($map, 'pg_coll_is_rows_field($row[\'id\'], $rows_kinds)');
-	pg_assert_true($skip !== false, 'the column is matched');
-	pg_assert_true($skip < strpos($map, '$mapped_field_ids[$field_id] = true;'), 'and left out before it is mapped');
-	pg_assert_true(strpos($import, 'These columns fill a rows field and were left out') !== false, 'the import names it');
+	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
+	$map = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+	pg_assert_contains('return pg_coll_is_rows_field($field[\'id\'], $rows_kinds);', $map, 'the column is matched');
+	pg_assert_contains('$notes = pg_submitted_form_import_notes($map);', $import, 'the import names it');
+	pg_assert_contains('These columns fill a rows field and are left out', $map);
 }
 
 // (R13) A child collection outside the owner's folders gives no rows: the

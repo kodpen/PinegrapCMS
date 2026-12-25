@@ -165,15 +165,15 @@
     // ---- tools ----
 
     var PROFILES = {
-        photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        photo: ['select', 'photos', 'drawing3d', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
+        canvas: ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
 
     // Tools a caller may name: the rail's and the marking tools of the mini
     // bar (one draw kind each).
-    var TOOLS = ['select', 'photos', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
+    var TOOLS = ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
         'arrow', 'line', 'rect', 'ellipse', 'pen'];
 
     // The tools of one call: the caller's list (known names, first mention
@@ -212,9 +212,10 @@
     // Rail items that hold several tools, each a mode of the item's switch
     // at the top of its panel, in the switch's order. Photos (free photos
     // and the ways a picture comes in) is the Photo item's first mode on
-    // every canvas.
+    // every canvas; 3D is there while the site offers it
+    // (pg_image_editor_drawing3d.js).
     var RAIL_GROUPS = {
-        photo: ['photos', 'crop', 'adjust', 'redact', 'area', 'frame'],
+        photo: ['photos', 'drawing3d', 'crop', 'adjust', 'redact', 'area', 'frame'],
         vectors: ['vector', 'scissors', 'builder', 'warp', 'puppet']
     };
 
@@ -4015,6 +4016,13 @@
             return null;
         }
 
+        // Words on a thing of a 3D drawing keep to their place on it.
+        var laid = (layers[at].on && api.drawing3dRoom) ? api.drawing3dRoom(layers, layers[at]) : null;
+
+        if (laid) {
+            return laid;
+        }
+
         var a = s.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), cx = s.x + s.w / 2, cy = s.y + s.h / 2;
         var gap = Math.max(0, Number(layers[at].size) || 0) / 2, mine = roomCorners(s), picture = [[0, 0], [W, 0], [W, H], [0, H]];
         var planes = [], blocks = [];
@@ -4224,6 +4232,11 @@
             }
 
             var fit = languageFit(before.w, before.h, wide.w, wide.h, src.size, side, roomW, roomH);
+
+            // On a thing: under its floor rather than past its place.
+            if (fit.mark && room && room.tight) {
+                fit.scale = Math.floor(Math.min(roomW / wide.w, roomH / wide.h) * 10000) / 10000;
+            }
 
             l.size = Math.round((Number(src.size) || 1) * fit.scale * 100) / 100;
 
@@ -4909,7 +4922,7 @@
 
     var ARTBOARD = {
         LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageAnimWork: languageAnimWork, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
-        languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
+        languageWrap: languageWrap, languageWraps: languageWraps, languageWrapped: languageWrapped, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
@@ -10401,7 +10414,7 @@
     // Fields a layer may carry and still be a box, by type; any other field
     // that is set (an effect, a mask, a warp, an attachment, a motion) keeps
     // the scene one picture.
-    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName'];
+    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName', 'drawing3d'];
     var SLIDE_FIELDS = {
         text: ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'color', 'bg', 'pad', 'radius', 'outline', 'shadow', 'corrections', 'maxW'],
         image: ['src'],
@@ -13396,6 +13409,11 @@
 
         end = c.start + (c.to - c.from) / c.speed;
 
+        // A 3D drawing's loop starts again until the timeline ends.
+        if (l && l.loop3d && (t >= end) && (end > c.start)) {
+            t = c.start + (t - c.start) % (end - c.start);
+        }
+
         if ((t < c.start) || (t >= end)) {
             return null;
         }
@@ -14169,6 +14187,12 @@
     // over the first ms of the next one; no clip's span changes.
     function clipShowAt(layers, l, t) {
         var at = clipAt(l, t), other, ms, p, states, idx;
+
+        // The loop of a 3D drawing shows nothing over the drawing at rest,
+        // nor over a hidden one.
+        if (l.loop3d && (layers || []).some(function (o) { return o && (o.id === l.loop3d) && ((t === null) || (t === undefined) || !!o.hidden); })) {
+            return { at: null, state: null };
+        }
 
         if ((t === null) || (t === undefined)) {
             return { at: at, state: null };
@@ -19001,8 +19025,8 @@
 
     // What a request is told of the open canvas, built from the document:
     // its name and size, its scenes, and the layers in scope, bottom first
-    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
-    // hidden only on a layer that is), at most
+    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked,
+    // hidden or drawing3d only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
     // opts: name, scope, sel, size ({w, h}, else the document's; x, y its
     // top left, of a cropped photo), layerName(l), notes (the notes pinned
@@ -19041,7 +19065,7 @@
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
                 };
 
-                ['locked', 'hidden'].forEach(function (k) {
+                ['locked', 'hidden', 'drawing3d'].forEach(function (k) {
                     if (l[k]) {
                         told[k] = true;
                     }

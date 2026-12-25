@@ -312,6 +312,7 @@ function ws_api_canvas_returns()
             'keys'   => array(array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string')),
             'attached' => 'string?',
             'clip'     => array('start' => 'number', 'from' => 'number', 'to' => 'number', 'speed' => 'number', 'sound' => 'boolean', 'muted' => 'boolean'),
+            'drawing3d' => 'object?',
         )),
         'groups'     => array(array(
             'id'      => 'string',
@@ -401,7 +402,26 @@ function ws_canvas_layer_read($layer)
         'keys'   => ws_canvas_key_list($layer['anim']['keys'] ?? null) ?: null,
         'attached' => (ws_canvas_attach_of($layer) !== '') ? ws_canvas_attach_of($layer) : null,
         'clip'     => ws_canvas_clip_read($layer),
+        'drawing3d' => ws_canvas_layer_drawing3d($layer),
     );
+}
+
+/**
+ * What a read tells of a 3D drawing's layer: its things and its free sides
+ * (ws_canvas_design3d_told()); null for any other layer. Pure.
+ *
+ * @param array $layer decoded as arrays
+ * @return array|null
+ */
+function ws_canvas_layer_drawing3d($layer)
+{
+    if (!is_string($layer['drawing3d']['scene'] ?? null)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+
+    return ws_canvas_design3d_told($layer['drawing3d']);
 }
 
 /**

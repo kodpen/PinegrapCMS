@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php');
 
 /** The most lines one delivery note may carry. */
 if (!defined('ERP_WAYBILL_MAX_LINES')) {
@@ -360,9 +361,12 @@ function erp_waybill_unit_codes()
         'C62' => lang('piece'),
         'KGM' => lang('kilogram'),
         'GRM' => lang('gram'),
+        'TNE' => lang('tonne'),
         'MTR' => lang('metre'),
         'MTK' => lang('square metre'),
+        'MTQ' => lang('cubic metre'),
         'LTR' => lang('litre'),
+        'KWH' => lang('kilowatt hour'),
         'HUR' => lang('hour'),
         'DAY' => lang('day'),
         'MON' => lang('month'),
@@ -395,7 +399,8 @@ function erp_waybill_unit_label($code)
  *
  * @param array $lines_in  Each: description, quantity, and optionally
  *                         product_id, unit_code
- * @return array ['lines' => array, 'error' => string]
+ * @return array ['lines' => array, 'error' => string, 'field' => string,
+ *               'rows' => int[], the place each line was typed at (on success)]
  */
 function erp_waybill_lines_build($lines_in)
 {
@@ -413,6 +418,7 @@ function erp_waybill_lines_build($lines_in)
     }
 
     $lines = array();
+    $rows = array();
     $row_no = 0;
 
     foreach ($lines_in as $index => $line) {
@@ -461,9 +467,10 @@ function erp_waybill_lines_build($lines_in)
             'quantity' => $quantity,
             'unit_code' => $unit_code,
         );
+        $rows[] = $index;
     }
 
-    return array('lines' => $lines, 'error' => '', 'field' => '');
+    return array('lines' => $lines, 'error' => '', 'field' => '', 'rows' => $rows);
 }
 
 /**
@@ -692,8 +699,8 @@ function erp_waybill_long_address_notes($address, $notes)
  * The delivery notes already written for an order, cancelled ones left out.
  *
  * @param int $order_id
- * @return array  Rows: id, full_number, status, invoice_id, ship_to_id (missing
- *                before the upgrade that adds it)
+ * @return array  Rows: id, full_number, status, invoice_id, ship_date, ship_to_id
+ *                (missing before the upgrade that adds it)
  */
 function erp_waybills_for_order($order_id)
 {
@@ -703,7 +710,7 @@ function erp_waybills_for_order($order_id)
         return array();
     }
 
-    return (array) db_items("SELECT id, full_number, status, invoice_id" . (waf_table_has_column('erp_waybills', 'ship_to_id') ? ', ship_to_id' : '') . " FROM erp_waybills
+    return (array) db_items("SELECT id, full_number, status, invoice_id, ship_date" . (waf_table_has_column('erp_waybills', 'ship_to_id') ? ', ship_to_id' : '') . " FROM erp_waybills
         WHERE order_id = '" . $order_id . "' AND status <> 'cancelled'
         ORDER BY id ASC");
 }
@@ -712,9 +719,11 @@ function erp_waybills_for_order($order_id)
  * The order's open note that stands in the way of one for an address, or
  * null. Pure.
  *
- * An address takes one note. A note bound to no address (ship_to_id 0) was
- * written for the whole order, so its goods are on paper already and it
- * stands in the way of every address until it is cancelled.
+ * A note bound to no address (ship_to_id 0) was written for the whole order,
+ * so its goods are on paper already and it stands in the way of every address
+ * until it is cancelled. An address's own note stands in the way where its
+ * units are not known; where they are, the units left on no note decide
+ * (erp_waybill_units_state()).
  *
  * @param array $waybills    erp_waybills_for_order() rows
  * @param int   $ship_to_id  ship_tos.id; 0 looks for a whole order's note only
@@ -757,10 +766,11 @@ function erp_waybill_invoice_other_notes(array $waybills, $order_id, $invoice_or
 /**
  * Write a delivery note: number, header and lines in one transaction.
  *
- * Each shipping address of an order takes one note. A second one for the same
- * address is refused rather than numbered, so a shipment is never on paper
- * twice; cancel the first one to write it again. An order of one address
- * needs no ship_to_id in $data, one of several does
+ * Each shipping address of an order takes a note for each part its goods go
+ * in. Together its open notes never list more than was ordered less what was
+ * given back before it was sent (erp_waybill_units_refusal()), so no unit is
+ * on paper twice; a cancelled note gives its units back. An order of one
+ * address needs no ship_to_id in $data, one of several does
  * (erp_waybill_order_deliveries()).
  *
  * The note is tied to its invoice from the start when there is one: the one
@@ -772,7 +782,8 @@ function erp_waybill_invoice_other_notes(array $waybills, $order_id, $invoice_or
  *
  * @param array $data  See erp_waybill_header_build(), plus lines (see
  *                     erp_waybill_lines_build()), invoice_id and created_by
- * @return array ['success' => bool, 'waybill_id' => int, 'full_number' => string, 'error' => string, 'field' => string, 'written_back' => array]
+ * @return array ['success' => bool, 'waybill_id' => int, 'full_number' => string, 'error' => string, 'field' => string, 'written_back' => array,
+ *               'code' => string, on a refusal: see erp_waybill_order_address() and erp_waybill_units_refusal()]
  */
 function erp_waybill_create($data)
 {
@@ -807,8 +818,8 @@ function erp_waybill_create($data)
  */
 function erp_waybill_create_locked($data)
 {
-    $fail = function ($message, $field = '_error') {
-        return array('success' => false, 'waybill_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field, 'written_back' => array());
+    $fail = function ($message, $field = '_error', $code = '') {
+        return array('success' => false, 'waybill_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field, 'written_back' => array(), 'code' => $code);
     };
 
     $built_header = erp_waybill_header_build($data);
@@ -844,11 +855,22 @@ function erp_waybill_create_locked($data)
         $address = erp_waybill_order_address($header['order_id'], $header['ship_to_id']);
 
         if ($address['code'] !== '') {
-            return $fail($address['error']);
+            return $fail($address['error'], '_error', $address['code']);
         }
 
         $header['ship_to_id'] = (int) ($address['recipient']['id'] ?? 0);
-        $address_note = erp_waybill_address_note($order_waybills, $header['ship_to_id']);
+
+        // Read under the order's lock, so two savers at once cannot both
+        // take the units that are left.
+        if ($address['units'] !== null) {
+            $refusal = erp_waybill_units_refusal($address['units'], $built['lines'], $built['rows']);
+
+            if ($refusal['code'] !== '') {
+                return $fail($refusal['error'], $refusal['field'], $refusal['code']);
+            }
+        }
+
+        $address_note = ($address['units'] === null) ? erp_waybill_address_note($order_waybills, $header['ship_to_id']) : null;
 
         if ($address_note !== null) {
             return $fail(lang(array('string' => 'This address already has delivery note {var:1}. Cancel it first to write another.', 'vars' => (string) $address_note['full_number'])));
@@ -966,6 +988,7 @@ function erp_waybill_create_locked($data)
     $written_back = erp_waybill_write_back($waybill_id);
 
     erp_event_waybill($waybill_id);
+    erp_waybill_parts_redraw($header['order_id'], $header['ship_to_id'], $order_waybills);
 
     return array('success' => true, 'waybill_id' => $waybill_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
@@ -1271,9 +1294,10 @@ function erp_waybill_no_goods_text()
 }
 
 /**
- * The lines of the delivery note for one address of an order. Pure.
+ * The lines of an order that go to one of its addresses, as a delivery note
+ * writes them. Pure.
  *
- * Each address the goods go to takes a note of its own, with the lines that
+ * Each address the goods go to takes notes of its own, with the lines that
  * go there. A line without an address (ship_to_id 0) is then on no note, and
  * an address no line goes to does not count. An order of one address answers
  * for it unasked; one of several has to be told which, since one note would
@@ -1291,14 +1315,14 @@ function erp_waybill_no_goods_text()
  *                          product_selection_type
  * @param array $recipients ship_tos rows, in order
  * @param int   $ship_to_id ship_tos.id; 0 for an order of one address
- * @return array lines, recipient (ship_tos row; null for the whole order's
- *               note), error, code ('' or no_items, no_goods, ship_to_required,
- *               ship_to_unknown)
+ * @return array lines, items (the rows they are of), recipient (ship_tos row;
+ *               null for the whole order's note), error, code ('' or no_items,
+ *               no_goods, ship_to_required, ship_to_unknown)
  */
 function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_id = 0)
 {
     $fail = function ($code, $message) {
-        return array('lines' => array(), 'recipient' => null, 'error' => $message, 'code' => $code);
+        return array('lines' => array(), 'items' => array(), 'recipient' => null, 'error' => $message, 'code' => $code);
     };
 
     $line = function ($item) {
@@ -1338,7 +1362,7 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
     if (!$addressed) {
         return ($ship_to_id > 0)
             ? $fail('ship_to_unknown', lang('No line of this order goes to that shipping address.'))
-            : array('lines' => array_map($line, array_values($items)), 'recipient' => null, 'error' => '', 'code' => '');
+            : array('lines' => array_map($line, array_values($items)), 'items' => array_values($items), 'recipient' => null, 'error' => '', 'code' => '');
     }
     if (($ship_to_id <= 0) && (count($served) > 1)) {
         return $fail('ship_to_required', lang('The goods of this order go to several addresses, and each address takes a delivery note of its own: one note for the whole order is not written.'));
@@ -1350,15 +1374,11 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
         return $fail('ship_to_unknown', lang('No line of this order goes to that shipping address.'));
     }
 
-    $lines = array();
+    $items = array_values(array_filter($items, function ($item) use ($recipient) {
+        return (int) $item['ship_to_id'] === (int) $recipient['id'];
+    }));
 
-    foreach ($items as $item) {
-        if ((int) $item['ship_to_id'] === (int) $recipient['id']) {
-            $lines[] = $line($item);
-        }
-    }
-
-    return array('lines' => $lines, 'recipient' => $recipient, 'error' => '', 'code' => '');
+    return array('lines' => array_map($line, $items), 'items' => $items, 'recipient' => $recipient, 'error' => '', 'code' => '');
 }
 
 /**
@@ -1369,7 +1389,9 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
  * one (erp_waybill_order_deliveries()); the carrier and the ship date
  * are what the order screen recorded for that recipient when the goods left
  * (today when nothing has left yet, which the operator sees on the form and
- * can correct).
+ * can correct, and for a part after the first). An
+ * address whose goods go in parts gives the units on no note yet
+ * (erp_waybill_units_state()).
  *
  * @param int  $order_id
  * @param int  $created_by    Who opens an account for the contact if it has none
@@ -1379,7 +1401,8 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
  *                            the customer record
  * @param int  $ship_to_id    ship_tos.id; 0 for an order of one address
  * @return array ['success' => bool, 'data' => array, 'error' => string,
- *               'code' => string, see erp_waybill_order_deliveries()]
+ *               'code' => string, 'units' => array|null (on success), see
+ *               erp_waybill_order_address()]
  */
 function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account = true, $ship_to_id = 0)
 {
@@ -1447,9 +1470,13 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
     }
 
     $shipment = erp_order_shipment($order_id, (int) ($delivery['recipient']['id'] ?? 0));
-    $ship_date = ($shipment['shipment_date'] !== '0000-00-00') ? $shipment['shipment_date'] : date('Y-m-d');
+    // What is recorded is the day the first part left: it is not the day of
+    // a part after it.
+    $noted_on = (string) ($delivery['units']['last_ship_date'] ?? '');
+    $ship_date = (($shipment['shipment_date'] !== '0000-00-00') && ($shipment['shipment_date'] > $noted_on))
+        ? $shipment['shipment_date'] : date('Y-m-d');
 
-    return array('success' => true, 'error' => '', 'data' => array(
+    return array('success' => true, 'error' => '', 'units' => $delivery['units'], 'data' => array(
         'account_id' => $account_id,
         'order_id' => $order_id,
         'ship_to_id' => (int) ($delivery['recipient']['id'] ?? 0),
@@ -1474,25 +1501,65 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
 }
 
 /**
- * The address of an order a delivery note is for, with its lines, read from
- * the order: erp_waybill_order_deliveries().
+ * The address of an order a delivery note is for, with the lines of the next
+ * note, read from the order: erp_waybill_order_deliveries(), less the units
+ * its open notes hold.
  *
  * @param int $order_id
  * @param int $ship_to_id  ship_tos.id; 0 for an order of one address
- * @return array
+ * @return array  erp_waybill_order_deliveries() with units
+ *                (erp_waybill_units_state(); null where they are not known or
+ *                the note is the whole order's: one note, with every line).
+ *                Its codes, no_goods also for goods all given back before
+ *                they were sent, and nothing_left: the open notes hold all
  */
 function erp_waybill_order_address($order_id, $ship_to_id = 0)
 {
     $order_id = (int) $order_id;
 
-    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
+    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
             " . pg_order_line_title_sql() . " AS short_description, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
         ORDER BY order_items.id ASC");
 
-    return erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
+    $delivery = array('units' => null) + erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
+
+    // Several addresses, and everything given back before any of it was sent.
+    if ($delivery['code'] === 'ship_to_required') {
+        $state = erp_waybill_units_state(erp_waybill_goods($items), erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array(), array());
+
+        return (($state !== null) && ($state['left'] <= 0) && !erp_waybills_for_order($order_id))
+            ? array('code' => 'no_goods', 'error' => erp_waybill_units_none_text($state)) + $delivery : $delivery;
+    }
+
+    if (($delivery['code'] !== '') || ($delivery['recipient'] === null)) {
+        return $delivery;
+    }
+
+    $waybills = erp_waybills_for_order($order_id);
+
+    if (erp_waybill_address_note($waybills, 0) !== null) {
+        return $delivery;
+    }
+
+    $own = erp_waybill_units_notes(erp_waybill_address_notes($waybills, (int) $delivery['recipient']['id']));
+    $delivery['units'] = erp_waybill_units_state($delivery['items'], erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array(), $own);
+
+    if ($delivery['units'] === null) {
+        return $delivery;
+    }
+
+    $delivery['units']['last_ship_date'] = $own ? (string) max(array_column($own, 'ship_date')) : '';
+    $delivery['lines'] = $delivery['units']['lines'];
+
+    if ($delivery['units']['left'] <= 0) {
+        $delivery['code'] = $own ? 'nothing_left' : 'no_goods';
+        $delivery['error'] = erp_waybill_units_none_text($delivery['units']);
+    }
+
+    return $delivery;
 }
 
 /**
@@ -1517,11 +1584,14 @@ function erp_waybill_cancel($waybill_id)
         return array('success' => false, 'error' => $refusal);
     }
 
+    $before = erp_waybills_for_order((int) $waybill['order_id']);
+
     if (erp_query("UPDATE erp_waybills SET status = 'cancelled', updated_at = '" . time() . "' WHERE id = '" . (int) $waybill['id'] . "'") === false) {
         return array('success' => false, 'error' => erp_db_error());
     }
 
     erp_event_waybill((int) $waybill['id'], 'erp.waybill.cancelled');
+    erp_waybill_parts_redraw((int) $waybill['order_id'], (int) ($waybill['ship_to_id'] ?? 0), $before);
 
     return array('success' => true, 'error' => '');
 }
@@ -1722,6 +1792,21 @@ function erp_waybill_invoice($waybill_id, $created_by = 0)
 }
 
 /**
+ * What the invoice draft made from a note says of it, in the language the
+ * account is written to in.
+ *
+ * @param string $number    The note's number
+ * @param string $language  erp_account_language(); '' for the site's
+ * @return string
+ */
+function erp_waybill_invoice_note($number, $language)
+{
+    return erp_outsider_lang($language, function () use ($number) {
+        return lang(array('string' => 'Delivery note {var:1}', 'vars' => $number));
+    });
+}
+
+/**
  * erp_waybill_invoice() under the note's lock.
  *
  * @param int $waybill_id
@@ -1802,7 +1887,7 @@ function erp_waybill_invoice_locked($waybill_id, $created_by)
         'currency' => erp_base_currency(),
         'issue_date' => date('Y-m-d'),
         'due_date' => '',
-        'notes' => lang(array('string' => 'Delivery note {var:1}', 'vars' => $waybill['full_number'])),
+        'notes' => erp_waybill_invoice_note((string) $waybill['full_number'], erp_account_language((int) $waybill['account_id'])),
         'lines' => $lines,
         'created_by' => (int) $created_by,
     ));
@@ -1916,6 +2001,8 @@ function erp_waybill_document_data($waybill_id)
     // changed its details (a cancelled one, one without a kept copy) names
     // the company it was issued by.
     $seller = (array) erp_document_seller_kept((int) $waybill['created_at']) + $seller;
+    // The organization's phone number is no field of a delivery note.
+    unset($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
@@ -1949,6 +2036,8 @@ function erp_waybill_document_data($waybill_id)
         'driver_tckn' => (string) $waybill['driver_tckn'],
         'has_transport' => (trim((string) $waybill['carrier_title'] . $waybill['plate'] . $waybill['driver_name']) !== ''),
         'notes' => (string) ($waybill['notes'] ?? ''),
+        // '' for the only note of its address.
+        'part' => erp_waybill_part_text($waybill),
         'is_cancelled' => ((string) $waybill['status'] === 'cancelled'),
     );
 

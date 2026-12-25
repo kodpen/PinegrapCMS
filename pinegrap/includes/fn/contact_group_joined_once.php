@@ -90,7 +90,7 @@ function pg_contact_group_joined_members_query($group_id, array $added, $commerc
         LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
         WHERE (contacts_contact_groups_xref.contact_group_id = '" . (int) $group_id . "')
             AND EXISTS (SELECT 1 FROM contacts AS joined
-                WHERE (joined.email_address <> '') AND " . pg_email_address_columns_sql('joined.email_address', 'contacts.email_address') . " AND joined.id IN (" . implode(',', array_map('intval', $added)) . '))';
+                WHERE (joined.email_address <> '') AND " . pg_email_address_outer_sql('joined.email_address', 'contacts.email_address', 'contacts.id') . " AND joined.id IN (" . implode(',', array_map('intval', $added)) . '))';
 }
 
 /**

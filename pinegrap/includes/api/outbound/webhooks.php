@@ -71,7 +71,14 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A proof of an order line (includes/fn/order_proofs.php). id is the
+		// order's. Announced by the model as a version is sent or answered,
+		// so from View Order, the buyer's page and the API alike; a reminder
+		// and a version replaced by the next one are not.
+		'order.proof.sent'       => 'A version of an order line\'s proof was sent to the buyer, by staff or through the API (a reminder is not announced)',
+		'order.proof.approved'   => 'The newest version of a proof was approved: by the buyer, or by staff for them (answered_by says which)',
+		'order.proof.changes_requested' => 'The buyer asked for changes to a proof; the shop sends the next version',
 		// A marketplace package (includes/api/outbound/orders.php, sync.php).
 		// id is the order's, as in every order.* event; the account, the
 		// provider and the marketplace's own order and package ids follow.
@@ -221,9 +228,10 @@ function api_webhook_core_events() {
 		'user.updated'         => 'A panel user account was changed through the API',
 		'user.deleted'         => 'A panel user account was deleted through the API',
 		// Every row of the consent log a person gave (sign-up, account and
-		// unsubscribe pages, checkout, custom forms) or İYS sent back; a
-		// cookie answer names no customer, an import is a bulk path.
-		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them',
+		// unsubscribe pages, checkout, custom forms), staff or an application
+		// set, or İYS sent back; a cookie answer and an erasure name no
+		// customer, an import is a bulk path.
+		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS; or staff or an application set it for them (consent.source is panel or api) (not imports, erasures or cookie answers); GET /customers/{id}/consents lists them',
 		// Customer rhythm (includes/fn/customer_rhythm_tell.php), from the
 		// nightly pass on a site with the shop: id is the customer's contact;
 		// the stage, the one before, the own interval, the days since the last
@@ -327,7 +335,7 @@ function api_webhook_core_events() {
 		// placed (includes/fn/order_completion.php,
 		// pg_order_complete_line_reservation()): id is the event's;
 		// recurrence_number, quantity, order_item_id, order_id, order_number,
-		// contact_id and start_at (the reserved repeat's start, UTC) follow. GET /calendars/events/{id}/reservations lists
+		// contact_id, start_at and end_at (the reserved repeat's start and end, UTC) follow. GET /calendars/events/{id}/reservations lists
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
 		'calendar_event.reserved' => 'A placed order reserved spots on a calendar event (a cart that is not ordered yet is not announced)',
@@ -379,6 +387,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.proof.sent'               => 'orders:read',
+		'order.proof.approved'           => 'orders:read',
+		'order.proof.changes_requested'  => 'orders:read',
 		'marketplace.order.imported'     => 'orders:read',
 		'marketplace.order.cancelled'    => 'orders:read',
 		'marketplace.order.shipped'      => 'orders:read',
@@ -1113,7 +1124,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	}
 
-	return "SELECT id, webhook_id, event, payload, attempts, next_attempt_at
+	return "SELECT id, webhook_id, event, attempts, next_attempt_at
 		FROM api_webhook_queue
 		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
 		  AND attempts < '" . api_webhook_max_attempts() . "'"
@@ -1295,6 +1306,16 @@ function api_webhook_dispatch($seconds = 20) {
 			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'");
 
 		if (mysqli_affected_rows(db::$con) !== 1) {
+
+			continue;
+
+		}
+
+		// Read once the row is this run's: an erasure may have taken a
+		// person out of it since it was found due.
+		$row['payload'] = db_value("SELECT payload FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		if (!is_string($row['payload'])) {
 
 			continue;
 

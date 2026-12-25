@@ -272,9 +272,11 @@ function pg_sw_entity_recurrence_words($type)
 // customer reads them, in the interface language; '' for none. A refund
 // still to do by hand or one the gateway refused reads "in progress", as
 // the cancellation e-mail tells the customer: a failure is the shop's to fix.
+// 'partly' is pg_order_refund_state()'s word for some of the money.
 function pg_sw_entity_refund_words($status)
 {
     if ($status === 'refunded') return (string)lang('Refunded');
+    if ($status === 'partly') return (string)lang('Partially refunded');
     if ($status === 'pending' || $status === 'failed' || $status === 'manual_required') return (string)lang('Refund in progress');
 
     return '';
@@ -376,8 +378,8 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             return ($value === null || $value === '') ? '' : (string)max(0, (int)$value);
         case 'money':
             if ((int)$value <= 0) return '';
-            // An order kept in another currency: its own amounts, never converted.
-            if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value);
+            // An order's own amounts, never converted.
+            if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value, isset($ctx['order_symbol']) ? (string)$ctx['order_symbol'] : '');
             // A product's price in the visitor's market, in its currency already.
             if (($column === 'product_price') && isset($row['product_price_market'])) {
                 return pg_shown_money_text((int)$row['product_price_market'], array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null);
@@ -412,16 +414,13 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
     return '';
 }
 
-// Whether $row (an order, or an order line pg_sw_entity_order_line_event()
-// gave its order's charged_currency) prints its amounts as they are kept
-// (pg_order_money()): in another currency than the base, or read by a visitor
-// in a market. Any other order in base, and any catalog row, keeps the
-// visitor's currency.
+// Whether $row is an order, or an order line pg_sw_entity_order_line_event()
+// gave its order's charged_currency: its amounts print as they are kept
+// (pg_order_money()), whatever currency the visitor picked. A catalog row
+// keeps the visitor's currency.
 function pg_sw_entity_money_in_order($row)
 {
-    if (!is_array($row) || !isset($row['charged_currency']) || !function_exists('pg_order_display_for')) return false;
-
-    return pg_order_prints_as_kept($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', pg_market_pricing());
+    return is_array($row) && isset($row['charged_currency']) && function_exists('pg_order_money');
 }
 
 // Every allow-listed value of an entity's $row: token => plain text, not
@@ -439,8 +438,9 @@ function pg_sw_entity_values($entity, $row, $ctx = array())
 // The public values of a form record from its fields' RSS roles
 // (form_fields.rss_field): 'post_title' and 'post_summary' as plain text,
 // 'post_image' the address of its picture ('' when the media field holds
-// none). $data_rows are the form item view's form_data rows (field_name,
-// field_rss, field_type, data, file_name); $custom the record's values by
+// none); a field for office use only gives none. $data_rows are the form item
+// view's form_data rows (field_name, field_rss, field_type, field_office_use,
+// data, file_name); $custom the record's values by
 // field name, in the page's language when the widget translates them
 // (pg_sw_index_form_data()). Read the way the record's page title, meta
 // description and share picture read them.
@@ -449,6 +449,7 @@ function pg_sw_entity_post_values($data_rows, $custom)
     $out = array('post_title' => '', 'post_summary' => '', 'post_image' => '');
     $roles = array('title' => 'post_title', 'description' => 'post_summary');
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
+        if (!empty($data_row['field_office_use'])) continue;
         $role = isset($data_row['field_rss']) ? (string)$data_row['field_rss'] : '';
         if (isset($roles[$role]) && $out[$roles[$role]] === '') {
             // A signature's value is its file's name: no words to read.
@@ -578,10 +579,6 @@ function pg_sw_entity_order_read($id)
         $columns[$spec[0]] = true;
     }
 
-    // The currency the order's amounts are kept in (pg_sw_entity_money_in_order()).
-    $columns['charged_currency'] = true;
-    $columns['market_id'] = true;
-
     $select = array();
     foreach (array_keys($columns) as $column) {
         $select[] = pg_schema_has('orders', $column) ? $column : 'NULL AS ' . $column;
@@ -589,6 +586,16 @@ function pg_sw_entity_order_read($id)
 
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
+
+    // The currency the order's amounts are kept in, which the currency code
+    // beside them names too: orders.currency_code is the one the buyer had
+    // picked at the checkout.
+    $row = pg_order_kept_in($id) + $row;
+    $row['currency_code'] = pg_order_amount_currency($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '');
+
+    // Only a cancellation writes a refund status: a refund or a return of an
+    // order that stands is told by the money that came back.
+    if ((string)$row['refund_status'] === '') $row['refund_status'] = pg_order_refund_state_of($id);
 
     // Tax-exempt as the classic receipt reads it: the box, or a reverse
     // charge VIES confirmed, as the order was sold; the note names that charge.
@@ -635,12 +642,13 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 
 // $row (an order_items row) with the name and the date range of the event
 // the line reserved, as the classic receipt prints them ('' each when it
-// reserved none or calendars are off), and its order's charged_currency
+// reserved none or calendars are off; a date no longer on the calendar says
+// so), and its order's charged_currency
 // and market_id (pg_order_kept_in()) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
     $order_id = isset($row['order_id']) ? (int)$row['order_id'] : 0;
-    if ($order_id > 0 && function_exists('pg_order_charged_ready') && pg_order_charged_ready()) {
+    if ($order_id > 0 && function_exists('pg_order_kept_in')) {
         $row = pg_order_kept_in($order_id) + $row;
     }
 
@@ -648,10 +656,11 @@ function pg_sw_entity_order_line_event($row)
     $row['event_date'] = '';
     if (empty($row['calendar_event_id']) || !(defined('CALENDARS') && CALENDARS) || !function_exists('get_calendar_event')) return $row;
 
-    $event = get_calendar_event((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    $event = pg_calendar_event_order_line((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
     if (is_array($event)) {
         $row['event_name'] = isset($event['name']) ? (string)$event['name'] : '';
-        $row['event_date'] = isset($event['date_and_time_range']) ? trim(strip_tags((string)$event['date_and_time_range'])) : '';
+        $row['event_date'] = isset($event['date_and_time_range']) ? trim(html_entity_decode(strip_tags((string)$event['date_and_time_range']), ENT_QUOTES, 'UTF-8')) : '';
     }
 
     return $row;

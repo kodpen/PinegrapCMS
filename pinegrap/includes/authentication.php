@@ -762,14 +762,21 @@ function pg_session_sign_in($user_id, $username)
     // this call. A mark left from an earlier "log in as" would make logout()
     // keep this account's remember-me token and cookie, and the browser would
     // stay signed in after the sign-out.
-    // So do the operators behind it.
-    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
+    // So do the operators behind it and their sign-in row.
+    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators'],
+        $_SESSION['software']['login_as_selector']);
 
     // Nor is it a session only a form opened (pg_form_account_mark()):
     // custom_form.php sets that after this call.
     unset($_SESSION['software']['form_account_user']);
 
-    pg_session_sign_in_stamp($user_id);
+    // A request already signed in as someone else (login_as_user.php) is not
+    // that person's act.
+    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
+
+    if (!$signed_in_as_other) {
+        pg_session_sign_in_stamp($user_id);
+    }
 
     // The form token is renewed with the identity: a token that was handed
     // out while the visitor was anonymous must not keep authorising the
@@ -782,11 +789,8 @@ function pg_session_sign_in($user_id, $username)
     }
 
     // The visitor journey: a person's own sign-in ties the browser that
-    // allowed marketing cookies to their contact. A request already signed
-    // in as someone else (login_as_user.php) is not that person's act.
+    // allowed marketing cookies to their contact.
     // functions.php is not loaded by get_file.php.
-    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
-
     if (!$signed_in_as_other && function_exists('pg_lead_sign_in')) {
         pg_lead_sign_in((int) $user_id);
     }
@@ -938,12 +942,37 @@ function pg_login_as_broken()
     return pg_login_as_refused($operators, $user_id, $people);
 }
 
+// Whether the sign-in row of a "log in as" session's first operator is gone,
+// out of date or another account's. A session that names no row is backed by
+// nothing and answers true; a failed query (no auth_tokens table yet) false.
+function pg_login_as_token_broken()
+{
+    $selector = (string) ($_SESSION['software']['login_as_selector'] ?? '');
+    $operators = array_values((array) ($_SESSION['software']['login_as_operators'] ?? array()));
+
+    // Asked directly for the reason pg_session_token_binding_broken() gives.
+    $result = @mysqli_query(db::$con, "SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+
+    if (!$result) {
+        return false;
+    }
+
+    $row = mysqli_fetch_assoc($result);
+
+    return !is_array($row) || !isset($row['expires_at']) || !pg_auth_token_row_is_web($row)
+        || ((int) $row['expires_at'] < time()) || ((int) $row['user_id'] !== (int) ($operators[0] ?? 0));
+}
+
 // '' while a bound session is still backed by its token (or carries no
 // binding); otherwise the reason it is not, for the activity log.
 function pg_session_token_binding_broken()
 {
     if (pg_login_as_broken()) {
         return 'the operator may no longer log in as this account';
+    }
+
+    if (!empty($_SESSION['software']['logged_in_as_different_user']) && pg_login_as_token_broken()) {
+        return 'the operator\'s own sign-in ended';
     }
 
     if (empty($_SESSION['sessionuserid']) || empty($_SESSION['software']['auth_selector'])) {
@@ -1000,11 +1029,16 @@ function pg_session_token_binding_broken()
 function pg_folder_access_tree()
 {
     static $tree = null;
+    static $read_at = 0;
 
-    if ($tree !== null) {
+    // Read anew after ws_person_ask_again() (workspace/access.php).
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($tree !== null) && ($read_at === $asks)) {
         return $tree;
     }
 
+    $read_at = $asks;
     $rows = array();
     foreach ((array) db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $r) {
         $rows[$r['folder_id']] = $r;
@@ -1083,6 +1117,12 @@ function get_access_control_type($folder_id)
     // Per-request memoization. A file list asks once for every file row,
     // so the answer is kept per folder.
     static $resolved = array();
+    static $read_at = 0;
+
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $resolved = array();
+    }
 
     if (isset($resolved[$folder_id])) {
         return $resolved[$folder_id];
@@ -1554,29 +1594,39 @@ function pg_ssl_keys_open($key_base64, $iv_base64, $key = null)
 }
 
 /**
- * Whether a panel user may open a file a team chat message carries: a side
- * (initiator or target) of a conversation carrying it, or a role-0
- * administrator. A conversation between two staff members may carry
- * personal data, so the folder's own permission does not decide.
+ * Whether a person may open a file a chat message carries: a side (initiator
+ * or target) of a conversation carrying it, or a role-0 administrator. In a
+ * site chat the initiator is the visitor: the member's account, or, while no
+ * account has it, the session it was started in. A chat may carry personal
+ * data, so the folder's own permission does not decide.
  *
- * @param int   $user_id       0 when nobody is signed in
- * @param int   $role          the user's role
- * @param array $conversations rows with initiator_user_id and target_user_id
+ * @param int   $user_id         0 when nobody is signed in
+ * @param int   $role            the user's role
+ * @param array $conversations   rows with id, channel, initiator_user_id and target_user_id
+ * @param int   $session_chat_id the site chat this session started, 0 for none
  * @return bool
  */
-function pg_chat_attachment_access_verdict($user_id, $role, $conversations)
+function pg_chat_attachment_access_verdict($user_id, $role, $conversations, $session_chat_id = 0)
 {
     $user_id = (int) $user_id;
+    $session_chat_id = (int) $session_chat_id;
 
-    if ($user_id <= 0) {
-        return false;
-    }
-
-    if ((int) $role === 0) {
+    if (($user_id > 0) && ((int) $role === 0)) {
         return true;
     }
 
     foreach ((array) $conversations as $conversation) {
+        if (($session_chat_id > 0)
+            && ((int) ($conversation['id'] ?? 0) === $session_chat_id)
+            && (($conversation['channel'] ?? '') === 'site')
+            && ((int) $conversation['initiator_user_id'] === 0)) {
+            return true;
+        }
+
+        if ($user_id <= 0) {
+            continue;
+        }
+
         if (((int) $conversation['initiator_user_id'] === $user_id) || ((int) $conversation['target_user_id'] === $user_id)) {
             return true;
         }

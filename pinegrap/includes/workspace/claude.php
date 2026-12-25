@@ -853,9 +853,9 @@ function ws_claude_dispatch()
     }
 
     // A request waiting for the asker's own session starts no run.
-    $queued = count(ws_claude_routine_ids());
+    $waiting = ws_claude_routine_ids();
 
-    if ($queued === 0) {
+    if (!$waiting) {
         return array('ok' => true, 'status' => 'idle', 'error' => '');
     }
 
@@ -870,6 +870,13 @@ function ws_claude_dispatch()
 
     if (ws_claude_config(true)['hold_until'] > time()) {
         return array('ok' => true, 'status' => 'held', 'error' => '');
+    }
+
+    // No run is started for a request whose place closed to its asker.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+
+    if (ws_request_places_end_closed((array) db_items("SELECT * FROM ws_ai_requests WHERE id IN (" . implode(',', $waiting) . ")")) >= count($waiting)) {
+        return array('ok' => true, 'status' => 'idle', 'error' => '');
     }
 
     // Two screens asking at the same moment would both see the queue waiting
@@ -1757,13 +1764,11 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     // The same clash check a task drawer makes: leave is a hard stop unless
     // the acceptor may overrule it.
-    $check = ws_assignment_check($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
+    $refusal = ws_task_handover_refusal($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
         'due_date' => ($due !== '') ? $due : null, 'estimate_minutes' => 0, 'department_id' => 0), $people);
 
-    $may_override = $viewer['board'] || ((int) $viewer['role'] < 3);
-
-    if ($check['hard'] && !$may_override) {
-        return array('ok' => false, 'error' => lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'), 'task_id' => 0);
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'task_id' => 0);
     }
 
     // Claimed before the task is opened: of two presses at once (or an
@@ -2199,28 +2204,34 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
-      Asked for a picture in the person's talk with you or in a channel, or for
-      a picture element in the Page Design Studio, draw it with
+      Asked for a picture in the person's talk with you, in a channel, in a
+      note or on a task, or for a picture element in the Page Design Studio, draw it with
       POST /workspace/claude/requests/{id}/picture (a file or a background
       colour, with text and shapes over it). In a talk it is saved in the
       talk's own folder and shown under your answer; in a channel it is saved in
-      the channel's own folder, and your answer says so; for a record, name its
+      the channel's own folder, and on a task it is attached to the task: your
+      answer says so; for a record, name its
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
-      Asked in the person's talk with you or in a channel for a document (a report, a letter,
-      a list, a plan), write it with POST /workspace/claude/requests/{id}/document
+      Asked in the person's talk with you, in a channel, in a note or on a task for a
+      document (a report, a letter, a list, a plan), write it with POST /workspace/claude/requests/{id}/document
       (title, text in Markdown): it stands as its own card under your answer,
       which says in one short sentence what you wrote. In a talk, name the
       steps you took with POST /workspace/claude/requests/{id}/work (read,
       search, report with its key, proposal): they are the work list under
       your answer, and a report read gives it the button to that report.
-      Asked in the person's talk with you for a design, a document to download
+      Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
       svg or chart; read and edit with message_id): it is kept in the talk's own
       folder and shown under your answer with Open, Download (PNG, PDF, .pptx)
-      and Send to channel. When the brief carries a canvas block, the person
+      and Send to channel; on a task it is attached to the task as a file. What
+      a note asks for is kept in the talk of the person who asked, and the site
+      links it under your answer. A live page people use on a task or
+      from a note (a filter, a calculator) is made with
+      POST /workspace/claude/requests/{id}/page (action make with html; read
+      and edit with message_id). When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
       undo before they save; first read its picture with
@@ -2230,7 +2241,7 @@ Work through the queue:
       GET /workspace/claude/requests/{id}/canvas-photos and added by its
       source and id (an add of type photo), at most six an answer. In a channel or a discussion, a canvas is drawn
       as the canvas rule below says, under the request's message; that route
-      never serves a talk. For the records a person sees on a list screen, read
+      never serves a talk, a note or a task. For the records a person sees on a list screen, read
       them with the Shows and Filters lines of the brief's screen block (the
       same filters, sort and page), never the first ones of an unfiltered list.
       When the request asks to change, add or delete a record - a product, its stock,
@@ -2277,6 +2288,7 @@ Work through the queue:
           quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
           1%), gives_tickets, access_when_paid (the membership days and folder
           access it sells open when the order is paid, on for a new product),
+          proof_required (an order of it waits for an approved proof),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
@@ -2289,7 +2301,9 @@ Work through the queue:
           gift_card_email_body, gift_card_email_page_id, required_product_id,
           commissionable, commission_rate_limit (a percentage),
           order_receipt_bcc_email_address, email_page_id, email_bcc,
-          contact_group_id, submit_form, submit_form_custom_form_page_id,
+          contact_group_id (the group its buyer joins: when the order is paid
+          with access_when_paid on, else with the order), submit_form,
+          submit_form_custom_form_page_id,
           submit_form_create, submit_form_create_fields (the whole list of
           {form_field_id, value}), submit_form_update,
           submit_form_update_where_field, submit_form_update_where_value,
@@ -2429,9 +2443,11 @@ Work through the queue:
       A request may come from a person's note instead of a channel: then "note" is
       set (note.title, note.body, the whole note as written, formulas shown with
       their values) and channel.id is 0. Read the note, not a channel, as the
-      context; message.text is the line of the note that asked. Answer with text
-      only - no tasks, no changes: your answer is written into the note under that
-      line, so write it as part of the note, without addressing anybody.
+      context; message.text is the line of the note that asked. Your answer is
+      written into the note under that line, so write it as part of the note,
+      without addressing anybody. "tasks" and "changes" go with it as above; they
+      wait in the person's own talk with you, and the site adds a line with the
+      link under your answer, so write neither a link nor a button.
       A request may come from a task instead: then "task" is set and channel.id is
       0. Somebody handed the task to you, or asked you about it in a note of the
       task; the people on the task stay responsible for it. message.text is what
@@ -2445,8 +2461,8 @@ Work through the queue:
       note on it (task_note; the task is this one when task_id is left out), a
       note of the Workspace (note) or any other record - goes into "changes" as
       above. It waits on the task until the person who asked applies it with
-      one click or sets it aside. Propose no "tasks" and no change to a
-      channel's summary or to many records at once. In the text say what you
+      one click or sets it aside, and so do the "tasks" you propose. Propose
+      no change to a channel's summary. In the text say what you
       did, what you found, what you propose and what you need from them. The
       answer is shown on the task, to the person who asked.
       A request about a page of a visual design has design.page_id set. With
@@ -2995,7 +3011,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     }
 
     // The grey line beside the buttons: the newest request and how it stands.
-    $latest = ws_claude_latest_requests();
+    $latest = ws_claude_latest_requests($viewer);
     $last = empty($latest)
         ? lang('Nobody has asked Claude yet.')
         : lang(array('string' => 'Last request {var:1}', 'vars' => ws_time_label($latest[0]['created_at']))) . ' · ' . ws_claude_request_state($viewer, $latest[0], true)['label'];
@@ -3390,10 +3406,13 @@ function ws_claude_fold_script()
 /**
  * The ten newest requests to Claude with their channel's name, read once a
  * page: the row's last line and the drawer "The latest requests" share them.
+ * Where the reader may not read the place, its name and the closing words
+ * are left out (ws_requests_as_read_by()).
  *
+ * @param array $viewer
  * @return array[]
  */
-function ws_claude_latest_requests()
+function ws_claude_latest_requests($viewer)
 {
     static $rows = null;
 
@@ -3402,6 +3421,8 @@ function ws_claude_latest_requests()
             LEFT JOIN ws_channels c ON c.id = r.channel_id
             WHERE 1 = 1" . ws_claude_only('r') . "
             ORDER BY r.id DESC LIMIT 10");
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $rows = ws_requests_as_read_by($viewer, $rows);
     }
 
     return $rows;
@@ -3539,6 +3560,8 @@ function ws_claude_request_rows($viewer, $requests)
             $where = '<a href="workspace_tasks.php?task=' . (int) $row['task_id'] . '">' . h(ws_task_number($row['task_id'])) . '</a>';
         } elseif ((int) ($row['note_id'] ?? 0) > 0) {
             $where = '<span>' . h(lang('A note')) . '</span>';
+        } elseif ($row['channel_name'] === null) {
+            $where = '<span>' . h(lang('A channel')) . '</span>';
         } else {
             $where = '<a href="workspace.php?channel=' . (int) $row['channel_id'] . '">#' . h((string) $row['channel_name']) . '</a>';
         }
@@ -3572,7 +3595,7 @@ function ws_settings_claude_requests_drawer($viewer, $in_dialog)
         return '';
     }
 
-    return pg_settings_drawer('pgset-ws-claude-requests', h(lang('The latest requests')), ws_claude_requests_drawer_html(ws_claude_instructions_version(), ws_claude_request_rows($viewer, ws_claude_latest_requests())), $in_dialog);
+    return pg_settings_drawer('pgset-ws-claude-requests', h(lang('The latest requests')), ws_claude_requests_drawer_html(ws_claude_instructions_version(), ws_claude_request_rows($viewer, ws_claude_latest_requests($viewer))), $in_dialog);
 }
 
 /**

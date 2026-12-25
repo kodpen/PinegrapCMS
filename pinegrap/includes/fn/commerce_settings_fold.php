@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_commerce_fold_order()
 {
-    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'affiliate', 'referral', 'feeds');
+    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'proofs', 'affiliate', 'referral', 'feeds');
 }
 
 /**
@@ -55,6 +55,8 @@ function pg_commerce_fold_face($key)
             return array('name' => lang('Rewards'), 'icon' => 'bi-award', 'tone' => 'pg-tone-violet');
         case 'reference-price':
             return array('name' => lang('Reference price'), 'icon' => 'bi-tag', 'tone' => 'pg-tone-blue');
+        case 'proofs':
+            return array('name' => lang('Proofs'), 'icon' => 'bi-check2-square', 'tone' => 'pg-tone-amber');
         case 'affiliate':
             return array('name' => lang('Affiliate programme'), 'icon' => 'bi-people', 'tone' => 'pg-tone-shop');
         case 'referral':
@@ -707,8 +709,9 @@ function pg_commerce_settings_reveal($id, $label, $icon, $html)
  * The pane's script for pg_commerce_settings_reveal(): a click opens or
  * closes the box the button names; typing in the filter of
  * pg_commerce_settings_group_ticks() narrows its list; a switch with
- * data-pg-commerce-shows shows the note it names while on. Delegated to the
- * document, so the pane's markup may be replaced after a save. Pure.
+ * data-pg-commerce-shows shows the note it names while on; one with
+ * data-pg-commerce-asks asks its question when it is turned from what is
+ * stored, and goes back on a no. Delegated to the document, so the pane's markup may be replaced after a save. Pure.
  *
  * @return string
  */
@@ -761,6 +764,31 @@ function pg_commerce_settings_reveal_script()
                 if (note) {
                     note.hidden = !field.checked;
                 }
+            });
+
+            // A switch that asks (data-pg-commerce-asks) does so when it
+            // leaves the stored state, not on the way back to it.
+            document.addEventListener("change", function (event) {
+                var field = event.target;
+                var text = (field && field.getAttribute) ? field.getAttribute("data-pg-commerce-asks") : null;
+
+                if (!text || (field.checked === field.defaultChecked)) {
+                    return;
+                }
+
+                var title = field.getAttribute("data-pg-commerce-asks-title");
+                var answer = (typeof window.pgConfirm === "function")
+                    ? window.pgConfirm({ title: title, message: text, confirmText: field.getAttribute("data-pg-commerce-asks-ok"), variant: "primary", look: "a", afterClose: true })
+                    : Promise.resolve(window.confirm(title + "\n\n" + text));
+
+                answer.then(function (yes) {
+                    if (!yes) {
+                        field.checked = field.defaultChecked;
+                        field.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+
+                    field.focus();
+                });
             });
 
             document.addEventListener("click", function (event) {

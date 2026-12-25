@@ -816,6 +816,7 @@ function ws_fold($text)
  * "yanit" missed "yanıt". The plain LIKE stays (it keeps the collation's ş/s
  * folding); a word with an i letter adds the column with İ and ı replaced by
  * i (REPLACE is case-sensitive, I already equals i) against the folded word.
+ * A word with ß or ss is looked for in both spellings.
  * The scan is the same, a '%…%' pattern uses no index either way.
  *
  * @param string      $column  a column name the caller wrote, never input
@@ -832,13 +833,17 @@ function ws_text_like_sql($column, $query, $charset = null)
         $charset = function_exists('pg_list_search_connection_charset') ? pg_list_search_connection_charset() : '';
     }
 
-    $sql = $column . " LIKE '%" . e(escape_like($query)) . "%'";
+    $any = array();
 
-    if (in_array($charset, array('utf8', 'utf8mb4'), true) && preg_match('/[iIıİ]/u', $query)) {
-        $sql .= " OR REPLACE(REPLACE(CONVERT(" . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i') LIKE '%" . e(escape_like(ws_fold($query))) . "%'";
+    foreach (pg_list_search_spellings($query) as $spelling) {
+        $any[] = $column . " LIKE '%" . e(escape_like($spelling)) . "%'";
+
+        if (in_array($charset, array('utf8', 'utf8mb4'), true) && preg_match('/[iIıİ]/u', $spelling)) {
+            $any[] = "REPLACE(REPLACE(CONVERT(" . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i') LIKE '%" . e(escape_like(ws_fold($spelling))) . "%'";
+        }
     }
 
-    return '(' . $sql . ')';
+    return '(' . implode(' OR ', $any) . ')';
 }
 
 /**
@@ -1093,6 +1098,26 @@ function ws_weekday_number($word)
     );
 
     return $days[$word] ?? 0;
+}
+
+/**
+ * The day "next Monday" (gelecek / önümüzdeki pazartesi) names, for the word
+ * after "next": the first such weekday after today, never today itself, as a
+ * weekday alone is. Pure.
+ *
+ * @param string $word  the word after "next"
+ * @param string $today Y-m-d
+ * @return string Y-m-d, or '' when the word is no weekday
+ */
+function ws_parse_next_weekday($word, $today)
+{
+    $bare = (string) preg_replace('/[\'’]\p{L}{1,4}$/u', '', rtrim((string) $word, '.,;'));
+
+    if ((ws_weekday_number(ws_lower($bare)) === 0) && (ws_weekday_number(mb_strtolower($bare, 'UTF-8')) === 0)) {
+        return '';
+    }
+
+    return ws_parse_date_word($word, date('Y-m-d', strtotime($today . ' 12:00:00 +1 day')));
 }
 
 /**
@@ -1484,6 +1509,15 @@ function ws_command_parse_task($text, $today = null)
         // like "haftaya".
         if (($next !== '') && in_array($folded, array('next', 'gelecek', 'onumuzdeki'), true) && in_array(ws_command_fold(rtrim($next, '.,;')), array('week', 'hafta'), true)) {
             $dates[] = ws_parse_date_word('haftaya', $today);
+            $i++;
+            continue;
+        }
+
+        // "next Monday", "gelecek pazartesi": the coming one, not today.
+        $next_weekday = (($next !== '') && in_array($folded, array('next', 'gelecek', 'onumuzdeki'), true)) ? ws_parse_next_weekday($next, $today) : '';
+
+        if ($next_weekday !== '') {
+            $dates[] = $next_weekday;
             $i++;
             continue;
         }
@@ -1892,7 +1926,14 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('Name the people with @.'));
     }
 
-    $result = ws_task_update($viewer, $task, array('assignees' => array_values(array_unique(array_merge(ws_task_assignee_ids($task_id), $people)))));
+    $people = array_values(array_unique(array_merge(ws_task_assignee_ids($task_id), $people)));
+    $refusal = ws_task_handover_refusal($viewer, $task, $people);
+
+    if ($refusal !== '') {
+        return array('type' => 'error', 'error' => $refusal);
+    }
+
+    $result = ws_task_update($viewer, $task, array('assignees' => $people));
 
     if (!$result['ok']) {
         return array('type' => 'error', 'error' => $result['error']);
@@ -2044,6 +2085,12 @@ function ws_command_run_postpone($viewer, $channel, $rest)
         unset($data['start_date']);
     }
 
+    $refusal = ws_task_handover_refusal($viewer, array_merge($task, $data), ws_task_assignee_ids($task_id));
+
+    if ($refusal !== '') {
+        return array('type' => 'error', 'error' => $refusal);
+    }
+
     $result = ws_task_update($viewer, $task, $data);
 
     if (!$result['ok']) {
@@ -2061,8 +2108,8 @@ function ws_command_run_postpone($viewer, $channel, $rest)
 /**
  * The new due date /postpone reads: the first day in the text, "+2d" from
  * the old due date (from today without one), any other day word from
- * today, and "next week" (gelecek / önümüzdeki hafta) as seven days on, as
- * /task reads it. Pure.
+ * today, "next week" (gelecek / önümüzdeki hafta) as seven days on and "next
+ * Monday" as the coming one, as /task reads them. Pure.
  *
  * @param string $text  the line after the task
  * @param string $due   the task's due date as Y-m-d, '' for none
@@ -2080,6 +2127,12 @@ function ws_command_postpone_due($text, $due, $today)
 
         if (in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) && in_array($next, array('week', 'hafta'), true)) {
             return ws_parse_date_word('haftaya', $today);
+        }
+
+        $next_weekday = in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) ? ws_parse_next_weekday($words[$i + 1] ?? '', $today) : '';
+
+        if ($next_weekday !== '') {
+            return $next_weekday;
         }
 
         // A relative day moves the old due date; an absolute one is read
@@ -2530,8 +2583,7 @@ function ws_command_task($viewer, $channel, $text, $options)
         return array('type' => 'error', 'error' => lang('You may only give tasks to yourself or to the people in the departments you lead.'));
     }
 
-    $check = ws_assignment_check($viewer, $parsed, $parsed['assignees']);
-    $may_override = ($viewer['board'] || ($viewer['role'] < 3) || !empty(array_intersect(ws_lead_departments($viewer['id']), array($parsed['department_id']))));
+    $check = ws_task_handover($viewer, $parsed, $parsed['assignees']);
 
     // Shown back unless confirmed; a clash with somebody's leave is shown
     // back again until it is explicitly overridden.
@@ -2560,13 +2612,13 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'labels_html' => ws_command_task_labels_html($parsed),
             ),
             'check'         => $check,
-            'may_override'  => $may_override,
+            'may_override'  => $check['may_override'],
             'assignees'     => $parsed['assignees'],
         );
     }
 
-    if ($check['hard'] && !$may_override) {
-        return array('type' => 'error', 'error' => lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'));
+    if ($check['refusal'] !== '') {
+        return array('type' => 'error', 'error' => $check['refusal']);
     }
 
     $data = array(
@@ -3600,9 +3652,13 @@ function ws_command_run_leave($viewer, $channel, $rest, $options)
 
     $result = ws_channel_leave($viewer, $channel);
 
-    return $result['ok']
-        ? array('type' => 'left')
-        : array('type' => 'error', 'error' => $result['error']);
+    if (!$result['ok']) {
+        return array('type' => 'error', 'error' => $result['error']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+    return array('type' => 'left', 'stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id']));
 }
 
 /**
@@ -4749,44 +4805,37 @@ function ws_command_plan($viewer, $text)
 /**
  * An amount as a person types it after /price, in minor units: 149,90 and
  * 149.90 alike, thousands grouped either way (1.249,90 or 1,249.90), a
- * currency sign or code beside it ignored. The last separator is the decimal
- * point when one or two digits follow it; a separator followed by three
- * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen. In a shop whose currency is counted in
- * thousandths, three digits after the mark are read as the panel's boxes
- * read them (pg_amount_typed_figure()), and the third must be 0.
+ * currency sign or code beside it ignored. The marks are read as the panel's
+ * boxes read them (pg_amount_typed_figure()), so 1.085 is the site's to tell;
+ * a third decimal must be 0. The preview shows the amount back before
+ * anything is written, so a misread is seen.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
+ *                  (pg_money_decimals_refusal() names a third decimal)
  */
 function ws_command_parse_amount($text)
 {
-    // A space inside the number would join two numbers into one.
-    $text = trim(preg_replace('/(?:₺|\$|€|£|\b(?:tl|try|usd|eur|gbp)\b)/iu', '', (string) $text));
+    // A plain space inside the number would join two numbers into one; a
+    // no-break or a thin one is how a pasted figure groups its thousands.
+    $text = trim((string) preg_replace('/(?:₺|\$|€|£|\b(?:tl|try|usd|eur|gbp)\b)/iu', '', (string) $text));
+    $text = trim((string) preg_replace('/(?<=[0-9])[\x{00A0}\x{2009}\x{202F}](?=[0-9]{3})/u', '', $text));
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
     }
 
-    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
-        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
-        if (substr($text, -1) !== '0') {
-            return null;
-        }
+    $parts = explode('.', pg_amount_typed_figure($text));
+    $fraction = rtrim($parts[1] ?? '', '0');
 
-        $text = substr($text, 0, -1);
+    if (strlen($fraction) > 2) {
+        return null;
     }
 
-    $whole = $text;
-    $point = '';
-    $fraction = '';
-
-    if (preg_match('/^(.*)([.,])([0-9]{1,2})$/', $text, $match)) {
-        $whole = $match[1];
-        $point = $match[2];
-        $fraction = $match[3];
-    }
-
+    // What stands before the decimal mark, if the text has one.
+    $at = max((int) strrpos($text, '.'), (int) strrpos($text, ','));
+    $point = isset($parts[1]) ? $text[$at] : '';
+    $whole = isset($parts[1]) ? substr($text, 0, $at) : $text;
     $marks = preg_replace('/[0-9]/', '', $whole);
 
     // One thousands mark, used throughout, every group three digits wide.
@@ -4913,7 +4962,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+            $limit = pg_amount_typed_unreadable($value_text) ? '' : pg_money_decimals_refusal((string) $field[2], $value_text, pg_shop_currency_code());
 
             return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }
@@ -5317,7 +5366,7 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = lang('kind:id, such as contact:12');
+            $hint = ws_wtable_link_hint($options);
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }
@@ -5512,16 +5561,19 @@ function ws_command_contact($viewer, $channel, $text, $options)
 
 /**
  * The words of /create account: an e-mail address anywhere, then the parts
- * between commas - the first the account's name, a part of 10 digits (a tax
- * number) or 11 not starting with 0 (a Turkish identity number) its tax
- * number, a part of digits with + ( ) - and spaces its phone. Another part
- * stays in the name. "Acme Ltd, 1234567890, info@acme.com" and
+ * between commas - the first the account's name, one its tax number, a part
+ * of digits with + ( ) - and spaces its phone. In a Turkish store the tax
+ * number is a part of 10 digits, or 11 not starting with 0 (an identity
+ * number); elsewhere what ws_command_account_tax_number() knows as one.
+ * Another part stays in the name. "Acme Ltd, 1234567890, info@acme.com" and
  * "info@acme.com Acme Ltd, 0555 123 45 67" read alike. Pure.
  *
  * @param string $text
+ * @param string $country the store's country, two letters, '' when it names none
+ * @param string $label   the store's word for a tax number (erp_tax_id_label())
  * @return array title, tax_number, email, phone (each '' when not written)
  */
-function ws_command_parse_account($text)
+function ws_command_parse_account($text, $country, $label = '')
 {
     $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
     $out = array('title' => '', 'tax_number' => '', 'email' => '', 'phone' => '');
@@ -5534,11 +5586,18 @@ function ws_command_parse_account($text)
     $name = array();
 
     foreach (array_values(array_filter(array_map('trim', explode(',', $text)), 'strlen')) as $index => $part) {
-        $digits = preg_replace('/\s+/u', '', $part);
+        if (($index > 0) && ($out['tax_number'] === '')) {
+            $digits = preg_replace('/\s+/u', '', $part);
 
-        if (($index > 0) && ($out['tax_number'] === '') && preg_match('/^(?:[0-9]{10}|[1-9][0-9]{10})$/', $digits)) {
-            $out['tax_number'] = $digits;
-            continue;
+            if ($country === 'TR') {
+                $out['tax_number'] = preg_match('/^(?:[0-9]{10}|[1-9][0-9]{10})$/', $digits) ? $digits : '';
+            } else {
+                $out['tax_number'] = ws_command_account_tax_number($part, $country, $label);
+            }
+
+            if ($out['tax_number'] !== '') {
+                continue;
+            }
         }
 
         if (($index > 0) && ($out['phone'] === '') && preg_match('/^\+?[0-9 ()\-]+$/', $part) && (strlen(preg_replace('/[^0-9]/', '', $part)) >= 7)) {
@@ -5552,6 +5611,96 @@ function ws_command_parse_account($text)
     $out['title'] = implode(', ', $name);
 
     return $out;
+}
+
+/**
+ * The tax number a part of a /create account line holds in a store outside
+ * Turkey, as it was typed (erp_tax_number_check() keeps it so), '' when it
+ * holds none. A part that names itself is one ("VAT 123456789", "Tax ID:
+ * 12-3456789"), without the word; so is a form no name and no phone has: a
+ * VAT id with its country's letters (DE123456789, "DE 123 456 789",
+ * CHE-123.456.789), the store's country's own form without them when a
+ * letter is in it (B12345678 in Spain), a GSTIN, a CNPJ, in the United
+ * States an EIN (12-3456789). Digits alone may be a phone and are not taken.
+ * Pure.
+ *
+ * @param string $part
+ * @param string $country the store's country, two letters
+ * @param string $label   the store's word for a tax number
+ * @return string
+ */
+function ws_command_account_tax_number($part, $country, $label = '')
+{
+    // The characters erp_tax_number_check() keeps outside Turkey.
+    $holds = '/^[\p{L}\p{N}][\p{L}\p{N} .\/-]*$/u';
+    $words = array(
+        'vat registration', 'vat reg', 'vat id', 'vat', 'tax registration', 'tax id', 'tax', 'tin', 'ein', 'gstin', 'gst', 'abn', 'ust-idnr', 'ust-id', 'uid', 'steuernummer',
+        'tva', 'btw', 'partita iva', 'p.iva', 'iva', 'nif', 'cif', 'rfc', 'cnpj', 'cpf', 'nip',
+    );
+
+    if (trim((string) $label) !== '') {
+        array_unshift($words, trim((string) $label));
+    }
+
+    $words = implode('|', array_map(function ($word) {
+        return preg_quote($word, '/');
+    }, $words));
+
+    if (preg_match('/^(?:' . $words . ')(?![\p{L}\p{N}])\.?(?:\s*(?:number|no|nr)(?![\p{L}\p{N}])\.?)?\s*[:#-]?\s*(.+)$/iu', $part, $match)) {
+        $number = $match[1];
+        $length = strlen((string) preg_replace('/[^A-Za-z0-9]/', '', $number));
+
+        // Every word of it holds a digit, but the country's letters before
+        // it and a Swiss or Norwegian ending: "VAT Advisers 24" is a name.
+        if (preg_match($holds, $number) && ($length <= 20) && (preg_match_all('/[0-9]/', $number) >= 5)
+            && preg_match('/^(?:[A-Z]{2,3} )?(?:\S*[0-9]\S*)(?: \S*[0-9]\S*)*(?: (?:MWST|TVA|IVA|MVA))?$/iu', $number)) {
+            return $number;
+        }
+
+        return '';
+    }
+
+    $key = strtoupper((string) preg_replace('/[\s.\/-]+/u', '', $part));
+
+    if (!preg_match($holds, $part) || (preg_match_all('/[0-9]/', $key) < 6)) {
+        return '';
+    }
+
+    if (preg_match('/^[0-9]{2}\.[0-9]{3}\.[0-9]{3}\/[0-9]{4}-[0-9]{2}$/', $part)
+        || (($country === 'US') && preg_match('/^[0-9]{2}-[0-9]{7}$/', $part))) {
+        return $part;
+    }
+
+    if (!preg_match('/[A-Z]/', $key)) {
+        return '';
+    }
+
+    if (preg_match('/^(?:GB(?:[0-9]{9}|[0-9]{12})|CHE[0-9]{9}(?:MWST|TVA|IVA)?|NO[0-9]{9}MVA|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z])$/', $key)) {
+        return $part;
+    }
+
+    // Without its country's letters only in one piece: "T 1234567" is no id.
+    $own = preg_match('/^[A-Z]{2}/', $key) ? '' : (preg_match('/\s/u', $part) ? '' : $country);
+
+    return (pg_vat_id_clean($part, $own)['error'] === '') ? $part : '';
+}
+
+/**
+ * The tax number the /create account example shows, in the form the store's
+ * country writes one, which the command reads back as it stands. Pure.
+ *
+ * @param string $country the store's country, two letters
+ * @return string
+ */
+function ws_command_account_sample($country)
+{
+    $samples = array('TR' => '1234567890', 'US' => '12-3456789', 'GB' => 'GB123456789', 'IN' => '22AAAAA0000A1Z5', 'FR' => 'FR12345678901', 'AT' => 'ATU12345678');
+
+    if (isset($samples[$country])) {
+        return $samples[$country];
+    }
+
+    return pg_vat_eu_member($country) ? 'DE123456789' : 'Tax ID 123456789';
 }
 
 /**
@@ -5579,7 +5728,9 @@ function ws_command_account($viewer, $channel, $text, $options)
         return array('type' => 'error', 'error' => lang('Write the account as plain text.'));
     }
 
-    $fields = array_filter(ws_command_parse_account($text), 'strlen');
+    $country = pg_erp_store_country();
+    $label = function_exists('erp_tax_id_label') ? erp_tax_id_label($country) : '';
+    $fields = array_filter(ws_command_parse_account($text, $country, $label), 'strlen');
 
     return ws_command_create_card($viewer, $channel, 'erp_account', $fields, $options);
 }

@@ -274,7 +274,7 @@ function pg_application_reviewer_add(array $program, $user_id, $name, $email, $c
         return 0;
     }
 
-    $id = (int) db_value("SELECT id FROM application_reviewers WHERE program_id = '" . (int) $program['id'] . "' AND user_id = '" . $user_id . "' AND email = '" . e($email) . "'");
+    $id = (int) db_value("SELECT id FROM application_reviewers WHERE program_id = '" . (int) $program['id'] . "' AND user_id = '" . $user_id . "' AND " . pg_email_address_sql('email', $email));
 
     if ($id) {
         pg_audit('reviewer_add', 'application_program', (int) $program['id'], array(), array('reviewer_id' => $id, 'user_id' => $user_id, 'categories' => $categories), $program['name']);
@@ -317,6 +317,66 @@ function pg_application_reviewer_remove(array $program, $reviewer_id)
 }
 
 /**
+ * The entries a reviewer submitted themselves, as conflicts for
+ * pg_application_assignment_plan(): nobody is given their own entry to
+ * score. The same person is told by the address, the account or the contact,
+ * as pg_application_repeats() tells it. A review already started or sent in
+ * the round stays, like every other one. Pure.
+ *
+ * @param array $rows      pg_application_repeat_rows()
+ * @param array $reviewers list of array('id', 'address', 'user_id',
+ *                         'contact_id'), 0 and '' for what is not known
+ * @param array $reviews   application_reviews rows
+ * @param int   $round     the round given out
+ * @return array list of array('id' => 0, 'entry_id', 'reviewer_id',
+ *               'status' => 3, 'round')
+ */
+function pg_application_own_entry_conflicts(array $rows, array $reviewers, array $reviews, $round)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_repeats.php');
+
+    $started = array();
+
+    foreach ($reviews as $review) {
+        if (((int) $review['round'] === (int) $round) && in_array((int) $review['status'], array(1, 2), true)) {
+            $started[(int) $review['entry_id']][(int) $review['reviewer_id']] = true;
+        }
+    }
+
+    $people = array('address' => array(), 'user_id' => array(), 'contact_id' => array());
+
+    foreach ($reviewers as $reviewer) {
+        $reviewer['address'] = pg_application_repeat_address($reviewer['address']);
+
+        foreach (array_keys($people) as $name) {
+            if ($reviewer[$name]) {
+                $people[$name][$reviewer[$name]][] = (int) $reviewer['id'];
+            }
+        }
+    }
+
+    $conflicts = array();
+
+    foreach ($rows as $row) {
+        $own = array();
+
+        foreach ($people as $name => $ids) {
+            if ($row[$name]) {
+                $own = array_merge($own, $ids[$row[$name]] ?? array());
+            }
+        }
+
+        foreach (array_unique($own) as $reviewer_id) {
+            if (!isset($started[(int) $row['id']][$reviewer_id])) {
+                $conflicts[] = array('id' => 0, 'entry_id' => (int) $row['id'], 'reviewer_id' => $reviewer_id, 'status' => 3, 'round' => (int) $round);
+            }
+        }
+    }
+
+    return $conflicts;
+}
+
+/**
  * The assignment run of the programme's current round, read from the
  * database and worked out (pg_application_assignment_plan()). Entries that
  * are eligible or let in are given out; a not eligible one gets no one.
@@ -327,6 +387,8 @@ function pg_application_reviewer_remove(array $program, $reviewer_id)
  */
 function pg_application_assignment_read(array $program, $random = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_repeats.php');
+
     $round = max(1, (int) $program['round']);
     $n = (int) ($program['rounds'][$round - 1]['reviewers'] ?? $program['reviewers_per_entry']);
     $entries = _pg_application_rows("SELECT id, category FROM application_entries WHERE program_id = ? AND round = ? AND eligible IN (1, 3) AND " . pg_application_entry_counts_sql() . " ORDER BY id", array((int) $program['id'], $round));
@@ -335,7 +397,8 @@ function pg_application_assignment_read(array $program, $random = true)
     // A panel user whose account was deleted or disabled cannot open "My
     // reviews", so they are in no pool and their unstarted entries go to
     // someone who can.
-    foreach (_pg_application_rows("SELECT application_reviewers.id, application_reviewers.categories, application_reviewers.revoked_at, application_reviewers.user_id, user.user_id AS account
+    foreach (_pg_application_rows("SELECT application_reviewers.id, application_reviewers.categories, application_reviewers.revoked_at, application_reviewers.user_id, user.user_id AS account,
+            COALESCE(user.user_email, application_reviewers.email) AS address, COALESCE(user.user_contact, 0) AS contact_id
         FROM application_reviewers
         LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0" . pg_user_enabled_sql('user') . "
         WHERE application_reviewers.program_id = ?", array((int) $program['id'])) as $row) {
@@ -347,6 +410,8 @@ function pg_application_assignment_read(array $program, $random = true)
     // A conflict declared in an earlier round still holds for an entry the
     // shortlist moved on.
     $reviews = _pg_application_rows("SELECT id, entry_id, reviewer_id, status, round FROM application_reviews WHERE program_id = ? AND (round = ? OR status = 3)", array((int) $program['id'], $round));
+
+    $reviews = array_merge($reviews, pg_application_own_entry_conflicts(pg_application_repeat_rows($program), $reviewers, $reviews, $round));
 
     return pg_application_assignment_plan($entries, $reviewers, $reviews, max(1, $n), (int) $program['category_field_id'] > 0, $random, $round);
 }

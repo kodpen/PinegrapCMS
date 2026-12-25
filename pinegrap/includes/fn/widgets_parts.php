@@ -960,6 +960,74 @@ function pg_sw_part_order_returns_list($cfg = array())
     )));
 }
 
+// The classes of a proof's status badge, by status in the order the part
+// lists them.
+function pg_sw_proof_badge_classes()
+{
+    return array(
+        'to_send'  => 'badge text-bg-secondary',
+        'sent'     => 'badge text-bg-warning',
+        'changes'  => 'badge text-bg-info',
+        'approved' => 'badge text-bg-success',
+        'replaced' => 'badge text-bg-light border',
+    );
+}
+
+// The proofs card: a box per version of a line's proof (order.proofs), the
+// newest first, with the product, the version and the day it was sent, a
+// status badge per status, the file, the shop's note, the buyer's answer and,
+// on the newest, the button to the page that answers it. Shown when the order
+// has proofs (has_proofs). No layout is given it by itself: a new order view
+// opens with it, a classic one turned into design elements keeps it, and a
+// designer takes it from the palette's lists.
+function pg_sw_part_order_proofs()
+{
+    $badges = array();
+    foreach (pg_sw_proof_badge_classes() as $status => $class) {
+        $badges[] = pg_sw_part_el('span', $class, 'Status: ' . $status, array(
+            'text' => 'Waiting for proof approval',
+            '_bindings' => array('text' => '__proof_status_label', 'show_if' => '__proof_status'),
+            '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $status)),
+        ));
+    }
+    $file = pg_sw_part_value('__proof_file_name', 'proof.pdf', 'not_empty');
+    $file['_bindings']['href'] = '__proof_file_url';
+    $button = pg_sw_part_when('__proof_page_url', 'not_empty');
+    $button['_bindings'] += array('href' => '__proof_page_url', 'text' => '__proof_page_label');
+    $version = pg_sw_part_when('__proof_version', 'not_empty');
+    $version['text'] = '^^__proof_version_label^^ · ^^__proof_sent^^';
+    return array(pg_sw_part_el('div', 'card mb-3 pg-ov-proofs', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), array(
+        pg_sw_part_el('div', 'card-header', 'Card header', array(), array(
+            pg_sw_part_el('h6', 'mb-0 fw-semibold', 'Heading', array('text' => lang('Proofs'))),
+        )),
+        pg_sw_part_el('div', 'card-body', 'Card body', array(), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'order.proofs'), 'children' => array(
+                pg_sw_part_el('div', 'pg-ov-proof border rounded p-3 mb-3', 'Proof', array(), array(
+                    pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', 'Heading', array(), array_merge(array(
+                        pg_sw_part_el('div', '', 'Heading', array(), array(
+                            pg_sw_part_el('div', 'fw-semibold', 'Product', pg_sw_part_value('__proof_product', 'Example product')),
+                            pg_sw_part_el('div', 'small text-muted', 'Version', $version),
+                        )),
+                    ), $badges)),
+                    pg_sw_part_el('div', 'small mb-1', 'File', array(), array(
+                        pg_sw_part_el('a', '', 'File', array('href' => '#', 'target' => '_blank', 'rel' => 'noopener') + $file),
+                        pg_sw_part_el('span', 'text-muted', 'File gone', pg_sw_part_value('__proof_file_gone', '', 'not_empty')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Note from the shop', pg_sw_part_when('__proof_note', 'not_empty'), array(
+                        pg_sw_part_el('span', 'text-muted', 'Label', array('text' => lang('Note from the shop') . ':')),
+                        pg_sw_part_el('span', '', 'Note from the shop', pg_sw_part_value('__proof_note_html', '')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Answer', pg_sw_part_when('__proof_answer', 'not_empty'), array(
+                        pg_sw_part_el('div', 'fw-semibold', 'Who answered and when', pg_sw_part_value('__proof_answer', '')),
+                        pg_sw_part_el('div', '', 'The buyer\'s words', pg_sw_part_value('__proof_answer_note_html', '')),
+                    )),
+                    pg_sw_part_el('a', 'btn btn-sm btn-primary mt-2', 'Proof page', array('text' => 'Look at the proof and answer', 'href' => '#') + $button),
+                )),
+            )),
+        )),
+    )));
+}
+
 // One line of the legal documents card: the link to the copy of $type kept
 // with the order, in a new window, shown while that copy is kept ($flag).
 function pg_sw_part_order_legal_link($type, $token, $flag)
@@ -991,7 +1059,7 @@ function pg_sw_part_order_legal_documents($cfg = array(), $tree = array())
             return pg_sw_part_sentence('p', 'small text-muted mt-2 mb-0', $name, $text, '__withdrawal_deadline', array('_bindings' => array('eo_visible_if' => $flag)));
         };
         $body[] = $line('Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1}'), 'withdrawal_deadline_firm');
-        $body[] = $line('Estimated Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), 'withdrawal_deadline_estimated');
+        $body[] = $line('Estimated Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), 'withdrawal_deadline_estimated');
         $body[] = $line('Ended Right of Withdrawal', lang('The right of withdrawal ended on {var:1}.'), 'withdrawal_ended');
     }
     return array(pg_sw_part_order_card('pg-ov-legal-documents', 'Legal Documents', 'has_legal_documents', lang('Legal Documents'), $body));

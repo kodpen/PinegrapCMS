@@ -224,6 +224,7 @@ function ws_ai_parity_writes()
         'page' => array(
             'workspace.channels.pages.create' => 'make_live_page',
             'workspace.messages.page.edit'    => 'edit_live_page',
+            'workspace.claude.requests.page'  => 'make_live_page',
         ),
         'voice' => array(
             'workspace.messages.voice' => 'send_voice_message',
@@ -317,12 +318,15 @@ function ws_ai_parity_writes()
             'orders.create'         => 'owed:a counter sale recorded',
             'orders.update'         => 'propose_change:order',
             'orders.ship'           => 'propose_change:order',
+            'orders.answers.update' => 'owed:a typing mistake in an order line\'s answers corrected',
             'orders.payment.record' => 'owed:a payment that arrived recorded on an order',
             'orders.payment.undo'   => 'owed:a payment recorded by mistake taken back',
             'orders.refund.record'  => 'owed:money of an order sent back, or a cancelled order\'s refund recorded',
             'orders.labels.create'  => 'owed:a carrier label made for an order',
             'orders.returns.create' => 'owed:a return request opened for a customer',
             'returns.update'        => 'propose_change:return',
+            'orders.proofs.send'    => 'owed:a proof of an order line sent to the buyer',
+            'orders.proofs.approve' => 'owed:a proof approved for the buyer',
             'cart_quotes.create'    => 'propose_change:cart_quote',
             'cart_quotes.cancel'    => 'propose_change:cart_quote',
             'cart_quotes.link'      => 'left_out:workspace/pinegrap-ai-store-writes-more',

@@ -17,8 +17,10 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
 
 $user = validate_user();
 $sees_orders = pg_pick_user_sees_orders($user);
@@ -138,8 +140,8 @@ $number_of_columns = 3;
 
 $output_custom_field_1_heading = '';
 
-// If the first custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+// If the first custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(1)) {
     $number_of_columns++;
 
     $output_custom_field_1_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
@@ -147,8 +149,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
 
 $output_custom_field_2_heading = '';
 
-// If the second custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+// If the second custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(2)) {
     $number_of_columns++;
 
     $output_custom_field_2_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
@@ -156,8 +158,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
 
 $output_custom_field_3_heading = '';
 
-// If the third custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+// If the third custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(3)) {
     $number_of_columns++;
 
     $output_custom_field_3_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
@@ -165,8 +167,8 @@ if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
 
 $output_custom_field_4_heading = '';
 
-// If the fourth custom product field is active, then output heading for it.
-if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+// If the fourth custom product field prints for the buyer, then output heading for it.
+if (pg_product_field_printed(4)) {
     $number_of_columns++;
 
     $output_custom_field_4_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
@@ -231,29 +233,29 @@ foreach ($order_items as $order_item) {
 
     $output_custom_field_1_cell = '';
 
-    // If the first custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+    // If the first custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(1)) {
         $output_custom_field_1_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_1'])) . '</td>';
     }
 
     $output_custom_field_2_cell = '';
 
-    // If the second custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+    // If the second custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(2)) {
         $output_custom_field_2_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_2'])) . '</td>';
     }
 
     $output_custom_field_3_cell = '';
 
-    // If the third custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+    // If the third custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(3)) {
         $output_custom_field_3_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_3'])) . '</td>';
     }
 
     $output_custom_field_4_cell = '';
 
-    // If the fourth custom product field is active, then output cell for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+    // If the fourth custom product field prints for the buyer, then output cell for it.
+    if (pg_product_field_printed(4)) {
         $output_custom_field_4_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_4'])) . '</td>';
     }
 

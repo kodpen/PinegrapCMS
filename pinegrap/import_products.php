@@ -44,6 +44,9 @@ $liveform_view_products = new liveform('view_products');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// An import that was cut off goes on (includes/fn/list_import_run.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
+
 // If the form has not been submitted, output import products screen.
 if (!$_POST) {
     require_once(dirname(__FILE__) . '/import_products_f.php');
@@ -73,7 +76,7 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . pg_list_run_notes('products', $user) . '
             <form name="form" action="import_products.php" method="post" class="product_form" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -91,6 +94,7 @@ if (!$_POST) {
                                     ' . pg_upload_limit_hint() . '
                                     <div id="import_units" role="status"></div>
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 <div class="my-3">
                                     <div class="form-field">
                                         <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'update_existing_products', 'id'=>'update_existing_products', 'value'=>'1', 'class'=>'no-bs')) . '</div>
@@ -168,51 +172,10 @@ if (!$_POST) {
 
     validate_token_field();
 
-    // An answer to the sheet question puts the kept workbook back in the
-    // field, so the checks below see it as on the first post.
-    $import_sheet = pg_sheet_import_workbook_answer('file', $sheet_refusal);
+    // A refused file brings the form back with its choices.
+    $liveform->add_fields_to_session();
 
-    if ($sheet_refusal !== '') {
-        $liveform->mark_error('file', h($sheet_refusal));
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
-    // No file chosen, or a request that carries no file field at all.
-    if (empty($_FILES['file']['name'])) {
-        $liveform->mark_error('file', lang('Please select a file.'));
-        
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
-    $upload_limits = pg_upload_limits();
-    $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
-
-    if ($upload_refusal !== '') {
-        $liveform->mark_error('file', h($upload_refusal));
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
-    // A workbook with more than one sheet asks which one to import.
-    $sheet_refusal = pg_sheet_import_workbook_ask('file', lang('Import Products'));
-
-    if ($sheet_refusal !== '') {
-        $liveform->mark_error('file', h($sheet_refusal));
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
-    // A spreadsheet is turned into the CSV this importer already reads, and
-    // everything below carries on unaware. See import_products_f.php for why
-    // it is done at the door rather than inside the loop.
-    $import_path = $_FILES['file']['tmp_name'];
-    $import_temp_path = '';
-
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
     require_once(dirname(__FILE__) . '/import_products_f.php');
 
     // Price cells are read by pg_products_import_price_cents()
@@ -228,112 +191,252 @@ if (!$_POST) {
     // panel is twelve hundred. The non-strict session would store 1.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
-    if (pg_products_import_is_spreadsheet($_FILES['file']['name'])) {
+    $stock_locations = (function_exists('pg_stock_has_locations') && pg_stock_has_locations()) ? pg_stock_locations() : array();
+    $market_price_markets = pg_market_prices_ready() ? pg_market_list() : array();
 
-        $import_error = '';
-        $import_temp_path = pg_products_import_to_csv($import_path, $_FILES['file']['name'], $import_error, $import_sheet);
+    // An import that was cut off is continued, begun again or given up; else
+    // a file was sent.
+    $run = pg_list_run_answer('products', $user);
 
-        if ($import_temp_path == '') {
-            $liveform->mark_error('file', $import_error);
+    if (!$run) {
+        // An answer to the sheet question puts the kept workbook back in the
+        // field, so the checks below see it as on the first post.
+        $import_sheet = pg_sheet_import_workbook_answer('file', $sheet_refusal);
+
+        if ($sheet_refusal !== '') {
+            $liveform->mark_error('file', h($sheet_refusal));
 
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
             exit();
         }
 
-        $import_path = $import_temp_path;
-    }
-
-    // get file handle for uploaded CSV file
-    $handle = pg_csv_open($import_path, $open_error);
-
-    if (!$handle) {
-        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
-
-        if ($import_temp_path != '') { unlink($import_temp_path); }
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
-    // An uploaded .csv file is read with the separator of its header line
-    // (Excel in Turkish writes ';'); a converted spreadsheet is written with
-    // commas.
-    $separator = ($import_temp_path != '') ? ',' : pg_csv_read_separator($handle);
-    // get column names from first row of CSV file
-    $columns = pg_products_import_read_row($handle, $separator);
-    
-    // if file is empty
-    if (!$columns) {
-        $liveform->mark_error('file', lang('The file was empty.'));
-        fclose($handle);
-
-        if ($import_temp_path != '') { unlink($import_temp_path); }
+        // No file chosen, or a request that carries no file field at all.
+        if (empty($_FILES['file']['name'])) {
+            $liveform->mark_error('file', lang('Please select a file.'));
         
-        // Redirect user back to the import_products page
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        $upload_limits = pg_upload_limits();
+        $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
+
+        if ($upload_refusal !== '') {
+            $liveform->mark_error('file', h($upload_refusal));
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // A workbook with more than one sheet asks which one to import.
+        $sheet_refusal = pg_sheet_import_workbook_ask('file', lang('Import Products'));
+
+        if ($sheet_refusal !== '') {
+            $liveform->mark_error('file', h($sheet_refusal));
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // A spreadsheet is turned into the CSV this importer already reads, and
+        // everything below carries on unaware. See import_products_f.php for why
+        // it is done at the door rather than inside the loop.
+        $import_path = $_FILES['file']['tmp_name'];
+        $import_temp_path = '';
+
+        if (pg_products_import_is_spreadsheet($_FILES['file']['name'])) {
+
+            $import_error = '';
+            $import_temp_path = pg_products_import_to_csv($import_path, $_FILES['file']['name'], $import_error, $import_sheet);
+
+            if ($import_temp_path == '') {
+                $liveform->mark_error('file', $import_error);
+
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+                exit();
+            }
+
+            $import_path = $import_temp_path;
+
+            // The question about a file whose import was cut off ends the
+            // request before the rows are kept.
+            register_shutdown_function(function () use ($import_temp_path) {
+                if (is_file($import_temp_path)) {
+                    unlink($import_temp_path);
+                }
+            });
+        }
+
+        // get file handle for uploaded CSV file
+        // The rows of a spreadsheet were written as UTF-8 above: no pick is theirs.
+        $handle = pg_csv_open($import_path, $open_error, ($import_temp_path != '') ? '' : pg_csv_set_posted(), $csv_read);
+
+        if (!$handle) {
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
+
+            if ($import_temp_path != '') { unlink($import_temp_path); }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // An uploaded .csv file is read with the separator of its header line
+        // (Excel in Turkish writes ';'); a converted spreadsheet is written with
+        // commas.
+        $separator = ($import_temp_path != '') ? ',' : pg_csv_read_separator($handle);
+        // get column names from first row of CSV file
+        $columns = pg_products_import_read_row($handle, $separator);
+    
+        // if file is empty
+        if (!$columns) {
+            $liveform->mark_error('file', lang('The file was empty.'));
+            fclose($handle);
+
+            if ($import_temp_path != '') { unlink($import_temp_path); }
+        
+            // Redirect user back to the import_products page
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // The headings by position: a submit form column (e.g. sfc_example) is
+        // kept for later and holds its place, so every other column is read from
+        // its own cell (pg_products_import_headings()).
+        $headings_read = pg_products_import_headings($columns, 'convert_column_name');
+        $submit_form_fields = $headings_read['submit_form_fields'];
+        $column_names = $headings_read['column_names'];
+        // Headings the import does not know, named in the result.
+        $unknown_headings = $headings_read['unknown_headings'];
+
+        // The unit of each weight and size column, as its heading names it. A
+        // unit the import does not know, or two columns of one measure, refuses
+        // the file before a row is written: a figure in the wrong unit is stored
+        // without a trace.
+        $measures = pg_products_import_measures($columns, $column_names, pg_products_import_custom_labels());
+        $column_names = $measures['column_names'];
+        $measure_units = $measures['units'];
+
+        if ($measures['problem'] !== '') {
+            $liveform->mark_error('file', h($measures['problem']));
+            fclose($handle);
+
+            if ($import_temp_path != '') { unlink($import_temp_path); }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // The stock:<location name> columns, by position, on a site that keeps
+        // stock per location. A stock heading that names no location stays in
+        // the unknown list; one that does is read below, never as a products
+        // column. With locations the old inventory_quantity column fills the
+        // default location, and only when the file has no stock column.
+        $stock_import = pg_stock_import_columns($columns, $stock_locations);
+        $stock_positions = $stock_import['positions'];
+        $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($stock_import) {
+            return !pg_stock_is_column_heading($heading) || in_array(trim((string) $heading), $stock_import['unknown'], true);
+        }));
+
+        // The price:<market name> columns, by position, once the upgrade has
+        // added market_prices: a product's fixed price in that market. A price
+        // heading that names no market stays in the unknown list.
+        $market_price_import = pg_market_price_import_columns($columns, $market_price_markets);
+        $market_price_positions = $market_price_import['positions'];
+        $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($market_price_import) {
+            return !pg_market_price_is_column_heading($heading) || in_array(trim((string) $heading), $market_price_import['unknown'], true);
+        }));
+
+        // The shelf columns, by position, once the upgrade has added
+        // product_bins: "shelf" (the default location's address with locations)
+        // and shelf:<location name>. A shelf heading that names no location
+        // stays in the unknown list; before the upgrade every one does.
+        $bin_import = pg_bins_ready()
+            ? pg_bin_import_columns($columns, $stock_locations, $stock_locations ? pg_stock_default_location() : 0)
+            : array('positions' => array(), 'unknown' => array());
+        $bin_positions = $bin_import['positions'];
+        $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($bin_import) {
+            return !pg_bins_ready() || !pg_bin_is_column_heading($heading) || in_array(trim((string) $heading), $bin_import['unknown'], true);
+        }));
+
+        // Every row is matched to a product by its name, so a file without a name
+        // column imports nothing; say so instead of skipping every row.
+        if (!in_array('name', $column_names, true)) {
+            $liveform->mark_error('file', lang('The file has no name column. Add a column with the heading name for the product ID (SKU).'));
+            fclose($handle);
+
+            if ($import_temp_path != '') { unlink($import_temp_path); }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+            exit();
+        }
+
+        // The money columns, by position, for what follows on them.
+        $money_positions = array_flip(array_intersect($column_names, array('price', 'extra_shipping_cost', 'compare_at_price')));
+
+        // What the headings were read as is kept with the rows: a location, a
+        // market or a custom field may have another name when the import goes on.
+        $layout = array(
+            'column_names' => array_filter($column_names),
+            'measure_units' => $measure_units,
+            'submit_form_fields' => $submit_form_fields,
+            'unknown_headings' => $unknown_headings,
+            'stock_positions' => $stock_positions,
+            'market_price_positions' => $market_price_positions,
+            'bin_positions' => $bin_positions,
+            // A workbook stores its numbers; only a CSV file holds them as its
+            // country writes them.
+            'prices_with_comma' => ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions),
+        );
+
+        // With a price column, the products that subscriptions renew, at the
+        // price they had before the file.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = isset($money_positions['price']) ? pg_product_price_renewed(null) : array();
+        $rows = pg_product_run_rows($handle, $separator);
+        $keys = array_values(array_unique(array_merge(array_keys($layout['column_names']), array_column($submit_form_fields, 'column'),
+            array_keys($stock_positions), array_keys($market_price_positions), array_keys($bin_positions))));
+        $run = pg_list_run_file('products', $user, array('name' => $_FILES['file']['name'], 'tmp_name' => $import_path), $columns, '\\', lang('Import Products'), $csv_read, array(
+            'run' => bin2hex(random_bytes(8)),
+            'layout' => $layout,
+            'price_renewed' => $price_renewed,
+            'numbers' => pg_number_separators(),
+            'money' => pg_product_run_money($market_price_positions, $market_price_markets),
+        ), array('rows' => $rows, 'keys' => $keys));
+    } elseif (($run['answer'] === 'go') && ($run['refusal'] === '')) {
+        $run['refusal'] = pg_product_run_money_refusal($run['head']['money'], pg_product_run_money($run['head']['layout']['market_price_positions'], $market_price_markets));
+    }
+
+    if ($run['refusal'] !== '') {
+        $liveform->mark_error('file', h($run['refusal']));
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
         exit();
     }
 
-    // The headings by position: a submit form column (e.g. sfc_example) is
-    // kept for later and holds its place, so every other column is read from
-    // its own cell (pg_products_import_headings()).
-    $headings_read = pg_products_import_headings($columns, 'convert_column_name');
-    $submit_form_fields = $headings_read['submit_form_fields'];
-    $column_names = $headings_read['column_names'];
-    // Headings the import does not know, named in the result.
-    $unknown_headings = $headings_read['unknown_headings'];
+    if ($run['answer'] === 'drop') {
+        $liveform->remove_form();
+        pg_list_run_go('products', lang('The import was given up. The rows that were done stay.'));
+    }
 
-    // The unit of each weight and size column, as its heading names it. A
-    // unit the import does not know, or two columns of one measure, refuses
-    // the file before a row is written: a figure in the wrong unit is stored
-    // without a trace.
-    $measures = pg_products_import_measures($columns, $column_names, pg_products_import_custom_labels());
-    $column_names = $measures['column_names'];
-    $measure_units = $measures['units'];
+    $run_refusal = pg_list_run_begin($run, $rows ?? null, $keys ?? array(), array('problems' => array()));
 
-    if ($measures['problem'] !== '') {
-        $liveform->mark_error('file', h($measures['problem']));
-        fclose($handle);
-
-        if ($import_temp_path != '') { unlink($import_temp_path); }
+    if ($run_refusal !== '') {
+        $liveform->mark_error('file', h($run_refusal));
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
         exit();
     }
 
-    // The stock:<location name> columns, by position, on a site that keeps
-    // stock per location. A stock heading that names no location stays in
-    // the unknown list; one that does is read below, never as a products
-    // column. With locations the old inventory_quantity column fills the
-    // default location, and only when the file has no stock column.
-    $stock_locations = (function_exists('pg_stock_has_locations') && pg_stock_has_locations()) ? pg_stock_locations() : array();
-    $stock_import = pg_stock_import_columns($columns, $stock_locations);
-    $stock_positions = $stock_import['positions'];
-    $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($stock_import) {
-        return !pg_stock_is_column_heading($heading) || in_array(trim((string) $heading), $stock_import['unknown'], true);
-    }));
-
-    // The price:<market name> columns, by position, once the upgrade has
-    // added market_prices: a product's fixed price in that market. A price
-    // heading that names no market stays in the unknown list.
-    $market_price_markets = pg_market_prices_ready() ? pg_market_list() : array();
-    $market_price_import = pg_market_price_import_columns($columns, $market_price_markets);
-    $market_price_positions = $market_price_import['positions'];
-    $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($market_price_import) {
-        return !pg_market_price_is_column_heading($heading) || in_array(trim((string) $heading), $market_price_import['unknown'], true);
-    }));
-
-    // The shelf columns, by position, once the upgrade has added
-    // product_bins: "shelf" (the default location's address with locations)
-    // and shelf:<location name>. A shelf heading that names no location
-    // stays in the unknown list; before the upgrade every one does.
-    $bin_import = pg_bins_ready()
-        ? pg_bin_import_columns($columns, $stock_locations, $stock_locations ? pg_stock_default_location() : 0)
-        : array('positions' => array(), 'unknown' => array());
-    $bin_positions = $bin_import['positions'];
-    $unknown_headings = array_values(array_filter($unknown_headings, function ($heading) use ($bin_import) {
-        return !pg_bins_ready() || !pg_bin_is_column_heading($heading) || in_array(trim((string) $heading), $bin_import['unknown'], true);
-    }));
+    $columns = $run['head']['columns'];
+    $layout = pg_product_run_columns($run['head']['layout'], $columns, array_column($stock_locations, 'id'), array_keys($market_price_markets));
+    $column_names = $layout['column_names'];
+    $measure_units = $layout['measure_units'];
+    $submit_form_fields = $layout['submit_form_fields'];
+    $unknown_headings = $layout['unknown_headings'];
+    $stock_positions = $layout['stock_positions'];
+    $market_price_positions = $layout['market_price_positions'];
+    $bin_positions = $layout['bin_positions'];
+    $prices_with_comma = $layout['prices_with_comma'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
     $products_taxed_by_default = 0;
@@ -362,19 +465,10 @@ if (!$_POST) {
         }
     }
     
-    // Every row is matched to a product by its name, so a file without a name
-    // column imports nothing; say so instead of skipping every row.
-    if (!in_array('name', $column_names, true)) {
-        $liveform->mark_error('file', lang('The file has no name column. Add a column with the heading name for the product ID (SKU).'));
-        fclose($handle);
-
-        if ($import_temp_path != '') { unlink($import_temp_path); }
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
-        exit();
-    }
-
     // Predefine variables
+    // Units at locations closed to sale that are no longer kept, as name and
+    // units (pg_stock_closed_forgotten()).
+    $units_left_closed = array();
     $product_imported_count = 0;
     $product_updated_count = 0;
     $product_unchanged_count = 0;
@@ -442,9 +536,10 @@ if (!$_POST) {
     }
 
     // The products on file by GTIN, before the import adds any: a new row with
-    // the GTIN of one is often that product under a code the shop changed.
+    // the GTIN of one is often that product under a code the shop changed. The
+    // ones added before an import was cut off are not among them.
     $gtin_holders = isset($number_positions['gtin'])
-        ? pg_products_import_gtin_holders(db_items("SELECT name, gtin FROM products WHERE gtin != ''" . pg_catalog_bin_live_sql('products') . " ORDER BY id"))
+        ? pg_products_import_gtin_holders(db_items("SELECT name, gtin FROM products WHERE gtin != '' AND id <= '" . (int) $run['head']['marks']['products'] . "'" . pg_catalog_bin_live_sql('products') . " ORDER BY id"))
         : array();
 
     // The picture column, by position, and what its cells are read against
@@ -555,6 +650,9 @@ if (!$_POST) {
     $rows_cut = array();
     // The rows whose amounts were rounded, as the currency has no decimals.
     $rows_rounded = array();
+    // Rows left out for a third decimal,
+    // each with the sentences of its cells, as HTML.
+    $rows_fractions = array();
     // The positions a cut cell is looked for in: every products column but
     // the name, which finds the product, and the submit form columns.
     $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
@@ -563,15 +661,22 @@ if (!$_POST) {
         $cut_check_positions[] = $field['column'];
     }
 
-    $row_number = 1;
+    // What the result is made of, kept with each row for an import that goes
+    // on: every $rows_ list above, the products and the counts.
+    $run_kept = array();
 
-    // A workbook stores its numbers; only a CSV file holds them as its
-    // country writes them.
-    $prices_with_comma = ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions);
+    foreach (array_merge(preg_grep('/^rows_/', array_keys(get_defined_vars())), array(
+        'product_rows', 'marketplace_product_ids', 'on_sale_before', 'picture_fetch_products', 'units_left_closed',
+        'product_imported_count', 'product_updated_count', 'product_unchanged_count', 'products_taxed_by_default', 'products_given_zones')) as $run_name) {
+        $run_kept[$run_name] = &${$run_name};
+    }
+
+    pg_product_run_begin($run, $run_kept);
 
     // loops through all rows of data in CSV file
-    while ($row = pg_products_import_read_row($handle, $separator)) {
-        $row_number++;
+    while ($entry = pg_product_run_next($run, $run_kept)) {
+        $row_number = $entry['line'];
+        $row = $entry['cells'];
         $row = pg_products_import_unguard_row($row);
         $row = pg_products_import_blank_cells($row);
         $row[$name_key] = pg_products_import_row_name($row, $name_key);
@@ -598,6 +703,15 @@ if (!$_POST) {
 
             if (($tax_rate_position !== false) && (pg_tax_rate_problem(pg_products_import_row_value($row, $tax_rate_position)) !== '')) {
                 $rows_tax_rate_not_valid[] = $row_label;
+                continue;
+            }
+
+            // Every such cell of the row at once, its market prices too.
+            $row_fractions = array_merge($row_read['fractions'] ?? array(),
+                pg_market_price_import_refusals($row, $market_price_positions, $market_price_markets, $prices_with_comma));
+
+            if ($row_fractions && (!$row_read['refused'] || !empty($row_read['fractions']))) {
+                $rows_fractions[] = $row_label . ' – ' . h(implode(' ', $row_fractions));
                 continue;
             }
 
@@ -698,7 +812,7 @@ if (!$_POST) {
             // The fixed prices by market: an empty cell leaves the market's
             // price as it is, 0 takes it off, a cell that is not an amount
             // leaves the row out.
-            $row_market_prices = pg_market_price_import_row($row, $market_price_positions);
+            $row_market_prices = pg_market_price_import_row($row, $market_price_positions, $market_price_markets, $prices_with_comma);
 
             if ($row_market_prices === false) {
                 $rows_not_amounts[] = $row_label;
@@ -853,6 +967,10 @@ if (!$_POST) {
                             $rows_picture_missing[] = $row_label;
                         }
                     }
+
+                    // From here to pg_product_run_commit() the row is written
+                    // whole or not at all.
+                    pg_product_run_write($run, $product_id);
 
                     $enabled = '';
 
@@ -1103,6 +1221,10 @@ if (!$_POST) {
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
                         pg_stock_tracking_sync(array($product_id));
+
+                        foreach (pg_stock_closed_forgotten() as $closed_name => $closed_units) {
+                            $units_left_closed[] = array((string) $closed_name, $closed_units);
+                        }
                     }
 
                     if ($stock_locations && ($stock_positions || ($row_quantity !== null))) {
@@ -1119,13 +1241,6 @@ if (!$_POST) {
 
                     if ($stock_columns_in_file) {
                         pg_products_import_stock_flag($product_id);
-
-                        // A higher count is goods that came in: the orders
-                        // that already wait take their units first.
-                        if ($stock_before && ((string) $stock_before['inventory'] === '1')) {
-                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
-                            pg_stock_give_waiting($product_id, $stock_before['inventory_quantity']);
-                        }
                     }
 
                     pg_price_history_queue($product_id, 'import');
@@ -1186,6 +1301,11 @@ if (!$_POST) {
                         $rows_rounded[] = $row_label;
                     }
 
+                    // A higher count is goods that came in: the orders that
+                    // already wait take their units first.
+                    pg_product_run_commit($run, $run_kept, $product_id,
+                        ($stock_before && ((string) $stock_before['inventory'] === '1')) ? $stock_before['inventory_quantity'] : null, $row_changed);
+
                 // A product an earlier row of this file created is not one the
                 // shop had: the row says so.
                 } elseif (isset($product_rows[(int) $product_id])) {
@@ -1243,7 +1363,9 @@ if (!$_POST) {
                     }
                 }
 
-                // Create new product
+                // Create new product, whole with all that follows from its row
+                // or not at all.
+                pg_product_run_write($run);
                 $insert_columns = '';
                 $insert_values = '';
                 
@@ -1499,33 +1621,26 @@ if (!$_POST) {
                 if ($row_read['rounded'] || $row_market_read['rounded']) {
                     $rows_rounded[] = $row_label;
                 }
+
+                pg_product_run_commit($run, $run_kept, $product_id);
             }
 
         // A row with cells but no product code matches nothing and creates
-        // nothing; it is named by its number, as the rows above.
-        } elseif (pg_products_import_row_has_text($row)) {
+        // nothing; it is named by its number, as the rows above. Empty rows
+        // are not among the rows kept (pg_product_run_rows()).
+        } else {
             $rows_no_name[] = $row_number;
         }
     }
-    
-    fclose($handle);
 
     // The import writes stock and prices without the per-product hooks, so
     // every bundle is recomputed from its components once, at the end. A
     // stock or price the file gave a bundle itself is replaced by that too.
-    pg_bundle_refresh_all();
-
-    // The products the file updated go to the marketplace queue, as from any
-    // other stock or price writer; the queue writes one row per product and
-    // calls no marketplace here. A new product has no marketplace mapping
+    // Then the products the file updated go to the marketplace queue, as from
+    // any other stock or price writer; the queue writes one row per product
+    // and calls no marketplace here. A new product has no marketplace mapping
     // yet, so only the updated ones are queued.
-    pg_marketplace_products_changed($marketplace_product_ids);
-
-    // The rest of the queued products. A row is written only for a product
-    // whose price is not the newest one in its history (or that has no
-    // history yet), so a file without a price column adds rows for the
-    // products it created and leaves the rest.
-    pg_price_history_flush();
+    pg_product_run_pay($marketplace_product_ids, $run['resumed']);
 
     // The first portion of the pictures, in the time this request has left;
     // the general job fetches the rest. The products list says how many wait
@@ -1536,11 +1651,6 @@ if (!$_POST) {
             pg_cron_tick_budget(10, (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)), (int) ini_get('max_execution_time'), microtime(true)),
             $picture_fetch_products);
     }
-
-    // The converted spreadsheet has done its work. PHP would clear the temp
-    // directory eventually; a file of ten thousand products is worth not
-    // leaving there until it does.
-    if ($import_temp_path != '') { unlink($import_temp_path); }
 
     // Rows left out because a money cell is not an amount, each as its number
     // among the rows the importer reads (the header is 1; a spreadsheet's
@@ -1556,6 +1666,12 @@ if (!$_POST) {
         $rows_listed = implode(', ', array_slice($rows_price_too_large, 0, 50)) . ((count($rows_price_too_large) > 50) ? ', ...' : '');
         $price_top = h(pg_money_text(PG_PRODUCT_PRICE_MAX / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''));
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is too large (at most {var:1}): {var:2}.', 'vars' => array($price_top, $rows_listed))));
+    }
+
+    // Rows left out for a third decimal, a line each with its own sentences.
+    if ($rows_fractions) {
+        $rows_listed = implode('<br>', array_slice($rows_fractions, 0, 50)) . ((count($rows_fractions) > 50) ? '<br>...' : '');
+        $liveform_view_products->add_error(lang('These rows were not imported because an amount in them cannot be kept as it is written:') . '<br>' . $rows_listed);
     }
 
     // Rows imported with an amount rounded to a whole one.
@@ -1711,10 +1827,20 @@ if (!$_POST) {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
 
+    foreach ($units_left_closed as $left_closed) {
+        pg_stock_closed_forgotten($left_closed[0], $left_closed[1]);
+    }
+
     $stock_forgotten = pg_stock_closed_forgotten_text();
 
     if ($stock_forgotten !== '') {
         $liveform_view_products->add_warning(h($stock_forgotten));
+    }
+
+    // Rows left out because the import was cut off at them twice, or because
+    // an erasure of personal data emptied them.
+    if ($run['totals']['problems']) {
+        $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($run['totals']['problems']))));
     }
 
     if ($rows_left_alone) {
@@ -1739,6 +1865,15 @@ if (!$_POST) {
         }
     }
 
+    // The subscriptions that follow a price the file changed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $price_renewed = $run['head']['price_renewed'];
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+    if ($price_told !== '') {
+        $liveform_view_products->add_warning($price_told);
+    }
+
     foreach (array_filter(array(
         pg_new_product_import_taxed_text($products_taxed_by_default),
         pg_new_product_import_zones_text($products_given_zones))) as $new_products_text) {
@@ -1759,6 +1894,14 @@ if (!$_POST) {
         $liveform_view_products->add_notice( lang(array('string'=>'No {var:1} have been imported or updated.','vars'=>array(lang('product')))) );
     }
     
+    // The character set the file was read as, and whether the import went on.
+    foreach (pg_list_run_result($run, array())['notices'] as $run_notice) {
+        $liveform_view_products->add_notice(h($run_notice));
+    }
+
+    $liveform->remove_form();
+    pg_list_run_finish($run);
+
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_products.php');
 }
 
@@ -1784,6 +1927,10 @@ function convert_column_name($column_name)
 
         if ($column === 'access_when_paid') {
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
+        }
+
+        if ($column === 'proof_required') {
+            return pg_schema_has('products', 'proof_required') ? $column : false;
         }
 
         return $column;
