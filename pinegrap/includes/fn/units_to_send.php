@@ -139,7 +139,9 @@ function pg_shipment_pill_word(array $parcel)
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
- *   there; a returned one had been sent.
+ *   there; a returned one had been sent, as far as so many were: a return
+ *   may name goods that never left, and they are not sent after their money
+ *   went back.
  *
  * @param array $order        type (orders.type), order_date (unix time)
  * @param array $lines        rows of id, quantity, shipped_quantity,
@@ -176,7 +178,9 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
             $known = !empty($line['tracked']) || !$old;
         }
 
-        $refunded = min($ordered - $sent, max(0, (int) ($line['refunded'] ?? 0) - max(0, (int) ($line['returned'] ?? 0))));
+        // A refund by lines and a return may name the same unit.
+        $returned = max(0, (int) ($line['returned'] ?? 0));
+        $refunded = min($ordered - $sent, max($returned, (int) ($line['refunded'] ?? 0)) - min($returned, $sent));
 
         $out[(int) $line['id']] = array(
             'ordered'  => $ordered,
