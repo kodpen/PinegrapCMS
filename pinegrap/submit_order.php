@@ -895,6 +895,9 @@ function submit_order($type) {
             if ($vat_notice !== '') {
                 $liveform->assign_field_value('tax_exempt', '');
             }
+
+            // Taken off without a notice where the page did not offer it.
+            $tax_exempt = db_value("SELECT tax_exempt FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
         }
 
         if ($vat_notice !== '') {

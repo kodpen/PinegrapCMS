@@ -181,7 +181,7 @@ $commerce_parts['store'] = array('html' => '
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'), lang('Turning this off takes the box away and ends nothing that runs: a subscription sold without tax goes on so while its certificate holds.'))
                     . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>

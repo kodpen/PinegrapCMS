@@ -111,10 +111,11 @@ function test_exempt_checkout_last_day_in_the_sites_time_zone()
 	exempt_checkout_test_figures(array(10000, 0, 0), $steps[0]['lines'][11]);
 
 	$steps = exempt_checkout_test_run(array('zone' => 'Pacific/Kiritimati') + $case);
-	pg_assert_same(array(true, '', false), $steps[0]['answer'], 'the day after: not ticked, the box still open to everybody');
+	pg_assert_same(array(false, '', false), $steps[0]['answer'], 'the day after: the box is not offered');
 	exempt_checkout_test_figures(array(10000, 8.25, 825), $steps[0]['lines'][11]);
-	pg_assert_same(array('Your tax exemption certificate for Texas, United States ran out on ' . $day . '.'), $steps[0]['said']);
-	exempt_checkout_test_figures(array(10000, 0, 0), $steps[2]['lines'][12], 'ticked by the customer\'s own hand: as anybody\'s');
+	pg_assert_same(array('Your tax exemption certificate for Texas, United States ran out on ' . $day . '.', 'To buy without tax, send your tax exemption certificate to the shop.'), $steps[0]['said']);
+	exempt_checkout_test_figures(array(10000, 7.25, 725), $steps[2]['lines'][12], 'a posted box exempts nothing');
+	pg_assert_same(0, $steps[2]['flag']);
 }
 
 // A box the certificate ticked yesterday is no box ticked by hand today.
@@ -128,11 +129,11 @@ function test_exempt_checkout_certificate_that_ran_out_meanwhile()
 	exempt_checkout_test_figures($taxed, $steps[0]['lines'], 'and taxed already');
 	pg_assert_contains('no tax exemption certificate that is valid today', $steps[1]['answer']);
 	pg_assert_same(0, $steps[1]['flag']);
-	pg_assert_same(array(true, '', false), $steps[2]['answer']);
+	pg_assert_same(array(false, '', false), $steps[2]['answer']);
 
 	$steps = exempt_checkout_test_run($case + array('steps' => array(array('open'))));
-	pg_assert_same(array(array(true, '', true), 0), array($steps[0]['answer'], $steps[0]['flag']), 'taken off when the page is drawn');
-	pg_assert_same(array('Your tax exemption certificate for United States ran out on 2020-01-01.'), $steps[0]['said']);
+	pg_assert_same(array(array(false, '', true), 0), array($steps[0]['answer'], $steps[0]['flag']), 'taken off when the page is drawn');
+	pg_assert_same(array('Your tax exemption certificate for United States ran out on 2020-01-01.', 'To buy without tax, send your tax exemption certificate to the shop.'), $steps[0]['said']);
 
 	unset($case['mark']);
 	$steps = exempt_checkout_test_run($case + array('steps' => array(array('settle'))));
@@ -169,18 +170,107 @@ function test_exempt_checkout_only_with_a_certificate()
 	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0)), $ran[2]['lines']);
 }
 
+// The renewal of the same contact asks pg_subscription_exemption_holds(): both
+// doors read the rows once there is one, whatever the setting.
+function test_exempt_checkout_answers_as_the_renewal()
+{
+	$cases = array(
+		'no row' => array(array(), array(true, true)),
+		'ended' => array(array(array('US', 'TX', '2020-01-01')), array(false, false)),
+		'valid here' => array(array(array('US', 'TX', null)), array(true, false)),
+		'another place' => array(array(array('DE', '', null)), array(false, false)),
+		'ended here, valid elsewhere' => array(array(array('US', '', '2020-01-01'), array('DE', '', null)), array(false, false)),
+		'ended and renewed' => array(array(array('US', '', '2020-01-01'), array('US', '', null)), array(true, true)),
+	);
+
+	foreach ($cases as $name => $case) {
+		foreach (array(false, true) as $needs) {
+			$expected = ($needs && !$case[0]) ? array(false, false) : $case[1];
+			$ran = exempt_checkout_test_run(array('needs' => $needs, 'certificates' => $case[0], 'steps' => array(array('open'), array('post', '1'), array('settle'))));
+			$name_of = $name . ($needs ? ', setting on' : ', setting off');
+
+			pg_assert_same(in_array(true, $expected, true), $ran[0]['answer'][0], $name_of . ': the box');
+			pg_assert_same($expected, array($ran[2]['lines'][11][2] === 0, $ran[2]['lines'][12][2] === 0), $name_of . ': the lines');
+			pg_assert_same($expected, $ran[2]['renewal'], $name_of . ': the renewal');
+		}
+	}
+}
+
+function test_exempt_checkout_ended_certificate_closes_the_box()
+{
+	$taxed = array(11 => array(10000, 8.25, 825), 12 => array(10000, 7.25, 725));
+	$case = array('certificates' => array(array('US', 'TX', '2020-01-01')));
+
+	$ran = exempt_checkout_test_run($case + array('flag' => 1, 'mark' => array('by' => 'hand'), 'steps' => array(array('settle'))));
+	pg_assert_contains('no tax exemption certificate that is valid today', $ran[0]['answer'], 'a cart ticked by hand before the row came');
+	exempt_checkout_test_figures($taxed, $ran[0]['lines']);
+
+	foreach (array(array('signed_in' => false), array('ghost' => true)) as $unknown) {
+		$ran = exempt_checkout_test_run($unknown + $case + array('steps' => array(array('open'), array('post', '1'), array('settle'))));
+		pg_assert_same(array(true, '', false), $ran[0]['answer'], 'the checkout does not know whose rows these are');
+		pg_assert_same(array(), $ran[0]['said']);
+		exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0)), $ran[2]['lines']);
+	}
+
+	// Signed out on a page that had not offered the box: a guest's own tick counts.
+	$ran = exempt_checkout_test_run(array('signed_in' => false, 'mark' => array('by' => 'certificate', 'box' => false, 'offered' => false)) + $case + array('steps' => array(array('post', '1'), array('settle'))));
+	pg_assert_same(array('', 1), array($ran[1]['answer'], $ran[1]['flag']));
+	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0)), $ran[1]['lines']);
+
+	// Sent to a payment ticked by hand, before the contact had a row.
+	$ran = exempt_checkout_test_run($case + array('flag' => 1, 'mark' => array('by' => 'hand'), 'steps' => array(array('returned'))));
+	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0)), $ran[0]['lines'], 'comes back as it was sent');
+}
+
 function test_exempt_checkout_certificate_for_another_place()
 {
-	$ran = exempt_checkout_test_run(array(
-		'certificates' => array(array('DE', '', null)),
-		'steps' => array(array('open'), array('post', '1'), array('settle'), array('open'), array('post', '')),
-	));
+	$taxed = array(11 => array(10000, 8.25, 825), 12 => array(10000, 7.25, 725));
 
-	pg_assert_same(array(true, '', false), $ran[0]['answer'], 'not ticked where it does not hold');
-	exempt_checkout_test_figures(array(10000, 8.25, 825), $ran[1]['lines'][11], 'ticked by hand it still exempts its own place alone');
-	pg_assert_contains('does not hold where it goes', $ran[2]['answer']);
-	pg_assert_same(0, $ran[2]['flag'], 'so the order is not sold as tax-exempt');
-	pg_assert_same(array(true, '', false), $ran[3]['answer'], 'and the notice does not come back');
+	foreach (array(false, true) as $needs) {
+		$ran = exempt_checkout_test_run(array(
+			'needs' => $needs,
+			'certificates' => array(array('DE', '', null)),
+			'steps' => array(array('open'), array('post', '1'), array('settle'), array('open')),
+		));
+
+		pg_assert_same(array(false, '', false), $ran[0]['answer'], 'not offered where it does not hold');
+		pg_assert_same(array('Your tax exemption certificate holds in: Germany. Items that go elsewhere are taxed.', 'To buy without tax, send your tax exemption certificate to the shop.'), $ran[0]['said']);
+		exempt_checkout_test_figures($taxed, $ran[1]['lines'], 'a box sent by hand exempts nothing');
+		pg_assert_contains('does not hold where it goes', $ran[2]['answer']);
+		pg_assert_same(0, $ran[2]['flag'], 'nor is the order sold as tax-exempt');
+		pg_assert_same(array(false, '', false), $ran[3]['answer']);
+
+		// The page without the box, sent: the order goes on without a word.
+		$ran = exempt_checkout_test_run(array(
+			'needs' => $needs,
+			'certificates' => array(array('DE', '', null)),
+			'steps' => array(array('open'), array('post', ''), array('settle'), array('settle')),
+		));
+		exempt_checkout_test_figures($taxed, $ran[1]['lines']);
+		pg_assert_same(array('', 0), array($ran[2]['answer'], $ran[2]['flag']));
+		pg_assert_same('', $ran[3]['answer']);
+	}
+}
+
+// The address changes on the page that did not offer the box.
+function test_exempt_checkout_address_moves_to_the_certificates_place()
+{
+	$elsewhere = array('billing' => array('country' => 'US', 'state' => 'CA'), 'ship_tos' => array(1 => array('country' => 'US', 'state' => 'CA'), 2 => array('country' => 'US', 'state' => 'CA')));
+	$case = array('certificates' => array(array('US', 'TX', null)));
+
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open', $elsewhere), array('post', ''), array('settle'))));
+	pg_assert_same(false, $ran[0]['answer'][0]);
+	pg_assert_same(array('', 1), array($ran[2]['answer'], $ran[2]['flag']), 'nobody was asked: the certificate answers');
+	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 7.25, 725)), $ran[2]['lines']);
+
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open', $elsewhere), array('open'))));
+	pg_assert_same(array(true, '1', true), $ran[1]['answer'], 'the next page offers it, ticked');
+
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open'), array('open', $elsewhere))));
+	pg_assert_same(array(array(false, '', true), 0), array($ran[1]['answer'], $ran[1]['flag']), 'and away from it: taken off with the box');
+
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open'), array('post', ''), array('open', $elsewhere), array('post', ''), array('settle'), array('open'))));
+	pg_assert_same(array(true, '', false), $ran[5]['answer'], 'a no given before stands');
 }
 
 function test_exempt_checkout_answer_of_the_customer_stands()
@@ -205,7 +295,7 @@ function test_exempt_checkout_addresses()
 	$case = array('certificates' => array(array('US', 'TX', null)));
 
 	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open', $form))));
-	pg_assert_same('', $ran[0]['answer'][1], 'the addresses the form shows; a billing address no line is taxed on does not count');
+	pg_assert_same(array(false, '', false), $ran[0]['answer'], 'the addresses the form shows; a billing address no line is taxed on does not count');
 
 	$ran = exempt_checkout_test_run($case + array('ship_tos' => array(1 => array('', ''), 2 => array('', '')), 'steps' => array(array('open'))));
 	pg_assert_same('1', $ran[0]['answer'][1], 'no address yet');
