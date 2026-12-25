@@ -1,11 +1,11 @@
 ---
 name: order-cancel-shipping-gate
-description: Who the shipping gate blocks on order cancel (customer only, by tracking code), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
+description: Who the shipping gate blocks on order cancel (customer only), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
 ---
 
 ## Who is blocked by the shipping gate?
 - Admin/operator is NEVER blocked: they have context the code lacks (customer called, parcel returned, duplicate order). In `process_order_cancellation()` the gate is wrapped in `!$is_admin`.
-- For a customer's goods the gate is a tracking number (what else closes an order for them: docs/memory/commerce/customer-cancel-nothing-given.md). Criterion `_order_has_shipped()`: a `shipping_tracking_numbers` row of the order with a non-empty `number`.
+- For a customer's goods the gate is a parcel that left, or a bought label that has not moved, by `pg_order_parcels_left()` (reasons: docs/memory/commerce/customer-cancel-nothing-given.md).
 - `orders.tracking_code` is never read: it is the campaign code the visitor arrived with (`get_tracking_code()`), not a parcel; it was read until 2026.4.4.
 - `$is_admin` is now load-bearing: besides the log note it bypasses the shipping gate. NEVER pass `true` from a visitor-facing path without verifying the role.
 

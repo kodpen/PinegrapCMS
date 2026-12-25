@@ -89,6 +89,23 @@ function test_request_memory_limit_each_load_keeps_its_budget()
 	}
 }
 
+// Files of one screen or one step, loaded where they are used: neither
+// functions.php nor a file it loads brings them.
+function test_request_memory_limit_files_loaded_where_used()
+{
+	list($exit, $output) = request_memory_limit_test_run('define("ECOMMERCE", true); require_once(PG_FUNCTIONS_DIR . "/functions.php"); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'functions.php is read: ' . substr($output, 0, 300));
+
+	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
+
+	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
+
+	foreach (array('form_account_mails.php', 'form_gives.php', 'form_finish.php') as $file) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
+	}
+}
+
 function test_request_memory_limit_raise()
 {
 	$code = 'require PG_FUNCTIONS_DIR . "/includes/fn/memory_limit.php"; echo json_encode(array(pg_memory_limit_raise(%s), pg_memory_limit_now(), pg_memory_limit_given()));';

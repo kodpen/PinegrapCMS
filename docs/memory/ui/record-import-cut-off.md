@@ -16,9 +16,6 @@ module: record_import, record_import_screen, submitted_form_writes
 - A new line: its reference code is kept in the state (`adding`) before the record is made. `pg_submitted_form_create()` given that code writes the record begun to its end, unless somebody has saved it since. Before, a cut there lost the line or left a record with half its answers.
 - A value another correction added since the preview is left out and named.
 
-## Which value does a new record get?
-- Also the one that names it: the key column fills its field. Before, a new pupil had no pupil number, and the same file added them again.
-
 Tests: `tests/record_import_test.php`.
 
 Related: docs/memory/ui/record-import-engine.md, docs/memory/core/list-import-key-codes-and-forms.md

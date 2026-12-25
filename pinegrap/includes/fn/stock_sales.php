@@ -614,11 +614,11 @@ function pg_order_stock_returned_units($order_id)
 /**
  * Whether a cancel puts the order's stock back. A caller that asked (the
  * order screen's switch, the API's put_stock_back, a marketplace's own
- * cancel) is followed; without a choice an order with a tracking number
- * keeps its stock, since its goods have left. Pure.
+ * cancel) is followed; without a choice an order with a parcel that left
+ * keeps its stock. Pure.
  *
  * @param bool|null $asked   the caller's choice, null for none
- * @param bool      $shipped the order has a tracking number (_order_has_shipped())
+ * @param bool      $shipped a parcel of the order left (_order_has_shipped())
  * @return bool
  */
 function pg_order_cancel_puts_stock_back($asked, $shipped)
