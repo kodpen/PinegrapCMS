@@ -390,6 +390,41 @@ function pg_field_form_validate_type($liveform, $type, $form_type)
 }
 
 /**
+ * Marks the error of a posted "Connect to Contact" value that is neither in
+ * the list nor the one the field already has.
+ *
+ * @param liveform $liveform
+ * @param mixed  $value
+ * @param string $stored the field's stored binding, '' for a new field
+ */
+function pg_field_form_validate_contact_field($liveform, $value, $stored = '')
+{
+    if (!pg_cf_contact_field_takes($value, $stored)) {
+        $liveform->mark_error('contact_field', lang('The choice in "Connect to Contact" is not one of the list, so nothing was saved. Please choose one from the list.'));
+    }
+}
+
+/**
+ * The options of "Connect to Contact". A stored binding that is not in the
+ * list is offered as well, so a save that leaves it alone keeps it; a refused
+ * choice sent back shows the stored one.
+ *
+ * @param mixed  $value  the field's binding on the form
+ * @param string $stored the field's stored binding, '' for a new field
+ * @return string HTML
+ */
+function pg_field_form_contact_field_options($value, $stored = '')
+{
+    $chosen = pg_cf_contact_field_takes($value, $stored) ? (string) $value : (string) $stored;
+    $list = pg_cf_contact_fields();
+
+    return '<option value="">-' . lang('None') . '-</option>'
+        . (((string) $stored !== '') && !isset($list[$stored])
+            ? '<option value="' . h($stored) . '"' . (($chosen === (string) $stored) ? ' selected="selected"' : '') . '>' . h($stored) . '</option>' : '')
+        . select_contact_field($chosen);
+}
+
+/**
  * Whether a field keeps an upload rule (allowed types, largest size) in
  * form_fields.rules: a File Upload field of a product form or of a variant
  * set's form template.
@@ -1376,7 +1411,7 @@ function pg_field_form_cards($liveform, $field, $context)
         $output_contact_field_row =
             '<div class="col-12 pg-field-span-6 my-3 collapse" id="contact_field_row">
                 <label for="contact_field" class="form-label">' . lang('Connect to Contact') . '</label>
-                <select name="contact_field" id="contact_field" class="form-control"><option value="">-' . lang('None') . '-</option>' . select_contact_field($field['contact_field']) . '</select>
+                <select name="contact_field" id="contact_field" class="form-control">' . pg_field_form_contact_field_options($field['contact_field'], $context['contact_field_stored'] ?? '') . '</select>
                 <span class="form-text">' . lang('Prefill & Update the Submitter\'s Contact Field') . '</span>
             </div>';
 

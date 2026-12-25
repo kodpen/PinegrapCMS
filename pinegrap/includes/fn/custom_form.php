@@ -129,6 +129,78 @@ function pg_cf_contact_fields()
     return $out;
 }
 
+/**
+ * Whether a save may write $value as a field's contact binding: none, one of
+ * the list, or the one the field already has, so a stored binding that left
+ * the list holds up no other change. The column is plain text and
+ * custom_form.php updates the contacts column it names, so every write of a
+ * posted value asks here.
+ *
+ * @param mixed      $value
+ * @param string     $stored the field's stored binding, '' for a new field
+ * @param array|null $list   pg_cf_contact_fields(), read when not given
+ * @return bool
+ */
+function pg_cf_contact_field_takes($value, $stored = '', $list = null)
+{
+    if (!is_string($value)) return $value === null;
+    if ($value === '' || $value === (string)$stored) return true;
+    if ($list === null) $list = pg_cf_contact_fields();
+    return isset($list[$value]);
+}
+
+/**
+ * The binding a design's save writes for one field. One that may not be
+ * written leaves the stored one, and the field is named to the person saving
+ * (pg_cf_contact_field_refused_text()).
+ *
+ * @param array  $field  the field a control draws (label, name, contact_field)
+ * @param string $stored the field's stored binding, '' for a new field
+ * @param array  $list   pg_cf_contact_fields()
+ * @return string
+ */
+function pg_cf_contact_field_save_value($field, $stored, $list)
+{
+    $value = isset($field['contact_field']) ? $field['contact_field'] : '';
+    if (pg_cf_contact_field_takes($value, $stored, $list)) return (string)$value;
+    pg_cf_contact_field_refused((string)(isset($field['label']) && (string)$field['label'] !== '' ? $field['label'] : (isset($field['name']) ? $field['name'] : '')));
+    return (string)$stored;
+}
+
+/**
+ * The fields whose contact binding this request's saves refused. A label adds
+ * one; without one the list is returned and emptied.
+ *
+ * @param string|null $label
+ * @return string[]
+ */
+function pg_cf_contact_field_refused($label = null)
+{
+    static $labels = array();
+    if ($label !== null) {
+        $labels[$label] = $label;
+        return array();
+    }
+    $refused = array_values($labels);
+    $labels = array();
+    return $refused;
+}
+
+/**
+ * What a save says of the contact bindings it refused, '' for none. Plain
+ * text; the list is emptied.
+ *
+ * @return string
+ */
+function pg_cf_contact_field_refused_text()
+{
+    $refused = pg_cf_contact_field_refused();
+    return $refused ? lang(array(
+        'string' => 'The contact binding of {var:1} was not saved, because it is not one of the list. What was set before stays; choose a binding from the list.',
+        'vars'   => array(strip_tags(implode(', ', $refused))),
+    )) : '';
+}
+
 // Bindings in pg_cf_contact_fields() that are no contacts column: opt_in_sms
 // is the SMS marketing answer, kept only as a consent_log row, so every path
 // that reads or writes contacts.<contact_field> skips it.
@@ -2184,7 +2256,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, rss_field, office_use_only"
+        "SELECT id, name, label, type, wysiwyg, contact_field, rss_field, office_use_only"
          . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
@@ -2235,8 +2307,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                                                        ($id > 0 && isset($existing[$id])) ? $existing[$id] : null),
             'rss_field'                         => (isset($f['rss_field']) && isset($valid_rss[(string)$f['rss_field']]))
                                                        ? (string)$f['rss_field'] : '',
-            'contact_field'                     => (isset($f['contact_field']) && isset($valid_contact[(string)$f['contact_field']]))
-                                                       ? (string)$f['contact_field'] : '',
+            'contact_field'                     => pg_cf_contact_field_save_value($f, (string)($existing[$id]['contact_field'] ?? ''), $valid_contact),
             'default_value'                     => mb_substr((string)(isset($f['default_value']) ? $f['default_value'] : ''), 0, 255),
             'use_folder_name_for_default_value' => !empty($f['folder_default']) ? 1 : 0,
             'size'                              => max(0, (int)(isset($f['size']) ? $f['size'] : 0)),

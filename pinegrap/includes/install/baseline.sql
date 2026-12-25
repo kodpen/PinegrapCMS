@@ -3498,7 +3498,7 @@ CREATE TABLE `form_fields` (
   `multiple` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_above` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_below` tinyint(4) NOT NULL DEFAULT 0,
-  `contact_field` enum('','salutation','first_name','last_name','suffix','nickname','company','title','department','office_location','business_address_1','business_address_2','business_city','business_state','business_country','business_zip_code','business_phone','business_fax','home_address_1','home_address_2','home_city','home_state','home_country','home_zip_code','home_phone','home_fax','mobile_phone','email_address','website','lead_source','opt_in','description','affiliate_name','image') DEFAULT NULL,
+  `contact_field` varchar(32) DEFAULT NULL,
   `user` int(10) unsigned NOT NULL DEFAULT 0,
   `timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `upload_folder_id` int(10) unsigned NOT NULL DEFAULT 0,

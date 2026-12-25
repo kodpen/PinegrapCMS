@@ -4456,6 +4456,7 @@ function pg_designer_screen_post($ctx)
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
     if (($cf_folder_refused = pg_form_upload_folder_refused_text()) !== '') $warnings[] = $cf_folder_refused;
+    if (($cf_binding_refused = pg_cf_contact_field_refused_text()) !== '') $warnings[] = $cf_binding_refused;
     foreach (pg_cf_option_notes() as $cf_note) {
         // Plain text where a message is markup: an option may be "a < b".
         $cf_text = strtr($cf_note['text'], array('<' => '‹', '>' => '›'));

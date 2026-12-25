@@ -244,6 +244,7 @@ if (!$_POST) {
     pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
     $numbers = pg_field_form_validate_numbers($liveform, $_POST);
     pg_field_form_validate_quiz($liveform, $_POST);
+    pg_field_form_validate_contact_field($liveform, $_POST['contact_field'] ?? '');
     $upload_rules = pg_field_form_validate_upload($liveform, $_POST, $form_type);
     
     $url_form_type = pg_field_form_express_query($page_type, $form_type);

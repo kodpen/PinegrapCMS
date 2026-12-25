@@ -11428,6 +11428,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         foreach (array_merge($form_plan['order'], $form_plan['again']) as $form_page_id) {
             pg_cf_reconcile_page_form($form_page_id, (int)$user['id'], $form_settings[$form_page_id]);
         }
+        if (($binding_refused = pg_cf_contact_field_refused_text()) !== '') $warnings[] = $binding_refused;
     }
 
     // One home page: the one just marked.

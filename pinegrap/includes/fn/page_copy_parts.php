@@ -190,6 +190,10 @@ function pg_page_copy_designed_form($from_page_id, $to_page_id, $page_type, $use
 
     pg_cf_reconcile_page_form($to_page_id, $user_id);
 
+    if (($refused = pg_cf_contact_field_refused_text()) !== '') {
+        log_activity($refused);
+    }
+
     if ($copied_fields !== false) {
         pg_cf_copy_form_field_settings($to_page_id, $copied_fields);
     }
@@ -416,6 +420,10 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     // Written without a screen of its own (a release bundle, an experiment).
     foreach (pg_cf_option_notes() as $note) {
         log_activity($note['text']);
+    }
+
+    if (($refused = pg_cf_contact_field_refused_text()) !== '') {
+        log_activity($refused);
     }
 
     $ids = array();
