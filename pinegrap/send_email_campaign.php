@@ -249,6 +249,15 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             continue;
         }
 
+        // A review request or an abandoned cart reminder to a disabled account
+        // is dropped, as in the job.
+        if (pg_email_campaign_account_disabled($action, $email_recipient['email_address'])) {
+
+            db("DELETE FROM email_recipients WHERE id = '" . (int) $email_recipient['id'] . "'");
+
+            continue;
+        }
+
         // An address that bounced or complained gets nothing, whatever the
         // purpose (includes/fn/mail_bounces.php); the finish counts it.
         if (pg_email_campaign_skip_suppressed($email_recipient['id'], $email_recipient['email_address'], $retry_ready, $claim_token)) {
@@ -354,7 +363,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
             // If this email campaign was created due to a calendar event being reserved, then add fields for that.
             if ($action == 'calendar_event_reserved') {
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
 
                 // Add field for calendar event date and time range.
                 $fields[] = array(

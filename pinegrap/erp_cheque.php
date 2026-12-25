@@ -83,9 +83,9 @@ foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_account
 }
 
 $accounts = '';
-foreach (erp_accounts(array('status' => 'active')) as $account) {
-    if ((int) $account['id'] !== (int) $cheque['account_id']) {
-        $accounts .= '<option value="' . (int) $account['id'] . '">' . h($account['title']) . '</option>';
+foreach (erp_account_list_labels(erp_accounts(array('status' => 'active'))) as $listed_id => $listed_label) {
+    if ($listed_id !== (int) $cheque['account_id']) {
+        $accounts .= '<option value="' . $listed_id . '">' . h($listed_label) . '</option>';
     }
 }
 

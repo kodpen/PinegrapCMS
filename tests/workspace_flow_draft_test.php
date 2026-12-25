@@ -468,7 +468,7 @@ function test_ws_flow_ai_graph_reads_a_question()
 	pg_assert_same('post', ws_flow_ai_graph($args, $keys, array('asker' => 7, 'channel' => 2))['graph']['nodes'][1]['kind'], 'a post with no yes or no arrow stays a post');
 
 	$wiring = workspace_flow_draft_code('ws_flow_ai_propose');
-	pg_assert_contains("ws_flow_ai_graph(\$args, \$keys, array('asker' => (int) \$asker['id'], 'channel' => (int) \$row['channel_id']))", $wiring, 'the request\'s asker and channel');
+	pg_assert_contains("ws_flow_ai_graph(\$args, \$keys, array('asker' => (int) \$asker['id'], 'channel' => \$here))", $wiring, 'the request\'s asker and channel');
 }
 
 // No invented kind and no invented setting.
@@ -722,7 +722,8 @@ function test_ws_flow_ai_wiring()
 
 	$row = array('channel_id' => 3, 'note_id' => 0, 'task_id' => 0, 'mcp_server_id' => 0);
 	pg_assert_false(ws_flow_ai_offered($row, null), 'nobody asking');
-	pg_assert_false(ws_flow_ai_offered(array('task_id' => 9) + $row, array('id' => 1, 'role' => 0)), 'not on a task');
+	pg_assert_false(ws_flow_ai_offered(array('mcp_server_id' => 9) + $row, array('id' => 1, 'role' => 0)), 'not by an MCP server\'s alias');
+	pg_assert_false(ws_flow_ai_offered(array('channel_id' => 0) + $row, array('id' => 1, 'role' => 0)), 'not for a request of no place');
 }
 
 // A patch opened on the canvas marks the boxes it added or changed, in its
@@ -976,7 +977,7 @@ function test_ws_flow_card_graph_wiring()
 	$read = workspace_flow_draft_code('ws_flow_draft_card_source');
 	pg_assert_contains("['requested_by']", $read, 'only the person it was proposed to');
 	pg_assert_contains('ws_can_schedule(', $read, 'who builds flows');
-	pg_assert_contains('ws_can_post_channel(', $read, 'where they may still post');
+	pg_assert_contains('ws_change_place_open(', $read, 'where they may still decide it');
 	pg_assert_contains("'edit')", $read, 'a patch needs edit access to its flow');
 	pg_assert_contains('ws_flow_patch_apply(', $read, 'the patch made on the flow as it is now');
 	pg_assert_contains('ws_flow_share_manager(', $read, 'tried only by the one the try allows');

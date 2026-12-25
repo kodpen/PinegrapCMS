@@ -232,7 +232,7 @@ function erp_aging_open_base($open, $total, $total_base, $step)
  *
  * @param string $direction  'sales' (receivables), 'purchase' (payables) or '' for both
  * @param string $as_of      Y-m-d
- * @param array  $filters    account_id (int), overdue (bool), on_road (bool:
+ * @param array  $filters    account_id (int), account_ids (int[]), overdue (bool), on_road (bool:
  *                           only those kept from overdue), due_within
  *                           (int days ahead, 0 = off), bucket (key)
  * @return array
@@ -247,6 +247,9 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     $bucket = (string) ($filters['bucket'] ?? '');
 
     $where = erp_aging_where_sql($direction, $as_of, $account_id);
+    if (!empty($filters['account_ids'])) {
+        $where .= " AND i.account_id IN (" . implode(',', array_map('intval', (array) $filters['account_ids'])) . ")";
+    }
     $on_road = pg_order_cod_on_road_sql('i', $as_of);
 
     $rows = (array) db_items("SELECT i.id, i.direction, i.full_number, i.account_id, i.account_title, i.order_id,
@@ -606,12 +609,41 @@ function erp_aging_by_account($rows, $unallocated = array())
  * @param string $direction  'sales' or 'purchase'
  * @param string $as_of      Y-m-d
  * @param int    $top        How many overdue accounts to list
- * @return array  total_base, count, overdue_count, overdue_base, due_soon_count,
- *                due_soon_base, on_road_count (kept from overdue), buckets (key => kurus), top (account lines)
+ * @return array  erp_aging_summary_fold()
  */
 function erp_aging_summary($direction, $as_of, $top = 5)
 {
-    $rows = erp_aging_invoices($direction, $as_of);
+    // Both directions: a sale and a purchase of one account stand in one
+    // ledger, which says what money is unallocated.
+    $all = erp_aging_invoices('', $as_of);
+
+    return erp_aging_summary_fold($all, erp_aging_unallocated($all, $direction, $as_of), $direction, $top);
+}
+
+/**
+ * erp_aging_summary() without the database. Pure.
+ *
+ * Each overdue account carries the money it holds unallocated, beside its
+ * total and never taken off it: a customer who paid without the receipt being
+ * matched is not read as one who did not pay.
+ *
+ * @param array  $all          From erp_aging_invoices(), both directions
+ * @param array  $unallocated  From erp_aging_unallocated()
+ * @param string $direction    'sales' or 'purchase'
+ * @param int    $top          How many overdue accounts to list
+ * @return array  total_base, count, overdue_count, overdue_base, due_soon_count,
+ *                due_soon_base, on_road_count (kept from overdue), buckets (key => kurus), top (account lines)
+ */
+function erp_aging_summary_fold($all, $unallocated, $direction, $top)
+{
+    $rows = array();
+
+    foreach ($all as $row) {
+        if ((string) $row['direction'] === (string) $direction) {
+            $rows[] = $row;
+        }
+    }
+
     $folded = erp_aging_by_account($rows);
 
     $summary = array(
@@ -641,7 +673,7 @@ function erp_aging_summary($direction, $as_of, $top = 5)
         }
     }
 
-    $summary['top'] = array_slice(erp_aging_by_account($overdue)['accounts'], 0, (int) $top, true);
+    $summary['top'] = array_slice(erp_aging_by_account($overdue, $unallocated)['accounts'], 0, (int) $top, true);
 
     return $summary;
 }

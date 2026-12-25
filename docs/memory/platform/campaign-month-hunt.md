@@ -15,7 +15,6 @@ module: sms_campaigns, email_campaign_send, email_campaign_pick, campaign_hold
 - An SMS campaign read "0 sent" a week later (`platform/sms-campaign-pace.md`); the Site API counted expired messages as waiting or failed and gave nothing for a stopped one (`api/api-sms-campaigns.md`).
 - Pasted HTML lost the address of links by path such as `/shop` (`designer/campaign-email-body-mail-pass.md`).
 - The dry run of `POST /campaigns` passed a campaign with nobody to go to (`api/api-campaign-create.md`).
-- Fixed with it: the Twilio help said a number without a country code is Turkish (#20574).
 - Who unticked one list and had just met the rules of the campaign's other group was picked, then dropped at the send (#20573): `core/email-campaign-pick-at-send.md`.
 - Tests: `tests/campaign_month_hunt_test.php`.
 

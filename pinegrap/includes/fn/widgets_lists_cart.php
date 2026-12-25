@@ -229,7 +229,7 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
             '__item_name'              => $g('name'),
             '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
-            '__item_price'             => $text($g('unit_price')),
+            '__item_price'             => $text($g('unit_price')) . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
             '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),

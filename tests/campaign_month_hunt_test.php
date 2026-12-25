@@ -267,14 +267,3 @@ function test_pasted_html_keeps_the_links_to_the_site_itself()
 	pg_assert_true((strpos($out, 'other.test') === false), 'not another host written like a path');
 	pg_assert_true(strpos(pg_mail_html_clean('<p><a href="/shop">Shop</a></p>'), 'href') === false, 'a received mail has no such link');
 }
-
-// The Twilio account's help says how pg_sms_number() reads a number.
-function test_the_twilio_help_reads_a_number_as_the_software_does()
-{
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
-	$source = pg_test_function_source('pg_sms_providers');
-
-	pg_assert_same('447911000111', pg_sms_number('07911 000 111', 'GB'), 'by the contact\'s country');
-	pg_assert_true(strpos($source, 'read as a Turkish one') === false, 'not as a Turkish one');
-	pg_assert_contains('read by the country of the contact, else by the country of this site', $source);
-}

@@ -162,3 +162,15 @@ function test_transfer_without_the_erp_changes_nothing()
 	pg_assert_same('', pg_transfer_order_html(5));
 	pg_assert_same('', pg_transfer_order_text(5));
 }
+
+// The designed one-page checkout: every design template's shop has it.
+function test_transfer_account_on_the_designed_checkout()
+{
+	pg_assert_contains('pg_transfer_checkout_label($method)', pg_test_function_source('_eo_payment_method_label_html'));
+
+	foreach (array('_eo_render_payment_methods_only', '_eo_render_payment_methods') as $function) {
+		pg_assert_contains('_eo_transfer_box_html($methods)', pg_test_function_source($function), $function);
+	}
+
+	pg_assert_same('', _eo_transfer_box_html(array('Credit/Debit Card')), 'no transfer among the methods');
+}

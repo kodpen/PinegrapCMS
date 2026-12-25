@@ -145,7 +145,7 @@
         this.request = 0;
         this.monthRequest = 0;
         this.holdRequest = 0;
-        this.holding = false;
+        this.holding = null;
     }
 
     Widget.prototype.part = function (name) {
@@ -207,10 +207,19 @@
         this.dropHold();
         if (path.pop() === 'step_details') {
             this.unpay();
-            this.post({ action: 'release' });
+            this.release(this.state.held);
+            this.state.held = null;
         }
         this.say('');
         this.show(path[path.length - 1]);
+    };
+
+    // Gives a time back. The request names it: the session keeps the last hold
+    // only, and another tab may have taken a different time since.
+    Widget.prototype.release = function (held) {
+        if (held) {
+            this.post({ action: 'release', service: held.service, staff: held.staff, start: held.start }).then(null, function () {});
+        }
     };
 
     Widget.prototype.post = function (body) {
@@ -342,6 +351,17 @@
         }
     };
 
+    // The focus on the list of times before it is emptied and read again: the
+    // pressed button leaves it, and the focus would fall to the top of the
+    // page. A visitor who has moved on meanwhile is left there.
+    Widget.prototype.focusTimes = function () {
+        var list = this.part('times'), active = document.activeElement;
+        if (list && (!active || active === document.body || list.contains(active))) {
+            list.setAttribute('tabindex', '-1');
+            list.focus({ preventScroll: true });
+        }
+    };
+
     // The times cannot be pressed while one of them is being held.
     Widget.prototype.lockTimes = function (locked) {
         var list = this.part('times');
@@ -358,9 +378,9 @@
             return;
         }
         this.holdRequest++;
-        this.holding = false;
         this.lockTimes(false);
-        this.post({ action: 'release' }).then(null, function () {});
+        this.release(this.holding);
+        this.holding = null;
     };
 
     // note: a sentence said before the day's times (why they were read again).
@@ -399,7 +419,7 @@
             return;
         }
         ticket = ++this.holdRequest;
-        this.holding = true;
+        this.holding = { service: this.state.service, staff: time.staff, start: time.start };
         this.lockTimes(true);
         this.say(this.w.loading);
         // Whether the answer is still waited for; the times are free again.
@@ -407,7 +427,7 @@
             if (ticket !== self.holdRequest) {
                 return false;
             }
-            self.holding = false;
+            self.holding = null;
             self.lockTimes(false);
             return true;
         };
@@ -440,6 +460,7 @@
                 return;
             }
             if (answer && answer.error === 'taken') {
+                self.focusTimes();
                 self.loadMonth(self.state.month, true);
                 self.pickDay(day, answer.message || self.w.taken);
                 return;
@@ -684,7 +705,8 @@
     };
 
     // Back on the page after paying: the payment still open (refused, or
-    // paid elsewhere and not yet confirmed), the booking made, or the time lost.
+    // paid elsewhere and not yet confirmed), the booking made, the time lost, or
+    // a payment refused because another tab picked a different time since.
     Widget.prototype.resume = function () {
         var self = this;
         this.post({ action: 'payment' }).then(function (answer) {
@@ -696,6 +718,7 @@
             }
             if (answer.state === 'open') {
                 self.state.path = ['step_service', 'step_details'];
+                self.state.held = answer.hold || null;
                 self.show('step_details');
                 self.pay((answer.pay && answer.pay.html) || '');
             } else if (answer.state === 'done') {
@@ -703,8 +726,8 @@
                 self.show('step_done');
                 self.say((answer.message || '') + (answer.when ? ' ' + self.dayLabel(answer.when.day) + ' ' + answer.when.label : ''));
                 self.close(answer);
-            } else if (answer.state === 'expired') {
-                self.say(answer.message || self.w.taken);
+            } else if (answer.state === 'expired' || answer.state === 'other_window') {
+                self.tell(answer.message || self.w.taken);
             }
         }, function () {
             self.say(self.w.failed);

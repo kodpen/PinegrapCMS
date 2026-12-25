@@ -1923,9 +1923,10 @@ function pg_legal_document_copy_urls(array $kept, $order_id, $page_url = null)
  * The last day of an order's right of withdrawal, from the withdrawal window
  * of each of its deliveries (pg_return_window()).
  *
- * For the goods of one order delivered separately the 14 days run from the
- * last delivery, so the latest deadline is the order's. A delivery with no
- * known or planned date leaves the last delivery unknown: no date is given
+ * The legal period alone counts, not the days a shop gives of itself. For the
+ * goods of one order delivered separately it runs from the last delivery, so
+ * the latest deadline is the order's. A delivery with no known or planned date
+ * leaves the last delivery unknown: no date is given
  * rather than one that could be too early. The date is an estimate while any
  * delivery is estimated, since that delivery may still arrive later.
  *
@@ -1940,7 +1941,13 @@ function pg_legal_withdrawal_deadline(array $windows)
     $estimated = false;
 
     foreach ($windows as $window) {
-        if (!is_array($window) || !isset($window['deadline']) || (pg_return_date((string) $window['deadline']) === '')) {
+        if (!is_array($window)) {
+            return null;
+        }
+
+        $deadline = pg_return_date((string) ($window['legal_deadline'] ?? ''));
+
+        if ($deadline === '') {
             return null;
         }
 
@@ -1948,7 +1955,7 @@ function pg_legal_withdrawal_deadline(array $windows)
             $estimated = true;
         }
 
-        if (($last === null) || (strcmp($window['deadline'], $last['deadline']) > 0)) {
+        if (($last === null) || (strcmp($deadline, $last['legal_deadline']) > 0)) {
             $last = $window;
         }
     }
@@ -1958,9 +1965,9 @@ function pg_legal_withdrawal_deadline(array $windows)
     }
 
     return array(
-        'deadline'  => (string) $last['deadline'],
+        'deadline'  => (string) $last['legal_deadline'],
         'estimated' => $estimated,
-        'open'      => !empty($last['open']),
+        'open'      => !empty($last['legal_open']),
     );
 }
 
@@ -2037,7 +2044,7 @@ function pg_legal_withdrawal_text($withdrawal, $date_text)
     }
 
     return $withdrawal['estimated']
-        ? lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).', 'vars' => array($date_text)))
+        ? lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).', 'vars' => array($date_text)))
         : lang(array('string' => 'Last day of the right of withdrawal: {var:1}', 'vars' => array($date_text)));
 }
 
@@ -2088,7 +2095,7 @@ function pg_legal_documents_panel_card($order_id)
 
         $rows .= '<div class="row">
                         <span class="col fg-secondary">' . h(lang('Right of withdrawal until')) . ':</span>
-                        <span class="col text-end"' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the 14 days run from delivery.')) . '"' : '') . '>'
+                        <span class="col text-end"' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the period runs from delivery.')) . '"' : '') . '>'
                             . h(pg_return_day_text($withdrawal['deadline']))
                             . (($note !== '') ? ' <span class="fg-secondary small">(' . h($note) . ')</span>' : '')
                         . '</span>

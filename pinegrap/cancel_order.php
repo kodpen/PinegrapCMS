@@ -12,7 +12,7 @@
  *      an operator (USER_MANAGE_ECOMMERCE, i.e. anyone validate_ecommerce_access
  *      lets into the orders screens) can cancel any order.
  *   3. Delegate to process_order_cancellation() — that helper handles the
- *      status / shipment gates, the DB update, the email notification, and
+ *      status gate, what the customer may cancel, the DB update, the email notification, and
  *      the optional Iyzipay auto-refund. Keeping that logic in one place
  *      means the bulk-cancel path in edit_orders.php shares the same code.
  *
@@ -21,10 +21,12 @@
  * Operators are not blocked by it (they always have escape-hatch access).
  *
  * Site settings (data/config.php defines):
- *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. Blocks the
- *                                            CUSTOMER once a tracking code is
- *                                            recorded. Operators are never
- *                                            blocked by it.
+ *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. FALSE lets the
+ *                                            CUSTOMER cancel goods that have
+ *                                            left the shop; what else closes
+ *                                            an order for them stands
+ *                                            (pg_customer_order_cancel_answer()).
+ *                                            Operators are never blocked.
  *   ECOMMERCE_CANCEL_EMAIL_NOTIFICATION    — bool, default true. Sends a
  *                                            cancellation confirmation email
  *                                            to the billing address.
@@ -33,7 +35,7 @@
  *                                            records refund_status.
  *
  * Request: POST order_id=N [cancellation_reason=text] token=csrf [send_to=path]
- * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|err
+ * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|closed|err
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -125,6 +127,7 @@ switch ($result['status']) {
     case 'success':   $flag = '1';       break;
     case 'already':   $flag = 'already'; break;
     case 'shipped':   $flag = 'shipped'; break;
+    case 'closed':    $flag = 'closed';  break;
     case 'not_found': $flag = 'notfound'; break;
 }
 

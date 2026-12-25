@@ -160,10 +160,15 @@ function test_product_picture_other_site_api_held()
 	pg_assert_same('', api_products_held_picture('https://cdn.example.com/back.jpg', array()), 'a new product has none');
 }
 
-// The counter sale looks for a file before it draws one.
+// The counter sale asks which of its pictures are there; an address is no
+// file to be asked for and is drawn.
 function test_product_picture_other_site_local_sale()
 {
-	pg_assert_contains("(pg_product_picture_outside(\$line['image_name']) !== '')\n            || (", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local_sale.php'), 'an address is drawn, not looked for');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+	$lines = array(array('image_name' => 'https://cdn.example.com/bag.jpg'), array('image_name' => ''));
+
+	pg_assert_same($lines, pg_product_rows_pictures_shown($lines), 'an address is drawn, not looked for');
+	pg_assert_contains('$lines = pg_product_rows_pictures_shown($lines);', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local_sale.php'));
 }
 
 // Every place that wrote the site's address in front of a picture's

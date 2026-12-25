@@ -88,11 +88,15 @@ function test_contact_image_address()
 	pg_assert_contains("\$lazy . h(pg_contact_image_address(\$contact['image']))", $list, 'the Contacts list draws the address through the helper');
 }
 
-function test_product_thumbs_need_their_file_on_disk()
+// The bytes on the disk tell nothing of a file in the Recycle Bin: both ask
+// the File Manager (includes/fn/product_own_picture.php).
+function test_product_thumbs_need_their_file()
 {
 	$widget = contact_picture_fallback_source('includes/dashboard/widgets/widget_9.php');
-	pg_assert_contains("is_file(FILE_DIRECTORY_PATH . '/' . basename(\$row['image_name']))", $widget, 'the Out of stock card checks the file');
+	pg_assert_contains("pg_product_picture_shown(\$row['image_name'], \$pictures)", $widget, 'the Out of stock card asks for the file');
+	pg_assert_true(strpos($widget, 'is_file(') === false, 'and not for its bytes');
 
 	$sale = contact_picture_fallback_source('includes/local_sale.php');
-	pg_assert_contains("is_file(FILE_DIRECTORY_PATH . '/' . basename(\$line['image_name']))", $sale, 'the Create Order cart checks the file');
+	pg_assert_contains('$lines = pg_product_rows_pictures_shown($lines);', $sale, 'the Create Order cart asks for the file');
+	pg_assert_true(strpos($sale, "is_file(FILE_DIRECTORY_PATH . '/' . basename(\$line['image_name']))") === false, 'and not for its bytes');
 }

@@ -589,7 +589,7 @@ function erp_accountant_collect($from, $to, $options = array())
     foreach ($vat as $item) {
         $vat_rows[] = array(
             $kind_labels[$item['key']],
-            ($item['tax'] === 'tax2') ? $tax2_label : erp_tax_label('tax'),
+            erp_vat_tax_name($item),
             $item['rate'],
             count($item['documents']),
             $item['net'],
@@ -656,7 +656,7 @@ function erp_accountant_collect($from, $to, $options = array())
 
     $sheets['vat'] = array('title' => lang('VAT summary'), 'columns' => array(
         array('label' => lang('Documents'), 'type' => 'text', 'width' => 46),
-        array('label' => lang('Tax'), 'type' => 'text', 'width' => 12),
+        array('label' => lang('Tax'), 'type' => 'text', 'width' => 24),
         array('label' => lang('Rate (%)'), 'type' => 'number', 'width' => 9),
         array('label' => lang('Count'), 'type' => 'int', 'width' => 8),
         array('label' => lang(array('string' => 'Taxable amount ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),

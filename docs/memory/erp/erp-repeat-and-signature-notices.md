@@ -11,7 +11,7 @@ description: Bell notices of a repeating invoice that ended or was not written (
 - The row keeps codes: `title` the kind, `form_id` the repeat, `order_total` the date. The sentence and the link (`edit_erp_invoice.php?id=<source>#erp-recurring`) are made in `pg_notification_display()`. For users with `manage_erp`.
 
 ## When does a signed quote ring it?
-- `erp_alert_quote_signed()` after the commit of `erp_quote_link_accept()`. A quote signed or accepted on the panel rings nothing: whoever pressed it knows.
+- `erp_alert_quote_signed()` after the commit of `erp_quote_link_accept()`. A quote signed or accepted on the panel rings nothing: whoever pressed it knows. Declining it or asking for a change through the link rings too: erp-quote-link-decline-and-change.md.
 
 ## When does a repeat's invoice fall due?
 - As many days after its date as its source invoice (`due_days` in the repeat's `form_data`, `erp_invoice_recurring_due_days()`). Before, a due date typed on the source was lost and each repeat fell due by the account's term, or on its own day.

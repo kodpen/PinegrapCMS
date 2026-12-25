@@ -27,7 +27,7 @@ module: calendar_event_orders, calendar_event_changed, calendar
 
 ## What was left?
 - Needs a decision: several products (prices) on one event's places; an end of booking before the start; the notice of a change by SMS; a message counted from an event's end (a profile knows only the start, so "after" a five-day tour begins on its first day).
-- A traveller's name corrected after the order (#19161); which of the four a refund means (#19160).
+- Which of the four a refund means (#19160). A traveller's name is corrected on View Order (`order-line-answers-edit.md`).
 - Not walked: a card payment, the deposit and the rest, an agent's commission, reviews and photos for travellers, erasure of birth dates, the year's figures, the designed event page.
 
 Tests: `tests/calendar_event_orders_test.php`, `tests/calendar_event_order_line_test.php`, `tests/calendar_upcoming_running_test.php`, `tests/cross_sell_items_test.php`.
