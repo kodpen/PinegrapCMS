@@ -14,7 +14,8 @@ module: ecommerce
 - A decrease larger than the stock still goes to 0 and reports success (decisions list); this did not change it.
 
 ## What do the screens search and say?
-- A code is trimmed (screen and `pg_barcode_scan_product()`), then looked up in `product_barcodes` and `products.name` only, never the product id: the not-found text is "No product found with this barcode or product code." and the first column "Product Code" (#5775). The description says blanks typed in the boxes are not read as a barcode (`ignoreIfFocusOn`).
+- A code is trimmed (screen and `pg_barcode_scan_product()`), then looked up in `product_barcodes` and `products.name`, never the product id; the not-found text is "No product found with this barcode or product code." and the first column "Product Code" (#5775). The description says blanks typed in the boxes are not read as a barcode (`ignoreIfFocusOn`).
+- When neither has it, the code is looked for as a whole ID / SKU without its signs, an MPN or a GTIN (`pg_whole_code_product()`, PR #20480), products in the Recycle Bin aside; one that several products carry is refused and named. Before, an imported EAN or ISBN was sold at the till but unknown here.
 
 ## Which test covers it?
 - `tests/barcode_stock_checks_test.php` (the reader, source pins of both screens and the save). Not scanned on a live instance.

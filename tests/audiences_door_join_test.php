@@ -39,7 +39,7 @@ function test_audiences_door_join_sign_up_doors_use_the_helper()
 		'includes/fn/auth.php' => 2,
 		'includes/fn/signin.php' => 1,
 		'includes/fn/contacts.php' => 1,
-		'my_account_profile.php' => 1,
+		'includes/fn/member_profile.php' => 1,
 		'email_preferences.php' => 2,
 		'includes/fn/order_completion.php' => 3,
 		'submit_order.php' => 1,

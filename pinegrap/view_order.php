@@ -235,7 +235,9 @@ if (!$_POST) {
 
     // The order row as read, for the head's pills: $row is reused below. With
     // it what came in of a bank transfer that does not cover the order.
-    $head_order = $row;
+    // With what its gift cards gave and what is owed of it, which its Refunded
+    // pill reads.
+    $head_order = pg_order_refund_cards_of($id) + $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
     // The gift cards made only once the payment arrives, or once a person of
@@ -445,7 +447,7 @@ if (!$_POST) {
         // No name to draw letters from: the look's icon, named for a screen
         // reader. It opens nothing, so it is not a button.
         $output_contact_image = '
-        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '"><span class="bi ' . (($order_is_local && ($contact_id == '')) ? 'bi-person' : 'bi-question-circle') . '" aria-hidden="true"></span></span>';
+        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(pg_order_view_no_contact_text($order_is_local && ($contact_id == ''), $billing_first_name, $billing_last_name, $billing_company, $billing_country)) . '"><span class="bi ' . (($order_is_local && ($contact_id == '')) ? 'bi-person' : 'bi-question-circle') . '" aria-hidden="true"></span></span>';
     } else {
         $output_contact_image = '
         <div class="col-auto pg-print-none">' . pg_avatar_markup_for($contact_first_name, $contact_last_name, '', isset($contact_id) ? $contact_id : '', 'pg-avatar-50') . '</div>';
@@ -704,8 +706,9 @@ if (!$_POST) {
     // The Customer card of the side panel: the picture, the contact's name
     // and the count of their placed orders (one query), then the rows that
     // hold a value.
-    // A counter sale with no contact was sold to whoever stood at the till.
-    $output_customer_who = '<span class="pg-text-meta">' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '</span>';
+    // A counter sale with no contact was sold to an ERP account without one,
+    // or to whoever stood at the till.
+    $output_customer_who = '<span class="pg-text-meta">' . h(pg_order_view_no_contact_text($order_is_local && ($contact_id == ''), $billing_first_name, $billing_last_name, $billing_company, $billing_country)) . '</span>';
 
     if ($contact_id != '') {
         // The contact's name, else the company, the e-mail address or the
@@ -871,6 +874,15 @@ if (!$_POST) {
     
     // the save and cancel buttons will only be outputted if a real ship to exists
     $output_save_button = '';
+
+    // Which of the lines' pictures have their file, asked once for all the
+    // recipients: a line whose picture was deleted has none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $line_pictures = pg_product_pictures_read(db_values(
+        "SELECT DISTINCT products.image_name
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . e($id) . "') AND (products.image_name != '')"));
 
     // What the head's pills and grey line are worked out from, gathered as
     // the addresses, their parcels and the lines are read below.
@@ -1485,7 +1497,7 @@ if (!$_POST) {
             foreach ($order_items as $order_item) {
                 $order_item_id = $order_item['id'];
                 $product_name = $order_item['product_name'];
-                $image_name = $order_item['image_name'];
+                $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
                 $quantity = $order_item['quantity'];
                 $product_price = $order_item['price'] / 100;
                 $product_total = ($order_item['price'] * $quantity) / 100;
@@ -1819,7 +1831,7 @@ if (!$_POST) {
         // loop through order items in order to output them
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
-            $image_name = $order_item['image_name'];
+            $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
             $product_name = $order_item['product_name'];
             $quantity = $order_item['quantity'];
             $product_price = $order_item['price'] / 100;
@@ -3340,6 +3352,8 @@ if (!$_POST) {
         $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
         $refund_done = pg_order_refund_send($order_id, array(
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
+            // As it was typed: a third decimal is gone from the cents.
+            'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
             'quantities'      => $refund_by_lines ? ((isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array()) : null,
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,

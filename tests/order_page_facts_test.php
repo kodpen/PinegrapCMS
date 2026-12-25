@@ -81,11 +81,11 @@ function test_order_page_says_cancelled_and_what_was_given_back()
 
 function test_order_page_refund_words()
 {
-	pg_assert_same('', pg_order_page_refund_words('', 5000, 0), 'no refund');
-	pg_assert_same(lang('Partially refunded'), pg_order_page_refund_words('', 5000, 2000), 'a return refunded a part');
-	pg_assert_same(lang('Refunded'), pg_order_page_refund_words('', 5000, 5000), 'a return refunded all');
-	pg_assert_same(lang('Refunded'), pg_order_page_refund_words('refunded', 5000, 0), 'the payment was voided, which writes no amount');
-	pg_assert_same(lang('Refund in progress'), pg_order_page_refund_words('failed', 5000, 0), 'a refund the shop still owes');
+	pg_assert_same('', pg_order_page_refund_words(array('refund_status' => '', 'total' => 5000, 'refunded_amount' => 0)), 'no refund');
+	pg_assert_same(lang('Partially refunded'), pg_order_page_refund_words(array('refund_status' => '', 'total' => 5000, 'refunded_amount' => 2000)), 'a return refunded a part');
+	pg_assert_same(lang('Refunded'), pg_order_page_refund_words(array('refund_status' => '', 'total' => 5000, 'refunded_amount' => 5000)), 'a return refunded all');
+	pg_assert_same(lang('Refunded'), pg_order_page_refund_words(array('refund_status' => 'refunded', 'total' => 5000, 'refunded_amount' => 0)), 'the payment was voided, which writes no amount');
+	pg_assert_same(lang('Refund in progress'), pg_order_page_refund_words(array('refund_status' => 'failed', 'total' => 5000, 'refunded_amount' => 0)), 'a refund the shop still owes');
 
 	$html = pg_order_page_state_html(array('status' => 'complete', 'total' => '5000', 'refunded_amount' => '2000', 'refund_status' => ''), 'order_page_facts_test_money');
 	pg_assert_contains(lang('Partially refunded'), $html, 'an order not cancelled says it too');

@@ -98,6 +98,7 @@ function product_own_picture_test_shop()
 		'pg_product_own_picture_file_sql', 'pg_product_own_picture_ids_sql', 'pg_product_no_picture_sql',
 		'pg_product_on_sale_no_picture_where', 'pg_product_picture_gone_name_sql', 'pg_product_picture_missing_sql',
 		'pg_products_picture_missing', 'pg_product_pictures_read', 'pg_product_pictures_missing',
+		'pg_product_picture_shown', 'pg_product_rows_pictures_shown',
 		'pg_product_pictures_gone_text', 'pg_product_picture_panel_url', 'pg_product_pictures_url',
 		'pg_product_no_picture_list_url', 'pg_product_no_picture_warning',
 		'pg_seo_image_check', 'pg_seo_refresh_pictures',
@@ -189,6 +190,85 @@ function test_product_pictures_read_once()
 	pg_assert_same('none', call_user_func($shop . 'pg_product_pictures_missing', array('tile.png'), $read));
 	pg_assert_same('gone', call_user_func($shop . 'pg_product_pictures_missing', array('deleted.jpg'), $read));
 	pg_assert_same($before, \PgOwnPicture\Shop::$queries);
+}
+
+// What a panel list draws for a stored name: the name, or nothing when its
+// file is gone. A private file and an address on another site are drawn.
+function test_product_rows_pictures_shown()
+{
+	$shown = product_own_picture_test_shop() . 'pg_product_rows_pictures_shown';
+	$cases = array(
+		'its own'               => array('front.jpg', 'front.jpg'),
+		'deleted'               => array('deleted.jpg', ''),
+		'in the Recycle Bin'    => array('binned.jpg', ''),
+		'in a binned folder'    => array('in-binned-folder.jpg', ''),
+		'in a private folder'   => array('dealer.jpg', 'dealer.jpg'),
+		'on another site'       => array('https://images.example.com/bag.jpg', 'https://images.example.com/bag.jpg'),
+		'a placeholder'         => array('tile.png', 'tile.png'),
+		'another letter case'   => array('FRONT.JPG', 'FRONT.JPG'),
+		'Turkish letters'       => array('Ürün_çanta.jpg', 'Ürün_çanta.jpg'),
+		'a quote in the name'   => array("dealer's.jpg", ''),
+		'none'                  => array('', ''),
+		'a line of no product'  => array(null, ''),
+	);
+	$rows = array();
+
+	foreach ($cases as $why => $case) {
+		$rows[$why] = array('name' => $why, 'image_name' => $case[0]);
+	}
+
+	$before = \PgOwnPicture\Shop::$queries;
+	$out = $shown($rows);
+	pg_assert_same(2, \PgOwnPicture\Shop::$queries - $before, 'two queries for all the rows');
+	pg_assert_same(array_keys($rows), array_keys($out), 'the rows keep their keys and their order');
+
+	foreach ($cases as $why => $case) {
+		pg_assert_same($case[1], (string) $out[$why]['image_name'], $why);
+		pg_assert_same($why, $out[$why]['name'], 'the rest of the row stays');
+	}
+
+	pg_assert_same(array(array('image' => 'side.jpg'), array('image' => '')), $shown(array(array('image' => 'side.jpg'), array('image' => 'deleted.jpg')), 'image'), 'under another key');
+}
+
+function test_product_rows_pictures_ask_once()
+{
+	$shown = product_own_picture_test_shop() . 'pg_product_rows_pictures_shown';
+	$rows = array();
+
+	for ($i = 0; $i < 200; $i++) {
+		$rows[] = array('image_name' => 'photo-' . $i . '.jpg');
+	}
+
+	$before = \PgOwnPicture\Shop::$queries;
+	$shown($rows);
+	pg_assert_same(2, \PgOwnPicture\Shop::$queries - $before, '200 rows');
+
+	$before = \PgOwnPicture\Shop::$queries;
+	$rows = array(array('image_name' => ''), array('image_name' => null), array('name' => 'no column'), array('image_name' => 'https://images.example.com/bag.jpg'));
+	pg_assert_same($rows, $shown($rows), 'nothing to ask: the rows come back as they are');
+	pg_assert_same(array(), $shown(array()));
+	pg_assert_same($before, \PgOwnPicture\Shop::$queries, 'and no query is sent');
+}
+
+// A list that opens the product's other pictures: those whose file is gone
+// leave the viewer, and the first that is there stands in for a gone cover.
+function test_product_rows_pictures_with_the_gallery()
+{
+	$shown = product_own_picture_test_shop() . 'pg_product_rows_pictures_shown';
+	$rows = array(
+		array('id' => '1', 'image_name' => 'front.jpg'),
+		array('id' => '2', 'image_name' => 'deleted.jpg'),
+		array('id' => '3', 'image_name' => 'deleted.jpg'),
+		array('id' => '4', 'image_name' => ''),
+		array('id' => '2', 'image_name' => 'deleted.jpg', 'type' => 'product_group'),
+	);
+	$more = array(1 => array('also-deleted.jpg', 'side.jpg'), 2 => array('binned.jpg', 'side.jpg', 'dealer.jpg'), 3 => array('also-deleted.jpg'), 4 => array('side.jpg'));
+	$before = \PgOwnPicture\Shop::$queries;
+	$out = call_user_func_array($shown, array($rows, 'image_name', &$more));
+
+	pg_assert_same(2, \PgOwnPicture\Shop::$queries - $before, 'covers and galleries are asked together');
+	pg_assert_same(array('front.jpg', 'side.jpg', '', '', ''), array_column($out, 'image_name'));
+	pg_assert_same(array(1 => array('side.jpg'), 2 => array('dealer.jpg'), 3 => array(), 4 => array('side.jpg')), $more);
 }
 
 // The feeds ask for a file everyone can open: the same names, and the

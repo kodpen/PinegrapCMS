@@ -1364,7 +1364,7 @@ function erp_api_invoices_document($params)
 
 function erp_api_receipt_select()
 {
-    return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, a.title AS account_title,
+    return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
             (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
@@ -2115,6 +2115,7 @@ function erp_api_expense_present($row)
         'tax_rate' => (float) $row['tax_rate'],
         'tax_amount' => api_money($row['tax_amount']),
         'total_amount' => api_money($row['total_amount']),
+        'tax_only' => erp_expense_tax_only($row),
         'net_base' => api_money($row['net_base']),
         'tax_base' => api_money($row['tax_base']),
         'total_base' => api_money($row['total_base']),
@@ -2160,6 +2161,7 @@ function erp_api_expense_schema()
         'tax_rate' => 'number',
         'tax_amount' => 'integer',
         'total_amount' => 'integer',
+        'tax_only' => 'boolean',
         'net_base' => 'integer',
         'tax_base' => 'integer',
         'total_base' => 'integer',
@@ -2423,6 +2425,7 @@ function erp_api_expenses_create($params)
         'includes_tax' => array_key_exists('includes_tax', $params) ? !empty($params['includes_tax']) : true,
         'tax_rate' => (float) ($params['tax_rate'] ?? 0),
         'tax_amount' => isset($params['tax_amount']) ? (int) $params['tax_amount'] : null,
+        'tax_only' => !empty($params['tax_only']),
         'tax_deductible' => array_key_exists('tax_deductible', $params) ? !empty($params['tax_deductible']) : erp_expense_category_deductible((int) ($params['category_id'] ?? 0)),
         'due_date' => isset($params['due_date']) ? erp_api_day($params['due_date']) : '',
     );
@@ -2449,6 +2452,7 @@ function erp_api_expenses_create($params)
         'net_amount' => (int) $checked['columns']['net_amount'],
         'tax_amount' => (int) $checked['columns']['tax_amount'],
         'total_amount' => (int) $checked['columns']['total_amount'],
+        'tax_only' => erp_expense_tax_only($checked['columns']),
         'paid' => $checked['pay'],
         'cash_account_id' => $checked['pay'] ? (int) $data['cash_account_id'] : null,
         'receipt' => ($bytes !== null),
@@ -2487,7 +2491,7 @@ function erp_api_expenses_update($params)
         api_fail_not_found(lang('Expense'));
     }
 
-    $figure_fields = array('date', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'due_date', 'exchange_rate');
+    $figure_fields = array('date', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'due_date', 'exchange_rate');
 
     // What left the till is not rewritten; said, rather than dropped.
     if ((string) $existing['status'] === 'paid') {
@@ -2520,8 +2524,11 @@ function erp_api_expenses_update($params)
             : (($due > '0000-00-00') ? $due : ''),
     );
 
-    if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount')) {
-        $includes_tax = $sent('includes_tax') ? !empty($params['includes_tax']) : true;
+    $data['tax_only'] = $sent('tax_only') ? !empty($params['tax_only']) : erp_expense_tax_only($existing);
+
+    if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount') || $sent('tax_only')) {
+        // One that is all tax keeps no net to work from.
+        $includes_tax = ($sent('includes_tax') && !$data['tax_only']) ? !empty($params['includes_tax']) : true;
 
         // Without a new amount the one kept is used, as a total or as a net
         // to match what includes_tax now says.
@@ -2548,7 +2555,7 @@ function erp_api_expenses_update($params)
 
     api_dry_run_stop('updated', 'erp_expense', array(
         'id' => (int) $existing['id'],
-        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
+        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
     ));
 
     $saved = erp_expense_save($data, $owner['id'], (int) $existing['id']);
@@ -3128,7 +3135,7 @@ function erp_api_cheques_ready()
  */
 function erp_api_cheque_select()
 {
-    return "SELECT c.*, c.updated_at AS _sort, a.title AS account_title, e.title AS endorsed_title,
+    return "SELECT c.*, c.updated_at AS _sort, " . erp_account_copy_select('erp_cheques', 'c', 'a') . ", e.title AS endorsed_title,
             p.name AS portfolio_name, b.name AS bank_till_name
         FROM erp_cheques c
         LEFT JOIN erp_accounts a ON a.id = c.account_id
@@ -3824,6 +3831,7 @@ function erp_api_vat_rate_present($item)
         'net' => api_money($item['net']),
         'tax_amount' => api_money($item['tax_amount']),
         'documents' => (int) $item['documents'],
+        'at_import' => !empty($item['import']),
     );
 }
 
@@ -3952,6 +3960,7 @@ function erp_api_vat_report_schema()
             'net' => 'integer',
             'tax_amount' => 'integer',
             'documents' => 'integer',
+            'at_import' => 'boolean',
         )),
         'withholding' => array(array(
             'kind' => 'string',

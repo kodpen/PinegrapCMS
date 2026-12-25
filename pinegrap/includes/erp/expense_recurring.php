@@ -230,6 +230,33 @@ function erp_expense_recurrence_of($expense)
 }
 
 /**
+ * Whether the family of an expense has an active repeat.
+ *
+ * @param array $expense  erp_expenses row
+ * @return bool
+ */
+function erp_expense_repeats($expense)
+{
+    $recurrence = erp_expense_recurrence_of($expense);
+
+    return is_array($recurrence) && ((string) $recurrence['status'] === 'active');
+}
+
+/**
+ * Why an expense that is all tax (erp_expense_tax_only()) and a repeat do not
+ * go together: each customs paper has a tax of its own.
+ *
+ * @return string
+ */
+function erp_expense_tax_only_repeat_refusal()
+{
+    return lang(array(
+        'string' => 'An expense that is all {var:1}, paid at customs, cannot repeat: each customs paper has its own amount.',
+        'vars' => erp_tax_label('tax'),
+    ));
+}
+
+/**
  * The recurrences, active first, the soonest due first.
  *
  * @param bool $active_only
@@ -345,6 +372,10 @@ function erp_expense_recurrence_create_locked($expense_id, $options, $user_id, $
     if ((string) $expense['status'] === 'cancelled') {
         return $fail(lang('A cancelled expense does not repeat.'));
     }
+    if (erp_expense_tax_only($expense)) {
+        return $fail(erp_expense_tax_only_repeat_refusal());
+    }
+
     $current = erp_expense_recurrence_of($expense);
 
     if (is_array($current) && ((string) $current['status'] === 'active')) {
@@ -446,7 +477,8 @@ function erp_expense_recurrence_create_locked($expense_id, $options, $user_id, $
  * amount as the receipt printed it with its tax rate). How often it repeats,
  * the day, the end and the till stay. In another currency the amount and the
  * rate stay too: that is not a corrected amount, and a repeat written as paid
- * pays from a till in its own currency.
+ * pays from a till in its own currency. An expense that is all tax hands over
+ * nothing: it is another kind of paper than the ones the repeat writes.
  *
  * @param array      $expense     erp_expenses row as saved
  * @param array|null $recurrence  erp_expense_recurrences row, or null
@@ -454,7 +486,7 @@ function erp_expense_recurrence_create_locked($expense_id, $options, $user_id, $
  */
 function erp_expense_recurrence_changes($expense, $recurrence)
 {
-    if (!is_array($recurrence) || ((string) ($recurrence['status'] ?? '') !== 'active')) {
+    if (!is_array($recurrence) || ((string) ($recurrence['status'] ?? '') !== 'active') || erp_expense_tax_only($expense)) {
         return array();
     }
 

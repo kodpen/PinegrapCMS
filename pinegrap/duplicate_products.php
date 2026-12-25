@@ -618,7 +618,15 @@ if (!$_POST) {
             'autoselect' => lang('Auto-Select'),
         );
 
+        $rows = array();
+
         while ($row = mysqli_fetch_assoc($result)) {
+            $rows[] = $row;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+        foreach (pg_product_rows_pictures_shown($rows) as $row) {
             $product_id = $row['id'];
 
             // An enabled product's name and short description are green, a

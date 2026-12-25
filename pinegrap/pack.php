@@ -340,6 +340,9 @@ if ($ship_to_id > 0 && !$address) {
         ? '<a class="pg-pill pg-tone-amber" href="#' . (($note !== '') ? 'pack_note' : 'pack_line_' . (int) key($line_forms)) . '">' . h(lang('Read the buyer\'s note')) . '</a>'
         : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $pack['lines'] = pg_product_rows_pictures_shown($pack['lines'], 'image');
+
     // A full line turns green and sinks to the end.
     $cards = '';
     $order = array_keys($pack['lines']);

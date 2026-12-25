@@ -17,6 +17,7 @@ module: product_own_picture, product_pictures
 
 ## What does Edit Product draw for a deleted picture?
 - Its head draws the box icon (`pg_product_picture_shown()`), the Pictures card's tile an icon with "File is gone", also for a file in a binned folder. The Preview column takes the first picture that is there. A row of "Variants to Create" hides a picture that does not load.
+- The panel's lists draw the icon or empty place of a product without a picture (`docs/memory/commerce/panel-draws-no-deleted-picture.md`).
 - The barcode label leaves its place empty (`docs/memory/commerce/barcode-label-data.md`).
 
 ## When does the "Not public" mark appear?

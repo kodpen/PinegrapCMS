@@ -397,6 +397,29 @@ function connections_claude_may_manage($user) {
 
 }
 
+// May the user turn 3D drawings on or off for the site? The page keeps the
+// gate of Pinegrap AI's row: the Assistants and agents category opens it, and
+// the Workspace's administrator alone changes what is there.
+function connections_drawing_3d_may_manage($user) {
+
+	$viewer = connections_drawing_3d_may_see($user) ? connections_workspace_viewer($user) : null;
+
+	return is_array($viewer) && ((int) $viewer['role'] === 0);
+
+}
+
+function connections_drawing_3d_may_see($user) {
+
+	if (!defined('PG_SETTINGS_MENU')) {
+		define('PG_SETTINGS_MENU', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+	return pg_settings_may_open('workspace_assistants', $user);
+
+}
+
 // May the user change a ready-made MCP connector's server, its address and
 // sign-in? They came from the MCP servers row of Site Settings › Assistants
 // and agents, so they keep its gate: that category and the Workspace's
@@ -773,6 +796,38 @@ if ($_POST) {
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
 			}
 
+		}
+
+	}
+
+	// 3D drawings: the open page asks whether the licence includes them and
+	// what is used today ("Check again" whatever is kept), and gets its cards
+	// anew. The session is let go first, as the address may be slow.
+	if (($action === 'drawing_3d_ask') && connections_drawing_3d_may_see($user)) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+
+		session_write_close();
+		pg_drawing_3d_status(!empty($_POST['again']) ? 0 : PG_DRAWING_3D_PAGE_AGE);
+
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store');
+		echo json_encode(pg_drawing_3d_page_parts());
+		exit();
+
+	}
+
+	if (($action === 'drawing_3d_switch') && connections_drawing_3d_may_manage($user)) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+
+		$drawing_3d_on = !empty($_POST['on']);
+
+		if (!pg_drawing_3d_switch($drawing_3d_on, (int) $user['id'])) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice($drawing_3d_on ? lang('3D drawings were switched on for this site.') : lang('3D drawings were switched off for this site.'));
+			log_activity($drawing_3d_on ? lang('switched 3D drawings on') : lang('switched 3D drawings off'), $_SESSION['sessionusername']);
 		}
 
 	}
@@ -2330,6 +2385,14 @@ foreach ($registry as $id => $service) {
 		);
 		$rows[$id]['state'] = $ga_two_parts['state'];
 		$rows[$id]['pill'] = $ga_two_parts;
+	}
+
+	// 3D drawings say more than connected or not: off here, not in the
+	// licence, on while nobody draws. Nobody is asked for the list.
+	if ($id === 'drawing_3d') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+		$rows[$id]['pill'] = pg_drawing_3d_page_facts()['view'];
+		$rows[$id]['state'] = $rows[$id]['pill']['state'];
 	}
 
 	// On a hosted or demonstration site the Cloudflare row stays, closed:
@@ -6071,6 +6134,12 @@ if ($provider_page !== '') {
 	// Unsplash's page: the access key and the image editor that searches with it.
 	if ($page_id === 'unsplash') {
 		$page = connections_unsplash_page($page, $is_manager, $liveform);
+	}
+
+	// 3D drawings' page: their state, today's numbers and the site's switch.
+	if ($page_id === 'drawing_3d') {
+		$page = pg_drawing_3d_page($page, connections_drawing_3d_may_manage($user), pg_settings_link(pg_ai_connection_category(), 'pgset-ws-ai'),
+			isset($tool_labels['api_settings.php']) ? 'api_settings.php' : '');
 	}
 
 	// Cloudflare's page: the token, its zone and Cloudflare Tools.

@@ -33,12 +33,13 @@ if (!defined('PG_API_PANEL')) {
 // secret (whether it needs a key made with a secret), intro (a line above
 // the steps, '' for none), steps (each: title, text, value, value_id, link,
 // link_label), clients (the MCP clients' own steps, only the sign-in guide),
-// notes (lines under the steps).
+// notes (lines under the steps). The agent guide has 'ways' in place of its
+// steps (api_app_agent_ways()): where the agent runs, each with its own steps.
 function api_app_guides($at) {
 
 	$at = array_merge(array(
 		'site' => '', 'api' => '', 'docs' => 'api_docs.php', 'mcp' => '', 'mcp_compact' => '',
-		'claude_link' => '', 'start_text' => ''
+		'claude_link' => '', 'start_texts' => array()
 	), (array)$at);
 
 	$guides = array();
@@ -147,29 +148,16 @@ function api_app_guides($at) {
 		'notes' => array()
 	);
 
-	$agent_steps = array(
-		api_app_guide_step(lang('Put the key and the secret in the agent\'s environment'),
-			lang('Two environment variables: the key in PINEGRAP_KEY, the secret in PINEGRAP_SECRET. The agent never prints them.'), "PINEGRAP_KEY\nPINEGRAP_SECRET", 'agent_env')
-	);
-
-	$agent_steps[] = ($at['start_text'] !== '')
-		? api_app_guide_step(lang('Make the start text the agent\'s first instruction'),
-			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_text'], 'agent_start')
-		: api_app_guide_step(lang('Make the start text the agent\'s first instruction'),
-			lang('The start text comes with the Workspace: switch it on to give an agent a channel.'));
-
-	$agent_steps[] = api_app_guide_step(lang('Let it wait for requests'),
-		lang('The agent waits on its request queue and answers as itself when its @handle is called in a channel.'));
-
 	$guides['agent'] = array(
 		'icon'  => 'bi-robot',
 		'tone'  => 'pg-tone-teal',
 		'title' => lang('Agent in a channel'),
-		'line'  => lang('Two environment variables, the start text, how the agent waits.'),
+		'line'  => lang('Where the agent runs, the environment to make for it, the start text.'),
 		'acts'  => 'application',
 		'kinds' => array('server'),
 		'secret' => true,
-		'steps' => $agent_steps,
+		'steps' => array(),
+		'ways' => api_app_agent_ways($at['api'], $at['start_texts']),
 		'clients' => array(),
 		'notes' => array()
 	);
@@ -235,9 +223,9 @@ function api_app_console_guide($at) {
 				lang('In the agent\'s environment, under networking: the Console starts with no host allowed. Add the host of the site address.'))
 	);
 
-	$steps[] = ($at['start_text'] !== '')
+	$steps[] = !empty($at['start_texts']['cloud'])
 		? api_app_guide_step(lang('Make the start text the agent\'s system prompt'),
-			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_text'], 'console_start')
+			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_texts']['cloud'], 'console_start')
 		: api_app_guide_step(lang('Make the start text the agent\'s system prompt'),
 			lang('The start text comes with the Workspace: switch it on to give an agent a channel.'));
 

@@ -1428,7 +1428,8 @@ function get_order_receipt_content($properties) {
             <div class="billing data order_note" dir="auto" style="margin-bottom: 15px">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
-            ' . $output_auto_registration;
+            ' . $output_auto_registration . (($receipt_notes['return_shipping'] !== '') ? '
+            <p class="return_shipping">' . h($receipt_notes['return_shipping']) . '</p>' : '');
 
         return
             '<div class="software_order_receipt">

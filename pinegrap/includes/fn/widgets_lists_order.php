@@ -259,6 +259,7 @@ function pg_sw_list_order_sources()
                 array('__return_delivery_label', lang('Recipient')),
                 array('__return_delivery_several', lang('The order has several deliveries (1 or empty)')),
                 array('__return_delivery_deadline', lang('Return requests accepted until')),
+                array('__return_delivery_shipping', lang('Who pays for sending the goods back')),
                 array('__return_reason_options_html', lang('Choices of the reason (HTML)')),
                 array('__return_delivery_note', lang('Note entered')),
             ),
@@ -1269,7 +1270,7 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
 // The rows of the return form lists: array('order.return_deliveries' =>
 // array(0 => rows), 'order.return_delivery_lines' => array(delivery id =>
 // rows)). $deliveries: pg_return_customer_view()'s deliveries (ship_to_id,
-// label, deadline, lines: id, name, quantity, returnable, gift_card); a
+// label, deadline, shipping, lines: id, name, quantity, returnable, gift_card); a
 // gift card line is marked, as it is never returnable; a delivery with
 // nothing left to give back gets no form, as pg_return_form_html() skips
 // it. $sent: what a refused request sent (pg_return_form_sent()): the
@@ -1318,6 +1319,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
             '__return_delivery_label'      => $label,
             '__return_delivery_several'    => ($several && $label !== '') ? '1' : '',
             '__return_delivery_deadline'   => isset($delivery['deadline']) ? (string)$delivery['deadline'] : '',
+            '__return_delivery_shipping'   => isset($delivery['shipping']) ? (string)$delivery['shipping'] : '',
             '__return_reason_options_html' => $options,
             '__return_delivery_note'       => $mine ? (string)$sent['note'] : '',
         );

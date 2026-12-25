@@ -828,29 +828,155 @@ function pg_supplier_feed_propose_fields($records)
 }
 
 /**
- * An amount as written in a feed, in minor units: Turkish ("1.234,50") and
- * English ("1,234.56") separators, a currency sign or code around it. With
- * both "." and "," the last one is the decimal mark; with one kind used
- * more than once it is a thousands mark; used once and followed by exactly
- * three digits it is a thousands mark too, else the decimal mark. Rounded
- * with round(). Null for no number or a negative one.
+ * An amount as written in a feed, in minor units (pg_supplier_feed_figure()).
+ * Rounded with round(). Null for no number or a negative one.
  *
  * @param string $text
  * @param int    $decimals minor-unit places of the currency
+ * @param string $mark     pg_supplier_feed_price_mark() of the feed
  * @return int|null
  */
-function pg_supplier_feed_parse_amount($text, $decimals = 2)
+function pg_supplier_feed_parse_amount($text, $decimals = 2, $mark = '')
 {
-    $text = trim((string) $text);
+    $figure = pg_supplier_feed_figure($text, $mark);
 
-    if (!preg_match('/-?\d[\d.,\s\x{00A0}\']*/u', $text, $match)) {
-        return null;
+    return ($figure === null) ? null : (int) round((float) $figure * pow(10, max(0, (int) $decimals)));
+}
+
+/**
+ * The digits and marks of an amount written in a feed, without the currency
+ * sign or code and the blanks around them; '' for no number or a negative
+ * one. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_supplier_feed_number_text($text)
+{
+    if (!preg_match('/-?\d[\d.,\s\x{00A0}\']*/u', trim((string) $text), $match)) {
+        return '';
     }
 
-    $number = (string) preg_replace('/[\s\x{00A0}\']/u', '', $match[0]);
-    $number = rtrim($number, '.,');
+    $number = rtrim((string) preg_replace('/[\s\x{00A0}\']/u', '', $match[0]), '.,');
 
-    if ($number === '' || $number[0] === '-') {
+    return (($number === '') || ($number[0] === '-')) ? '' : $number;
+}
+
+/**
+ * The mark that is the decimal one in the prices of a feed whose currency is
+ * counted in thousandths, where "1.250" is one and a quarter or a thousand
+ * and more. The way all its prices are written says it: a price such as 12.5
+ * shows the mark; with none, a mark every price has before three digits is it.
+ * '' keeps the reading of any other currency (1250): prices that contradict
+ * each other, a whole price beside "1.250", a repeated mark, and Iraqi
+ * dinars, whose prices are written in thousands.
+ *
+ * $seen gathers what the prices show, a step of a pull at a time
+ * (pg_supplier_feed_price_seen()).
+ *
+ * @param array  $seen
+ * @param string $currency
+ * @return string  '', '.' or ','
+ */
+function pg_supplier_feed_price_mark($seen, $currency)
+{
+    if (!pg_currency_thousandths($currency) || (pg_order_currency_code($currency) === 'IQD')) {
+        return '';
+    }
+
+    $has = function ($what) use ($seen) {
+        return !empty($seen[$what]);
+    };
+
+    foreach (array('.' => ',', ',' => '.') as $mark => $other) {
+        if ($has('groups' . $mark) || $has('decimal' . $other)) {
+            continue;
+        }
+
+        if ($has('decimal' . $mark) || ($has('three' . $mark) && !$has('three' . $other) && !$has('whole'))) {
+            return $mark;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What one price of a feed shows of its marks, added to $seen: decimal<mark>
+ * (12.5, 0.250, 1,234.5), groups<mark> (1.250.000, 1,234.5), three<mark> (a
+ * lone mark before three digits, which says nothing by itself) and whole
+ * (950). A price of 0 is a placeholder and shows nothing. Pure.
+ *
+ * @param array  $seen
+ * @param string $text
+ * @return array
+ */
+function pg_supplier_feed_price_seen($seen, $text)
+{
+    $number = pg_supplier_feed_number_text($text);
+
+    if (trim($number, '0') === '') {
+        return $seen;
+    }
+
+    $at = max((int) strrpos($number, '.'), (int) strrpos($number, ','));
+
+    if ($at === 0) {
+        $seen['whole'] = 1;
+
+        return $seen;
+    }
+
+    $mark = $number[$at];
+    $other = ($mark === '.') ? ',' : '.';
+
+    if (strpos($number, $other) !== false) {
+        $seen['decimal' . $mark] = 1;
+        $seen['groups' . $other] = 1;
+    } elseif (substr_count($number, $mark) > 1) {
+        $seen['groups' . $mark] = 1;
+    } elseif (preg_match('/^[1-9]\d{0,2}.\d{3}$/D', $number)) {
+        $seen['three' . $mark] = 1;
+    } else {
+        $seen['decimal' . $mark] = 1;
+    }
+
+    return $seen;
+}
+
+/**
+ * Why a buy price of a feed cannot be kept: a third decimal in a currency
+ * counted in thousandths. '' for any other. Plain text.
+ *
+ * @param string $text
+ * @param string $currency the feed's
+ * @param string $mark     pg_supplier_feed_price_mark()
+ * @return string
+ */
+function pg_supplier_feed_price_refusal($text, $currency, $mark)
+{
+    $figure = pg_currency_thousandths($currency) ? pg_supplier_feed_figure($text, $mark) : null;
+
+    return ($figure === null) ? '' : pg_money_cell_refusal(lang('Buy price'), $figure, $currency);
+}
+
+/**
+ * An amount as written in a feed, as a dot-decimal text: Turkish ("1.234,50")
+ * and English ("1,234.56") separators, a currency sign or code around it. With
+ * both "." and "," the last one is the decimal mark; with one kind used
+ * more than once it is a thousands mark; used once and followed by exactly
+ * three digits it is a thousands mark too, unless it is $mark, else the
+ * decimal mark. Null for no number or a negative one. Pure.
+ *
+ * @param string $text
+ * @param string $mark the mark known to be the decimal one, '' for none
+ * @return string|null
+ */
+function pg_supplier_feed_figure($text, $mark = '')
+{
+    $number = pg_supplier_feed_number_text($text);
+
+    if ($number === '') {
         return null;
     }
 
@@ -860,14 +986,14 @@ function pg_supplier_feed_parse_amount($text, $decimals = 2)
     if (($dot !== false) && ($comma !== false)) {
         $decimal = ($dot > $comma) ? '.' : ',';
     } elseif (($dot !== false) || ($comma !== false)) {
-        $mark = ($dot !== false) ? '.' : ',';
-        $after = strlen($number) - strrpos($number, $mark) - 1;
-        $leading = substr($number, 0, (int) strpos($number, $mark));
+        $lone = ($dot !== false) ? '.' : ',';
+        $after = strlen($number) - strrpos($number, $lone) - 1;
+        $leading = substr($number, 0, (int) strpos($number, $lone));
 
-        if ((substr_count($number, $mark) > 1) || (($after === 3) && ($leading !== '0'))) {
+        if ((substr_count($number, $lone) > 1) || (($after === 3) && ($leading !== '0') && ($lone !== $mark))) {
             $decimal = '';
         } else {
-            $decimal = $mark;
+            $decimal = $lone;
         }
     } else {
         $decimal = '';
@@ -880,11 +1006,7 @@ function pg_supplier_feed_parse_amount($text, $decimals = 2)
         $number = str_replace(',', '.', $number);
     }
 
-    if (!is_numeric($number)) {
-        return null;
-    }
-
-    return (int) round((float) $number * pow(10, max(0, (int) $decimals)));
+    return is_numeric($number) ? $number : null;
 }
 
 /**

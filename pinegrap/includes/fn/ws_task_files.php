@@ -353,7 +353,9 @@ function ws_task_files_read($viewer, $refs)
 
     // A product's main picture, as its own screen shows it.
     if (!empty($product_ids) && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''") as $row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+        foreach (pg_product_rows_pictures_shown((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''")) as $row) {
             if (ws_task_file_is_picture($row['image_name'])) {
                 $pictures[(int) $row['id']] = ws_file_thumb_url(pg_file_page_address($row['image_name']));
             }

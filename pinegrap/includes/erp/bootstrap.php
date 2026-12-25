@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/ledger.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/lock.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/connected_records.php');

@@ -580,7 +580,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What comes next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Show this receipt at the ticket office at the foot of the gondola to collect your pass, and at the rental shop to collect your equipment. Both open at 08:00. A gift card has already gone to its recipient by e-mail.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Show this receipt at the ticket office at the foot of the gondola to collect your pass, and at the rental shop to collect your equipment. Both open at 08:00. A gift card you bought goes to its recipient by e-mail on the day you chose, once the payment is in.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Today\'s Conditions'), '{{page:conditions}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

@@ -495,7 +495,7 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if (!$form_wins && isset($standard[$name]) && array_key_exists($name, $row)) {
             $is_standard = true;
             $type        = $standard[$name]['type'];
-            $data        = (string)$row[$name];
+            $data        = (string)pg_form_standard_shown($name, (string)$row[$name]);
         } elseif (isset($custom[$name])) {
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];
@@ -9727,8 +9727,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     binds no link gets a card listing them after the widget; one that
 //     binds a document link but not the KVKK copy gets that line in a card
 //     of its own.
-//     __withdrawal_deadline    last day of the right of withdrawal (14 days
-//                              from the last delivery; date text)
+//     __withdrawal_deadline    last day of the right of withdrawal (the legal
+//                              period from the last delivery; date text)
 //     visibility flags: has_withdrawal_deadline, withdrawal_deadline_firm,
 //     withdrawal_deadline_estimated, withdrawal_ended (the last three never
 //     two at once). None in the receipt e-mail; the card after the widget
@@ -11310,6 +11310,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // Ids are final now, including the ones invented above, so a label that
     // names nothing can be pointed at the control beside it.
     pg_cf_link_labels($tree_decoded);
+    // A hint under a control is read with it.
+    pg_cf_link_hints($tree_decoded);
     // A control set to offer articles (_cf.suggest_folder) asks
     // article_suggest.php as the visitor types; not in an e-mail, the SEO
     // pass or the editor's Preview. A form without one costs one strpos().
@@ -11349,7 +11351,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // form designed without the block gets one before its submit button.
     if ($cf_sections['captcha'] !== '') pg_cf_ensure_section($tree_decoded, 'captcha');
     pg_cf_apply_section_bindings($tree_decoded, $cf_sections);
-    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, $cf_payment['html'], lang('Payment'));
+    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, pg_form_payment_ruled($cf_payment['html'], $form_page_id, pg_cf_field_map($form_page_id)), lang('Payment'));
 
     // "Step" breaks split the controls into fieldsets shown one at a time;
     // a form without one is left exactly as it was.
