@@ -134,6 +134,12 @@
         // line sent right after a scene opened) is left out.
         if (this.assistPic && (this.assistPicScene === this.assistAsked.scene)) {
             outline.picture = this.assistPic;
+
+            // The notes' numbers on a copy of it, drawn as the line goes, so
+            // they are always the ones told beside it.
+            if (notes.length) {
+                outline.picture = this.notePicture(outline.picture, notes);
+            }
         }
 
         return { canvas: JSON.stringify(outline) };
@@ -287,6 +293,7 @@
         // stops, and renderPanel() draws a new one when the tab shows.
         if (this.assistTab !== 'assistant') {
             this.assistPic = null;
+            this.assistPicFlat = null;
             this.assistPicTurn = (this.assistPicTurn || 0) + 1;
 
             return;
@@ -386,12 +393,16 @@
                 return flat.toDataURL('image/jpeg', quality);
             });
             self.assistPic = data ? { data: data, scale: size.scale, x: Math.round(box.x || 0), y: Math.round(box.y || 0) } : null;
+            // Its pixels and the part of the canvas they show, for the notes'
+            // numbers.
+            self.assistPicFlat = data ? { canvas: flat, box: box } : null;
             self.assistPicScene = scene;
         }).catch(function () {
             // A picture that cannot be read (a foreign image) is left out;
             // the line goes with its outline.
             if (turn === self.assistPicTurn) {
                 self.assistPic = null;
+                self.assistPicFlat = null;
             }
         });
     };
@@ -1117,6 +1128,7 @@
         // The canvas's picture drawn last (assistPictureDraw()) and its
         // scene's mark, the drawing under way, its timer and the photo's base it drew on.
         this.assistPic = null;
+        this.assistPicFlat = null;
         this.assistPicScene = 0;
         this.assistPicTurn = 0;
         this.assistPicTimer = 0;

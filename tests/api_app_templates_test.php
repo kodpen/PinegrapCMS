@@ -207,7 +207,7 @@ function test_api_app_template_posted()
 	pg_assert_same('', api_app_template_posted('', $cards));
 }
 
-// The sheet draws the step line and one choice card per starting point, the
+// The window draws the step line and one choice card per starting point, the
 // first one picked, with look A's buttons only.
 function test_api_app_new_view_draws_the_cards()
 {
@@ -225,7 +225,7 @@ function test_api_app_new_view_draws_the_cards()
 	$html = api_app_new_view($cards, '<div class="api-perm"></div>', 'note');
 
 	pg_assert_same(3, substr_count($html, 'class="stepper-item'), 'three steps');
-	pg_assert_contains('aria-current="step">What connects</li>', $html, 'step 1 is current');
+	pg_assert_contains('aria-current="step"><span class="pg-steps-name">What connects<', $html, 'step 1 is current');
 
 	foreach ($cards as $id => $card) {
 		pg_assert_contains('name="start" value="' . $id . '" id="n_start_' . $id . '"', $html, $id . ': its card');

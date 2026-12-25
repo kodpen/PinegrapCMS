@@ -95,9 +95,9 @@ function test_api_settings_theme_dialogs_named()
 	pg_assert_contains('id="api_window" aria-labelledby="d_title"', $source);
 	pg_assert_contains('id="d_title"', $source);
 	pg_assert_contains('id="api_new" aria-labelledby="api_new_title"', $source);
-	pg_assert_contains('<h5 class="drawer-title mb-0" id="api_new_title">', $source);
+	pg_assert_contains('<h5 class="dialog-title mb-0" id="api_new_title">', $source);
 
-	// The one-time values are step 3 of the New application sheet, not a
+	// The one-time values are step 3 of New application, not a
 	// dialog of their own.
 	pg_assert_contains('<div id="n_step_3" data-step="3">', $source, 'step 3 holds what Create made');
 	pg_assert_true(strpos($source, 'api_sheet_secret') === false, 'no separate one-time dialog is left');

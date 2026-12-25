@@ -767,3 +767,25 @@ function pg_calendar_event_when_and_where($event_id)
 
     return (string) json_encode(array($row, $rooms));
 }
+
+/**
+ * Whether a save moved an event for those who hold a place of it:
+ * pg_calendar_event_when_and_where() before and after. A series that only
+ * got longer moved nobody. Pure.
+ *
+ * @param string $was
+ * @param string $now
+ * @return bool
+ */
+function pg_calendar_event_moved($was, $now)
+{
+    $old = json_decode((string) $was, true);
+    $new = json_decode((string) $now, true);
+
+    if (is_array($old[0] ?? null) && is_array($new[0] ?? null)
+        && ((int) $old[0]['recurrence'] === 1) && ((int) $new[0]['recurrence_number'] >= (int) $old[0]['recurrence_number'])) {
+        $new[0]['recurrence_number'] = $old[0]['recurrence_number'];
+    }
+
+    return $old !== $new;
+}

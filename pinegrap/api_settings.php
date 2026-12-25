@@ -237,7 +237,15 @@ if ($_POST) {
 
 		$liveform->validate_required_field('name', lang('Application Name is a required field!'));
 
-		if ($liveform->check_form_errors() == false) {
+		if ($liveform->check_form_errors() != false) {
+
+			api_app_new_refused($_POST, 'name', lang('Application Name is a required field!'));
+
+			header('Location: ' . $screen_url);
+
+			exit();
+
+		} else {
 
 			// A team devices application is where staff sign in from their own
 			// phones (includes/api/devices.php). It is given no secret at all:
@@ -247,7 +255,7 @@ if ($_POST) {
 			// outside applications a person connects, and has none either.
 			$kind = api_app_kind(isset($_POST['kind']) ? $_POST['kind'] : '');
 
-			// The starting point picked in the sheet's first step decides the
+			// The starting point picked in the window's first step decides the
 			// kind; its card is read again here, not trusted from the form.
 			// Only its kind and the automation note follow from it: the rows
 			// it ticked come in as the posted permissions.
@@ -259,8 +267,8 @@ if ($_POST) {
 				$kind = $start_cards[$start]['kind'];
 			}
 
-			// The sheet's Advanced part: the same checks as the window's
-			// Security tab, before anything is written.
+			// The Advanced part: the same checks as the General tab of an
+			// application's window, before anything is written.
 			$too_long = api_app_text_too_long(array(
 				'name'         => $liveform->get_field_value('name'),
 				'description'  => isset($_POST['description']) ? $_POST['description'] : '',
@@ -273,12 +281,24 @@ if ($_POST) {
 
 			if (($too_long !== '') || ($bad_ip !== '') || ($rate === false)) {
 
+				$rate_text = lang('The rate limit is a whole number of requests a minute, from 1 to 6000.');
+
+				// The window writes the sentence of the first fault under its
+				// field (plain text there).
+				$fault = ($too_long !== '') ? $too_long : (($bad_ip !== '') ? 'ip' : 'rate');
+
+				$fault_text = ($bad_ip !== '') ? lang(array('string' => 'Not an IP address or range: {var:1}', 'vars' => $bad_ip)) : $rate_text;
+
 				if ($too_long === 'name') {
-					$liveform->add_error(lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190)));
+					$fault_text = lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190));
 				} elseif ($too_long === 'description') {
-					$liveform->add_error(lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500)));
+					$fault_text = lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500));
 				} elseif ($too_long !== '') {
-					$liveform->add_error(lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500)));
+					$fault_text = lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500));
+				}
+
+				if ($too_long !== '') {
+					$liveform->add_error($fault_text);
 				}
 
 				if ($bad_ip !== '') {
@@ -286,8 +306,10 @@ if ($_POST) {
 				}
 
 				if ($rate === false) {
-					$liveform->add_error(lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'));
+					$liveform->add_error($rate_text);
 				}
+
+				api_app_new_refused($_POST, $fault, $fault_text);
 
 				header('Location: ' . $screen_url);
 
@@ -314,6 +336,8 @@ if ($_POST) {
 
 				$liveform->add_error($oauth_refusal);
 
+				api_app_new_refused($_POST, 'start', html_entity_decode($oauth_refusal, ENT_QUOTES, 'UTF-8'));
+
 				header('Location: ' . $screen_url);
 
 				exit();
@@ -327,6 +351,8 @@ if ($_POST) {
 			if (is_string($mail_send)) {
 
 				$liveform->add_error($mail_send);
+
+				api_app_new_refused($_POST, 'mail', $mail_send);
 
 				header('Location: ' . $screen_url);
 
@@ -348,6 +374,8 @@ if ($_POST) {
 			if (!$made) {
 
 				$liveform->add_error(lang('The application could not be created.'));
+
+				api_app_new_refused($_POST, 'write', lang('The application could not be created.'));
 
 				header('Location: ' . $screen_url);
 
@@ -379,7 +407,7 @@ if ($_POST) {
 				'secret' => $made['secret'],
 				'kind'   => $made['kind'],
 				// The starting point is not stored: it only adds the note
-				// about an automation platform to this one sheet.
+				// about an automation platform to this one answer.
 				'automation' => (($made['kind'] === 'server') && ($start === 'automation')),
 				// The guide step 3 opens with, and the key as one token.
 				'start'  => $start,
@@ -1052,7 +1080,7 @@ if ($_POST) {
    --------------------------------------------------------------------------- */
 
 // The credentials handed over by the write above, if this request follows one.
-// Read once and removed: the point of the sheet is that it appears exactly once.
+// Read once and removed: the point is that they appear exactly once.
 $new_credentials = null;
 
 if (isset($_SESSION['software']['api_new_credentials'])) {
@@ -1562,7 +1590,7 @@ if ($app_rows === '') {
 $api_base_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/integration.php';
 
 // The site's address, the first of the three values an integration's secret
-// sheet gives: a client finds the API from it through
+// window gives: a client finds the API from it through
 // /.well-known/pinegrap.json.
 $site_address = rtrim(URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH, '/');
 
@@ -1602,7 +1630,7 @@ $start_note = lang(array(
 	'vars'   => array(pg_format_number(count($start_choices), 0), implode(', ', $start_names))
 ));
 
-// The starting points of New application's sheet. The sign-in card opens the
+// The starting points of New application's window. The sign-in card opens the
 // OAuth application the site serves when there is one.
 $start_oauth_app = null;
 
@@ -1616,7 +1644,7 @@ foreach ($apps as $listed_app) {
 
 $start_cards = api_app_templates(api_scope_groups(), pg_automation_contract_scopes(), api_app_money_scopes(api_schema()), $start_oauth_app, $agent_ready);
 
-// The AI agent tab and the sheet's agent fields, for an administrator while
+// The AI agent tab and the agent fields of New application, for an administrator while
 // the Workspace is on.
 $agent_channels = $agent_ready ? ws_agent_app_setup_channels(ws_viewer($user)) : array();
 
@@ -1634,6 +1662,12 @@ unset($_SESSION['software']['api_agent_typed']);
 $drawer_typed = isset($_SESSION['software']['api_drawer_typed']) && is_array($_SESSION['software']['api_drawer_typed']) ? $_SESSION['software']['api_drawer_typed'] : null;
 
 unset($_SESSION['software']['api_drawer_typed']);
+
+// What a refused Create typed (api_app_new_typed()), read once: New
+// application opens again on its step with it.
+$new_typed = isset($_SESSION['software']['api_new_typed']) && is_array($_SESSION['software']['api_new_typed']) ? $_SESSION['software']['api_new_typed'] : null;
+
+unset($_SESSION['software']['api_new_typed']);
 
 // The Events tab's "New subscription": every event of the catalogue with its
 // module and its line, for the list the form searches.
@@ -2260,7 +2294,11 @@ echo pg_page_shell(array(
    moved: a chat bubble floating over the button that commits the form is not
    something to nudge sideways. */
 body.api-window-open .pg-chat-launcher { display: none !important; }
-/* The one-time values of step 3: the name column of each row. On a phone
+/* A refused copy says so on a line of its own under the value it left
+   selected. */
+.pg-start-copy:has(> .api-copy-refused) { flex-wrap: wrap; }
+.api-copy-refused { flex: 1 0 100%; font-size: var(--pg-text-meta); color: var(--pg-danger-fg-emphasis); }
+/* The key and the secret of step 3: the name column of each row. On a phone
    the name sits above its value, which then takes the full width of the row. */
 .api-cred-name { flex: 0 0 9.5rem; min-width: 0; }
 @media (max-width: 575.98px) {
@@ -2301,7 +2339,7 @@ body.api-window-open .pg-chat-launcher { display: none !important; }
 	</div></div>
 
 	' . pg_screen_toolbar(array(
-		'primary'   => '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="drawer" data-bs-target="#api_new"><i class="bi bi-key" aria-hidden="true"></i>' . lang('New Application') . '</button>',
+		'primary'   => '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#api_new"><i class="bi bi-key" aria-hidden="true"></i>' . lang('New Application') . '</button>',
 		'secondary' => array(
 			array('label' => lang('API Documentation'), 'url' => 'api_docs.php', 'icon' => 'bi-file-earmark-text'),
 			array('label' => lang('API Settings'), 'url' => 'settings_api.php', 'icon' => 'bi-sliders'),
@@ -2396,7 +2434,7 @@ body.api-window-open .pg-chat-launcher { display: none !important; }
 )) . '
 
 ' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope') . api_app_mail_send_section_html('n'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
-	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '') . api_app_mail_send_dialog_html();
+	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '') . api_app_new_data_html($start_cards, $new_typed, array_keys($app_data)) . api_app_new_script_tag() . api_app_mail_send_dialog_html();
 
 echo '
 <script>
@@ -2437,8 +2475,6 @@ echo '
 	// A refused Save: the application, the tab of the fault and what was
 	// typed, shown again over the saved values (api_app_drawer_typed()).
 	var DRAWER_TYPED = ' . json_encode($drawer_typed, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
-	// New application: the starting points, each with the rows it ticks.
-	var START_CARDS = ' . json_encode(array_map(function ($card) { $card['choices'] = (object)$card['choices']; return $card; }, $start_cards), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var HOOK_TEXT = {};
 	HOOK_EVENTS.forEach(function (e) { HOOK_TEXT[e.name] = e.text; });
 
@@ -2824,12 +2860,15 @@ echo '
 	document.addEventListener("click", function (e) {
 		var eye = e.target.closest(".api-reveal");
 		if (!eye) { return; }
-		var shown = eye.getAttribute("aria-pressed") !== "true";
+		showValue(eye, eye.getAttribute("aria-pressed") !== "true");
+	});
+
+	function showValue(eye, shown) {
 		eye.setAttribute("aria-pressed", shown ? "true" : "false");
 		document.getElementById(eye.dataset.reveal).hidden = !shown;
 		document.querySelector("[data-mask-of=\'" + eye.dataset.reveal + "\']").hidden = shown;
 		eye.querySelector("i").className = shown ? "bi bi-eye-slash" : "bi bi-eye";
-	});
+	}
 
 	pgUI.dialog.on(appWindow, "show", function () {
 		document.body.classList.add("api-window-open");
@@ -3162,129 +3201,6 @@ echo '
 		sendAction("webhook_sample", {d_webhook_id: open.dataset.id, d_sample_event: document.getElementById("d_sample_select").value});
 	});
 
-	/* New application: a drawer in steps. Step 1 picks a starting point,
-	   step 2 takes the details and ticks the starting point\'s rows, Create
-	   posts; the page then shows the one-time sheet (step 3). Back keeps
-	   what was typed. The sign-in card opens the OAuth application the site
-	   already serves instead of making a second. */
-	var newSheet = document.getElementById("api_new");
-	var newForm = document.getElementById("n_form");
-	var nextButton = document.getElementById("n_next");
-	var createButton = document.getElementById("n_submit");
-	var backButton = document.getElementById("n_back");
-	var startPicked = "";
-
-	function newStep(number) {
-		var done = document.getElementById("n_step_3");
-		var rotated = (newSheet.dataset.doneRotated === "1");
-		document.getElementById("n_step_1").hidden = (number !== 1);
-		document.getElementById("n_step_2").hidden = (number !== 2);
-		if (done) { done.hidden = (number !== 3); }
-		["n_done_tile", "n_head_done", "n_done_ack_field", "n_done"].forEach(function (id) {
-			var node = document.getElementById(id);
-			if (node) { node.hidden = (number !== 3); }
-		});
-		document.getElementById("n_head_tile").hidden = (number === 3);
-		document.getElementById("n_head_main").hidden = (number === 3);
-		document.getElementById("n_steps_wrap").hidden = (number === 3) && rotated;
-		backButton.hidden = (number !== 2);
-		nextButton.hidden = (number !== 1);
-		createButton.hidden = (number !== 2);
-		document.getElementById("n_cancel").hidden = (number !== 1);
-		document.getElementById("n_hint_1").hidden = (number !== 1);
-		document.getElementById("n_hint_2").hidden = (number !== 2);
-		document.getElementById("n_x").hidden = (number === 3) && !!document.getElementById("n_done_ack");
-		document.getElementById("n_head_pick").hidden = (number !== 1);
-		document.getElementById("n_head_chosen").hidden = (number !== 2);
-		var card = (number === 2) ? pickedCard() : null;
-		document.getElementById("n_head_tile").className = "pg-icon-tile pg-icon-tile-lg pg-tone-" + (card ? card.tone : "blue");
-		document.getElementById("n_head_icon").className = "bi " + (card ? card.icon : "bi-plug");
-		document.querySelectorAll("#n_steps .stepper-item").forEach(function (item) {
-			var step = parseInt(item.dataset.step, 10);
-			item.classList.toggle("active", step <= number);
-			item.classList.toggle("theme-success", step < number);
-			if (step === number) { item.setAttribute("aria-current", "step"); } else { item.removeAttribute("aria-current"); }
-		});
-		var focus = (number === 3) ? document.querySelector("#n_step_3 button, #n_done")
-			: ((number === 2) ? document.getElementById("n_name") : document.querySelector("#api_new input[name=\'start\']:checked"));
-		if (focus) { focus.focus(); }
-	}
-
-	function pickedCard() {
-		var radio = document.querySelector("#api_new input[name=\'start\']:checked");
-		return radio ? START_CARDS[radio.value] : null;
-	}
-
-	function syncNext() {
-		var card = pickedCard();
-		nextButton.querySelector(".pg-btn-label").textContent = (card && card.existing) ? nextButton.dataset.open : nextButton.dataset.next;
-	}
-
-	document.querySelectorAll("#api_new input[name=\'start\']").forEach(function (radio) {
-		radio.addEventListener("change", syncNext);
-	});
-
-	nextButton.addEventListener("click", function () {
-		var card = pickedCard();
-		if (!card) { return; }
-		if (card.existing && APPS[card.existing]) {
-			pgUI.drawer.hide(newSheet).then(function () { openApp(card.existing); });
-			return;
-		}
-		document.getElementById("n_kind").value = card.kind;
-		document.getElementById("n_chosen_title").textContent = card.title;
-		document.getElementById("n_start_note").classList.toggle("d-none", card.id !== "automation");
-		// A new starting point ticks its own rows; coming back to the same
-		// one keeps what was changed by hand.
-		if (startPicked !== card.id) {
-			document.querySelectorAll("#api_new .api-perm").forEach(function (row) {
-				var choice = card.choices[row.dataset.group] || "";
-				var input = row.querySelector("input[value=\'" + choice + "\']");
-				if (input) { input.checked = true; }
-			});
-			startPicked = card.id;
-		}
-		newStep(2);
-	});
-
-	backButton.addEventListener("click", function () { newStep(1); });
-	document.getElementById("n_change").addEventListener("click", function () { newStep(1); });
-
-	// Return in a field of step 1 moves on rather than posting half a form.
-	newForm.addEventListener("submit", function (e) {
-		if (!document.getElementById("n_step_2").hidden) { return; }
-		e.preventDefault();
-		nextButton.click();
-	});
-
-	pgUI.drawer.on(newSheet, "show", function () { newStep(document.getElementById("n_step_3") ? 3 : 1); syncNext(); });
-
-	/* Step 3, on the request after Create or a new secret: the sheet opens
-	   there by itself. While a secret is shown it closes only once "I have
-	   copied the secret" is ticked; closing takes the values out of the
-	   page, so the next New Application starts at step 1. */
-	var doneAck = document.getElementById("n_done_ack");
-	var doneButton = document.getElementById("n_done");
-	if (doneAck) {
-		doneAck.addEventListener("change", function () { doneButton.disabled = !this.checked; });
-		pgUI.drawer.on(newSheet, "hide", function (e) {
-			if (document.getElementById("n_step_3") && !doneAck.checked) { e.preventDefault(); }
-		});
-	}
-	if (doneButton) {
-		doneButton.addEventListener("click", function () {
-			if (!this.disabled) { pgUI.drawer.hide(newSheet); }
-		});
-		pgUI.drawer.on(newSheet, "hidden", function () {
-			var done = document.getElementById("n_step_3");
-			if (!done) { return; }
-			done.remove();
-			var newButton = document.querySelector("[data-bs-target=\"#api_new\"]");
-			if (newButton) { newButton.focus(); }
-		});
-		window.addEventListener("load", function () { pgUI.drawer.show(newSheet); });
-	}
-
 	// Back from the Events tab\'s form or a sample: the window opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
 		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, message: DRAWER_TYPED.message, rejected: DRAWER_TYPED.rejected, typed: DRAWER_TYPED.values}); });
@@ -3304,6 +3220,8 @@ echo '
 		// beside it says whether the copy happened.
 		var status = button.parentNode.querySelector("[role=status]");
 		var icon = button.querySelector("i");
+		status.className = "visually-hidden";
+		status.textContent = "";
 		var done = function () {
 			icon.className = "bi bi-check2";
 			status.textContent = status.getAttribute("data-copied");
@@ -3314,15 +3232,27 @@ echo '
 		};
 		// Plain http has no clipboard API and a write can be refused: select
 		// the text and copy it the old way; when that fails too, leave it
-		// selected and say so.
+		// selected and say so. A value that is not on show is put on show
+		// first, as a hidden one cannot be selected.
 		var fallback = function () {
 			var copied = false;
+			var was = source.hidden;
+			var eye = document.querySelector(".api-reveal[data-reveal=\'" + source.id + "\']");
+			var put = function (shown) {
+				if (eye) { showValue(eye, shown); }
+				source.hidden = !shown;
+			};
+			if (was) { put(true); }
+			source.hidden = false;
 			var selection = window.getSelection();
 			selection.selectAllChildren(source);
 			try { copied = document.execCommand("copy"); } catch (error) {}
 			if (copied) {
+				if (was) { put(false); }
 				done();
 			} else {
+				status.classList.remove("visually-hidden");
+				status.classList.add("api-copy-refused");
 				status.textContent = status.getAttribute("data-refused");
 			}
 		};
