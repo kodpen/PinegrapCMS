@@ -16,8 +16,8 @@ module: product_attribute_kinds, product_attribute_kinds_write
 
 ## Which two questions are told apart?
 - "Is this no shopper's choice?": `pg_product_attribute_several_ids()`, `_without_several()`, `_several_sql()`: every quality and view.
-- "May a product hold several of its options?": `pg_product_attribute_hold_ids()`: the marked qualities, and views, which have a row for each picture. `pg_product_attribute_marked_ids()` is the mark alone, for the ticks and the switch.
-- Which reader asks which: `product-attribute-several.md`.
+- "May a product hold several of its options?": `pg_product_attribute_hold_ids()`: the marked qualities, and views, which have a row for each picture. `pg_product_attribute_marked_ids()` is the mark alone (ticks, switch).
+- By reader: `product-attribute-several.md`.
 
 ## How is a setting changed?
 - `pg_product_attribute_settings_save($id, $sent, $options, $write)`: lock, checks, write, then `$write` for the options. `_settings_plan()` is the same check before the write; `_settings_after()` what the fields come to (pure).
