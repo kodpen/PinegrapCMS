@@ -742,6 +742,8 @@
     "User Styles is empty — there is no rule to move.": "User Styles boş — aktaracak kural yok.",
     "User account": "Kullanıcı hesabı",
     "User and password": "Kullanıcı ve parola",
+    "User asked for the e-mail that confirms the address of their account.": "Kullanıcı, hesabının adresini doğrulayan e-postayı istedi.",
+    "User confirmed the address of their account.": "Kullanıcı, hesabının adresini doğruladı.",
     "User flows and wireframes": "Kullanıcı akışları ve tel çerçeveler",
     "User name": "Kullanıcı adı",
     "User name (derived from the email when absent)": "Kullanıcı adı (yoksa e-postadan türetilir)",

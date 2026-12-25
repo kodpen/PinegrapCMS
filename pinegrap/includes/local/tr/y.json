@@ -304,6 +304,7 @@
     "You asked for changes on {var:1}": "{var:1} sayfasında değişiklik istediniz",
     "You asked to be told once, so we will not write about this date again.": "Bir kez haber verilmesini istediniz, bu tarih için size tekrar yazmayacağız.",
     "You asked to be told once, so we will not write about this product again.": "Bir kez haber verilmesini istediniz; bu ürün için size yeniden yazmayacağız.",
+    "You asked to confirm {var:1}, the address of your account on {var:2}. Open the link below:": "{var:2} sitesindeki hesabınızın adresi olan {var:1} için doğrulama istediniz. Aşağıdaki bağlantıyı açın:",
     "You asked to take the place. The coordinator will answer.": "Yeri almak istediniz. Koordinatör yanıtlayacak.",
     "You asked us to correct your personal data. We have corrected it as you asked.": "Kişisel verilerinizin düzeltilmesini istediniz. İstediğiniz gibi düzelttik.",
     "You asked us to correct your personal data. We have made the correction you asked for.": "Kişisel verilerinizin düzeltilmesini istediniz. İstediğiniz düzeltmeyi yaptık.",

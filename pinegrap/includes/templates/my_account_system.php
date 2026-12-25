@@ -69,6 +69,9 @@ if (!defined('PG_INIT_LOADED')) {
 		</div>
 		<div class="data" style="margin-bottom: 2em">
 			<?=h(USER_EMAIL_ADDRESS)?>
+			<?php if (!empty($confirm_address)): ?>
+			<?=$confirm_address?>
+			<?php endif ?>
 		</div>
 	</div>
 </div>
