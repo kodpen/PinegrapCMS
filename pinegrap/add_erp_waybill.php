@@ -301,16 +301,14 @@ if (!$_POST) {
 
     if (!$result['success']) {
         // The box the refusal is about is marked, the message above the form.
-        $refused = (string) ($result['field'] ?? '_error');
-
         // A line's box is drawn from the lines, but once marked from its own
         // name: without its value there it came back empty.
-        if (preg_match('/^lines\[(\d+)\]\[(\w+)\]$/', $refused, $box)) {
+        if (preg_match('/^lines\[(\d+)\]\[(\w+)\]$/', (string) ($result['field'] ?? ''), $box)) {
             $line = pg_request_row_values(array_values($read['data']['lines'])[(int) $box[1]] ?? array());
-            $liveform->assign_field_value($refused, (string) ($line[$box[2]] ?? ''));
+            $liveform->assign_field_value($box[0], (string) ($line[$box[2]] ?? ''));
         }
 
-        $liveform->mark_error($refused, h($result['error']));
+        $liveform->mark_error((string) ($result['field'] ?? '_error'), h($result['error']));
         go($back_url);
     }
 
