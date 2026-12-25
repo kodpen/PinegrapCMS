@@ -194,7 +194,8 @@ function pg_fs_hold_group($double_opt_in, $group_id, $is_member)
  * the e-mail question itself and got a no has its answer: the group stays
  * out, and nobody is asked again by mail. Pure.
  *
- * @param bool $held     pg_fs_hold_group()
+ * @param bool $held     pg_fs_hold_group(), or the group is joined another
+ *                       way and the yes to its e-mail still waits
  * @param bool $asked    the visitor was asked the opt_in question
  * @param bool $opted_in the contact's general opt-in after the submission
  * @return bool
@@ -761,15 +762,20 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         }
     }
 
+    // Written before the join is announced: a commercial "joined a group"
+    // mail goes only to a contact that is opted in by then.
+    $opted_in = pg_fs_opt_in_write($contact_id);
+
     // The same seam every other door announces through, so a "joined a group"
-    // campaign profile or flow starts for a confirmed sign-up too.
+    // campaign profile or flow starts for a confirmed sign-up too. The row is
+    // new only once, so it is announced whether or not the opt-in was written.
     if ($joined && function_exists('pg_announce_contact_group_members')) {
         pg_announce_contact_group_members($group_id, $joined);
     }
 
-    // When it fails the contact still counts as not subscribed, so the
+    // When it failed the contact still counts as not subscribed, so the
     // button can be pressed again.
-    if (!pg_fs_opt_in_write($contact_id)) {
+    if (!$opted_in) {
         return false;
     }
 
