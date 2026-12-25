@@ -48,7 +48,12 @@
 //   account.referrals the member's referrals, the referral section's rows
 //                    (widgets_referral.php);
 //   account.volunteering the member's coming volunteer shifts, the
-//                    volunteering section's next shifts (widgets_volunteering.php).
+//                    volunteering section's next shifts (widgets_volunteering.php);
+//   account.volunteer_programmes the member's volunteer programmes, the
+//                    volunteering section's cards, and, keyed by
+//                    ^^__volunteer_id^^, account.volunteer_shifts,
+//   account.volunteer_offers and account.volunteer_documents: a card's
+//                    next shifts, shifts for the member and documents.
 //
 // The order lists read ^^__ship_to_key^^: 0 outside a shipments list (the
 // static value: the whole order), the recipient's id inside one, so an items
@@ -457,6 +462,77 @@ function pg_sw_list_order_sources()
                 array('__volunteering_state', lang('State (signed, offered, asked, waiting or swap)')),
                 array('__volunteering_state_label', lang('Status')),
                 array('__volunteering_tone', lang('State colour (success, warning or info)')),
+            ),
+        ),
+        // The member's volunteer programmes (pg_sw_list_account_volunteer_rows()),
+        // one card each, and in a card its shifts, offers and documents.
+        'account.volunteer_programmes' => array(
+            'family'       => 'account',
+            'key'          => 'account_id',
+            'label'        => lang('Volunteer programmes of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_id', lang('Volunteer ID')),
+                array('__volunteer_programme', lang('Programme')),
+                array('__volunteer_note', lang('Note')),
+                array('__volunteer_has_shifts', lang('Has next shifts (yes/no)')),
+                array('__volunteer_takes_shifts', lang('Takes sign-ups (yes/no)')),
+                array('__volunteer_has_offers', lang('Has shifts for the member (yes/no)')),
+                array('__volunteer_is_active', lang('Active volunteer (yes/no)')),
+                array('__volunteer_hours', lang('Approved hours this year')),
+                array('__volunteer_poster_url', lang('Poster scan page URL')),
+                array('__volunteer_certificate_url', lang('Certificate page URL')),
+                array('__volunteer_hours_form_html', lang('Form for hours outside a shift (HTML)')),
+                array('__volunteer_shows_documents', lang('Shows documents (yes/no)')),
+                array('__volunteer_has_documents', lang('Has documents (yes/no)')),
+                array('__volunteer_takes_documents', lang('Takes a new document (yes/no)')),
+                array('__volunteer_document_form_html', lang('Document upload form (HTML)')),
+                array('__volunteer_has_calls', lang('Has shift calls (yes/no)')),
+                array('__volunteer_calls_form_html', lang('Shift calls form (HTML)')),
+                array('__volunteer_has_moves', lang('Can pause or leave (yes/no)')),
+                array('__volunteer_moves_html', lang('Pause and leave buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_shifts' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Next shifts of the programme'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_shift_when', lang('Date, time and place')),
+                array('__volunteer_shift_role', lang('Role')),
+                array('__volunteer_shift_state_label', lang('Status')),
+                array('__volunteer_shift_tone', lang('State colour (success, warning or info)')),
+                array('__volunteer_shift_note', lang('Note')),
+                array('__volunteer_shift_has_actions', lang('Offers an action (yes/no)')),
+                array('__volunteer_shift_actions_html', lang('Cancel, offer and keep buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_offers' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Shifts for the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_offer_when', lang('Date, time and place')),
+                array('__volunteer_offer_note', lang('Note')),
+                array('__volunteer_offer_actions_html', lang('Sign-up buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_documents' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Documents of the volunteer'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_document_kind', lang('Document')),
+                array('__volunteer_document_url', lang('Document URL')),
+                array('__volunteer_document_date', lang('Validity (words)')),
+                array('__volunteer_document_is_expired', lang('Expired (yes/no)')),
             ),
         ),
     );
