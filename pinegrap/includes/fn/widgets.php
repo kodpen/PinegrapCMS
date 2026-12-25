@@ -2466,10 +2466,14 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $requested_page = isset($_GET[$page_param]) ? $_GET[$page_param] : null;
     // The parameters the URL filters read; none in an e-mail or a preview.
     $request      = pg_sw_filter_request();
-    // A record's rows are no part of its text in the site search. Nothing is
-    // drawn there: the list's own words for "no rows" would be stored for,
-    // and found on, every record.
-    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array())) return '';
+    // The rows of the shown record drawn for its site search entry: every
+    // row its pages lead to at once, no field for office use only, and
+    // nothing at all without a row.
+    $index_rows = defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array());
+    if ($index_rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+        $items_per_page = 500;
+    }
     $search_query = ($search_enabled && isset($_GET[$query_param]) && is_scalar($_GET[$query_param])) ? trim((string)$_GET[$query_param]) : '';
     if (mb_strlen($search_query, 'UTF-8') > 100) $search_query = mb_substr($search_query, 0, 100, 'UTF-8');
 
@@ -2900,6 +2904,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         ));
     }
 
+    if ($index_rows && $result_count === 0) return '';
     if ($result_count === 0) return $stitch($empty_html, '');
     // A count strip: the head state above is registered, no row is read.
     if ($loop_empty) return $stitch('', '');
@@ -3018,9 +3023,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // An answer given for a renamed option reads as it is called today.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
     $data_rows = pg_cf_option_rows_today($data_rows);
+    if ($index_rows) $loop_template = pg_search_rows_open_template($loop_template, $data_rows);
     // The rows of the lists inside each record (a field's values, the
     // attachments), drawn by the finish pass for the records shown here.
-    pg_sw_list_publish('form_record', $data_rows, array('translate' => !empty($cfg['translate_records'])));
+    pg_sw_list_publish('form_record', $index_rows ? pg_search_rows_open_data($data_rows) : $data_rows, array('translate' => !empty($cfg['translate_records'])));
 
     // Index the form's own fields under every identifier a designer might
     // write for them. Values stay raw — escaping happens once, at replace time.
@@ -11818,9 +11824,8 @@ function _pg_sw_short_date($timestamp, $format)
 
 // The page a calendar widget's events link to: the configured one, else a
 // page carrying a calendar event widget, else the legacy calendar event view
-// page outside the Recycle Bin. '' when there is none — the rows then print
-// without a link.
-function _pg_sw_calendar_event_page_url($cfg)
+// page outside the Recycle Bin. 0 when there is none.
+function _pg_sw_calendar_event_page_id($cfg)
 {
     $page_id = isset($cfg['event_page_id']) ? (int)$cfg['event_page_id'] : 0;
     if ($page_id <= 0) {
@@ -11831,6 +11836,14 @@ function _pg_sw_calendar_event_page_url($cfg)
         $legacy = pg_page_type_live_row('calendar event view');
         $page_id = $legacy ? (int)$legacy['page_id'] : 0;
     }
+    return max(0, $page_id);
+}
+
+// The address of that page. '' when there is none — the rows then print
+// without a link.
+function _pg_sw_calendar_event_page_url($cfg)
+{
+    $page_id = _pg_sw_calendar_event_page_id($cfg);
     return ($page_id > 0) ? _pg_member_page_url($page_id) : '';
 }
 

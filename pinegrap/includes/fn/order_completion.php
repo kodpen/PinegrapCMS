@@ -1284,6 +1284,13 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_base_move_completed_log($order_id, $order_number);
     }
 
+    // The named taxes inside the shipping and the surcharges, now that what
+    // was charged for them is final.
+    if (pg_order_tax_parts($order_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+        pg_order_charge_tax_parts_save($order_id);
+    }
+
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
 
@@ -2607,8 +2614,9 @@ function pg_order_extended_until($end, $days, $quantity, $today)
     $until = strtotime('+' . min((int) $days * (int) $quantity, 3000000) . ' day', strtotime($from));
 
     // A DATE column ends with the year 9999: a later end was stored as
-    // 0000-00-00, an access no refund could take back.
-    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-31' : date('Y-m-d', $until);
+    // 0000-00-00, an access no refund could take back. Its last day is no end
+    // either: it marks a deleted note's author (PG_FILE_AUTHOR_KEPT).
+    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-30' : min(date('Y-m-d', $until), '9999-12-30');
 }
 
 /**
