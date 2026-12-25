@@ -73,3 +73,18 @@ function test_employee_leaves_forms_draw_whom_they_name()
 
 	pg_assert_same('[[{"id":7,"name":"Ada","left":true},{"id":8,"name":"Bo"}],[{"id":8,"name":"Bo"}],[{"id":8,"name":"Bo"}]]', implode('', $out), 'the one who left stands before the team, marked');
 }
+
+// The campaigns a person scheduled are not sent once the account is gone or
+// switched off (email_campaign_right.php): both questions name them.
+function test_employee_leaves_questions_name_scheduled_campaigns()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+	pg_assert_same('What is left behind: scheduled campaigns that are put on hold: 2; open tasks given to the account: 1.', pg_user_left_behind_text(array('tasks' => 1, 'campaigns' => 2)));
+	pg_assert_same(array('Scheduled campaigns that are put on hold at their hour if the account is still disabled then: 2.'), pg_user_disabled_sentences(array('campaigns' => 2)), 'they are put on hold, and do not go on by themselves');
+
+	$sql = pg_user_scheduled_campaigns_sql('email_campaigns', 'last_modified_user_id', 'created_user_id', 7);
+
+	pg_assert_contains("status = 'ready'", $sql);
+	pg_assert_contains("last_modified_user_id = '7' OR (last_modified_user_id = 0 AND created_user_id = '7')", $sql, 'whoever saved it last scheduled it, as pg_email_campaign_scheduler_id() says');
+}
