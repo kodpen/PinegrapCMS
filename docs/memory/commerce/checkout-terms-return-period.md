@@ -7,7 +7,7 @@ module: return_period, widgets_express_order
 ## Which number does the sentence name?
 - The Express Order's default "Order Terms" window, "2. Cancellation and Refund": the days a buyer really has, `pg_return_period()['days']`, the longer of the law's and the shop's own ([[shop-return-period]]). Return requests are taken until that day, so naming the law's 14 days beside a shop's 100 would tell a buyer the time is over.
 - `pg_return_terms_text()` (`includes/fn/return_period.php`) writes the whole sentence; the half about downloads is the same in each form.
-- "The right to withdraw" is said only when the number is the listed law's own. A longer period of the shop, a country whose law is not listed and a shop that has not saved its settings say "you can return them within N days": that is the shop's promise, not a right.
+- "The right to withdraw" is said only when the number is the listed law's own. A longer period of the shop and a country whose law is not listed say "you can return them within N days": that is the shop's promise, not a right.
 - `days` 0 (no returns, and no legal period): no number, "the rights the law gives you apply", which is true wherever the shop is.
 - Not `pg_return_period_told()`: it answers what search engines are told, -1 while the shop leaves its own period empty, although its buyers still have the legal days.
 
