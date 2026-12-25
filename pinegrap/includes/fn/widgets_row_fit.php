@@ -18,6 +18,11 @@
 // to the tree while it is drawn. A row whose designer already said how it
 // wraps, or stacks its parts, stays as it is.
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    http_response_code(403);
+    exit;
+}
+
 /**
  * Adds classes to a node, each once.
  *
