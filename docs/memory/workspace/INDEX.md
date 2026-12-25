@@ -642,6 +642,7 @@
 - plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone [decision: here]
 - planning-board-calendar-hunt.md: Bug hunt of the Planning Board and Work Calendar screens (2026-12-21, #17453): eight faults fixed (arrows, private task titles, a dragged task's days), what read clean, what was left
 - planning-board-later-days.md: The hour of a plan item over several days on the Planning Board: on its first day only, empty (not "00:00") on the later days, in the cell, the Team widget and GET /workspace/plan
+- plumbing-firm-hunt.md: Bug hunt of a plumbing firm's winter in Canada (#20435): visit requests, fitters' tasks, hours billed, two taxes, a deposit, a care plan; what was fixed, read clean, left
 - poll-agent-question-box.md: The agent question's box (agentQuestionNode() in workspace.js, AQ4b #9722): who it asks, the click or one Send, "Other" as a words field, the answered state, taken back; the Decisions tab line
 - poll-agent-question-dry-run.md: A dry run of POST /workspace/channels/{id}/polls reports the settings an agent question keeps (anonymous false, closes_at null) and agent_question (#9812)
 - poll-agent-question-reach.md: Where an agent question reaches the person it asks: the ring, Today, the Assistant card, the channel export, and tools/ws_poll.php ask (option pictures by message number), again, withdraw
