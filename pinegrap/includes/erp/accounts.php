@@ -1389,13 +1389,12 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
 
     $groups = ($scope === 'groups');
     $details = $groups || ($scope === 'all');
-    $phones = array('c.mobile_phone', 'c.business_phone', 'c.home_phone');
 
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
     $details_sql = $details
-        ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql($phones, $query)
+        ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query)
         : '';
     $reach_sql = '';
 
@@ -1406,7 +1405,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
 
         // The digits in their order are asked first: taking the separators
         // out of every stored number is dear (pg_phone_search_or_sql()).
-        foreach (($digits !== '') ? $phones : array() as $column) {
+        foreach (($digits !== '') ? array('c.mobile_phone', 'c.business_phone', 'c.home_phone') : array() as $column) {
             $details_sql .= " OR (" . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
                 . pg_order_report_same_phone_sql(pg_sms_number_sql($column), $query) . ")";
         }
