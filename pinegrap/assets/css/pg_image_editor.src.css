@@ -4844,6 +4844,16 @@ a.pgie-langthumb:focus-visible {
   touch-action: none;
 }
 
+/* A view of the turning object in the drawing's place while it is turned:
+   what lies under it, faint for a drawing of several things. */
+.pgie-d3under > :not(.pgie-d3view) {
+  opacity: 0.35;
+}
+
+.pgie-d3away > :not(.pgie-d3view) {
+  visibility: hidden;
+}
+
 /* A colour no dot can show: the assistant's own. */
 .pgie-d3odd {
   background: repeating-linear-gradient(135deg, var(--pgie-line) 0 3px, var(--pgie-surface) 3px 6px);
