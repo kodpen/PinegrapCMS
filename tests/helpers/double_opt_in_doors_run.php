@@ -8,7 +8,7 @@
  * announced, logged and mailed in between as JSON. A process of its own,
  * because the test runner has the real db().
  * Usage: php double_opt_in_doors_run.php <json: door (send, fee or staff),
- * double, group, refused, contact, groups, membership, fail>
+ * double, group, refused, contact, holds, other, groups, membership, fail>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,7 +31,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0);
+$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false);
 $pg_dd_trace = array();
 
 $pg_dd_db = new PDO('sqlite::memory:');
@@ -184,9 +184,9 @@ if ($pg_dd['refused']) {
 	db("INSERT INTO contacts (id, email_address, opt_in) VALUES (70, 'ada@example.com', 0)");
 }
 
-// A signed-in visitor's own contact, everything turned off.
+// A signed-in visitor's own contact, holding this opt-in.
 if ($pg_dd['contact']) {
-	db("INSERT INTO contacts (id, email_address, opt_in) VALUES (71, 'ada@example.com', 0)");
+	db("INSERT INTO contacts (id, email_address, opt_in) VALUES (71, 'ada@example.com', " . (int) ($pg_dd['holds'] ?? 0) . ")");
 }
 
 if ($pg_dd['door'] === 'staff') {
@@ -200,7 +200,7 @@ if ($pg_dd['door'] === 'staff') {
 		'private' => 0, 'private_folder_id' => 0, 'private_days' => 0, 'private_start_page_id' => 0,
 		'fee_owed' => ($pg_dd['door'] === 'fee'),
 	), array(
-		'user_id' => 0, 'contact_id' => $pg_dd['contact'] ? 71 : '', 'connect' => true, 'for_someone_else' => false, 'email' => 'ada@example.com',
+		'user_id' => 0, 'contact_id' => $pg_dd['contact'] ? 71 : '', 'connect' => true, 'for_someone_else' => $pg_dd['other'], 'email' => 'ada@example.com',
 		'existing_user_found' => false, 'contact_groups' => $pg_dd['groups'], 'address_over' => false, 'own_contact' => (bool) $pg_dd['contact'],
 	), array('sql' => "email_address = 'ada@example.com', ", 'opt_in_asked' => false, 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
 	$pg_dd_contact = (int) $pg_dd_gives['contact_id'];
