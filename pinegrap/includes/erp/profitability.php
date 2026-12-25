@@ -147,13 +147,16 @@ function erp_profitability_split($profit, $lines, $item_costs)
 
     $shares['cost_product'] = $product;
     $out = array();
+    // An order is incomplete by its lines without a cost: the ones beside
+    // them, with a cost row of their own, are not.
+    $incomplete = ((string) ($profit['state'] ?? '') === 'incomplete') && !empty($rest_weights);
 
     foreach ($lines as $index => $line) {
         $row = array(
             'order_id' => (int) ($profit['order_id'] ?? 0),
             'product_id' => (int) ($line['product_id'] ?? 0),
             'channel' => (string) ($profit['channel'] ?? 'web'),
-            'state' => (string) ($profit['state'] ?? 'final'),
+            'state' => ($incomplete && isset($own[$index])) ? 'final' : (string) ($profit['state'] ?? 'final'),
             'quantity' => $line['quantity'] ?? 0,
         );
 
@@ -931,6 +934,12 @@ function erp_profitability_break_evens($today, $target)
     $evens = array();
 
     foreach ($report['groups'] as $group) {
+        // Sold while its cost was not known: a cost of 0 would make any
+        // price a gain, so it has none.
+        if ((int) $group['incomplete'] > 0) {
+            continue;
+        }
+
         $evens[erp_profitability_key($group['product_id'], $group['channel'])] = erp_order_profit_break_even($group, $target);
     }
 

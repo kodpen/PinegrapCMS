@@ -233,7 +233,7 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '2.1.11',
+    'version'     => '2.1.12',
     // Switched on at the first Publish where they are off: the forms the
     // reservation, private dining and contact pages are, the shop the gift
     // cards are sold in, the map of the getting-here page and the calendars

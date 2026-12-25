@@ -113,7 +113,7 @@ function test_import_sms_no_given_here_is_stronger()
 	}
 
 	pg_assert_same(PG_TEST_SMS_REFUSED, $a['here_no'], 'a contact on file keeps their no');
-	pg_assert_contains('refused marketing SMS on this site', $a['here_no_new_contact']['reason'], 'so does the person written again, and the report says so');
+	pg_assert_same('sms_held', $a['here_no_new_contact']['counted'], 'so does the person written again, and the report counts them');
 	pg_assert_same(PG_TEST_SMS_UNASKED, $a['here_no_new_contact_refusal'], 'no yes is recorded');
 	pg_assert_same(PG_TEST_SMS_REFUSED, $a['other_no'], 'a no of another contact with the number');
 }

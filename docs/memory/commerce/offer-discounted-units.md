@@ -4,7 +4,7 @@ description: How many units of a cart line an offer discounts (cheapest item: on
 ---
 
 ## How many units does a product discount cover?
-- `pg_offer_action_discounted_units()`: the `cheapest` target ("the cheapest item is free") covers one unit of the cheapest line; a product or group target covers every unit of each matching line.
+- `pg_offer_action_discounted_units()`: the `cheapest` target ("the cheapest item is free") covers one unit of the cheapest line, more when it repeats (`offer-every-n-cheapest.md`); a product or group target covers every unit of each matching line.
 - A gift (`add product`) taken from a line the shopper already pays for (`apply_offer_gift_to_cart()`) covers `add_product_quantity` units of that line. The gift never raises the line's price: the gift price is capped at the price the paid units stand at.
 
 ## How is a gift priced on a line that is already partly discounted?

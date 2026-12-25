@@ -171,7 +171,7 @@ function test_designer_home_confirm_body_scrolls()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$start = strpos($js, 'window.pgConfirm = function');
 	pg_assert_true($start !== false, 'pgConfirm is found');
-	$fn = substr($js, $start, 3200);
+	$fn = substr($js, $start, 4200);
 
 	// Its body scrolls by the rule every dialog follows
 	// (tests/dialog_tall_content_test.php); no class of its own is needed.

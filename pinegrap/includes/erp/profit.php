@@ -43,6 +43,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 /**
@@ -1375,8 +1377,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
         $in = implode(',', $batch);
         $found = array();
 
-        foreach ((array) db_items("SELECT orders.*,
-                COALESCE(NULLIF(orders.billing_company, ''), TRIM(CONCAT(orders.billing_first_name, ' ', orders.billing_last_name))) AS customer
+        foreach ((array) db_items("SELECT orders.*
             FROM orders WHERE orders.id IN (" . $in . ")") as $order) {
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
@@ -1410,7 +1411,8 @@ function erp_profit_order_lines($from, $to, $ids = null)
         $built = erp_order_lines($order, $order_items);
         $cards = array_filter(array_column($order_items, 'gift_card', 'id'));
         $month = date('Y-m', (int) $order['order_date']);
-        $customer = trim((string) $order['customer']);
+        $customer = trim((string) $order['billing_company']);
+        $customer = ($customer !== '') ? $customer : pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
 
         $nets = array();
 

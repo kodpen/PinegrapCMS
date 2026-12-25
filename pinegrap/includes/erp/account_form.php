@@ -623,9 +623,13 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
     }
 
     // The box and an empty answer say what can be typed.
-    $search_all = ($scope === 'all');
+    $search_all = ($scope !== 'names');
     $placeholder = $search_all ? lang('Name, company, e-mail or phone') : lang('Name or company');
     $no_results = $search_all ? lang('No contacts found.') : lang('No contacts found. Only names and companies are searched.');
+
+    if ($scope === 'groups') {
+        $no_results = lang('No contacts found. Outside your contact groups a contact is found by its name, its company or its whole phone number.');
+    }
 
     return pg_person_card_shell_html('my-7', '
         <div data-erp-contact-card data-erp-contacts-url="get_erp_contacts.php" data-erp-own-account="' . (int) $liveform->get_field_value('id') . '">
@@ -684,7 +688,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                 var lines = [];
                 if (contact.company && contact.company !== contact.name) { lines.push(escapeHtml(contact.company)); }
                 if (contact.email && contact.email !== contact.name) { lines.push(escapeHtml(contact.email)); }
-                // Answered only to who has the contacts right.
+                // Answered only of a contact the viewer may open.
                 if (contact.phone) { lines.push(escapeHtml(contact.phone)); }
                 if (contact.city) { lines.push(escapeHtml(contact.city)); }
                 // The look of a row of pg_person_rows_html().

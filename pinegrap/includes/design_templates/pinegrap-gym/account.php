@@ -427,6 +427,12 @@ $account_widgets = array(
                                 $link(lang('Personal Training'), '{{page:book_online}}', 'btn btn-primary px-4'),
                                 $link(lang('Our Trainers'), '{{page:trainers}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-3 border mb-4'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
                         $el('div', 'mb-4', lang('Subscriptions'), array(
                             $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),

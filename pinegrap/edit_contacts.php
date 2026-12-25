@@ -269,6 +269,7 @@ if ($contact_ids) {
             }
 
             pg_audit_record_many('delete', 'contacts', $audit_before);
+            pg_contact_left_behind($audit_before);
             
             // if more than 0 contacts were deleted, then log activity
             if ($number_of_contacts > 0) {

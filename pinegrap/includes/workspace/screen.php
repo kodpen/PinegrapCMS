@@ -1472,6 +1472,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        $output .= ws_ai_made_script();
+
         // "Convert to text" under a voice message (pg_voice_text.js), small
         // enough to come with the page rather than with the loader.
         return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
@@ -1494,6 +1496,11 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // The document head (assets/js/pg_doc_head.js): My Notes' note, a
     // channel note's Edit window and a file's preview window draw it.
     $output .= pg_doc_head_includes();
+
+    // The cards of what an assistant's answer made, for every reader.
+    if ($mode === 'channels') {
+        $output .= ws_ai_made_script();
+    }
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the
     // player in workspace.min.js asks for.
