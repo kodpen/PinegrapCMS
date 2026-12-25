@@ -2635,6 +2635,11 @@ function ws_scheduled_rule_text($viewer, $rule)
                 : lang('When somebody joins a public channel');
 
         case 'event':
+            // A box on the canvas whose event is still to be picked.
+            if ((string) ($rule['event'] ?? '') === '') {
+                return lang('When something happens: not chosen yet');
+            }
+
             $info = function_exists('ws_events_catalog') ? (ws_events_catalog()[$rule['event'] ?? ''] ?? null) : null;
 
             if ($info === null) {
@@ -4413,7 +4418,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // it is no step a scheduled action takes. A Run now on the
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
-                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'start_key' => (string) ($context['start_key'] ?? '')))
+                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
                 : ws_scheduled_do($viewer, $row, $row['action'], $fill);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
