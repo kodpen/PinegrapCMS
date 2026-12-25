@@ -295,13 +295,13 @@ function pg_email_campaign_insert($values, $picked, $user_id)
 
     // One statement a batch: 20,000 single inserts took most of the save.
     foreach (pg_email_campaign_recipient_batches($picked['recipients'], $picked['contact_ids']) as $batch) {
-        $values = array();
+        $row_values = array();
 
         foreach ($batch as $row) {
-            array_push($values, (string) $email_campaign_id, $row[0], (string) $row[1]);
+            array_push($row_values, (string) $email_campaign_id, $row[0], (string) $row[1]);
         }
 
-        $written = db_q(pg_email_campaign_recipient_insert_query(count($batch)), $values);
+        $written = db_q(pg_email_campaign_recipient_insert_query(count($batch)), $row_values);
 
         // A row the table refuses is left out alone, not with its batch.
         if ($written === false) {
