@@ -100,6 +100,6 @@ echo json_encode(array(
 	'scopes'  => $scopes,
 	'shut'    => $shut,
 	'read_shut' => api_route_shop_shut(array('id' => 'orders.list', 'scope' => 'orders:read')),
-	'menu'    => ECOMMERCE ? null : pg_shop_owed_menu_row(''),
+	'menu'    => ECOMMERCE ? null : pg_shop_owed_menu_row('', ''),
 	'queries' => array_values(array_unique($queries)),
 ));

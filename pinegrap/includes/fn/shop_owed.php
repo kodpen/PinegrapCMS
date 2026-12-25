@@ -96,10 +96,11 @@ function pg_shop_owed_screens(array $open, $packing)
  * The menu's Orders row while the shop is off, with the open parts alone;
  * null when nothing is held, as on a site that never sold.
  *
- * @param string $target the menu links' target attribute, ready to print
+ * @param string $target     the menu links' target attribute, ready to print
+ * @param string $link_class the menu links' classes, up to the icon
  * @return array|null as output.php builds a row
  */
-function pg_shop_owed_menu_row($target)
+function pg_shop_owed_menu_row($target, $link_class)
 {
     $open = array();
 
@@ -121,7 +122,7 @@ function pg_shop_owed_menu_row($target)
     foreach ($screens as $key => $screen) {
         $row['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $screen['url'] . '\'' . $target
             . (($key === 0) ? ' data-pg-menu-label=\'' . h(lang('Orders')) . '\'' : '')
-            . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-me-2 ' . $screen['icon'] . '\'>'
+            . ' class=\'' . $link_class . $screen['icon'] . ' bi-me-2\'>'
             . $screen['label'] . '</a>';
     }
 

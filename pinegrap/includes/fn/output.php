@@ -5173,7 +5173,7 @@ function output_menu($properties = false)
     // screens alone.
     if ((ECOMMERCE !== true) && USER_MANAGE_ECOMMERCE) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
-        $owed_row = pg_shop_owed_menu_row($output_parent_target);
+        $owed_row = pg_shop_owed_menu_row($output_parent_target, $menu_link_class);
 
         if ($owed_row !== null) {
             $menu_items[10] = $owed_row;
