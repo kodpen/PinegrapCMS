@@ -208,6 +208,15 @@ if (!$_POST) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                     $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
 
+                    // And those whose price it changes: how many
+                    // subscriptions follow the new one.
+                    $price_renewed = array();
+
+                    if ($edit_change_price_method !== '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+                        $price_renewed = pg_product_price_renewed($product_ids);
+                    }
+
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
                         // A product in the Recycle Bin is not changed, as on
@@ -636,6 +645,12 @@ if (!$_POST) {
 
                         if ($off_sale_warning !== '') {
                             $liveform->add_warning($off_sale_warning);
+                        }
+
+                        $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+                        if ($price_told !== '') {
+                            $liveform->add_warning($price_told);
                         }
 
                         $stock_forgotten = pg_stock_closed_forgotten_text();

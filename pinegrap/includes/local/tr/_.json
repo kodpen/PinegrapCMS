@@ -2713,6 +2713,7 @@
     "{var:1} products were updated": "{var:1} ürün güncellendi",
     "{var:1} products were updated ({var:2}).": "{var:1} ürün güncellendi ({var:2}).",
     "{var:1} products will be updated. Fields left on \"Do not change\" are not touched.": "{var:1} ürün güncellenecek. \"Değiştirme\" bırakılan alanlara dokunulmaz.",
+    "{var:1} products with a new price have running subscriptions: {var:2}.": "Fiyatı değişen {var:1} üründe süren abonelikler var: {var:2}.",
     "{var:1} product{suffix:1}": "{var:1} ürün",
     "{var:1} product{suffix:1} ": "{var:1} ürün ",
     "{var:1} product{suffix:1} on sale": "Satıştaki {var:1} ürün",
