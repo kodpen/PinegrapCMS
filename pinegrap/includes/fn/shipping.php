@@ -904,7 +904,10 @@ function pg_shipment_prune_ids($rows, $numbers, $shown)
  * @param int   $ship_to_id
  * @param int   $time unix time the goods arrived; 0 is now
  * @param array $opts notify (default true: start the customer e-mail; false
- *                    for an import whose buyer the marketplace tells), first
+ *                    for an import whose buyer the marketplace tells), first,
+ *                    parcel (the row a carrier's answer is about: it alone
+ *                    arrived, the address's other parcels are still on their
+ *                    way; 0 is all of them, as a date staff enter says)
  * @return bool true when this call announced the delivery
  */
 function pg_shipment_delivered($ship_to_id, $time, $opts = array())
@@ -912,6 +915,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
     $opts = (array) $opts + array(
         'notify' => true,
         'first'  => false,
+        'parcel' => 0,
     );
 
     $ship_to_id = (int) $ship_to_id;
@@ -962,7 +966,9 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
                     (ship_to_id = '" . $ship_to_id . "')
                     AND (TRIM(number) != '')
                     AND (delivered_at = 0)"
-                    . ($later ? " AND (id IN (" . implode(',', $later) . "))" : ''));
+                    . (((int) $opts['parcel'] > 0)
+                        ? " AND (id = '" . (int) $opts['parcel'] . "')"
+                        : ($later ? " AND (id IN (" . implode(',', $later) . "))" : '')));
 
             // Of two calls that both read "nothing arrived yet", only the one
             // whose update changed the rows gets here with a count.

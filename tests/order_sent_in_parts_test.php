@@ -90,3 +90,92 @@ function test_order_sent_in_parts_keeps_the_return_window_open()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	pg_assert_contains('pg_ship_to_part_sent($order_id, $ship_to_id)', $source);
 }
+
+// Runs pg_shipment_delivered() in a PHP of its own over an address with two
+// parcels on their way and returns their statuses after its write. Null when
+// that cannot be run here.
+function order_sent_in_parts_statuses($options)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')
+		|| !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgparts');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+date_default_timezone_set('UTC');
+define('PG_FUNCTIONS_DIR', $pg_dir);
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, ship_to_id INT, number TEXT, status TEXT, status_at INT, shipped_at INT, delivered_at INT, created_at INT, source TEXT)");
+$left = time() - 86400;
+$pdo->exec("INSERT INTO shipping_tracking_numbers VALUES (1, 7, 'WARDROBE', 'in_transit', $left, $left, 0, $left, 'carrier'), (2, 7, 'TABLE', 'in_transit', $left, $left, 0, $left, 'carrier')");
+
+function pg_schema_has($table, $column = '') { return true; }
+function pg_shipping_default_carrier() { return ''; }
+
+function db_items($sql)
+{
+	return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function db_item($sql)
+{
+	if (strpos($sql, 'FROM ship_tos') !== false) {
+		return array('id' => 7, 'order_id' => 3, 'order_number' => '1003', 'contact_id' => 0, 'billing_email_address' => '');
+	}
+	$rows = db_items($sql);
+	return $rows ? $rows[0] : array();
+}
+
+// Read back as soon as they are written: what follows only announces.
+function db($sql)
+{
+	$GLOBALS['pdo']->exec($sql);
+	echo json_encode(array_column(db_items('SELECT status FROM shipping_tracking_numbers ORDER BY id'), 'status'));
+	exit(0);
+}
+
+require $pg_dir . '/includes/fn/shipping.php';
+
+pg_shipment_delivered(7, time(), $options);
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$options = ' . var_export($options, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$statuses = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($statuses)) ? $statuses : array('error: ' . implode("\n", $lines));
+}
+
+// The carrier says that the wardrobe's parcel arrived; the table's is on its
+// way, and goes on being asked about.
+function test_order_sent_in_parts_a_carrier_speaks_for_one_parcel()
+{
+	$statuses = order_sent_in_parts_statuses(array('notify' => false, 'parcel' => 1));
+
+	if ($statuses === null) {
+		pg_assert_true(true, 'no second PHP or no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array('delivered', 'in_transit'), $statuses);
+	pg_assert_same(array('delivered', 'delivered'), order_sent_in_parts_statuses(array('notify' => false)), 'a date staff type is the address\'s');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_tracking.php');
+	pg_assert_contains("'parcel' => \$recorded['id']", $source);
+}
