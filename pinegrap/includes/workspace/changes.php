@@ -186,7 +186,7 @@ function ws_change_types()
                 'gtin'                    => array('text', 50, lang('GTIN'), 'gtin'),
                 'mpn'                     => array('text', 50, lang('MPN'), 'mpn'),
                 'google_product_category' => array('text', 255, lang('Google Product Category'), 'google_product_category'),
-                'price'                   => array('money', 2147483647, lang('Price'), 'price'),
+                'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),
                 'enabled'                 => array('bool', 0, lang('On sale'), 'enabled'),
                 'taxable'                 => array('bool', 0, lang('Taxable'), 'taxable'),
                 // Empty follows the tax zone.
@@ -529,7 +529,7 @@ function ws_change_types()
                 // the order the picker shows them.
                 'axes'        => array('axes', 20, lang('Options'), ''),
                 // The base the rules price from; a row's own price stays.
-                'price'       => array('money', 2147483647, lang('Base price'), ''),
+                'price'       => array('money', 2147483647, pg_typed_price_label(lang('Base price'), lang('Base price (with tax)')), ''),
                 'price_rules' => array('price_rules', 0, lang('Price rules'), ''),
                 // [at most, longest SKU or short description].
                 'variants'    => array('variants', array(100, 100), lang('Variants'), ''),
@@ -1805,7 +1805,7 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         $price = erp_money_out_currency($price, $currency);
     } else {
         $separators = function_exists('erp_number_separators') ? erp_number_separators() : array('decimal' => '.', 'thousands' => ',');
-        $price = number_format($price / 100, 2, $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
+        $price = number_format($price / 100, max(2, pg_money_decimals($price / 100, $currency)), $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
     }
 
     $parts = array(
@@ -3167,8 +3167,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
 
                 // An answer nobody changed may be older than its field's kind.
-                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
-                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
+                $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -3752,7 +3753,8 @@ function ws_change_delete_blocked($type, $record)
  *
  * On a task handed to an assistant (delegation.php) the changes wait on the
  * task: a note proposed for it goes on that task unless it names another,
- * and nothing is proposed for a channel or for many records at once.
+ * and nothing is proposed for a channel. An application proposes neither a
+ * flow nor many records at once there.
  *
  * @param mixed $changes      the answer's changes, as sent
  * @param int   $asker_id     the person who asked, who will apply them
@@ -3761,8 +3763,8 @@ function ws_change_delete_blocked($type, $record)
  * @param bool  $for_proposal an application's proposal (proposals.php):
  *                            nobody asked, so a refusal speaks of the person
  *                            it is proposed to, not of an answer
- * @param bool  $drafts       an answer that may hold a flow draft (Claude's in
- *                            a channel), as a proposal may
+ * @param bool  $drafts       an answer that may hold a flow draft (Claude's),
+ *                            as a proposal may
  * @param array $named        name => kind of the new records proposed beside
  *                            these changes, which they may name
  * @return array ok, error, rows (type, action, record_id, fields, reason,
@@ -3818,12 +3820,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             continue;
         }
 
-        // A flow an application proposes, or Claude drafts in its answer in a
-        // channel (flow_draft.php): a draft the person opens as a new flow of
-        // their own and publishes there. A task's drawer has no canvas to
-        // open it on.
+        // A flow an application proposes, or Claude drafts in its answer
+        // (flow_draft.php): a draft the person opens as a new flow of their
+        // own and publishes there. An application proposes one in a channel.
         if (($type === 'flow') && ($for_proposal || $drafts) && function_exists('ws_flow_draft_proposal_row')) {
-            if ((int) $task_id > 0) {
+            if (((int) $task_id > 0) && $for_proposal) {
                 return $refuse(lang('A flow is proposed in a channel, not on a task.'));
             }
 
@@ -3862,7 +3863,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         $action = (string) ($change['action'] ?? 'update');
 
-        if (((int) $task_id > 0) && (($action === 'bulk') || ($type === 'channel'))) {
+        if (((int) $task_id > 0) && ((($action === 'bulk') && $for_proposal) || ($type === 'channel'))) {
             return $refuse(($action === 'bulk')
                 ? lang('Many records at once are proposed in a channel, not on a task.')
                 : lang('A summary is proposed for the channel the request came from.'));
@@ -4869,12 +4870,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $sees = !empty($bulk['sample']);
             }
 
+            // New variant sets: every set on the card, its variants with it
+            // (bulk_variant_sets.php).
+            $sets = ws_bulk_sets_is($spec);
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
-                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array());
+                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array())
+                    + ($sets ? array_intersect_key($sample, array('matrix' => 1)) : array());
             }
 
             $out[(int) $row[$by]][] = array(
@@ -4899,7 +4904,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'progress' => $bulk['progress'],
                     'mine'     => $asker,
                     // The rows "Compare" shows its asker (ws_talk_change_table()).
-                    'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
+                    'rows'     => ($sees && $asker && !$sets) ? $bulk['rows'] : array(),
+                    'sets'     => $sets,
                     'undone'   => $bulk['undone'],
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],

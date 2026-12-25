@@ -10,7 +10,7 @@ module: email_campaign_schedule
 
 ## What is the end of an event?
 - `pg_calendar_event_base_time()`: an all-day event ends at 23:59:59 of its last day, a date of a series at its own end, an event stored with no end (or one before its start) as it starts.
-- A series whose places are shared is reserved on date 0, so it counts from its first date, as the start does.
+- A series whose places are shared is reserved on date 0, so it counts from its first date that takes place, as the start does: a first date removed (a public holiday) moves the waiting campaigns to the next one, Unremove moves them back (`pg_calendar_event_reserved()`).
 - A time of day moves the message on to the next such time after the length: an all-day event ending on the 5th, "1 day after, at 10:00", goes on the 7th.
 
 ## Can a switch to the end write to somebody twice or years late?

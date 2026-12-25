@@ -32562,6 +32562,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-change-held {
   color: var(--pg-fg-2);
 }
+/* A variant set's variants stand on the card, not on a sheet of their own. */
+.ws-change-fields .ws-change-matrix {
+  --bs-card-bg: transparent;
+}
 .ws-change-fields .ws-change-to .ws-chip {
   margin: 0 .2rem .2rem 0;
   font-weight: 500;
@@ -43596,6 +43600,11 @@ select.pg-input {
 .form-control {
   --bs-control-select-bg: var(--pg-select-chevron);
   --bs-control-select-bg-dark: var(--pg-select-chevron);
+}
+/* A list that is always open has nothing to unfold: Bootstrap draws the
+   chevron over its rows. */
+select.form-control:is([multiple], [size]:not([size="1"])) {
+  background-image: none;
 }
 /* A list that is always open (multiple, size above 1) shows its rows: the
    field's fixed height would cut it to one line, and it has no chevron. */

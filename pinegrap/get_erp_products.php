@@ -64,6 +64,11 @@ if (isset($_GET['barcode']) && is_string($_GET['barcode'])) {
         $row = null;
     }
 
+    if (is_array($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        list($row) = pg_product_rows_pictures_shown(array($row));
+    }
+
     echo json_encode(array('product' => is_array($row) ? erp_storefront_line_product(erp_product_for_line($row, $account_id)) : null), $flags);
     exit();
 }

@@ -1271,6 +1271,8 @@ function ws_task_delegation_detail($viewer, $task)
             'open'        => $running,
             'mine'        => ((int) $row['requested_by'] === (int) $viewer['id']),
             'changes'     => $proposed,
+            // A permission its application lacked (assistant_permission_card.php).
+            'permission'  => ws_ai_permission_card_seen($row, $viewer),
         );
     }
 

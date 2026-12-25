@@ -477,6 +477,10 @@ function pg_launch_journey_rule($key, $facts, $purpose)
                 return pg_launch_journey_answer('todo', 'blocker', 'not_sending');
             }
 
+            if (!empty($facts['mail_automatic_php'])) {
+                return pg_launch_journey_answer('todo', 'warning', 'automatic_php');
+            }
+
             foreach (array('mail_spf', 'mail_dkim', 'mail_dmarc') as $name) {
                 if ($has($name) && ($facts[$name] !== 'ok')) {
                     return pg_launch_journey_answer('todo', 'warning', 'dns');
@@ -1163,6 +1167,7 @@ function pg_launch_journey_step_line($row, $facts)
         'booking_hours:not_set_up'         => lang('Bookings are not set up'),
         'mail:'                            => lang('Mail is sent; SPF, DKIM and DMARC found'),
         'mail:not_sending'                 => lang('No way to send e-mail is set'),
+        'mail:automatic_php'               => lang('Shipping e-mails still leave by PHP mail()'),
         'legal:'                           => lang('The legal texts are in place'),
         'legal:no_personal_data_text'      => lang('No personal-data text is set'),
         'legal:no_address'                 => pg_organization_address_line('empty'),

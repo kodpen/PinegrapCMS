@@ -168,6 +168,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         log_activity('a shift of volunteer programme "' . $vp['name'] . '" was removed');
         $liveform->add_notice(h(lang(array('string' => 'The shift was removed. Volunteers told: {var:1}.', 'vars' => array($vp_told)))));
+        $vp_missed = pg_volunteer_shift_people_missed($vp_shift['signups']);
+
+        if ($vp_missed) {
+            $liveform->add_warning(h(pg_volunteer_missed_words($vp_missed)));
+        }
+
         go($vp_back);
     }
 

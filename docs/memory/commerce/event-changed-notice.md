@@ -18,7 +18,7 @@ module: calendar_event_notice
 - There is no record of who was told: `pg_calendar_event_notice_before()` reads the event and its holders before the write, `pg_calendar_event_notice_send()` compares after it. So the read stands before the first write, on Edit Event also before the removed dates are cleared.
 
 ## What does it say?
-- Moved: "Before" and "Now" with time and place. Deleted, removed or cut off by a shorter series: this date will not take place. With event tickets on, each order's tickets page. It says to write to the site and promises no refund; none is made.
+- Moved: "Before" and "Now" with time and place, and with both names where the same save renamed the event (a film replaced). Deleted, removed or cut off by a shorter series: this date will not take place. With event tickets on, each order's tickets page. It says to write to the site and promises no refund; none is made.
 - Times the event hides are written when the two lines would read the same without them. More than ten dates: a whole series as first to last, a part ends in "…".
 - In the language of the newest order. It is about the order, so no marketing consent is asked.
 - `get_calendar_event()` does not return `show_start_time` and `show_end_time`: they are read beside it, or every time is missing from the message.

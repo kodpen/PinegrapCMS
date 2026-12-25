@@ -4856,8 +4856,9 @@ function pg_pb_variant_sets_screen()
     // The bulk buttons post the selected ids as group_ids[] through the one
     // POST form (variant_set_action.php); no row holds a form of its own.
     $list_rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
-    foreach ($sets as $set) {
+    foreach (pg_product_rows_pictures_shown($sets) as $set) {
         $list_rows[] = array(
             'id' => (int) $set['id'],
             'cells' => pg_variant_set_list_cells($set, $attribute_labels[$set['id']] ?? array()),
@@ -6210,7 +6211,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $labels = array(
         'Product ID / SKU'   => lang('Product ID / SKU'),
         'Product Name'       => lang('Product Name'),
-        'Unit Price'         => lang('Unit Price'),
+        'Unit Price'         => pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')),
         'Inventory Quantity' => lang('Inventory Quantity'),
 
         // The per-variant advanced panel. These were reaching label() without ever
@@ -6504,7 +6505,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
 
                                     <div class="col-12 md:col-3 my-3">
-                                        <label for="price" class="form-label">' . lang('Unit Price') . '</label>
+                                        <label for="price" class="form-label">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</label>
                                         <label class="form-control form-adorn form-adorn-end">
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
@@ -6800,7 +6801,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                                     <th>' . lang('Combinations') . '</th>
                                                                     <th style="width:16%">' . lang('Product ID / SKU') . '</th>
                                                                     <th style="width:22%">' . lang('Product Name') . '</th>
-                                                                    <th style="width:10rem">' . lang('Unit Price') . '</th>
+                                                                    <th style="width:10rem">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</th>
                                                                     <th style="width:7rem">' . lang('Inventory Quantity') . '</th>
                                                                     <th style="width:9rem">' . lang('Images') . '</th>
                                                                 </tr>
@@ -8692,7 +8693,7 @@ function pg_pb_quick_edit_columns($choices = null)
     $columns = array(
         'short_description'  => array('type' => 'text', 'label' => lang('Product Name'), 'max' => 100),
         'enabled'            => array('type' => 'select', 'label' => lang('Enabled'), 'options' => array('1' => lang('Enabled'), '0' => lang('Disabled'))),
-        'price'              => array('type' => 'money', 'label' => lang('Price')),
+        'price'              => array('type' => 'money', 'label' => pg_typed_price_label(lang('Price'), lang('Price (with tax)'))),
     );
 
     // The "was" price may be emptied, which takes it off. Offered where the

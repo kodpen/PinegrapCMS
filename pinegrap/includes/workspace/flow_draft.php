@@ -579,7 +579,7 @@ function ws_flow_draft_open_held($viewer, $change_id)
         return $fail(lang('This draft was already opened or dismissed.'));
     }
 
-    if (!ws_can_schedule($viewer) || !ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
+    if (!ws_can_schedule($viewer) || !ws_change_place_open($viewer, $row)) {
         return $fail(lang('Only staff in the team can build flows.'));
     }
 
@@ -1116,7 +1116,7 @@ function ws_flow_draft_card_source($viewer, $change_id)
         return $fail(lang('This draft was already opened or dismissed.'));
     }
 
-    if (!ws_can_schedule($viewer) || !ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
+    if (!ws_can_schedule($viewer) || !ws_change_place_open($viewer, $row)) {
         return $fail(lang('Only staff in the team can build flows.'));
     }
 
@@ -1277,8 +1277,8 @@ define('WS_FLOW_LAYOUT_DOWN_STEP', 176);
 
 /**
  * May Pinegrap AI draft a flow for this request? Only for a request in a
- * channel (not a note, a task or an MCP server's alias), from a person who
- * builds flows.
+ * channel, on a task or in a note (not to an MCP server's alias), from a
+ * person who builds flows.
  *
  * @param array      $row   the request
  * @param array|null $asker ws_ai_viewer()
@@ -1287,9 +1287,7 @@ define('WS_FLOW_LAYOUT_DOWN_STEP', 176);
 function ws_flow_ai_offered($row, $asker)
 {
     return is_array($asker)
-        && ((int) ($row['channel_id'] ?? 0) > 0)
-        && ((int) ($row['note_id'] ?? 0) === 0)
-        && ((int) ($row['task_id'] ?? 0) === 0)
+        && (((int) ($row['channel_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0))
         && ((int) ($row['mcp_server_id'] ?? 0) === 0)
         && function_exists('ws_changes_ready') && ws_changes_ready()
         && ws_flows_ready() && ws_can_schedule($asker);
@@ -2466,6 +2464,8 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
     }
 
+    // Where a new flow lives: the request's channel, or its task's.
+    $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
     $keys = ws_flow_ai_setting_keys($catalogue);
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($args['reason'] ?? null) ? (string) $args['reason'] : ''), 0, 500));
@@ -2495,7 +2495,7 @@ function ws_flow_ai_propose($row, &$state, $args)
             return array('error' => 'changes are for a flow that exists (flow_id). A new flow is sent as name, boxes and arrows.');
         }
 
-        $made = ws_flow_ai_graph($args, $keys, array('asker' => (int) $asker['id'], 'channel' => (int) $row['channel_id']));
+        $made = ws_flow_ai_graph($args, $keys, array('asker' => (int) $asker['id'], 'channel' => $here));
 
         if (!$made['ok']) {
             return array('error' => $made['error']);
@@ -2513,7 +2513,7 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     if ($flow === null) {
-        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), (int) $row['channel_id']);
+        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), $here);
 
         if (!$made['ok']) {
             return array('error' => $made['error']);

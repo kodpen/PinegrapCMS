@@ -219,6 +219,13 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
     };
     $new_place = ($before['place'] !== $after['place'])
         ? (($after['place'] !== '') ? $after['place'] : lang('Place: not given')) : '';
+    $new_name = pg_calendar_event_notice_new_name($before, $after);
+
+    // The place ends its sentence where the new name follows it.
+    if (($new_place !== '') && ($new_name !== '')) {
+        $new_place = rtrim($new_place, '.') . '.';
+    }
+
     $sentences = array();
     $gone = array();
     $gone_whole = true;
@@ -250,6 +257,10 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
         }
 
         $sentences[] = pg_sms_message_render($template, array('event' => $name, 'date' => $was, 'new_date' => $now, 'place' => $new_place));
+    }
+
+    if ($sentences && ($new_name !== '')) {
+        $sentences[] = pg_sms_message_render(lang('It is now called ^^event^^.'), array('event' => $new_name));
     }
 
     if ($gone) {

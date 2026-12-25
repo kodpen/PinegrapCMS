@@ -541,6 +541,10 @@ function erp_expense_number_typed($value, $signed)
  * kurus; it has to be one the rate could give, give or take the rounding of a
  * receipt with several lines.
  *
+ * An amount that is all tax (import tax paid at customs, on a paper with no
+ * goods on it) has a net of 0 and is taken only with $tax_only, so
+ * erp_expense_tax_only() can read it back from the figures.
+ *
  * @param int      $amount        Kurus
  * @param bool     $includes_tax
  * @param float    $rate          Percentage
@@ -549,10 +553,11 @@ function erp_expense_number_typed($value, $signed)
  *                                out in whole units of one without decimals, unless a figure typed is
  *                                not whole
  * @param string   $currency      the expense's currency, for the refusal; '' the home one
+ * @param bool     $tax_only      the whole amount is tax; $includes_tax is not read
  * @return array ['net', 'tax', 'total', 'error', 'field']: field is the
  *               form field the error belongs to (amount, tax_rate, tax_amount)
  */
-function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1, $currency = '')
+function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1, $currency = '', $tax_only = false)
 {
     $amount = (int) $amount;
     $rate = (float) $rate;
@@ -565,6 +570,21 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $
     }
     if (($rate < 0) || ($rate >= 100)) {
         return $fail(lang('Enter a tax rate between 0 and 100.'), 'tax_rate');
+    }
+
+    if ($tax_only) {
+        // The rate as the column keeps it: one that is stored as 0 is 0.
+        if (round($rate, 3) <= 0) {
+            return $fail(lang(array(
+                'string' => 'An amount that is all {var:1} needs the rate it was charged at: at 0, or exempt, there is no {var:1} to pay.',
+                'vars' => erp_tax_label('tax'),
+            )), 'tax_rate');
+        }
+        if (($typed_tax !== null) && ((int) $typed_tax !== $amount)) {
+            return $fail(lang('When the whole amount is tax, the tax amount is the amount itself. Leave the tax amount empty.'), 'tax_amount');
+        }
+
+        return array('net' => 0, 'tax' => $amount, 'total' => $amount, 'error' => '', 'field' => '');
     }
 
     $step = pg_money_step_kept($step, array($amount, (int) $typed_tax));
@@ -602,12 +622,31 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $
 
         if ($includes_tax) {
             $net = $amount - $typed_tax;
+
+            // The slack of a receipt of a few kurus is as large as the receipt.
+            if ($net <= 0) {
+                return $fail(lang('The tax amount has to be less than the total.'), 'tax_amount');
+            }
         }
 
         $tax = $typed_tax;
     }
 
     return array('net' => $net, 'tax' => $tax, 'total' => $net + $tax, 'error' => '', 'field' => '');
+}
+
+/**
+ * Whether the whole amount of an expense is tax, as paid at customs: a net of
+ * 0 with a tax, which erp_expense_figures() takes only when it is told so.
+ * Read from the document's own figures, since a small net can be 0 in the
+ * home currency. Pure.
+ *
+ * @param array $expense  net_amount, tax_amount
+ * @return bool
+ */
+function erp_expense_tax_only($expense)
+{
+    return ((int) ($expense['net_amount'] ?? 0) === 0) && ((int) ($expense['tax_amount'] ?? 0) !== 0);
 }
 
 /**
@@ -1149,11 +1188,17 @@ function erp_expense_save_check($data, $id = 0)
             (float) ($data['tax_rate'] ?? 0),
             (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null,
             pg_currency_minor_step($currency),
-            $currency
+            $currency,
+            !empty($data['tax_only'])
         );
 
         if ($figures['error'] !== '') {
             return $fail($figures['error'], $figures['field']);
+        }
+
+        // The coming ones of a repeat are written from their total and rate.
+        if (!empty($data['tax_only']) && is_array($existing) && !erp_expense_tax_only($existing) && erp_expense_repeats($existing)) {
+            return $fail(erp_expense_tax_only_repeat_refusal(), 'tax_only');
         }
 
         // erp_to_base() of a total past the integer range gave a random
@@ -1238,6 +1283,7 @@ function erp_expense_save_payment($data, $expense_date)
  *                        document_no, description, currency, exchange_rate,
  *                        exchange_rate_date, exchange_rate_source, amount (kurus),
  *                        includes_tax (bool), tax_rate, tax_amount (kurus or null),
+ *                        tax_only (bool: the whole amount is tax, paid at customs),
  *                        tax_deductible (bool), due_date; to pay it now:
  *                        pay (bool), cash_account_id, payment_method, paid_date
  * @param int   $user_id

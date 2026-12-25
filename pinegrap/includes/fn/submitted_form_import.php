@@ -26,16 +26,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  * date, date and time or time and a collection's number are stored as the
  * add screen stores them (pg_submitted_form_import_number()); a
  * check box group or multiple pick list stores one value per item; a
- * reference, product or page field keeps only what $exists accepts. Pure
- * but for $exists.
+ * reference, product or page field keeps only what $code_of finds, written
+ * as it gives it. Pure but for $code_of.
  *
  * @param mixed         $cell
  * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
  *                              'options' (the option values, pg_submitted_form_option_values())
- * @param callable|null $exists code => whether the field may name it; null for a field that names nothing
+ * @param callable|null $code_of code => the code or id as its record has it, null for one the field may not
+ *                              name (pg_submitted_form_import_choice_code()); null for a field that names nothing
  * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'duration' | 'choice'
  */
-function pg_submitted_form_import_values($cell, $field, $exists = null)
+function pg_submitted_form_import_values($cell, $field, $code_of = null)
 {
     $type = (string) ($field['type'] ?? '');
     $data = pg_csv_formula_unguard((string) $cell);
@@ -78,15 +79,30 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
 
     // A reference, product or page field names a record, product or page
     // by its code: one that is not there, or one of another form, is not
-    // stored, so the record does not point at the wrong thing.
-    if (($exists !== null) && in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
-        foreach ($values as $value) {
-            foreach (explode(',', $value) as $code) {
-                $code = trim($code);
-                if (($code !== '') && !call_user_func($exists, $code)) {
+    // stored, so the record does not point at the wrong thing. One written
+    // in other letter case, or an id with zeros before it, is stored as its
+    // record has it: the screens and the lists compare it exactly.
+    if (($code_of !== null) && in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
+        foreach ($values as $i => $value) {
+            $parts = explode(',', $value);
+
+            foreach ($parts as $j => $part) {
+                $code = trim($part);
+
+                if ($code === '') {
+                    continue;
+                }
+
+                $found = call_user_func($code_of, $code);
+
+                if ($found === null) {
                     return array('values' => array(), 'problem' => 'choice');
                 }
+
+                $parts[$j] = str_replace($code, (string) $found, $part);
             }
+
+            $values[$i] = implode(',', $parts);
         }
     }
 
@@ -211,17 +227,19 @@ function pg_submitted_form_number_ways_message($label, $text, $comma = null)
 }
 
 /**
- * Whether a reference, product or page field may name $code, by the rule
+ * The code or id of what a reference, product or page field names with
+ * $code, as the record itself has it, null when it may not name it: by the rule
  * of its choices (pg_coll_reference_options(), pg_coll_product_options(),
  * pg_coll_page_options()) but without their 500 most recent: a completed
  * record of the form it points into, an enabled product out of the Recycle
- * Bin, a page of a live folder the user may view.
+ * Bin, a page of a live folder the user may view. The database compares a
+ * code without its letter case and an id as a number.
  *
  * @param array  $kind pg_coll_field_kinds() entry: 'kind', 'reference_page_id'
  * @param string $code
- * @return bool
+ * @return string|null
  */
-function pg_submitted_form_import_choice_exists($kind, $code)
+function pg_submitted_form_import_choice_code($kind, $code)
 {
     static $cache = array();
 
@@ -230,32 +248,32 @@ function pg_submitted_form_import_choice_exists($kind, $code)
     $code = trim((string) $code);
     $key = $name . ':' . $page_id . ':' . $code;
 
-    if (isset($cache[$key])) {
+    if (array_key_exists($key, $cache)) {
         return $cache[$key];
     }
 
-    $found = false;
+    $found = null;
 
     if ($name === 'reference') {
         // A reference whose form is gone points nowhere and is not checked,
         // as on the add screen (pg_coll_kind_options() gives null).
-        $found = ($page_id <= 0) || ((int) db_value(
-            "SELECT COUNT(*) FROM forms WHERE (page_id = '" . $page_id . "') AND (complete = 1) AND (reference_code = '" . escape($code) . "')") > 0);
+        $found = ($page_id <= 0) ? $code : db_value(
+            "SELECT reference_code FROM forms WHERE (page_id = '" . $page_id . "') AND (complete = 1) AND (reference_code = '" . escape($code) . "') LIMIT 1");
 
     } elseif (ctype_digit($code) && ($name === 'product')) {
         $binned = pg_schema_has('products', 'recycled') ? " AND (products.recycled = '0')" : '';
-        $found = (int) db_value("SELECT COUNT(*) FROM products WHERE (id = '" . escape($code) . "') AND (enabled = '1')" . $binned) > 0;
+        $found = db_value("SELECT id FROM products WHERE (id = '" . escape($code) . "') AND (enabled = '1')" . $binned);
 
     } elseif (ctype_digit($code) && ($name === 'page')) {
-        $folder = db_value(
-            "SELECT page.page_folder
+        $page = db_item(
+            "SELECT page.page_id, page.page_folder
             FROM page
             INNER JOIN folder ON folder.folder_id = page.page_folder
             WHERE (page.page_id = '" . escape($code) . "') AND (folder.folder_archived = '0')" . pg_designer_not_binned_sql('page.page_folder'));
-        $found = ($folder !== null) && check_view_access((int) $folder);
+        $found = (is_array($page) && $page && check_view_access((int) $page['page_folder'])) ? $page['page_id'] : null;
     }
 
-    return $cache[$key] = $found;
+    return $cache[$key] = (is_scalar($found) && ((string) $found !== '') && ($found !== false)) ? (string) $found : null;
 }
 
 /**
