@@ -51,7 +51,7 @@ if (!is_array($invoice)) {
 // Every field of the form but the lines is one value. One posted as an
 // array counts as not given: (int) read an array account as account 1,
 // (string) wrote "Array" into the notes and trim() stopped the request.
-pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was')));
+pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was', 'zero_price_ok', 'zero_price_question')));
 
 // Only a draft is edited here; anything issued is a document and is read.
 if ((string) $invoice['status'] !== 'draft') {
@@ -166,7 +166,7 @@ if (!$_POST) {
         </nav>'),
         )) . '
     </form>
-    ' . erp_account_quick_modal() . '
+    ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 
@@ -252,10 +252,11 @@ if (!$_POST) {
 
     if ($action === 'issue') {
 
-        $issued = erp_invoice_issue($invoice_id, (int) $user['id']);
+        $issued = erp_invoice_issue($invoice_id, (int) $user['id'], (string) ($_POST['zero_price_ok'] ?? '') === '1');
 
         if (!$issued['success'] || !erp_tx_commit()) {
             erp_tx_rollback();
+            $liveform->assign_field_value('zero_price_question', !empty($issued['zero_price']) ? $issued['error'] : '');
             $liveform->mark_error('_error', $issued['success'] ? erp_db_error() : h($issued['error']));
             go($self_url);
         }

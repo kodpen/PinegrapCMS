@@ -692,10 +692,11 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'summary' => 'Issue an invoice draft',
-            'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (issue date in a locked period) and 422 credit_limit (a sale past an enforced credit limit); an issued invoice answers 409 invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
+            'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (date in a locked period), credit_limit (past an enforced limit) or zero_price (lines at 0, named); an issued one answers 409 invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
             'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'accept_zero_price', 'in' => 'body', 'type' => 'bool', 'description' => 'true issues lines with a unit price of 0 as they are. Send it only once a person has said they are meant to be free.'),
             ),
         ),
 
@@ -856,6 +857,7 @@ function erp_api_routes()
                 array('name' => 'first_date', 'in' => 'body', 'type' => 'datetime', 'required' => true, 'description' => 'The date of the first new invoice, after this one\'s date. Later ones fall on the same day of the month.'),
                 array('name' => 'end_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The last date it may write one. Runs until stopped when left out.'),
                 array('name' => 'mode', 'in' => 'body', 'type' => 'enum', 'values' => array('draft', 'issue'), 'description' => 'draft when left out.'),
+                array('name' => 'accept_zero_price', 'in' => 'body', 'type' => 'bool', 'description' => 'With mode issue, lines at a unit price of 0 are refused with 422 zero_price unless this is true. Send it only once a person has said they are meant to be free.'),
             ),
         ),
 

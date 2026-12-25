@@ -127,7 +127,7 @@ if (!$_POST) {
             </nav>',
         ))) . '
     </form>
-    ' . pg_picker_script() . erp_account_quick_modal() . '
+    ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . pg_picker_script() . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 
@@ -142,7 +142,7 @@ if (!$_POST) {
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) wrote "Array" into the notes and trim() stopped the request.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'zero_price_ok', 'zero_price_question')));
 
     $liveform->add_fields_to_session();
 
@@ -164,9 +164,11 @@ if (!$_POST) {
 
     if ($action === 'issue') {
 
+        $data['zero_price_ok'] = ((string) ($_POST['zero_price_ok'] ?? '') === '1');
         $result = erp_invoice_create_manual($data);
 
         if (!$result['success']) {
+            $liveform->assign_field_value('zero_price_question', !empty($result['zero_price']) ? $result['error'] : '');
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }

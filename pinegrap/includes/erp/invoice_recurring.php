@@ -671,9 +671,11 @@ function erp_invoice_recurring_first_refusal($invoice, $first_date)
  * Start repeating an invoice.
  *
  * @param int   $invoice_id
- * @param array $options  every_months (1, 3, 6, 12), first_date (Y-m-d), end_date (Y-m-d or ''), mode (draft | issue)
+ * @param array $options  every_months (1, 3, 6, 12), first_date (Y-m-d), end_date (Y-m-d or ''), mode (draft | issue),
+ *                        zero_price_ok (bool: the lines at a price of 0 were seen)
  * @param int   $user_id
- * @return array ['success' => bool, 'id' => int, 'error' => string, 'field' => string]
+ * @return array ['success' => bool, 'id' => int, 'error' => string, 'field' => string,
+ *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about)]
  */
 function erp_invoice_recurrence_create($invoice_id, $options, $user_id)
 {
@@ -766,6 +768,13 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
 
     if (empty($lines)) {
         return $fail(lang('The invoice has no lines to repeat.'));
+    }
+
+    // Asked here because nobody is there when a run issues the invoice; a
+    // draft is asked about when somebody issues it.
+    if (($mode === 'issue') && empty($options['zero_price_ok'])
+        && (($refusal = erp_zero_price_refusal($lines, (string) $invoice['currency'], 'sales')) !== '')) {
+        return array_merge($fail($refusal), array('zero_price' => true));
     }
 
     $products = erp_product_rate_rows(erp_invoice_recurring_product_ids($lines));
@@ -1118,6 +1127,9 @@ function erp_invoice_recurring_make($recurrence, $date)
     }
 
     if ((string) $recurrence['mode'] === 'issue') {
+        // The lines at a price of 0 were asked about when the repeat was
+        // started; one started before the question existed goes on too.
+        $data['zero_price_ok'] = true;
         $saved = erp_invoice_create_manual($data);
         $log = array('string' => 'erp invoice ({var:1}) was created', 'vars' => (string) ($saved['full_number'] ?? ''));
     } else {

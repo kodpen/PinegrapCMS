@@ -10591,6 +10591,7 @@
     "The unfinished restore of the backup {var:1} was discarded.": "Die unvollständige Wiederherstellung der Sicherung {var:1} wurde verworfen.",
     "The unit in the heading \"{var:1}\" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).": "Die Einheit in der Überschrift „{var:1}“ ist nicht bekannt, daher wurde die Datei nicht importiert. Geben Sie ein Gewicht in kg, g, lb oder oz und eine Länge, Breite oder Höhe in cm, mm oder in an, wie in Weight (kg) oder Length (cm).",
     "The unit in the heading \"{var:1}\" is not known. Name the weight in kg, g, lb or oz, as in Weight (kg).": "Die Einheit in der Überschrift „{var:1}“ ist nicht bekannt. Geben Sie das Gewicht in kg, g, lb oder oz an, wie in Weight (kg).",
+    "The unit price is {var:1} on: {var:2}.": "Der Einzelpreis beträgt {var:1} bei: {var:2}.",
     "The units fit for sale go into": "Die verkaufsfähigen Stücke gehen an",
     "The units of orders waiting to be sent are taken off.": "Die Einheiten von Bestellungen, die auf den Versand warten, werden abgezogen.",
     "The units still on the shelf.": "Die Einheiten, die noch im Regal stehen.",

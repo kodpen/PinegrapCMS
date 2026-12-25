@@ -8199,6 +8199,7 @@ function api_error_catalogue() {
 		'design_op_invalid'        => array(422, 'A design operation is missing a field or holds a wrong one; field names it as ops[N].'),
 		'design_page_invalid'      => array(422, 'The design operations together make a page that is not valid.'),
 		'credit_limit'             => array(422, 'The sale would take the customer past the credit limit the store enforces. Take a payment first, or raise the limit on the account.'),
+		'zero_price'               => array(422, 'Lines of the invoice have a unit price of 0; the message names them. Set their price, or send accept_zero_price once a person has said they are meant to be free.'),
 
 		'rate_limited'             => array(429, 'Too many calls. Retry-After says how long to wait.'),
 
