@@ -57,7 +57,7 @@ function erp_profitability_figures()
  *
  * @param array $profit      erp_order_profit row: order_id, channel, state, revenue, cost_*, net
  * @param array $lines       the order's lines: id, product_id, quantity, weight (the line's gross),
- *                           gift_card
+ *                           gift_card, costless (erp_profit_mark_costless())
  * @param array $item_costs  order_item_id => the product cost of the line's own row (item:<id>)
  * @return array  one row per line: order_id, product_id, channel, state, quantity, the figures
  */
@@ -148,15 +148,20 @@ function erp_profitability_split($profit, $lines, $item_costs)
     $shares['cost_product'] = $product;
     $out = array();
     // An order is incomplete by its lines without a cost: the ones beside
-    // them, with a cost row of their own, are not.
-    $incomplete = ((string) ($profit['state'] ?? '') === 'incomplete') && !empty($rest_weights);
+    // them, with a cost row of their own or costing nothing, are not. With no
+    // line but such ones, something else is missing and all of them are.
+    $costless = array_filter(array_intersect_key($lines, $rest_weights), function ($line) {
+        return !empty($line['costless']);
+    });
+    $known = $own + $costless;
+    $incomplete = ((string) ($profit['state'] ?? '') === 'incomplete') && (count($rest_weights) > count($costless));
 
     foreach ($lines as $index => $line) {
         $row = array(
             'order_id' => (int) ($profit['order_id'] ?? 0),
             'product_id' => (int) ($line['product_id'] ?? 0),
             'channel' => (string) ($profit['channel'] ?? 'web'),
-            'state' => ($incomplete && isset($own[$index])) ? 'final' : (string) ($profit['state'] ?? 'final'),
+            'state' => ($incomplete && isset($known[$index])) ? 'final' : (string) ($profit['state'] ?? 'final'),
             'quantity' => $line['quantity'] ?? 0,
         );
 
@@ -761,13 +766,13 @@ function erp_profitability_report($from, $to, $channel = '')
 
         $items = array();
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
                 order_items.recurring_start_date, products.start AS product_start
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . implode(',', $ids) . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC")) as $item) {
+            ORDER BY order_items.id ASC"))) as $item) {
             $items[(int) $item['order_id']][] = $item;
         }
 
@@ -843,9 +848,11 @@ function erp_profitability_report($from, $to, $channel = '')
  *
  * @param int       $order_date     Unix time the order was placed
  * @param array     $items          order_items rows: id, product_id, quantity, price, tax_total,
- *                                  recurring_payment_period, recurring_start_date, product_start, gift_card
+ *                                  recurring_payment_period, recurring_start_date, product_start, gift_card,
+ *                                  costless
  * @param bool|null $clearcommerce  See erp_order_charged_items()
- * @return array  list of id, product_id, quantity, weight (the line's gross), and gift_card on a gift card's line
+ * @return array  list of id, product_id, quantity, weight (the line's gross), and gift_card on a gift card's line,
+ *                costless on the line of a product that costs nothing without a cost
  */
 function erp_profitability_lines($order_date, $items, $clearcommerce = null)
 {
@@ -857,7 +864,8 @@ function erp_profitability_lines($order_date, $items, $clearcommerce = null)
             'product_id' => (int) $item['product_id'],
             'quantity' => (float) $item['quantity'],
             'weight' => erp_order_profit_line_gross($item),
-        ) + (!empty($item['gift_card']) ? array('gift_card' => true) : array());
+        ) + (!empty($item['gift_card']) ? array('gift_card' => true) : array())
+            + (!empty($item['costless']) ? array('costless' => true) : array());
     }
 
     return $lines;
@@ -934,9 +942,9 @@ function erp_profitability_break_evens($today, $target)
     $evens = array();
 
     foreach ($report['groups'] as $group) {
-        // Sold while its cost was not known: a cost of 0 would make any
-        // price a gain, so it has none.
-        if ((int) $group['incomplete'] > 0) {
+        // Sold while its cost was not known, or a service without one: a cost
+        // of 0 would make any price a gain, so it has none.
+        if (((int) $group['incomplete'] > 0) || ((int) $group['cost_product'] === 0)) {
             continue;
         }
 

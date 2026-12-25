@@ -160,6 +160,7 @@ function erp_api_profit_report_present($report, $limit)
         'purchase_cost_lines' => (int) $report['purchase_cost_lines'],
         'estimated_lines' => (int) $report['estimated_lines'],
         'uncosted_lines' => (int) $report['uncosted_lines'],
+        'zero_cost_lines' => (int) $report['zero_cost_lines'],
         'goods_lost_parts' => array(
             'returns' => api_money($report['goods_lost']['returns']['amount']),
             'returns_in_cogs' => api_money($report['goods_lost']['returns']['held']),
@@ -223,6 +224,7 @@ function erp_api_profit_report_schema()
         'purchase_cost_lines' => 'integer',
         'estimated_lines' => 'integer',
         'uncosted_lines' => 'integer',
+        'zero_cost_lines' => 'integer',
         'goods_lost_parts' => array(
             'returns' => 'integer',
             'returns_in_cogs' => 'integer',
