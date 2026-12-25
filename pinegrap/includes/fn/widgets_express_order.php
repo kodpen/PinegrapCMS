@@ -3424,7 +3424,14 @@ function _eo_payment_method_label_html($method)
         }
     }
 
-    return h(pg_payment_method_label($method));
+    return h(pg_transfer_checkout_label($method));
+}
+
+// The bank account of a transfer, under the methods: shown while Offline
+// Payment is the one picked (pg_transfer_script()).
+function _eo_transfer_box_html($methods)
+{
+    return in_array('Offline Payment', $methods, true) ? pg_transfer_checkout_html() : '';
 }
 
 // ── Helper: render conditional payment methods ───────────────────────────────
@@ -3453,7 +3460,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . _eo_card_saved_html() . $hosted);
+             . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3465,7 +3472,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
 }
 
 /**
@@ -4300,7 +4307,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html . _eo_card_saved_html());
+    $html = _eo_payment_box_html($html . _eo_card_saved_html()) . _eo_transfer_box_html($methods);
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).

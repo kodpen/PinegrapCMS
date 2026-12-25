@@ -165,7 +165,7 @@ function erp_order_flow_state($order_id)
     $order_id = (int) $order_id;
     $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
-            payment_method, transaction_id, refunded_amount, refund_status,
+            payment_method, transaction_id, refunded_amount, refund_status, tax,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
         FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -313,6 +313,22 @@ function erp_order_flow_state($order_id)
             if (!empty($difference['own']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
+        }
+
+        // The seller's own gaps: the issued PDF is kept as it was, so they
+        // are said while the button is still there.
+        $seller = pg_invoice_seller_gaps_text(pg_invoice_seller_gaps(pg_organization_address(),
+            defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '', (int) $order['tax']));
+
+        if (($step['action'] === 'invoice') && ($seller !== '')) {
+            if (!empty($step['warn'])) {
+                $step['facts'][] = array('text' => $seller);
+            } else {
+                $step['warn'] = true;
+                $step['reason'] = $seller;
+            }
+
+            $step['links'][] = array('label' => lang('Organization'), 'url' => pg_settings_link('general', 'pgset-organization'));
         }
     }
 
