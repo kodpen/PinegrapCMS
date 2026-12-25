@@ -100,11 +100,12 @@ function pg_course_blocks_labels()
  * @param string $door    course_action.php's address
  * @param int    $page_id the page being drawn
  * @param array  $labels  pg_course_blocks_labels()
- * @return array door, page, labels
+ * @param string $date_format the site's DATE_FORMAT
+ * @return array door, page, labels, dayFirst (dates start with the day)
  */
-function pg_course_blocks_settings($door, $page_id, array $labels)
+function pg_course_blocks_settings($door, $page_id, array $labels, $date_format = 'month_day')
 {
-    return array('door' => (string) $door, 'page' => (int) $page_id, 'labels' => $labels);
+    return array('door' => (string) $door, 'page' => (int) $page_id, 'labels' => $labels, 'dayFirst' => ($date_format === 'day_month'));
 }
 
 /**
@@ -130,7 +131,7 @@ function pg_course_blocks_inject($content, $page_id, $settings = null, $src = nu
     if ($settings === null) {
         if (!pg_course_ready() || !pg_course_switch_on()) return $content;
 
-        $settings = pg_course_blocks_settings(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/course_action.php', $page_id, pg_course_blocks_labels());
+        $settings = pg_course_blocks_settings(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/course_action.php', $page_id, pg_course_blocks_labels(), defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day');
     }
 
     if ($src === null) {
