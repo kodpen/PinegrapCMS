@@ -4580,6 +4580,7 @@ CREATE TABLE `order_returns` (
   `refund_reference` varchar(255) NOT NULL DEFAULT '',
   `refund_unclear` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status` (`status`,`requested_at`),
@@ -4596,6 +4597,37 @@ CREATE TABLE `order_tax_parts` (
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawal_items` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_withdrawal_item` (`withdrawal_id`,`order_item_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawals` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(150) NOT NULL DEFAULT '',
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `whole` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT '',
+  `language` varchar(16) NOT NULL DEFAULT '',
+  `status` varchar(16) NOT NULL DEFAULT 'received',
+  `submitted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `receipt_sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `staff_note` text DEFAULT NULL,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_status` (`status`,`submitted_at`),
+  KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `orders` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -5301,6 +5333,7 @@ CREATE TABLE `products` (
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),

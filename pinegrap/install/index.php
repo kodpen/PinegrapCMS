@@ -9109,6 +9109,8 @@ function get_tables() {
 		'order_return_items',
 		'order_returns',
 		'order_tax_parts',
+		'order_withdrawal_items',
+		'order_withdrawals',
 		'orders',
 		'page',
 		'page_bundle',

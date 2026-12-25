@@ -187,6 +187,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps[] = 'upgrade_2026_11_0_campaign_action_text';
 	$steps[] = 'upgrade_2026_11_0_campaign_base_text';
 	$steps[] = 'upgrade_2026_11_0_order_item_proofs';
+	$steps[] = 'upgrade_2026_11_0_order_withdrawals';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -273,6 +274,34 @@ function test_approved_columns_order_item_proofs()
 	pg_assert_same(array_keys(approved_columns_test_baseline('order_item_proofs')), $columns[1], 'the columns of a new installation, in their order');
 	foreach (array('products', 'order_items') as $table) {
 		pg_assert_same('tinyint(3) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline($table)['proof_required'] ?? '', $table);
+	}
+}
+
+// The two tables of a statement of withdrawal, then the column of a return
+// and the mark of a product.
+function test_approved_columns_order_withdrawals()
+{
+	$step = 'upgrade_2026_11_0_order_withdrawals';
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_returns' => array('id'), 'order_withdrawals' => array('id'), 'order_withdrawal_items' => array('id')));
+
+	pg_assert_same(array_map('approved_columns_test_plain', array(
+		'ALTER TABLE `order_returns` ADD `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0',
+		"ALTER TABLE `products` ADD `withdrawal_exempt` varchar(16) NOT NULL DEFAULT ''",
+	)), array_map('approved_columns_test_plain', $answer['writes'][0]));
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+	pg_assert_same('int(10) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline('order_returns')['withdrawal_id'] ?? '');
+	pg_assert_same("varchar(16) NOT NULL DEFAULT ''", approved_columns_test_baseline('products')['withdrawal_exempt'] ?? '');
+
+	$there = array('products' => array('id'), 'order_returns' => array('id'));
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	foreach (array('order_withdrawals', 'order_withdrawal_items') as $table) {
+		$answer = approved_columns_test_run($step, $there);
+		$there[$table] = array('id');
+		pg_assert_contains('CREATE TABLE ' . $table . ' (', (string) $answer['writes'][0][0]);
+		preg_match('/CREATE TABLE ' . $table . ' \((.*?)PRIMARY KEY/s', $source, $create);
+		preg_match_all('/^\s*([a-z_]+) +(?:INT|TINYINT|TEXT|VARCHAR)/m', $create[1], $columns);
+		pg_assert_same(array_keys(approved_columns_test_baseline($table)), $columns[1], $table . ': the columns of a new installation, in their order');
 	}
 }
 

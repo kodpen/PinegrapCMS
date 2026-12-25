@@ -17,6 +17,8 @@ description: Last day of an order's right of withdrawal: latest delivery's windo
 - `pg_legal_withdrawal_deadline()` (pure, tested) takes the latest deadline: for goods of one order delivered separately the period runs from the last delivery. It is an estimate when any delivery is estimated, because that one may still arrive later.
 - A recipient with no known or planned date (`0000-00-00`) and no parcel sent makes the whole order dateless: an earlier date from the other deliveries could cut the customer's period short.
 
+- The online withdrawal reads the same date for goods that are sent ([[order-withdrawals]]): never work it out a second time.
+
 ## Why the latest date, and not one per delivery?
 - The returns form works per delivery (a return names one recipient), but the right of withdrawal belongs to the order, and the regulation runs it from the last delivery for one order's separately delivered goods. One date keeps the card short.
 

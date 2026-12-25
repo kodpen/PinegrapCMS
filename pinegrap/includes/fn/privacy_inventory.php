@@ -203,6 +203,8 @@ function pg_privacy_inventory()
             'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_withdrawals' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Statements of withdrawal from an order', 'ground' => 'legal_obligation', 'retention' => 'orders', 'person' => array('email', 'text')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         // Swept after PG_AD_CONVERSION_KEEP_DAYS (ad_conversions.php), not

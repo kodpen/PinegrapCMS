@@ -180,10 +180,10 @@ function api_schema() {
 				'compare_at_price' => 'The was price; empty: none.',
 				'short_description' => 'The name customers see.',
 				'tax_rate' => 'Percent; empty: the tax zone\'s.',
-				'gives_tickets' => 'Gives a QR event ticket.',
+				'gives_tickets' => '',
 				'hs_code' => 'Tariff code.',
 				'origin_country' => 'Made in, ISO alpha-2.',
-				'preorder_date' => 'YYYY-MM-DD: on pre-order until then.',
+				'preorder_date' => 'YYYY-MM-DD, on pre-order.',
 				'preorder_limit' => '',
 				'details' => '',
 				'inventory_quantity' => 'Opening stock.',
@@ -202,7 +202,7 @@ function api_schema() {
 				'selection_type' => '',
 				'default_quantity' => '',
 				'minimum_quantity' => '',
-				'maximum_quantity' => '0: no limit.',
+				'maximum_quantity' => '',
 				'reward_points' => '',
 				'order_receipt_message' => 'HTML.',
 				'custom_field_1' => '',
@@ -214,6 +214,7 @@ function api_schema() {
 				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'access_when_paid' => '',
 				'proof_required' => '',
+				'withdrawal_exempt' => 'Reason code.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -283,6 +284,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -296,12 +298,12 @@ function api_schema() {
 			'handler' => 'api_products_update',
 			'dry_run' => true,
 			'mcp_brief' => array(
-				'price' => 'Whole minor units: 1999 is 19.99.',
+				'price' => 'Minor units: 1999 is 19.99.',
 				'compare_at_price' => 'Was price; empty: none.',
 				'tax_rate' => 'Percent; empty: the tax zone\'s.',
 				'gives_tickets' => '',
 				'hs_code' => '',
-				'origin_country' => 'Made in, ISO alpha-2.',
+				'origin_country' => 'ISO alpha-2.',
 				'preorder_date' => 'YYYY-MM-DD; empty ends it.',
 				'details' => '',
 				'group_ids' => '',
@@ -323,7 +325,7 @@ function api_schema() {
 				'selection_type' => '',
 				'default_quantity' => '',
 				'minimum_quantity' => '',
-				'maximum_quantity' => '0: no limit.',
+				'maximum_quantity' => '',
 				'reward_points' => '',
 				'order_receipt_message' => 'HTML.',
 				'custom_field_1' => '',
@@ -335,6 +337,7 @@ function api_schema() {
 				'market_prices' => 'store_markets id to minor units; null removes.',
 				'access_when_paid' => '',
 				'proof_required' => '',
+				'withdrawal_exempt' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -406,6 +409,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),

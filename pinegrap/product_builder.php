@@ -1233,6 +1233,12 @@ function pg_pb_common_from_post($metric = null)
         $common['proof_required'] = $switch('proof_required');
     }
 
+    // "Right of withdrawal" (includes/fn/withdrawals.php).
+    if (pg_schema_has('products', 'withdrawal_exempt')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'));
+    }
+
     /* ---------------------------------------------------- checkout */
 
     $common['required_product'] = $post('required_product');
@@ -4100,6 +4106,35 @@ function pg_pb_render_preorder_row($v)
                     <input type="date" data-pg-date name="preorder_date" id="preorder_date" class="form-control" min="' . h(date('Y-m-d', strtotime($today . ' +1 day'))) . '" value="' . h($running ? $date : '') . '" />' . get_date_picker_format() . pg_fields_script() . '
                 </div>' . $limit,
         )));
+}
+
+/**
+ * The part "Right of withdrawal" of "After the sale": the buyer has it, or
+ * the reason the product has none (includes/fn/withdrawals.php).
+ *
+ * @param string $exempt products.withdrawal_exempt
+ * @return string HTML, '' before the update that adds the column
+ */
+function pg_pb_render_withdrawal_part($exempt)
+{
+    if (!pg_schema_has('products', 'withdrawal_exempt')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+    return '<details class="accordion-item"' . ($exempt ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-arrow-counterclockwise me-3"></i>' . lang('Right of withdrawal') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                                    <div class="col-12 my-3">
+                                                        <label class="form-label" for="withdrawal_exempt">' . lang('Right of withdrawal') . '</label>
+                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt) . '</select>
+                                                        <div class="form-text" id="withdrawal_exempt_help">' . lang('A buyer may withdraw from what was bought at a distance within the legal period, without giving a reason. Choose a reason here only where the law of the countries you sell to leaves this product out.') . '</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                    </details>';
 }
 
 /**
@@ -7095,6 +7130,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
     ' : '') . '
+    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt')) . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-bag-check me-3"></i>' . lang('Order Complete Options') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">

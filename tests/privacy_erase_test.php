@@ -95,6 +95,7 @@ function test_privacy_erase_tables_are_pinned()
 
 	pg_assert_same(
 		array(
+			'order_withdrawals' => 'anonymise',
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
 			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
@@ -137,6 +138,7 @@ function test_privacy_erase_tables_are_pinned()
 			),
 			'order_documents' => array('ip' => '', 'user_agent' => ''),
 			'order_returns' => array('customer_note' => '', 'requested_by' => 0),
+			'order_withdrawals' => array('name' => '{name}', 'email' => '{token}', 'note' => '', 'user_id' => 0),
 			'shipment_labels' => array('label_file' => ''),
 			'gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
@@ -210,6 +212,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'ship_tos' => array('order_id' => 'order_ids'),
 			'order_documents' => array('order_id' => 'order_ids'),
 			'order_returns' => array('order_id' => 'order_ids'),
+			'order_withdrawals' => array('order_id' => 'order_ids', 'email' => 'emails'),
 			'shipment_labels' => array('order_id' => 'order_ids'),
 			'ad_conversion_events' => array('order_id' => 'order_ids', 'id' => 'ad_conversion_ids'),
 			'gift_cards' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'),

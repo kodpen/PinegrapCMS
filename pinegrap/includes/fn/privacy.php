@@ -863,6 +863,14 @@ function pg_privacy_erase_tables()
     $user = array('user_id' => 'user_ids');
 
     return array(
+        // A statement of withdrawal stays with its order as the order does;
+        // one made for somebody else's order is found by its address.
+        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'name'    => '{name}',
+            'email'   => '{token}',
+            'note'    => '',
+            'user_id' => 0,
+        )),
         'ship_tos' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'ship_to_name' => '',
             'salutation'   => '',
@@ -1396,6 +1404,7 @@ function pg_privacy_export_screen_sections(array $sections)
 function pg_privacy_erase_labels()
 {
     return array(
+        'order_withdrawals'            => lang('Withdrawal statements'),
         'ship_tos'                     => lang('Shipping addresses'),
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),

@@ -2276,6 +2276,8 @@ Work through the queue:
           1%), gives_tickets, access_when_paid (the membership days and folder
           access it sells open when the order is paid, on for a new product),
           proof_required (an order of it waits for an approved proof),
+          withdrawal_exempt (why the buyer has no right of withdrawal, a code
+          such as made_to_order; "" is that they have it),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and

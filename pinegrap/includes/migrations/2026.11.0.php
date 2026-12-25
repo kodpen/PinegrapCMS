@@ -375,6 +375,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_order_withdrawals();      // 11.0.389
 
 }
 
@@ -848,7 +849,8 @@ function upgrade_2026_11_0_order_returns() {
 	// reminder was given, 0 not yet. refund_amount (minor units), refund_method
 	// (driver, manual, '' while nothing is known), refund_reference and
 	// refund_unclear (1: the payment service gave no clear answer) keep the
-	// refund. updated_at: the return's last change.
+	// refund. updated_at: the return's last change. withdrawal_id: the
+	// statement of withdrawal the return was opened from, 0 for none.
 	install_create_table('order_returns', "CREATE TABLE order_returns (
 		id                         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id                   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -876,6 +878,7 @@ function upgrade_2026_11_0_order_returns() {
 		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
 		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		withdrawal_id              INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
 		KEY idx_status (status, requested_at),
@@ -13496,5 +13499,68 @@ function upgrade_2026_11_0_index_of_shown_fields() {
 	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
 
 	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// 11.0.389 - The online right of withdrawal (includes/fn/withdrawals.php).
+// order_withdrawals holds one row a statement a buyer made, kept unchanged as
+// evidence: whole says that it is about the whole order, status is received,
+// handled or refused, source where it came from, language the one the buyer
+// read, receipt_sent_at when the confirmation went out, 0 not yet.
+// order_withdrawal_items holds the pieces of each order line it names, for the
+// whole order too. order_returns.withdrawal_id ties a return to the statement
+// it was opened from. products.withdrawal_exempt is the code of the reason a
+// product has no right of withdrawal, '' for one that has it: no product
+// changes with the update.
+function upgrade_2026_11_0_order_withdrawals() {
+
+	install_create_table('order_withdrawals', "CREATE TABLE order_withdrawals (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		name            VARCHAR(150) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		email           VARCHAR(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		whole           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		note            TEXT COLLATE utf8mb4_unicode_ci NULL,
+		source          VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		language        VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		status          VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'received',
+		submitted_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		receipt_sent_at INT UNSIGNED NOT NULL DEFAULT 0,
+		handled_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		handled_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		staff_note      TEXT COLLATE utf8mb4_unicode_ci NULL,
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_status (status, submitted_at),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_withdrawal_items', "CREATE TABLE order_withdrawal_items (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		withdrawal_id INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_withdrawal_item (withdrawal_id, order_item_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('order_returns', 'withdrawal_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (!install_add_columns_instant('products', array('withdrawal_exempt' => "VARCHAR(16) NOT NULL DEFAULT ''"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.withdrawal_exempt')));
+
+		}
+
+		install_add_column('products', 'withdrawal_exempt', "VARCHAR(16) NOT NULL DEFAULT ''");
+
+	}
+
+	install_note(lang('Products: a product can be marked as having no right of withdrawal, with the reason. No product is marked yet.'));
 
 }
