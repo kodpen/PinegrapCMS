@@ -285,7 +285,7 @@ function test_product_attribute_several_every_reader_asks_the_one_function()
 	}
 
 	// Every writer of the mark goes through the one that checks it again under the lock.
-	foreach (array('add_product_attribute.php' => 'pg_product_attribute_several_save(', 'edit_product_attribute.php' => 'pg_product_attribute_settings_write(',
+	foreach (array('add_product_attribute.php' => 'pg_product_attribute_settings_save(', 'edit_product_attribute.php' => 'pg_product_attribute_settings_write(',
 		'includes/fn/product_attribute_several.php' => 'pg_product_attribute_settings_save(', 'includes/fn/product_attribute_write.php' => 'pg_product_attribute_settings_save(',
 		'includes/api/resources/product_attributes.php' => 'pg_product_attribute_update(', 'includes/workspace/ai_store_kinds.php' => 'pg_product_attribute_update(') as $file => $call) {
 		pg_assert_contains($call, $source($file), $file);

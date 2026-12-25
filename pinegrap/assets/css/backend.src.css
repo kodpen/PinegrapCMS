@@ -46827,6 +46827,102 @@ textarea.pg-campaign-text {
   color: var(--pg-fg-2);
   line-height: var(--pg-leading);
 }
+/* Three cards a row where the column is wide enough. With .pg-start-pairs,
+   short cards, two a row on a phone. */
+@media (min-width: 768px) {
+  .pg-start.pg-start-choice.pg-start-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .pg-start.pg-start-choice.pg-start-pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Option samples: a product attribute's options drawn small
+   (pg_product_attribute_sample()): a dot of one color or two halves, a
+   swatch picture, a button with its label. The edge is the fields' line, so
+   white is seen on a card and black on a dark one. */
+.pg-option-samples {
+  display: inline-flex;
+  vertical-align: middle;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-option-sample {
+  display: inline-block;
+  flex: none;
+  position: relative;
+  vertical-align: middle;
+}
+.pg-option-sample-color,
+.pg-option-sample-swatch {
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 50%;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.pg-option-sample-color {
+  background: linear-gradient(90deg, var(--pg-option-1) 50%, var(--pg-option-2, var(--pg-option-1)) 50%);
+}
+.pg-option-sample-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.pg-option-sample-swatch > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pg-option-sample-color::after,
+.pg-option-sample-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--pg-field-line);
+}
+.pg-option-sample-button {
+  max-width: 14rem;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-field-line);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Color field: the browser's color box and the text box with the hex value,
+   which is the field. */
+.pg-color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-color-field > .pg-color-box {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pg-field-line);
+  border-radius: var(--pg-radius-field);
+}
+.pg-color-field > .pg-color-hex {
+  width: 7.5rem;
+  font-family: var(--pg-font-mono);
+}
+
 /* A note at the card's end: how long the choice takes. */
 .pg-start-note {
   font-size: var(--pg-text-meta);

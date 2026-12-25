@@ -1431,6 +1431,7 @@
     "Remove the rule: {var:1}": "Kuralı kaldır: {var:1}",
     "Remove the saved key": "Kayıtlı anahtarı kaldır",
     "Remove the saved value": "Kaydedilen değeri kaldır",
+    "Remove the second color": "İkinci rengi kaldır",
     "Remove the selected color": "Seçili rengi çıkar",
     "Remove the sign-in providers, the passkeys and the two-step sign-in of {var:1}? The account is signed out everywhere and signs in with its password alone afterwards. This cannot be undone.": "{var:1} hesabının giriş sağlayıcıları, geçiş anahtarları ve iki adımlı girişi kaldırılsın mı? Hesabın her yerdeki oturumu kapanır ve bundan sonra yalnız parolasıyla giriş yapılır. Bu işlem geri alınamaz.",
     "Remove the sort": "Sıralamayı kaldır",
