@@ -5440,6 +5440,7 @@
     "The fixed amount must be a number of 0 or more.": "Sabit tutar 0 ya da daha büyük bir sayı olmalı.",
     "The fixed amount of the rule for {var:1} must be a number of 0 or more.": "{var:1} kuralının sabit tutarı 0 ya da daha büyük bir sayı olmalı.",
     "The fixed block is now the Comments widget \"{var}\": the same comments, watchers and settings.": "Sabit blok artık \"{var}\" Yorumlar widget'ı: aynı yorumlar, izleyiciler ve ayarlar.",
+    "The fixed prices of the markets are starting their price history: market {var:1}, up to product {var:2}": "Pazarların sabit fiyatlarının fiyat geçmişi başlatılıyor: {var:1} numaralı pazar, {var:2} numaralı ürüne kadar",
     "The fixtures page lists every match from today on, the results page those already played, each with its kick-off time and venue; both can show one team only.": "Fikstür sayfası bugünden itibaren her maçı, sonuçlar sayfası ise oynanmış maçları başlama saati ve sahasıyla listeler; ikisi de yalnızca bir takımı gösterebilir.",
     "The fleet": "Filo",
     "The fleet by class, gearbox and fuel with a page for each car, and sample cars the staff replace from a form.": "Her araca bir sayfayla sınıfa, şanzımana ve yakıta göre filo; personelin bir formla değiştirdiği örnek araçlar.",
