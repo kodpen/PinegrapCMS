@@ -58,7 +58,7 @@ function test_products_import_queues_updated_products()
 
 	$update = strpos($source, 'pg_price_history_queue($product_id, \'import\');');
 	$collect = strpos($source, '$marketplace_product_ids[] = $product_id;');
-	pg_assert_contains('pg_product_run_pay($marketplace_product_ids);', $source, 'the end pays them');
+	pg_assert_contains('pg_product_run_pay($marketplace_product_ids, $run[\'resumed\']);', $source, 'the end pays them');
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
 	$refresh = strpos($source, 'pg_bundle_refresh_all();');
 	$queue = strpos($source, 'pg_marketplace_products_changed($marketplace_product_ids);');

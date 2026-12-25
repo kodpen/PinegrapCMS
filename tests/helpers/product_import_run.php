@@ -51,7 +51,27 @@ function pg_schema_has($table) { return true; }
 function pg_config_text_save($name, $value) { db(($value === '') ? "DELETE FROM config_text WHERE name = '" . e($name) . "'" : "REPLACE INTO config_text VALUES ('" . e($name) . "', '" . e($value) . "')"); }
 function pg_stock_has_locations() { return false; }
 function pg_price_history_flush() { db("INSERT INTO history SELECT id, price FROM products WHERE price <> COALESCE((SELECT h.price FROM history h WHERE h.product_id = products.id ORDER BY h.rowid DESC LIMIT 1), -1)"); }
-function pg_bundle_refresh_all() { step(); S::$bundles++; }
+function pg_bundles_ready() { return true; }
+
+// The bundle's price is written first and its history after it.
+function pg_bundle_refresh_all()
+{
+	S::$bundles++;
+
+	if (db_value("SELECT price FROM products WHERE id = 1") !== db_value("SELECT price FROM products WHERE id = 2")) {
+		db("UPDATE products SET price = (SELECT p.price FROM products p WHERE p.id = 1) WHERE id = 2");
+		pg_price_history_record(array(2), 'panel');
+		S::$queue[2] = true;
+	}
+}
+
+function pg_price_history_record($ids, $source)
+{
+	foreach ($ids as $id) {
+		db("INSERT INTO history SELECT id, price FROM products WHERE id = " . (int) $id . " AND price <> COALESCE((SELECT h.price FROM history h WHERE h.product_id = products.id ORDER BY h.rowid DESC LIMIT 1), -1)");
+	}
+}
+
 function pg_marketplace_products_changed($ids) { foreach ($ids as $id) { step(); S::$queue[$id] = true; } }
 function pg_ignore_user_abort($on) {}
 function pg_csv_open_message($kind) { return 'full'; }
@@ -87,12 +107,14 @@ function fresh()
 
 	foreach (array(
 		'CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)',
-		'CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, price INT, stock INT)',
+		'CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, price INT, stock INT, bundle INT DEFAULT 0)',
+		'CREATE TABLE product_bundle_items (bundle_id INT, product_id INT)',
 		'CREATE TABLE history (product_id INT, price INT)',
 		'CREATE TABLE moves (product_id INT, stock INT)',
 		'CREATE TABLE waiting (product_id INT, asked INT, taken INT)',
-		"INSERT INTO products VALUES (1, 'OLD', 100, 0)",
-		'INSERT INTO history VALUES (1, 100)',
+		"INSERT INTO products VALUES (1, 'OLD', 100, 0, 0), (2, 'SET', 100, 0, 1)",
+		'INSERT INTO product_bundle_items VALUES (2, 1)',
+		'INSERT INTO history VALUES (1, 100), (2, 100)',
 		'INSERT INTO waiting VALUES (1, 2, 0)',
 	) as $sql) {
 		S::$pdo->exec($sql);
@@ -151,7 +173,7 @@ function request($token, $answer, $run_id = 'first')
 			pg_product_run_commit($run, $kept, $id, $before);
 		}
 
-		pg_product_run_pay($marketplace_product_ids);
+		pg_product_run_pay($marketplace_product_ids, $run['resumed']);
 		$result = array($rows_bad, $product_rows, $marketplace_product_ids, $added, $updated, $run['totals']['problems']);
 		pg_list_run_delete($token);
 
@@ -259,7 +281,7 @@ for ($at = 1; $at <= $calls; $at++) {
 			if ($kind === 'begun again') {
 				$again = request($token, 'again', 'second');
 
-				if (array_slice($again, 3) !== array(0, 4, array()) && (S::$pdo->query("SELECT COUNT(*) FROM products")->fetchColumn() != 3)) {
+				if ((int) S::$pdo->query('SELECT COUNT(*) FROM products')->fetchColumn() !== 4) {
 					$out[$kind][] = array($at, $again);
 				}
 			} else {
@@ -268,7 +290,7 @@ for ($at = 1; $at <= $calls; $at++) {
 				$updated = (int) S::$pdo->query("SELECT COUNT(*) FROM moves WHERE product_id = 1")->fetchColumn();
 
 				// What was updated is queued and the bundles follow.
-				if (($updated && (!isset(S::$queue[1]) || !S::$bundles)) || (S::$pdo->query('SELECT COUNT(*) FROM config_text')->fetchColumn() != 0)) {
+				if (($updated && (!isset(S::$queue[1], S::$queue[2]) || !S::$bundles)) || (S::$pdo->query('SELECT COUNT(*) FROM config_text')->fetchColumn() != 0)) {
 					$out[$kind][] = $at;
 				}
 			}

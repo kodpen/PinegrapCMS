@@ -33,7 +33,7 @@ function test_product_import_run_cut_at_every_step()
 	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/product_import_run.php')), true);
 	pg_assert_true(is_array($out), 'the trial ran');
 	pg_assert_true($out['calls'] > 50, 'it is cut at each of its steps');
-	pg_assert_same(array(array('5 (BAD)'), array(2 => 2, 1 => 3, 3 => 6), array(1, 2), 2, 2, array()), $out['whole'][0], 'the result of the whole file');
+	pg_assert_same(array(array('5 (BAD)'), array(3 => 2, 1 => 3, 4 => 6), array(1, 3), 2, 2, array()), $out['whole'][0], 'the result of the whole file');
 	pg_assert_same(array(), $out['gone on'], 'continued');
 	pg_assert_same(array(), $out['cut twice'], 'cut again as it goes on');
 	pg_assert_same(array(), $out['sold meanwhile'], 'a piece sold while it stood still stays sold');

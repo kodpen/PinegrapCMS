@@ -332,11 +332,29 @@ function pg_product_run_give($give)
  * changes nothing: a product that waits in the queue is not queued twice.
  *
  * @param array $marketplace_product_ids
+ * @param bool  $again the import was cut off, maybe in here: a bundle that had
+ *                     its new price or stock by then is no longer an old one,
+ *                     so its history and its place in the queue are looked
+ *                     after apart
  * @return void
  */
-function pg_product_run_pay(array $marketplace_product_ids)
+function pg_product_run_pay(array $marketplace_product_ids, $again = false)
 {
     pg_bundle_refresh_all();
+
+    if ($again && pg_bundles_ready()) {
+        $bundle_ids = array_map('intval', db_values("SELECT id FROM products WHERE bundle = '1'"));
+
+        // Writes a price that is not the newest one of its history.
+        pg_price_history_record($bundle_ids, 'panel');
+
+        if ($bundle_ids && $marketplace_product_ids) {
+            $marketplace_product_ids = array_merge($marketplace_product_ids, db_values(
+                "SELECT DISTINCT bundle_id FROM product_bundle_items
+                WHERE product_id IN (" . implode(',', array_map('intval', $marketplace_product_ids)) . ")"));
+        }
+    }
+
     pg_marketplace_products_changed($marketplace_product_ids);
 }
 
@@ -362,7 +380,7 @@ function pg_product_run_leave(array $run)
     }
 
     if (!empty($read['totals']['product_rows'])) {
-        pg_product_run_pay($read['totals']['marketplace_product_ids'] ?? array());
+        pg_product_run_pay($read['totals']['marketplace_product_ids'] ?? array(), true);
     }
 }
 

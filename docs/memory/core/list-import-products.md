@@ -20,7 +20,7 @@ module: product_import_run
 - Every `$rows_` list of `import_products.php` by its name, and the lists and counts named beside them. A new list needs the name `$rows_…` and a place above the loop; it only grows at its end.
 
 ## What is owed after the last row?
-- The bundles and the marketplace queue (`pg_product_run_pay()`). Give Up, Begin Again and the sweep after 7 days pay them too. The price history is written with each row, so none is lost.
+- The bundles and the marketplace queue (`pg_product_run_pay()`). Give Up, Begin Again and the sweep after 7 days pay them too. The price history is written with each row, so none is lost. After a cut the bundles' history and queue are looked after apart, as a cut inside `pg_bundle_refresh()` leaves a bundle that is no longer an old one; only its audit line can be missing then.
 
 ## What of settings changed before Continue?
 - Refused: another date order, writing of numbers, shop currency, or currency of a market the file prices.

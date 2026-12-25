@@ -1634,7 +1634,7 @@ if (!$_POST) {
     // any other stock or price writer; the queue writes one row per product
     // and calls no marketplace here. A new product has no marketplace mapping
     // yet, so only the updated ones are queued.
-    pg_product_run_pay($marketplace_product_ids);
+    pg_product_run_pay($marketplace_product_ids, $run['resumed']);
 
     // The first portion of the pictures, in the time this request has left;
     // the general job fetches the rest. The products list says how many wait
