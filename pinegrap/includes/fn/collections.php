@@ -719,6 +719,72 @@ function pg_coll_reference_ok($value, $codes)
 }
 
 /**
+ * What a posted value names that is not among the choices. A part that is no
+ * code at all counts as ''. Pure.
+ *
+ * @param mixed $value   as pg_coll_reference_ok() reads it
+ * @param array $choices code => label
+ * @return array the codes refused, none for a value that passes
+ */
+function pg_coll_choices_unknown($value, $choices)
+{
+    $unknown = array();
+    foreach (is_array($value) ? $value : explode(',', (string)$value) as $part) {
+        $code = is_scalar($part) ? trim((string)$part) : '';
+        if (is_scalar($part) && $code === '') continue;
+        if (!isset($choices[$code])) $unknown[] = $code;
+    }
+    return $unknown;
+}
+
+/**
+ * The records, products or pages among $codes a field of $kind may name,
+ * code => label, by the rule of its choices without their 500 most recent.
+ * All codes are read together; one that is gone, incomplete or in the
+ * recycle bin is left out.
+ *
+ * @param array $kind  pg_coll_field_kinds() entry
+ * @param array $codes
+ * @return array
+ */
+function pg_coll_choices_named($kind, $codes)
+{
+    if ($kind['kind'] !== 'reference') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        return array_filter(pg_reference_labels($kind['kind'], $codes), 'is_string');
+    }
+
+    // Ten characters are the column's width: a longer text is no code.
+    $codes = array_unique(array_filter(array_map('strval', $codes), function ($code) {
+        return $code !== '' && strlen($code) <= 10;
+    }));
+    $named = array();
+    foreach (array_chunk($codes, 500) as $some) {
+        $named += pg_coll_reference_options((int)$kind['reference_page_id'], "forms.reference_code IN ('" . implode("','", array_map('e', $some)) . "')");
+    }
+    return $named;
+}
+
+/**
+ * The choices a field of $kind offers (pg_coll_kind_options()) with those
+ * $asked names beside them: the list is cut at the 500 most recent, and an
+ * older one is asked for by itself. Choices handed in with the kind are all
+ * there are. The staff's side; a visitor's is pg_reference_visitor_options().
+ *
+ * @param array $kind  as pg_coll_kind_options() takes it
+ * @param mixed $asked a posted or stored value, or a list of them
+ * @return array|null null where pg_coll_kind_options() gives none
+ */
+function pg_coll_choices_asked($kind, $asked)
+{
+    $choices = pg_coll_kind_options($kind);
+    if ($choices === null || isset($kind['options'])) return $choices;
+    return pg_reference_with_asked($choices, $asked, function ($codes) use ($kind) {
+        return pg_coll_choices_named($kind, $codes);
+    });
+}
+
+/**
  * The attributes a control of a field's kind is drawn with: a number field
  * is a text box with the decimal keyboard (a number box drops the decimal
  * mark the browser's language does not use), whose data-pg-number is the
@@ -1002,8 +1068,8 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
 
     // A reference, a product or a page names one of the listed choices; a
     // reference whose form is gone points nowhere and is not checked.
-    $choices = pg_coll_kind_options($kinds[$id]);
-    if ($choices !== null && !pg_coll_reference_ok($value, $choices)) {
+    $choices = pg_coll_choices_asked($kinds[$id], $value);
+    if ($choices !== null && pg_coll_choices_unknown($value, $choices)) {
         $liveform->mark_error($field['id'], lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label)));
     }
 }

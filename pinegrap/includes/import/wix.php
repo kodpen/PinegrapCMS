@@ -268,7 +268,7 @@ function pg_import_wix_next(&$cursor)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;

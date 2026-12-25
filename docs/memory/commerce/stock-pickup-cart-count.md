@@ -11,6 +11,8 @@ module: stock_pickup, bundles, ecommerce
 - Nothing is stored: the answer is worked out on every check, so a changed quantity, a cleared method or a closed place counts at once.
 - Symptom it fixed: Warehouse (default) 0, Store 3; Add to Cart said "has been removed from your order because it is not currently available", although Store could be chosen for pickup.
 
+- A cart cut only because the pickup is not offered now names the place and the next day: `stock-web-order-figure.md`.
+
 ## When does it not apply?
 - A recipient names a shipping method that exists, or is marked complete (its method was deleted): the count is the order's own location.
 - No recipient with an active line (nothing is shipped, or shipping is off): no pickup could ever be chosen, and the submit would send the shopper back for ever, as the hold is placed at the default location.

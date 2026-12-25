@@ -29,6 +29,7 @@
 - article-published-date.md: Which day an article's share card, structured data and sitemap line name (article:published_time, datePublished, dateModified, lastmod): the moment the post went live, by the Fediverse's rule
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
 - audit-rules-run-hunt.md: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, tools/check_audit_rules.php) and the panel's audit buttons (audit_run.php), 2026-12-09: faults fixed, what read clean
+- auto-backup-resume.md: The nightly backup goes on where it stopped: slices shared with the update's backup, what counts as whole, when parts are cleared, the late-backup check and alert
 - auto-backup-run-claim.md: auto_backup.php takes the auto_backup lock in cron_runs before it starts and reads the last backup time under it, so overlapping starts write one backup
 - auto-backup-week-name.md: The weekly automatic backup is named by its ISO week's Thursday, so a week across a month or year keeps one name and the retention counts real weeks.
 - auto-dialog-browser-dialog.md: Auto dialogs on the site: the browser's <dialog> in place of jQuery UI, software.open_dialog() as its wrapper, the pick in the browser (cookie, sessionStorage), a page cached for all [decision: decisions-made-schema-23.md, decisions-made-schema-28.md]
@@ -52,6 +53,7 @@
 - backup-upload-extraction.md: Backup archives: install-screen upload streamed into data/temp and checksum-checked; the file explorer's backup extract/upload and web-root zip extract follow the same rule plus name and size limits.
 - backups-designer-and-administrator.md: Backups: Designer and Administrator see, take and download (pg_backup_role_allowed()); the Administrator alone changes or restores (pg_backup_change_role_allowed()); a Manager sees none
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
+- binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from and who deleted it; how the place is found, the strictest case, who restores it and where to [decision: here]
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
 - busy-news-day-hunt.md: Bug hunt of a local news site on a very busy day (2026-12-24, #19344): one story written, corrected, moved, taken back and shared; what each list, feed, card and mail says of it
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
@@ -122,7 +124,7 @@
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
-- disable-functions-rule.md: Hosts remove functions via disable_functions, on PHP 8 a call throws: pg_ini_set(), pg_time_limit(), pg_ignore_user_abort(), others behind function_exists(); jobs lost when time runs out
+- disable-functions-rule.md: Hosts remove functions via disable_functions, on PHP 8 a call throws: pg_ini_set(), pg_time_limit(), pg_ignore_user_abort(), others behind function_exists(); jobs lost when time runs out [decision: decisions-made-product-348.md]
 - disk-full-backup-hunt.md: Second full-disk hunt (2026-12-22, #18221): backup, restore, update backup, archive extraction and the exports; what was wrong, what is right, what is left
 - disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
@@ -167,8 +169,9 @@
 - feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers [decision: here]
 - feedback-whatsapp.md: A satisfaction survey's WhatsApp message (FD4b, #11111): the template chosen on the Sent by card, kept in the texts JSON, its values, rows waiting while it cannot be sent, kind feedback
 - ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line [decision: decisions-made-product-196.md]
+- file-box-comments-volunteers.md: The file boxes of comment attachments and volunteer documents say the types and the size they take and refuse a wrong file in the browser, as a site form's box does
 - file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
-- file-copy-chat-attachments.md: File Manager paste, folder copy, zip archives and the Workspace file picker refuse a team chat attachment to anyone get_file.php refuses it to; an archive holding a form upload stays an attachment
+- file-copy-chat-attachments.md: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index [decision: here]
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
 - file-manager-page-where-used.md: The File Manager's "Where used" for a page (explorer_page_usage): when it is asked, which ways of writing a link to the page count and which do not, when a hit links
@@ -241,6 +244,7 @@
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
+- import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
 - import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out [decision: decisions-made-product-19.md]
 - import-design-fetch.md: How the design importer fetches a page (import_design.php): each hop one api_http_request() with opt-in options, the 5-hop walk and the stream fallback kept, what changed with the move
 - import-design-packet-reconnect.md: Import My Site after a page larger than max_allowed_packet: reconnect, report it as too large, go on (#16704)
@@ -262,6 +266,7 @@
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
+- import-woocommerce-stock.md: WooCommerce import: a stock count with a part of a unit is rounded down and a negative one is 0, each named in the product's report line
 - import-woocommerce-type-and-sale.md: WooCommerce import: the Type cell's virtual and downloadable flags, and a sale price counted only on its Date sale price starts/ends days (#13340)
 - import-woocommerce.md: WooCommerce products CSV import (2026.11.0, #6206): reader, item shape, variable products as variant sets, categories as groups, the product writer and its undo
 - import-wordpress.md: WordPress WXR reader of the import framework: streaming walk, what each item becomes, skipped internals, comment threads, dates, shortcodes, cursor, mapping rows [decision: decisions-made-schema-9.md]
@@ -614,9 +619,10 @@
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
 - sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages [decision: here]
+- sms-campaign-scheduler-right.md: A scheduled SMS campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - sms-campaigns-hunt.md: Bug hunt of SMS campaigns (2026-12-12): service SMS before marketing in the queue, the save's group writes checked, campaign.sent id text; what read clean and what was left
 - sms-campaigns-module-load.md: functions.php does not load fn/sms_campaigns.php: a reader of SMS campaigns loads it itself, or a function_exists() check drops them silently (Sends lost them)
-- sms-campaigns.md: SMS campaigns beside the e-mail campaigns (PR #3846, #3570, tables decided #3847): the two tables, the audience, the job's queueing through pg_sms_enqueue(), the screens [decision: decisions-made-customers.md, decisions-made-product-8.md, decisions-made-schema-7.md]
+- sms-campaigns.md: SMS campaigns beside the e-mail campaigns (PR #3846, tables decided #3847): the two tables, the audience, the job's queueing through pg_sms_enqueue(), the screens [decision: decisions-made-schema-7.md]
 - sms-codes-hunt.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
 - sms-codes.md: One-time codes by SMS (includes/fn/sms_codes.php): session hash bound to purpose, subject and number, ten minutes, five guesses, queue reference and expires_at per send
 - sms-erp-overdue.md: ERP overdue receivable SMS (PR #3626): event erp_overdue (kind reminder, off by default), one text per account per notice, which number, the reference, digest count, invoice screen line

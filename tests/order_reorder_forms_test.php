@@ -169,6 +169,8 @@ function test_order_reorder_forms_copy_run()
 
 	pg_assert_same(array('For Ada'), $run['plain']['data'], 'the answer is on the new line, a prefilled value gives way');
 	pg_assert_same(array('art[1].pdf'), $run['plain']['files'], 'the file is a copy under a name of its own');
+	pg_assert_same(array('見本.pdf'), $run['plain']['given'], 'the name the customer\'s file had goes along');
+	pg_assert_same(array('art.pdf'), $run['unnamed']['given'], 'a stored name that said it is kept beside art[1].pdf');
 	pg_assert_same(array('PDF', 'PDF'), $run['plain']['bytes'], 'the old file stays beside it');
 	pg_assert_same(array(1, 1, false), array($run['plain']['answers'], $run['plain']['copied'], $run['plain']['left']));
 

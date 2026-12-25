@@ -115,12 +115,12 @@ function pg_preorder_select_sql($table, $ready, $bundles = null, $limits = null)
  */
 function pg_preorder_parts_date_sql($table)
 {
-    return "IF(" . $table . ".bundle = 1 AND (" . $table . ".inventory = 0 OR " . $table . ".inventory_quantity > 0 OR " . $table . ".backorder = 1),
+    return "IF(" . $table . ".bundle = 1 AND (" . $table . ".inventory = 0 OR " . pg_stock_web_sql($table, 'public') . " > 0 OR " . $table . ".backorder = 1),
             (SELECT MAX(bundle_part.preorder_date)
             FROM product_bundle_items
             INNER JOIN products AS bundle_part ON bundle_part.id = product_bundle_items.product_id
             WHERE product_bundle_items.bundle_id = " . $table . ".id AND bundle_part.preorder = 1
-                AND NOT (bundle_part.inventory = 1 AND bundle_part.inventory_quantity > 0)), NULL)";
+                AND NOT (bundle_part.inventory = 1 AND " . pg_stock_web_sql('bundle_part', 'public') . " > 0)), NULL)";
 }
 
 /**
@@ -135,7 +135,7 @@ function pg_preorder_product_row($product_id)
         return array();
     }
 
-    $row = db_item("SELECT products.inventory, products.inventory_quantity" . pg_preorder_select_sql('products', true) . "
+    $row = db_item("SELECT products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM products WHERE products.id = '" . (int) $product_id . "' LIMIT 1");
 
     return is_array($row) ? $row : array();
@@ -459,7 +459,7 @@ function pg_preorder_order_lines_sql($order_id, $ship_to_id, $active, $bundles =
     $ship_to_id = (int) $ship_to_id;
     $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
 
-    return "SELECT products.inventory, products.inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
+    return "SELECT products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . (int) $order_id . "' AND " . ($bundles ? '(products.preorder = 1 OR products.bundle = 1)' : 'products.preorder = 1')
@@ -532,7 +532,7 @@ function pg_preorder_end_sql($today, $limit, $limits = null)
     return "UPDATE products SET preorder = 0" . ($limits ? ', preorder_limit = NULL' : '') . "
         WHERE preorder = 1
         AND (preorder_date IS NULL OR preorder_date <= '" . $today . "'
-            OR (inventory = 1 AND inventory_quantity > 0))
+            OR (inventory = 1 AND " . pg_stock_web_sql('products', 'public') . " > 0))
         LIMIT " . max(1, (int) $limit);
 }
 
@@ -719,12 +719,12 @@ function pg_preorder_line_waits_sql($today, $parts = null)
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(products.inventory_quantity, 0) > 0))" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0))" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
-                            AND NOT (sold_part.inventory = 1 AND sold_part.inventory_quantity > 0))" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0))" : '') . "))";
 }
 
 /**
@@ -890,7 +890,7 @@ function pg_preorder_labels($product_ids, $for_sale = true)
  */
 function pg_preorder_labels_sql($ids, $bundles)
 {
-    return "SELECT products.id, products.inventory, products.inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
+    return "SELECT products.id, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
         FROM products
         WHERE products.id IN (" . implode(', ', array_map('intval', (array) $ids)) . ")
             AND " . ($bundles ? '(products.preorder = 1 OR products.bundle = 1)' : 'products.preorder = 1');
@@ -941,7 +941,7 @@ function pg_preorder_order_labels($order_id)
 
     $line_ready = pg_order_item_preorder_ready();
 
-    $rows = db_items("SELECT order_items.id AS order_item_id, products.inventory, products.inventory_quantity"
+    $rows = db_items("SELECT order_items.id AS order_item_id, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity"
         . pg_preorder_select_sql('products', true) . pg_preorder_line_select_sql('order_items', $line_ready) . "
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
@@ -1212,7 +1212,7 @@ function pg_preorder_draws($product_ids)
     }
 
     $today = pg_preorder_today();
-    $columns = "limited.inventory, limited.inventory_quantity, limited.preorder, limited.preorder_date";
+    $columns = "limited.inventory, " . pg_stock_web_sql('limited', 'public') . " AS inventory_quantity, limited.preorder, limited.preorder_date";
     $limited = "limited.preorder = 1 AND limited.preorder_limit IS NOT NULL AND limited.preorder_date > '" . e($today) . "'";
 
     $rows = db_items("SELECT limited.id AS product_id, limited.id AS limited_id, 1 AS units, " . $columns . "

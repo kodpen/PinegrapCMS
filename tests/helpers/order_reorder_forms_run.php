@@ -120,7 +120,7 @@ function story(callable $change = null, $product_id = 5)
 		"CREATE TABLE order_items (id INTEGER, order_id INTEGER)",
 		"CREATE TABLE form_field_options (id INTEGER, form_field_id INTEGER, value TEXT, sort_order INTEGER)",
 		"CREATE TABLE form_fields (id INTEGER, product_id INTEGER, form_type TEXT, name TEXT, label TEXT, type TEXT, multiple INTEGER DEFAULT 0, wysiwyg INTEGER DEFAULT 0, maxlength INTEGER DEFAULT 0, upload_folder_id INTEGER DEFAULT 0, rules TEXT, sort_order INTEGER)",
-		"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT, folder INTEGER, type TEXT, size INTEGER, user INTEGER, design INTEGER, attachment INTEGER, timestamp INTEGER)",
+		"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT, folder INTEGER, type TEXT, size INTEGER, user INTEGER, design INTEGER, attachment INTEGER, timestamp INTEGER, description TEXT DEFAULT '')",
 		"CREATE TABLE form_data (id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, quantity_number INTEGER, form_field_id INTEGER, form_id INTEGER DEFAULT 0, data TEXT, file_id INTEGER DEFAULT 0, name TEXT, type TEXT, part_product_id INTEGER DEFAULT 0)",
 		"INSERT INTO products VALUES (5, 1, 'One Form per Product'), (9, 1, 'One Form per Product')",
 		"INSERT INTO order_items VALUES (10, 1), (20, 2)",
@@ -128,7 +128,7 @@ function story(callable $change = null, $product_id = 5)
 			(1, 5, 'product', 'text', 'Text', 'text box', 0, NULL, 1),
 			(2, 5, 'product', 'art', 'Artwork', 'file upload', 3, '{\"upload\":{\"pdf\":true}}', 2),
 			(3, 9, 'product', 'text', 'Text', 'text box', 0, NULL, 1)",
-		"INSERT INTO files VALUES (4, 'art.pdf', 3, 'pdf', 3, 7, 0, 1, 1)",
+		"INSERT INTO files VALUES (4, 'art.pdf', 3, 'pdf', 3, 7, 0, 1, 1, '見本.pdf')",
 		"INSERT INTO form_data (order_id, order_item_id, quantity_number, form_field_id, data, file_id, name, type) VALUES
 			(1, 10, 1, 1, 'For Ada', 0, 'text', 'standard'),
 			(1, 10, 1, 2, 'art.pdf', 4, 'art', 'standard'),
@@ -149,6 +149,7 @@ function story(callable $change = null, $product_id = 5)
 		'left' => $result['left'],
 		'data' => array_values(array_diff(db_values("SELECT data FROM form_data WHERE order_item_id = 20 AND file_id = 0 ORDER BY id"), array('From a link'))),
 		'files' => db_values("SELECT files.name FROM form_data INNER JOIN files ON files.id = form_data.file_id WHERE order_item_id = 20"),
+		'given' => db_values("SELECT files.description FROM form_data INNER JOIN files ON files.id = form_data.file_id WHERE order_item_id = 20"),
 		'parts' => db_values("SELECT part_product_id || ':' || data FROM form_data WHERE order_item_id = 20 AND file_id = 0 AND data <> 'From a link' ORDER BY part_product_id"),
 		'bytes' => array_map('file_get_contents', glob(FILE_DIRECTORY_PATH . '/*')),
 		'on_disk' => count(glob(FILE_DIRECTORY_PATH . '/*')),
@@ -165,6 +166,7 @@ function make_set()
 
 $out = array(
 	'plain' => story(),
+	'unnamed' => story(function () { db("UPDATE files SET description = ''"); }),
 	'erased' => story(function () { unlink(FILE_DIRECTORY_PATH . '/art.pdf'); }),
 	'binned' => story(function () { db("UPDATE files SET folder = 99"); }),
 	'other_file' => story(function () { db("UPDATE files SET name = 'someone.pdf', timestamp = 90"); rename(FILE_DIRECTORY_PATH . '/art.pdf', FILE_DIRECTORY_PATH . '/someone.pdf'); }),

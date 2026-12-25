@@ -1384,8 +1384,9 @@ function _eo_fit_state_list(&$tree, $name, $value, $country_states)
  * Gives the checkout's shipping state (the recipient's, or the one recipient
  * of a layout without a recipient list) and billing state their pick list
  * (_eo_fit_state_list()) for the country each address starts with: the
- * posted or stored one, else the shop's default. Each address that holds a
- * state control is noted for _eo_state_list_scripts().
+ * posted or stored one, else the shop's default. The zip code's star follows
+ * the same country (_pg_sa_zip_control()). Each address that holds one of
+ * them is noted for _eo_state_list_scripts().
  *
  * @param array  $tree
  * @param object $lf       the express order liveform
@@ -1394,15 +1395,13 @@ function _eo_fit_state_list(&$tree, $name, $value, $country_states)
 function _eo_fit_state_lists(&$tree, $lf, $ship_rid = 0)
 {
     if (!is_array($tree) || !$lf) return;
-    $place = _eo_state_list_place();
     $prefixes = array(($ship_rid > 0) ? 'shipping_' . (int)$ship_rid . '_' : 'shipping_', 'billing_');
     foreach ($prefixes as $prefix) {
         $country = (string)$lf->get_field_value($prefix . 'country');
         if ($country === '') $country = _eo_default_country();
-        $states = isset($place['states'][$country]) ? $place['states'][$country] : array();
-        if (_eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), $states)) {
-            _eo_state_list_prefixes($prefix);
-        }
+        $has_state = _eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), _eo_country_states($country));
+        $has_zip = _pg_sa_zip_control($tree, _eo_zip_asked($country), $prefix . 'zip_code');
+        if ($has_state || $has_zip) _eo_state_list_prefixes($prefix);
     }
 }
 
@@ -1435,16 +1434,80 @@ function _eo_state_list_prefixes($add = null, $take = false)
     return $out;
 }
 
-// The state script (pg_sa_state_script()) of every checkout address noted by
-// _eo_fit_state_lists(), for the form $form_id: each switches its own text
-// box and pick list with its own country control.
-function _eo_state_list_scripts($form_id)
+// The states of the country with code $country, a list of [code, name].
+function _eo_country_states($country)
 {
-    $prefixes = _eo_state_list_prefixes(null, true);
-    if (!$prefixes) return '';
+    $place = _eo_state_list_place();
+    return $place['states'][(string)$country] ?? array();
+}
+
+// Whether the country with code $country asks for a zip code.
+function _eo_zip_asked($country)
+{
+    $place = _eo_state_list_place();
+    return in_array((string)$country, $place['zip'], true);
+}
+
+// The star of the zip code in the checkout's own address rows, hidden where
+// the address's country asks for none; its mark asks for the address's
+// script (_eo_state_list_script_addresses()).
+function _eo_zip_star_html($prefix, $asked)
+{
+    return ' <span class="text-danger" data-pg-sa-zip="' . h((string)$prefix) . '"' . ($asked ? '' : ' hidden') . '>*</span>';
+}
+
+/**
+ * The state of the checkout's own address rows, as _eo_fit_state_list()
+ * gives it to a designed box: a text box and a pick list, the one the
+ * address's country does not use hidden and without a name. A country with
+ * states has the list, the star and the required mark, any other a text box
+ * that may stay empty. pg_sa_state_script() switches the pair. Pure.
+ *
+ * @param string $prefix  the address's name prefix ('billing_', 'shipping_7_')
+ * @param string $value   the stored or posted state
+ * @param array  $states  list of [code, name] of the country the address starts with (_eo_country_states())
+ * @param array  $label   pg_address_labels_html() of the label
+ * @return string
+ */
+function _eo_state_row_html($prefix, $value, array $states, array $label)
+{
+    $name = (string)$prefix . 'state';
+    $chosen = pg_sa_state_pick((string)$value, $states);
+    $options = '<option value=""></option>';
+    foreach ($states as $state) {
+        $options .= '<option value="' . h($state[0]) . '"' . (((string)$state[0] === $chosen) ? ' selected' : '') . '>' . h($state[1]) . '</option>';
+    }
+    $used = ' name="' . h($name) . '"';
+    $unused = ' name="" hidden';
+    return '<div class="col-12 col-md-6 mb-3">'
+        . '<label class="form-label small fw-semibold" for="' . h($name . ($states ? '_list' : '')) . '"' . $label['attrs'] . '>' . $label['text']
+        .   ' <span class="text-danger"' . ($states ? '' : ' hidden') . '>*</span></label>'
+        . '<input type="text" class="form-control" id="' . h($name) . '"' . ($states ? $unused : $used) . ' value="' . h($value) . '"'
+        .   ' data-pg-sa-state="text" data-pg-sa-for="' . h($name) . '">'
+        . '<select class="form-select" id="' . h($name . '_list') . '"' . ($states ? $used . ' required' : $unused)
+        .   ' data-pg-sa-state="list" data-pg-sa-for="' . h($name) . '">' . $options . '</select>'
+        . '</div>';
+}
+
+// The name prefixes of the addresses of a drawn checkout that need the state
+// script: those noted by _eo_fit_state_lists() (taken from the note) and the
+// checkout's own rows in $html.
+function _eo_state_list_script_addresses($html)
+{
+    preg_match_all('/ data-pg-sa-zip="([a-z0-9_]+)"/', (string)$html, $m);
+    return array_values(array_unique(array_merge(_eo_state_list_prefixes(null, true), $m[1])));
+}
+
+// The state script (pg_sa_state_script()) of every address of the checkout
+// $html, for the form $form_id: each switches its own controls with its own
+// country control.
+function _eo_state_list_scripts($form_id, $html = '')
+{
+    $addresses = _eo_state_list_script_addresses($html);
+    if (!$addresses) return '';
     $place = _eo_state_list_place();
     $out = '';
-    foreach ($prefixes as $prefix) {
+    foreach ($addresses as $prefix) {
         $out .= pg_sa_state_script((string)$form_id, $place['states'], $place['zip'], $prefix);
     }
     return $out;
@@ -3286,12 +3349,13 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     }
 
     // Two-column row helper
-    // A city or state row ($slot) takes the country's words, İlçe and İl
-    // for Turkey (pg_address_labels_html()).
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '') use ($get) {
-        $req = $required ? ' <span class="text-danger">*</span>' : '';
+    // A city row ($slot) takes the country's words, İlçe for Turkey
+    // (pg_address_labels_html()).
+    $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+        $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
-        $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country())
+        $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
@@ -3321,14 +3385,15 @@ function _eo_render_billing_address($lf, $totals, $cfg)
            . $country_options
            . '</select>'
            . '</div>';
-    // State / Zip / Phone — server requires these when the picked country has
-    // states in DB (TR has 81 il, US has 50 states, etc.) and when
-    // countries.zip_code_required is set. submit_order.php:445-468 enforces
-    // this. Marking them visually-required up front avoids the silent "form
-    // looks fine but submit redirects back with state error" symptom — visitor
-    // sees the * and HTML5 catches the missing field before POST.
-    $html .= $row(lang('State / Province'), 'billing_state', 'text', $get('billing_state'), true, '', 'state');
-    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), true);
+    // The server asks for the state when the picked country has states, and
+    // for the zip code when countries.zip_code_required is set
+    // (submit_order.php). Marked here, so the visitor sees the * and the
+    // browser catches the missing field before the post. Both marks follow
+    // the country (_eo_state_list_scripts()).
+    $html .= _eo_state_row_html('billing_', $get('billing_state'), _eo_country_states($country),
+        pg_address_labels_html(lang('State / Province'), 'state', 'billing_country', $country));
+    $zip_asked = _eo_zip_asked($country);
+    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', '', _eo_zip_star_html('billing_', $zip_asked));
     $html .= $row(lang('Phone'), 'billing_phone_number', 'tel', $get('billing_phone_number'), true);
     $html .= '</div>';
 
@@ -4786,39 +4851,6 @@ function _eo_country_options($selected_code = '')
     return $out;
 }
 
-// ── Helper: state <option> list keyed by states.code (NOT id) ───────────────
-// Matches the country-code rationale above. `ship_tos.state` and
-// `orders.billing_state` store state code (e.g. 'CA'); validators look it
-// up via `states.code = '...'`. Optional country filter narrows the list
-// to that country's states once we know which country was picked.
-function _eo_state_options($selected_code = '', $country_code = '')
-{
-    $where = '';
-    if ($country_code !== '') {
-        $where = " WHERE countries.code = '" . e($country_code) . "'";
-    }
-    $rows = db_items(
-        "SELECT states.code, states.name, countries.name AS country_name
-         FROM states
-         LEFT JOIN countries ON states.country_id = countries.id
-         $where
-         ORDER BY countries.name ASC, states.name ASC"
-    );
-    if (!is_array($rows)) return '';
-    $sel = (string)$selected_code;
-    $out = '<option value="">' . h(lang('Select...')) . '</option>';
-    foreach ($rows as $r) {
-        $code = (string)$r['code'];
-        $label = $country_code === '' && !empty($r['country_name'])
-                    ? ($r['country_name'] . ' — ' . $r['name'])
-                    : (string)$r['name'];
-        $out .= '<option value="' . h($code) . '"' . ($code === $sel ? ' selected' : '') . '>'
-              . h($label)
-              . '</option>';
-    }
-    return $out;
-}
-
 // ── Helper: render shipping section (multi-recipient, Phase 2) ───────────────
 // One block per ship_tos row. Each block contains:
 //   • Recipient heading (when multi-recipient mode)
@@ -4955,7 +4987,7 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         if (!is_array($arrival_dates)) $arrival_dates = array();
     }
 
-    // Country / state options come from the code-keyed helpers above. Using
+    // Country options come from the code-keyed helper above. Using
     // ID-based options here would silently break shipping — see
     // `_eo_country_options()` comment for the full rationale.
     // Salutation options
@@ -5055,32 +5087,24 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
             // Country select
             $out .= '<div class="col-12 col-md-6 mb-3">'
                   . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_country">' . h(lang('Country')) . ' <span class="text-danger">*</span></label>'
-                  . '<select class="form-select pg-eo-country" id="shipping_' . $rid . '_country" name="shipping_' . $rid . '_country" required data-pg-eo-rid="' . $rid . '">'
+                  . '<select class="form-select" id="shipping_' . $rid . '_country" name="shipping_' . $rid . '_country" required data-pg-eo-rid="' . $rid . '">'
                   . '<option value="">' . h(lang('Select...')) . '</option>'
                   . $countries_with_selected
                   . '</select>'
                   . '</div>';
 
-            // State — dual input pattern. Same `name` on both; JS toggles which
-            // is visible based on selected country (text for countries without
-            // states in DB, select otherwise). Both inputs store state CODE
-            // (e.g. 'CA') — this is what `validate_product_for_destination` and
+            // The state's code is what `validate_product_for_destination` and
             // `get_tax_rate_for_address` look up against `states.code`.
-            $sel_state_code = $get('state');
-            $state_sel_html = _eo_state_options($sel_state_code, '');  // all countries; JS narrows when country picked
-            $state_label = pg_address_labels_html(lang('State / Province'), 'state', 'shipping_' . $rid . '_country', $ship_country);
-            $out .= '<div class="col-12 col-md-6 mb-3">'
-                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_state_text_box"' . $state_label['attrs'] . '>' . $state_label['text'] . '</label>'
-                  . '<input type="text" class="form-control pg-eo-state-text" id="shipping_' . $rid . '_state_text_box" name="shipping_' . $rid . '_state" value="' . h($sel_state_code) . '">'
-                  . '<select class="form-select pg-eo-state-select" id="shipping_' . $rid . '_state_pick_list" name="shipping_' . $rid . '_state" style="display:none" disabled>' . $state_sel_html . '</select>'
-                  . '</div>';
+            $out .= _eo_state_row_html('shipping_' . $rid . '_', $get('state'), _eo_country_states($ship_country),
+                pg_address_labels_html(lang('State / Province'), 'state', 'shipping_' . $rid . '_country', $ship_country));
 
-            // Zip + phone
+            // Zip + phone. The star follows the country, as the state's does (_eo_state_list_scripts()).
+            $zip_asked = _eo_zip_asked($ship_country);
             $out .= '<div class="col-12 col-md-6 mb-3">'
                   . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code">' . h(lang('Zip / Postal Code'))
-                  . ' <span class="text-danger pg-eo-zip-required" data-pg-eo-rid="' . $rid . '">*</span>'
+                  . _eo_zip_star_html('shipping_' . $rid . '_', $zip_asked)
                   . '</label>'
-                  . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '">'
+                  . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '"' . ($zip_asked ? ' required' : '') . '>'
                   . '</div>';
             $out .= $row(lang('Phone'), 'phone_number', 'tel', false);
 
@@ -5246,10 +5270,9 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
     return $out;
 }
 
-// ── Helper: emit per-widget JS (shipping calculator + address toggles) ──────
-// Two responsibilities:
-//   1. Country-aware state field swap (text vs select) + zip required asterisk
-//   2. Shipping method calculator: debounced fetch of /api.php?action=get_shipping_methods
+// ── Helper: emit per-widget JS (shipping calculator) ────────────────────────
+// The state and the zip code follow the country by _eo_state_list_scripts().
+//   • Shipping method calculator: debounced fetch of /api.php?action=get_shipping_methods
 //      whenever the visitor finishes editing address fields. Renders methods
 //      as radio buttons; on selection, updates the hidden shipping_<rid>_method
 //      input AND the sidebar shipping cost in-place.
@@ -5761,32 +5784,6 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // listeners.
     if (!RIDS.length) return;
 
-    // ── Country → state text/select toggle + zip required ──────────────────
-    // States table is queried server-side; here we just swap visibility of
-    // the dual inputs based on whether the state select has any matching
-    // options for the chosen country code. For now we use a simpler rule:
-    // when a country is picked, show the select; when blank, show the text.
-    // The full per-country state filter can be wired in Phase 4 once we add
-    // the /api.php?action=get_states endpoint.
-    function toggleStateField(countryEl) {
-        var rid = countryEl.getAttribute('data-pg-eo-rid');
-        var txt = form.querySelector('.pg-eo-state-text[name="shipping_' + rid + '_state"]');
-        var sel = form.querySelector('.pg-eo-state-select[name="shipping_' + rid + '_state"]');
-        if (!txt || !sel) return;
-        // For now both inputs share the same name → only one should be in
-        // the DOM at submit time. We hide the inactive one with display:none
-        // (HTML still submits hidden inputs, but the <input> in display:none
-        // still posts its value — same `name` collision risk). Workaround:
-        // disable the inactive one so it doesn't post.
-        var hasCountry = countryEl.value !== '';
-        // Default behavior: text always works. Select fills when we have a
-        // states API. For Phase 2 we keep text active by default.
-        txt.style.display = hasCountry ? '' : '';
-        sel.style.display = 'none';
-        sel.disabled = true;
-        txt.disabled = false;
-    }
-
     // ── Shipping method fetch (debounced per recipient) ────────────────────
     // Only the answer of a recipient's last request is drawn: methodSeq moves
     // on with every change of the address, so an answer to an earlier one is
@@ -6093,12 +6090,11 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
 
     // ── Wire listeners per recipient ────────────────────────────────────────
     RIDS.forEach(function (rid) {
-        // Country toggles state field + triggers method fetch
+        // Country triggers the method fetch (its state control is switched
+        // by pg_sa_state_script())
         var ctry = form.querySelector('[name="shipping_' + rid + '_country"]');
         if (ctry) {
-            toggleStateField(ctry);
             ctry.addEventListener('change', function () {
-                toggleStateField(ctry);
                 fetchMethods(rid);
             });
         }

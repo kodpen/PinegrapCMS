@@ -740,6 +740,8 @@ function pg_sw_default_date_format($type, $time_format = null)
 // an empty element holding such a value, or that box, stays, marked hidden
 // and data-pg-empty-wait, for the picker to show when it fills it; an
 // element already so marked is left as it is.
+// A value element that carries the mark itself leaves a note where it stood,
+// so the row around it is judged by its value and not by its label.
 function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
@@ -762,7 +764,7 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             if ($mark !== '' || pg_sw_has_content($open)) continue;
             $html = ($wait && strpos($open, 'data-pg-bind=') !== false)
                 ? substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open))
-                : substr($html, 0, $start) . substr($html, $start + strlen($open));
+                : substr($html, 0, $start) . pg_sw_empty_value_note($open) . substr($html, $start + strlen($open));
             continue;
         }
 
@@ -777,10 +779,17 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             $html = substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open));
             continue;
         }
-        $html = substr($html, 0, $start) . $mark . substr($html, $close[1]);
+        $html = substr($html, 0, $start) . pg_sw_empty_value_note($open) . $mark . substr($html, $close[1]);
     }
 
-    return $html;
+    return str_replace('<!--pg-empty-value-->', '', $html);
+}
+
+// The note pg_sw_hide_empty_fields() leaves in place of an empty element
+// that was the value of the row around it; '' for any other element.
+function pg_sw_empty_value_note($open)
+{
+    return preg_match('/\bclass="[^"]*\bpg-field-value\b/i', $open) ? '<!--pg-empty-value-->' : '';
 }
 
 // An opening tag marked as an empty element waiting for a variant to fill
@@ -825,11 +834,12 @@ function pg_sw_closing_tag($html, $tag, $from)
 
 // What a marked element's value is: the inside of its pg-field-value
 // element (the element itself when it has no closing tag, a picture, or is
-// a player), or the whole of $inner when it has none.
+// a player), or the whole of $inner when it has none; '' when that element
+// was dropped as empty (pg_sw_empty_value_note()).
 function pg_sw_field_value($inner)
 {
     if (!preg_match('#<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\bpg-field-value\b[^"]*"[^>]*>#i', $inner, $m, PREG_OFFSET_CAPTURE)) {
-        return $inner;
+        return (strpos($inner, '<!--pg-empty-value-->') !== false) ? '' : $inner;
     }
     if (pg_sw_is_void_tag($m[1][0])) return $m[0][0];
     $from  = $m[0][1] + strlen($m[0][0]);
@@ -1012,6 +1022,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
@@ -2582,30 +2593,33 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_or = array();
-        if ($search_field_ids) {
-            $sf_in  = implode(',', $search_field_ids);
-            // A typed backslash, % or _ is a plain character, not a LIKE escape.
-            $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
-            $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg) {
+            $search_or = array();
+            if ($search_field_ids) {
+                $sf_in  = implode(',', $search_field_ids);
+                // A typed backslash, % or _ is a plain character, not a LIKE escape.
+                $q_found = pg_list_search_text_sql('fd_q.data', $text);
+                // Dates are stored as 2027-03-04 and typed as the page prints them.
+                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, pg_sw_default_date_format('date'));
+                $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
                             AND $q_found)";
-            // On a page in another language, a list that includes its records in
-            // the translation also finds a record by its translated text; the
-            // count and the rows read this one condition.
-            $tr_ids = !empty($cfg['translate_records'])
-                ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $search_query)
-                : array();
-            if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
-        }
-        $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $search_query) : array();
-        if ($record_or && $search_field_ids) {
-            // One set of ids: the server builds it once, while an OR beside
-            // the EXISTS reads the fields again for every record.
-            $record_or = array_merge($record_or, array_slice($search_or, 1));
-            $search_or = array(
-                "forms.id IN (SELECT found_q.id FROM (
+                // On a page in another language, a list that includes its records in
+                // the translation also finds a record by its translated text; the
+                // count and the rows read this one condition.
+                $tr_ids = !empty($cfg['translate_records'])
+                    ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $text)
+                    : array();
+                if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
+            }
+            $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $text) : array();
+            if ($record_or && $search_field_ids) {
+                // One set of ids: the server builds it once, while an OR beside
+                // the EXISTS reads the fields again for every record.
+                $record_or = array_merge($record_or, array_slice($search_or, 1));
+                $search_or = array(
+                    "forms.id IN (SELECT found_q.id FROM (
                      SELECT fd_q.form_id AS id FROM form_data fd_q
                       WHERE fd_q.form_field_id IN ($sf_in)
                         AND $q_found
@@ -2614,11 +2628,14 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                       WHERE forms.page_id = '$custom_form_page_id'
                         AND (" . implode(' OR ', $record_or) . ")
                  ) found_q)");
-        } elseif ($record_or) {
-            $search_or = $record_or;
-        }
-        // Text that can be in none of the columns finds nothing, not every record.
-        $search_where = " AND (" . ($search_or ? implode(' OR ', $search_or) : '0 = 1') . ")";
+            } elseif ($record_or) {
+                $search_or = $record_or;
+            }
+            return $search_or;
+        });
+        $search_where = ' AND ' . $search_found['where'];
+        // What only the words find comes after what holds the text as typed.
+        if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
     }
 
     // ── Build search box HTML (rendered above the loop output) ────────────
@@ -3691,9 +3708,10 @@ function pg_sw_page_link_resolve(&$links)
     if ($wanted) {
         foreach (array_keys($wanted) as $page_id) $pages[$page_id] = null;
         $rows = db_items(
-            "SELECT page_id, page_name, page_folder
+            "SELECT page.page_id, page.page_name, page.page_folder,
+                    EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = page.page_id) AS has_form
              FROM page
-             WHERE page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
+             WHERE page.page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
         );
         foreach ((is_array($rows) ? $rows : array()) as $row) $pages[(int)$row['page_id']] = $row;
     }
@@ -3707,6 +3725,7 @@ function pg_sw_page_link_resolve(&$links)
         }
         if ($bin === null) $bin = pg_recycle_bin_folder_ids();
         $links[$token]['base'] = pg_sw_page_link_base($pages[$page_id], $bin);
+        $links[$token]['form'] = !empty($pages[$page_id]['has_form']);
     }
 }
 
@@ -3743,7 +3762,9 @@ function pg_sw_raw_token_value($name, $row, $custom, $extra_raw)
 // format characters, at most 100 characters); an empty or unreadable one is
 // left out, and with none left the bare page opens, which lists everything,
 // as a URL filter with no value does. '#' when there is no page.
-function pg_sw_page_link_url($base, $pairs)
+// $form: the page holds a form, whose fields read a longer value
+// (pg_cf_url_prefill_value()): a long title reaches the form it is asked on.
+function pg_sw_page_link_url($base, $pairs, $form = false)
 {
     $base = (string)$base;
     if ($base === '') return '#';
@@ -3752,7 +3773,9 @@ function pg_sw_page_link_url($base, $pairs)
         $name = pg_sw_url_param_name($name);
         if ($name === '' || !is_scalar($raw)) continue;
         $value = trim((string)$raw);
-        if ($value === '' || pg_sw_url_param_value(array('v' => $value), 'v') !== $value) continue;
+        if ($value === '') continue;
+        if (pg_sw_url_param_value(array('v' => $value), 'v') !== $value
+            && (!$form || pg_cf_url_prefill_value(array('v' => $value), 'v') !== $value)) continue;
         $query[] = rawurlencode($name) . '=' . rawurlencode($value);
     }
     return $query ? $base . '?' . implode('&', $query) : $base;
@@ -3770,6 +3793,7 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
     $values = array();
     foreach ((array)$links as $token => $link) {
         $base  = isset($link['base']) ? (string)$link['base'] : '';
+        $form  = !empty($link['form']);
         $pairs = array();
         $defer = array();
         if ($base !== '' && !empty($link['params']) && is_array($link['params'])) {
@@ -3785,8 +3809,8 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
             }
         }
         $values[$token] = ($base !== '' && pg_sw_finish_active() && pg_sw_page_link_has_row($link))
-            ? pg_sw_page_link_defer($base, $defer)
-            : h(pg_sw_page_link_url($base, $pairs));
+            ? pg_sw_page_link_defer($base, $defer, $form)
+            : h(pg_sw_page_link_url($base, $pairs, $form));
     }
     return $values;
 }
@@ -3818,10 +3842,11 @@ function pg_sw_page_link_has_row($link)
 // characters (base64 with '.', '_' and '~' for '+', '/' and '='), so it
 // passes every fill and h() unchanged, with this request's nonce, so a
 // value shaped like one is text. $pairs: array(name, row token or '', the
-// record's value) each, in the link's order.
-function pg_sw_page_link_defer($base, $pairs)
+// record's value) each, in the link's order; $form as pg_sw_page_link_url()
+// takes it.
+function pg_sw_page_link_defer($base, $pairs, $form = false)
 {
-    $json = json_encode(array((string)$base, array_values($pairs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode(array((string)$base, array_values($pairs), $form ? 1 : 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return 'pgpl-' . pg_sw_marker_nonce() . '-' . strtr(base64_encode((string)$json), '+/=', '._~') . '-';
 }
 
@@ -3836,7 +3861,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
     if (strncmp($placeholder, $head, strlen($head)) !== 0 || substr($placeholder, -1) !== '-') return '';
     $json = base64_decode(strtr(substr($placeholder, strlen($head), -1), '._~', '+/='), true);
     $data = ($json === false) ? null : json_decode($json, true);
-    if (!is_array($data) || count($data) !== 2 || !is_string($data[0]) || !is_array($data[1])) return '';
+    if (!is_array($data) || count($data) !== 3 || !is_string($data[0]) || !is_array($data[1])) return '';
 
     $pairs = array();
     foreach ($data[1] as $pair) {
@@ -3848,7 +3873,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
         }
         $pairs[(string)$pair[0]] = $value;
     }
-    return h(pg_sw_page_link_url($data[0], $pairs));
+    return h(pg_sw_page_link_url($data[0], $pairs, !empty($data[2])));
 }
 
 // $html with every link placeholder of $nonce still standing (a link no list
@@ -4992,6 +5017,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $logged_in = $viewer['signed_in'];
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
+    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note']);
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -10073,7 +10099,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
-                p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
+                p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
                 st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "
@@ -11248,6 +11274,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                 $cf_field_map[$cf_sms_key]['_pg_cf_sms_dropped'] = 1;
             }
         }
+        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_liveform, $cf_url_values);
         pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
         // The types and the size beside every file box.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');

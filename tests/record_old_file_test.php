@@ -134,10 +134,10 @@ function test_record_old_file_the_history_still_holds()
 	}
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
-	$refusal = strpos($source, "// If the visitor does not have access to the attachment, then deal with that.");
+	$refusal = strpos($source, "switch (\$file_open['reason']) {");
 	$asked = strpos($source, "\$replaced_by = pg_record_file_replaced_by(\$file['id'], \$file['name']);");
 	$sent = strpos($source, "pg_record_old_file_location(PATH, \$replaced_by, \$_GET), true, 302);");
-	$answer = strpos($source, "get_file_sign_in_redirect('registration_entrance.php');\n\n        // Otherwise the visitor is logged in", (int) $refusal);
+	$answer = strpos($source, "get_file_sign_in_redirect('registration_entrance.php');", (int) $asked);
 
 	pg_assert_true(($refusal !== false) && ($refusal < $asked) && ($asked < $sent) && ($sent < $answer), 'asked only where the file is refused, before the refusal');
 	pg_assert_contains("header('Cache-Control: private, no-store');", substr($source, (int) $asked, (int) $sent - (int) $asked), 'kept by no cache');

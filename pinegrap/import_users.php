@@ -1049,6 +1049,8 @@ if (!$_POST) {
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
         $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
         $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
+        $contact_opt_in = pg_contact_import_hold_refusal($contact_opt_in, $email_address, $opt_in_from_file);
+        $kept_opted_out += $contact_opt_in['held'] ? 1 : 0;
         $contact_column_list = '';
         $contact_data_list = '';
 

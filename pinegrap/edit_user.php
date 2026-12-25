@@ -518,11 +518,11 @@ if (!$_POST) {
     }
 
     // The question names what stops or stays closed with the account, where
-    // its stored address is still a recipient of the site's e-mails, and what
-    // the person still has with the shop.
+    // its stored address is still a recipient of the site's e-mails, what the
+    // person still has with the shop, and their records the site shows.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
     $left_behind = pg_user_left_behind($id);
-    $still_has = pg_user_still_has($id);
+    $still_has = pg_user_still_has($id, $allow_delete ? $user : null);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {

@@ -45,31 +45,82 @@ function pg_order_shipped_mail_profile_sends($profile)
 }
 
 /**
+ * Whether a flow mails the person an event is about: it starts on that
+ * event and has a Send an e-mail box to the record's person, or to an
+ * address read from the run. A box to an address typed out writes to the
+ * shop's own people. Pure.
+ *
+ * @param  array|null $graph a flow's published graph
+ * @param  string     $event e.g. order.shipped
+ * @return bool
+ */
+function pg_event_flow_mails_of($graph, $event)
+{
+    $starts = false;
+    $mails = false;
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $kind = (string) ($node['kind'] ?? '');
+        $config = (array) ($node['config'] ?? array());
+
+        if (($kind === 'event') && ((string) ($config['event'] ?? '') === (string) $event)) {
+            $starts = true;
+        }
+
+        if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))) {
+            $mails = true;
+        }
+    }
+
+    return $starts && $mails;
+}
+
+/**
+ * Whether a live flow of this site mails the person an event is about
+ * (pg_event_flow_mails_of()). A paused or deleted flow mails nobody, the one
+ * a campaign profile became included.
+ *
+ * @param  string $event
+ * @return bool
+ */
+function pg_event_flow_mails($event)
+{
+    if (!function_exists('pg_flows_enabled') || !pg_flows_enabled()) {
+        return false;
+    }
+
+    $rows = db_items("SELECT v.graph FROM ws_flows f INNER JOIN ws_flow_versions v ON v.id = f.version_id
+        WHERE f.status = 'live' AND v.graph LIKE '%\"" . e($event) . "\"%'");
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (pg_event_flow_mails_of(json_decode((string) $row['graph'], true), $event)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * What a shipment mark does for the customer's e-mail: 'ready' when a
- * profile sends it, 'flow' when none does but the shipping profile became a
- * flow (the flow decides, so the screen promises nothing and warns of
+ * profile sends it, 'flow' when none does but a live flow mails the
+ * customer (the flow decides, so the screen promises nothing and warns of
  * nothing), else 'none'. Pure.
  *
- * @param  array $profiles  order_shipped profile rows: id, enabled,
- *                          action_item_id, format, page_name
- * @param  int[] $converted pg_profile_flow_converted(): profile id => flow id
+ * @param  array $profiles   order_shipped profile rows: enabled,
+ *                           action_item_id, format, page_name
+ * @param  bool  $flow_mails pg_event_flow_mails()
  * @return string 'ready', 'flow' or 'none'
  */
-function pg_order_shipped_mail_status_of($profiles, $converted)
+function pg_order_shipped_mail_status_of($profiles, $flow_mails)
 {
-    $flow = false;
-
     foreach ((array) $profiles as $profile) {
         if (pg_order_shipped_mail_profile_sends($profile)) {
             return 'ready';
         }
-
-        if (isset(((array) $converted)[(int) ($profile['id'] ?? 0)])) {
-            $flow = true;
-        }
     }
 
-    return $flow ? 'flow' : 'none';
+    return $flow_mails ? 'flow' : 'none';
 }
 
 /**
@@ -84,7 +135,6 @@ function pg_order_shipped_mail_status()
     if ($status === null) {
         $profiles = db_items(
             "SELECT
-                email_campaign_profiles.id,
                 email_campaign_profiles.enabled,
                 email_campaign_profiles.action_item_id,
                 email_campaign_profiles.format,
@@ -93,14 +143,7 @@ function pg_order_shipped_mail_status()
             LEFT JOIN page ON email_campaign_profiles.page_id = page.page_id
             WHERE email_campaign_profiles.action = 'order_shipped'");
 
-        $converted = array();
-
-        if (is_array($profiles) && $profiles) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
-            $converted = pg_profile_flow_converted();
-        }
-
-        $status = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), $converted);
+        $status = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), pg_event_flow_mails('order.shipped'));
     }
 
     return $status;
@@ -612,4 +655,18 @@ function pg_order_ship_mark_unlock($order_id)
 function pg_order_ship_flows_only($recipient, $mails_customer)
 {
     return $mails_customer && !empty($recipient['shipped']) && empty($recipient['new_tracking_number']);
+}
+
+/**
+ * Was this address's new number recorded with the shipping e-mail kept back?
+ * The event's kept copy then says so (untold), and a flow an "Order Shipped"
+ * e-mail profile became does not start for it (ws_events_untold()). Pure.
+ *
+ * @param  array $recipient      update_order()'s recipient: shipped
+ * @param  bool  $mails_customer false for an order whose marketplace tells its buyer
+ * @return bool
+ */
+function pg_order_ship_untold($recipient, $mails_customer)
+{
+    return !$mails_customer || empty($recipient['shipped']);
 }
