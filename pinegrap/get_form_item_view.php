@@ -661,12 +661,16 @@ function get_form_item_view($properties) {
                                 $output_delete_option = '';
                             }
 
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_field($custom_form_page_id, $field['id']);
+
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
                                     <td style="vertical-align: top">
                                         ' . $output_file_info . '
-                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file')) . $output_delete_option . '</div>
+                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file') + pg_file_box_attributes($file_takes, $field['id'])) . $output_delete_option . '</div>
+                                        ' . pg_file_box_line_html($file_takes, $field['id']) . '
                                     </td>
                                 </tr>';
 

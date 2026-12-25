@@ -4953,6 +4953,12 @@ function get_express_order_content($properties) {
                                         }
                                         $item['fields'][$field_key]['files'][$quantity_number] = $pg_kept_file;
                                         $item['fields'][$field_key]['accept'] = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
+                                        // The box's attributes (accept among them) and the
+                                        // line under it, for a layout that prints them.
+                                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                        $pg_file_takes = pg_file_box_for_rule($field['rules'] ?? null);
+                                        $item['fields'][$field_key]['file_box'][$quantity_number] = pg_file_box_attributes_html($pg_file_takes, $html_name);
+                                        $item['fields'][$field_key]['file_line'][$quantity_number] = pg_file_box_line_html($pg_file_takes, $html_name);
                                         $pg_form_has_file = true;
 
                                         break;
