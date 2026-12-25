@@ -38,6 +38,19 @@
  *                                               authorize(); one that is over, or was
  *                                               given back, answers none; anything else
  *                                               is a failure and nothing new starts
+ *   pg_payment_<key>_look($order, $amount)       what became of the payment the order
+ *                                               was sent away with, only read: nothing
+ *                                               is ended, given back or written. paid
+ *                                               and authorized are for the order's
+ *                                               total; waiting is a payment that may
+ *                                               still come, or whose money is not the
+ *                                               order's total; none is one that no
+ *                                               longer can (raw.withdraw: the service
+ *                                               may still have it open, earlier() ends
+ *                                               it there). A payment nobody has begun,
+ *                                               or that was left, ends with
+ *                                               pg_payment_look_seconds(); one whose
+ *                                               money is on its way never by the clock
  *   pg_payment_<key>_complete($order, $amount, $return, $state)
  *                                               the visitor is back from a 3-D Secure
  *                                               or hosted page ($amount: what the
@@ -246,6 +259,7 @@ function pg_payment_operations()
         'prepare'   => 2,
         'authorize' => 3,
         'earlier'   => 3,
+        'look'      => 2,
         'complete'  => 4,
         'capture'   => 3,
         'refund'    => 3,
@@ -302,13 +316,27 @@ function pg_payment_capability_names()
  *   saved      nothing was charged; the card is kept for renewals (card_ref)
  *   none       earlier() found nothing left of an order's earlier payment, or
  *              renewal_result() of a renewal's: a new one may start;
- *              new_card_result(): no card was saved
+ *              new_card_result(): no card was saved; look(): nothing of an
+ *              order's payment can come any more
+ *   waiting    look(): the payment may still come
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none', 'waiting');
+}
+
+/**
+ * How long look() waits for a payment the service reports as not begun or
+ * left: PayTR's page stays open for 30 minutes, iyzico's as long, and the
+ * request that carries the result needs a moment more.
+ *
+ * @return int
+ */
+function pg_payment_look_seconds()
+{
+    return 35 * 60;
 }
 
 /**
@@ -327,6 +355,9 @@ function pg_payment_operation_statuses($operation)
 
         case 'earlier':
             return array('paid', 'authorized', 'pending', 'redirect', 'none');
+
+        case 'look':
+            return array('paid', 'authorized', 'waiting', 'none');
 
         case 'complete':
             return array('paid', 'authorized', 'pending', 'redirect', 'saved');
@@ -1196,6 +1227,13 @@ function pg_payment_call($key, $operation, $args = array())
 
     if ($priced !== array()) {
         $args[0] = $priced + $returned;
+    }
+
+    // Before the driver is asked: a request that ends in the middle has started
+    // the payment all the same.
+    if ($operation === 'authorize') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+        pg_order_payment_started_here(is_array($args[0]) ? ($args[0]['id'] ?? 0) : 0);
     }
 
     try {
