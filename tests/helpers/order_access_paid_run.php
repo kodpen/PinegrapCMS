@@ -30,6 +30,10 @@ date_default_timezone_set('America/New_York');
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 define('ECOMMERCE_PRIVATE_FOLDER_ID', 90);
 define('MEMBERSHIP_CONTACT_GROUP_ID', 5);
+define('ECOMMERCE_GIFT_CARD_VALIDITY_DAYS', 100);
+define('ORGANIZATION_NAME', 'Hudson Goods');
+define('EMAIL_ADDRESS', 'shop@example.com');
+define('BASE_CURRENCY_SYMBOL', '$');
 
 class db
 {
@@ -40,6 +44,9 @@ class db
 	public static $missing = array();
 	public static $notified = array();
 	public static $groups = array();
+	public static $audience = 'screen';
+	public static $log = array();
+	public static $spoken = array();
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -47,7 +54,7 @@ function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8
 function lang($value) { return is_array($value) ? $value['string'] : $value; }
 function pg_log_lang($value) { return lang($value); }
 function pg_tr_data_text($text) { return $text; }
-function log_activity($text) {}
+function log_activity($text, $user = '') { db::$log[] = $text; }
 function output_error($text) { throw new \Exception($text); }
 function pg_audit_fetch() { return array(); }
 function pg_audit_fetch_by() { return array(); }
@@ -56,7 +63,30 @@ function pg_audit_site_record_many() {}
 function pg_audience_door_join($contact_id, $group_id) { db::$groups[] = array((int) $contact_id, (int) $group_id); }
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_order_access_notify($order_id, $number) { db::$notified[] = (int) $order_id; }
-function pg_order_receipt_audience() { return 'screen'; }
+function pg_order_receipt_audience() { return db::$audience; }
+function escape($value) { return e($value); }
+function generate_gift_card_code() { static $next = 0; return 'CARD' . (++$next); }
+function output_gift_card_code($code) { return $code; }
+function pg_gift_card_log_code($code) { return $code; }
+function pg_order_card_rate_for($order_id) { return null; }
+function pg_order_card_to_base($price, $rate, $step) { return null; }
+function pg_shop_money_step() { return 1; }
+function pg_number_separators() { return array('decimal' => '.'); }
+function pg_format_number($value, $decimals) { return number_format($value, $decimals, '.', ''); }
+function pg_format_money($value, $symbol) { return h($symbol) . number_format($value, 2); }
+function pg_return_date($day) { return (((string) $day === '') || ($day === '0000-00-00')) ? '' : $day; }
+function pg_return_add_days($day, $days) { return date('Y-m-d', strtotime($day . ' +' . $days . ' day')); }
+function pg_order_mail_lang(array $order, callable $build) { db::$spoken[] = $order['legal_acceptance']; return $build(); }
+function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
+
+function replace_variables(array $properties)
+{
+	foreach ($properties['fields'] as $field) {
+		$properties['content'] = str_replace('^^' . $field['name'] . '^^', (string) $field['data'], $properties['content']);
+	}
+
+	return $properties['content'];
+}
 function erp_tx_depth() { return db::$erp_depth; }
 function mysqli_begin_transaction($con) { db::$transactions[] = 'begin'; }
 function mysqli_commit($con) { db::$transactions[] = 'commit'; }
@@ -87,7 +117,7 @@ function db_q($sql, array $params = array())
 	$sql = preg_replace(
 		'/UPDATE order_items\s+INNER JOIN orders ON orders\.id = order_items\.order_id\s+SET order_items\.(.*?)WHERE (.*)AND (\(orders\.status IN \(.*?\)\))/s',
 		'UPDATE order_items SET $1WHERE $2AND EXISTS (SELECT 1 FROM orders WHERE orders.id = order_items.order_id AND $3)', $sql);
-	$statement = db::$con->prepare(str_replace('<=>', 'IS', $sql));
+	$statement = db::$con->prepare(str_replace(array('<=>', 'FOR UPDATE', 'UNIX_TIMESTAMP()'), array('IS', '', (string) time()), $sql));
 	$statement->execute(array_map('strval', $params));
 	db::$changed = $statement->rowCount();
 
@@ -110,7 +140,7 @@ function source($path)
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
 }
 
-foreach (array('preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
+foreach (array('preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
 	eval('namespace PgOrderAccessPaid; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 
@@ -127,23 +157,28 @@ eval('namespace PgOrderAccessPaid; ' . $found[0]);
 
 // Buyer 7 (contact 70), a shop with one folder product, one membership and
 // one that sells both; $products and $order change them for a story.
-function shop(array $order = array(), array $lines = array(1), array $products = array())
+function shop(array $order = array(), array $lines = array(1), array $products = array(), $unpaid = true)
 {
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$erp_depth = 0;
-	db::$transactions = db::$missing = db::$notified = db::$groups = array();
+	db::$transactions = db::$missing = db::$notified = db::$groups = db::$log = db::$spoken = array();
+	db::$audience = 'screen';
 
 	$insert = function ($table, array $row) {
 		db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
 	};
 
 	foreach (array(
-		'orders (id INT, user_id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT, erp_invoice_id INT, order_number TEXT, reference_code TEXT, order_date INT)',
-		'order_items (id INT, order_id INT, product_id INT, quantity INT, access_from TEXT, preorder_date TEXT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
-		'products (id INT, short_description TEXT, access_when_paid INT DEFAULT 1, membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, inventory INT DEFAULT 0, inventory_quantity INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0, recurring_profile_disabled_expire_membership INT DEFAULT 0, recurring_profile_disabled_revoke_private_access INT DEFAULT 0)',
+		'orders (id INT, user_id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT, erp_invoice_id INT, order_number TEXT, reference_code TEXT, order_date INT, legal_acceptance TEXT, refund_status TEXT DEFAULT \'\')',
+		'order_items (id INT, order_id INT, product_id INT, quantity INT, price INT DEFAULT 0, access_from TEXT, preorder_date TEXT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
+		'products (id INT, short_description TEXT, access_when_paid INT DEFAULT 1, gift_card INT DEFAULT 0, gift_card_email_subject TEXT, gift_card_email_format TEXT, gift_card_email_body TEXT, gift_card_email_page_id INT DEFAULT 0, membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, inventory INT DEFAULT 0, inventory_quantity INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0, recurring_profile_disabled_expire_membership INT DEFAULT 0, recurring_profile_disabled_revoke_private_access INT DEFAULT 0)',
 		'erp_invoices (id INT, doc_type TEXT, status TEXT)',
 		'returned (order_id INT, order_item_id INT, quantity INT)',
+		'order_item_gift_cards (id INT, order_item_id INT, quantity_number INT, from_name TEXT, recipient_email_address TEXT, message TEXT, delivery_date TEXT)',
+		'gift_cards (code TEXT, amount INT, balance INT, expiration_date TEXT, order_id INT, order_item_id INT, quantity_number INT, from_name TEXT, recipient_email_address TEXT, message TEXT, delivery_date TEXT, created_user_id INT, created_timestamp INT, last_modified_user_id INT, last_modified_timestamp INT, email_campaign_id INT)',
+		'email_campaigns (id INTEGER PRIMARY KEY, type TEXT, action TEXT, from_name TEXT, from_email_address TEXT, subject TEXT, format TEXT, body TEXT, page_id INT, start_time TEXT, status TEXT, purpose TEXT, created_timestamp INT, last_modified_timestamp INT)',
+		'email_recipients (email_campaign_id INT, type TEXT, email_address TEXT)',
 		'aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT)',
 		'folder (folder_id INT, folder_parent INT)',
 		'user (user_id INT, user_contact INT, user_home INT DEFAULT 0)',
@@ -164,6 +199,8 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 		1 => array('short_description' => 'Course', 'grant_private_access' => 1, 'private_folder' => 3, 'private_days' => 30, 'send_to_page' => 44),
 		2 => array('short_description' => 'Club', 'membership_renewal' => 365),
 		3 => array('short_description' => 'Both', 'membership_renewal' => 365, 'grant_private_access' => 1, 'private_folder' => 4),
+		5 => array('short_description' => 'Gift card', 'gift_card' => 1, 'gift_card_email_subject' => 'A gift: ^^amount^^', 'gift_card_email_format' => 'plain_text', 'gift_card_email_body' => 'Code ^^code^^'),
+		6 => array('short_description' => 'Card and course', 'access_when_paid' => 0, 'grant_private_access' => 1, 'private_folder' => 3, 'private_days' => 30, 'gift_card' => 1, 'gift_card_email_subject' => 'A gift', 'gift_card_email_format' => 'plain_text', 'gift_card_email_body' => 'Code ^^code^^'),
 	) as $id => $product) {
 		$insert('products', array('id' => $id) + (array) ($products[$id] ?? array()) + $product);
 	}
@@ -174,9 +211,20 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 	foreach ($lines as $index => $line) {
 		$line = is_array($line) ? $line : array('product_id' => $line);
 		$line += array('id' => $index + 1, 'order_id' => 1, 'quantity' => 1);
+		$days = (array) ($line['days'] ?? array());
+		unset($line['days']);
 		$insert('order_items', $line);
 		$product = db_item("SELECT * FROM products WHERE id = '" . $line['product_id'] . "'");
-		pg_order_paid_access_line_hold(array('order_item_id' => $line['id']) + $product, true);
+
+		for ($unit = 1; $product['gift_card'] && ($unit <= $line['quantity']); $unit++) {
+			$insert('order_item_gift_cards', array('id' => $line['id'] * 10 + $unit, 'order_item_id' => $line['id'], 'quantity_number' => $unit,
+				'from_name' => 'Ann', 'recipient_email_address' => 'friend' . $unit . '@example.com', 'message' => '', 'delivery_date' => $days[$unit - 1] ?? '0000-00-00'));
+		}
+
+		// As pg_order_complete_lines() does.
+		$product = array('order_item_id' => $line['id'], 'quantity' => $line['quantity'], 'price' => $line['price'] ?? 0) + $product;
+		$product['gift_card_waits'] = pg_order_paid_access_line_hold($product, $unpaid);
+		pg_order_complete_line_gift_cards($product, 1, 7, 'UNKNOWN');
 	}
 }
 
@@ -206,6 +254,20 @@ function left()
 		'from'    => db_values('SELECT access_from FROM order_items ORDER BY id'),
 	);
 }
+
+// The cards made and the e-mails that carry them.
+function cards()
+{
+	return db_items(
+		"SELECT gift_cards.quantity_number AS unit, gift_cards.balance, gift_cards.delivery_date AS day, gift_cards.expiration_date AS until,
+			email_campaigns.subject, email_campaigns.start_time AS start, email_recipients.email_address AS mail_to, gift_cards.order_item_id AS line
+		FROM gift_cards
+		LEFT JOIN email_campaigns ON email_campaigns.id = gift_cards.email_campaign_id
+		LEFT JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+		ORDER BY gift_cards.order_item_id, gift_cards.quantity_number");
+}
+
+function mails() { return (int) db_value('SELECT COUNT(*) FROM email_recipients'); }
 
 $result = array('today' => date('Y-m-d'), 'plus30' => date('Y-m-d', strtotime('+30 day')), 'plus60' => date('Y-m-d', strtotime('+60 day')),
 	'plus365' => date('Y-m-d', strtotime('+365 day')));
@@ -304,5 +366,110 @@ shop(array(), array());
 db::$missing = array('products.access_when_paid');
 db_q("INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (1, 1, 1, 1)");
 $result['before the upgrade'] = array(pg_order_paid_access_line_hold(array('order_item_id' => 1, 'access_when_paid' => 1, 'membership_renewal' => 5), true), pg_order_paid_access_open(1), pg_order_paid_access_open_sql());
+
+// Gift cards (tests/order_gift_cards_paid_test.php): line 1, 50.00 a card.
+$card = function (array $changes = array()) { return $changes + array('product_id' => 5, 'price' => 5000); };
+$gift = array();
+
+shop(array('legal_acceptance' => 'de'), array($card()));
+$gift['transfer'] = array('before' => array(cards(), mails()), 'asked early' => array(pg_order_paid_access_open(1), cards()),
+	'waiting' => pg_order_gift_cards_waiting(1), 'label' => pg_order_gift_card_waiting_labels(1), 'access rows' => array(pg_order_paid_access_bought_rows(7), pg_order_paid_access_receipt_messages(1)));
+$gift['transfer'] += array('paid' => pay(), 'cards' => cards(), 'mails' => mails(), 'spoken' => db::$spoken, 'waiting after' => pg_order_gift_cards_waiting(1),
+	'label after' => pg_order_gift_card_waiting_labels(1), 'again' => pay(), 'cards again' => count(cards()));
+db_q('UPDATE orders SET paid_at = 0');
+$gift['transfer'] += array('taken back' => array(pg_order_paid_access_open(1), count(cards()), pg_order_gift_cards_waiting(1), pg_order_gift_cards_stay_text(array('id' => 1))),
+	'paid again' => array(pay(), count(cards()), mails()));
+
+shop(array(), array($card(array('quantity' => 2))));
+$gift['released'] = array('sent' => pg_order_gift_cards_send(1, 3, 'manager'), 'cards' => cards(), 'by' => db_values('SELECT DISTINCT created_user_id FROM gift_cards'),
+	'log' => end(db::$log), 'transactions' => db::$transactions, 'twice' => pg_order_gift_cards_send(1, 3, 'manager'), 'waiting' => pg_order_gift_cards_waiting(1),
+	'label' => pg_order_gift_card_waiting_labels(1), 'paid' => pay(), 'after' => count(cards()), 'mails' => mails());
+
+shop(array('paid_at' => 5), array($card()), array(), false);
+$gift['paid at once'] = array(cards(), mails(), pg_order_paid_access_open(1), count(cards()), pg_order_gift_card_waiting_labels(1));
+shop(array('total' => 0), array($card()), array(), false);
+$gift['nothing to pay'] = array(count(cards()), mails(), pg_order_gift_cards_send(1, 3, 'manager'));
+
+// A gift card or store credit paid a part and could not be drawn whole.
+shop(array('gift_card_short' => 700), array($card()));
+$gift['short'] = array(count(cards()), pay(), count(cards()), count(pg_order_gift_cards_waiting(1)));
+db_q('UPDATE orders SET gift_card_short = 0');
+$gift['short made up'] = array(pg_order_paid_access_open(1), count(cards()));
+
+// A part payment: the invoice is still open.
+shop(array('type' => 'local', 'user_id' => 99, 'erp_invoice_id' => 12), array($card()));
+db_q("INSERT INTO erp_invoices VALUES (12, 'invoice', 'open')");
+$gift['part'] = array(pg_order_paid_access_open(1), count(cards()));
+db_q("UPDATE erp_invoices SET status = 'paid'");
+$gift['part'] = array_merge($gift['part'], array(pg_order_paid_access_open(1), count(cards())));
+
+shop(array('status' => 'cancelled'), array($card()));
+$gift['cancelled'] = array(pay(), count(cards()), pg_order_gift_cards_waiting(1), pg_order_gift_cards_send(1, 3, 'manager'), pg_order_gift_card_waiting_labels(1));
+db_q("UPDATE orders SET status = 'complete', paid_at = 0");
+$gift['restored'] = array(count(pg_order_gift_cards_waiting(1)), pay(), count(cards()));
+
+$ahead = date('Y-m-d', strtotime('+21 day'));
+shop(array(), array($card(array('quantity' => 3, 'days' => array($ahead, date('Y-m-d', strtotime('-4 day')), '0000-00-00')))));
+pay();
+$gift['days'] = array($ahead, date('Y-m-d', strtotime($ahead . ' +100 day')), date('Y-m-d', strtotime('+100 day')), cards());
+
+shop(array(), array($card(array('quantity' => 3))));
+db_q('INSERT INTO returned VALUES (1, 1, 1)');
+$gift['one returned'] = array(pg_order_gift_cards_waiting(1), pay(), count(cards()));
+
+// A card that also sells access: the store sends the card, the access waits.
+shop(array(), array(array('product_id' => 6, 'price' => 2500)));
+$gift['mixed'] = array('held' => array(count(cards()), left()['folders'], pg_order_paid_access_receipt_messages(1)),
+	'sent' => array(pg_order_gift_cards_send(1, 3, 'manager'), count(cards()), left()['folders'], left()['from'][0], pg_order_gift_cards_send(1, 3, 'manager')),
+	'paid' => array(pay(), count(cards()), array_keys(left()['folders'])));
+
+// A card sent by hand and deleted since does not come back at the payment.
+foreach (array('card' => 5, 'card and course' => 6) as $kind => $product_id) {
+	shop(array(), array(array('product_id' => $product_id, 'price' => 2500)));
+	pg_order_gift_cards_send(1, 3, 'manager');
+	db_q('DELETE FROM gift_cards');
+	$gift['deleted since'][$kind] = array(pg_order_gift_cards_waiting(1), pg_order_gift_cards_send(1, 3, 'manager'), pg_order_gift_card_waiting_labels(1),
+		pay(), count(cards()), array_keys(left()['folders']));
+}
+
+// The receipt e-mail is drawn before the lines carry their mark.
+shop(array(), array(array('product_id' => 5, 'price' => 5000)));
+db_q('UPDATE order_items SET access_from = NULL');
+$gift['mail'] = array(pg_order_gift_card_waiting_labels(1));
+db::$audience = 'customer';
+$gift['mail'][] = pg_order_gift_card_waiting_labels(1);
+db_q('UPDATE orders SET paid_at = 5');
+$gift['mail'][] = pg_order_gift_card_waiting_labels(1);
+
+// Completed before the update: its card is there and no line has the mark.
+shop(array(), array($card()), array(), false);
+$gift['before the update'] = array(count(cards()), pay(), count(cards()), pg_order_gift_cards_waiting(1), pg_order_gift_card_waiting_labels(1));
+
+// The delivery date the pages print: a day ahead stands, one gone by goes
+// with the payment, until the card is sent, the order paid or cancelled.
+$words = function () {
+	return array(pg_order_gift_card_delivery_word(1, '0000-00-00'), pg_order_gift_card_delivery_word(1, date('Y-m-d', strtotime('+9 day'))), pg_order_gift_card_delivery_word(1, date('Y-m-d', strtotime('-9 day'))));
+};
+foreach (array('card' => 5, 'card and course' => 6) as $kind => $product_id) {
+	shop(array(), array(array('product_id' => $product_id, 'price' => 5000)));
+	$gift['word'][$kind] = array('waits' => $words());
+	pg_order_gift_cards_send(1, 3, 'manager');
+	$gift['word'][$kind]['sent'] = $words();
+}
+foreach (array('paid' => 'paid_at = 5', 'cancelled' => "status = 'cancelled'", 'refunded' => "refund_status = 'refunded'") as $kind => $change) {
+	shop(array(), array($card()));
+	db_q('UPDATE orders SET ' . $change);
+	$gift['word'][$kind] = $words();
+}
+
+// The product is deleted while the order waits.
+shop(array(), array($card()));
+db_q('DELETE FROM products WHERE id = 5');
+$gift['product deleted'] = array(pay(), count(cards()), mails(), cards()[0]['subject'] ?? '', db_value('SELECT body FROM email_campaigns'));
+
+shop(array(), array());
+db::$missing = array('products.access_when_paid');
+$gift['no mark to write'] = array(pg_order_paid_access_line_hold(array('order_item_id' => 1, 'gift_card' => 1), true), pg_order_gift_cards_waiting(1), pg_order_gift_card_waiting_labels(1));
+$result['gift'] = $gift;
 
 echo '@@RESULT@@' . json_encode($result);

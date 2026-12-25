@@ -215,7 +215,7 @@ function pg_gift_card_form_check($liveform, $mode, $stored = null)
     }
 
     if ($liveform->check_field_error($field) == false) {
-        $refusal = pg_money_fraction_refusal(($mode === 'add') ? lang('Amount') : lang('Balance'), round((float) $amount * 100), pg_shop_currency_code(), $stored);
+        $refusal = pg_money_fraction_refusal(($mode === 'add') ? lang('Amount') : lang('Balance'), round((float) $amount * 100), pg_shop_currency_code(), $stored, $liveform->get_field_value($field));
 
         if ($refusal !== '') {
             $liveform->mark_error($field, h($refusal));

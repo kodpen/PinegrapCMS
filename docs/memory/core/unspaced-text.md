@@ -18,7 +18,7 @@ module: unspaced_text
 - `pg_text_word_count()` (SEO score, thin content, read_posts, document sort; twin `words()` in `pg_document_reader.js`): two Chinese or Japanese letters or five Thai ones a word, an estimate. Before, a whole text was one word.
 
 ## Which code page is a CSV read in?
-- `pg_csv_country_encoding()`: Shift_JIS is told by its bytes on any site; Korean, Chinese and Thai pages only when the site's own language is that one, since their bytes are also Cyrillic or Turkish letters. The letters must stand in runs. Asked by `pg_csv_open()`, the Workspace table import and the ERP import; then Windows-1254 as before.
+- `pg_csv_country_encoding()`: Shift_JIS is told by its bytes on any site; Korean, Chinese and Thai pages only when the site's own language is that one, since their bytes are also Cyrillic or Turkish letters. The letters must stand in runs. Asked by `pg_text_file_encoding()`, which every reader of a text or CSV file uses ([[text-file-code-pages]]).
 
 ## What do full-width digits do?
 - `pg_full_width_plain()`: a posted number (`pg_posted_digits()`), a phone number and an e-mail address typed with the input method on ("０９０ー１２３４", "＠") are stored plain. A street or a name stays as typed.

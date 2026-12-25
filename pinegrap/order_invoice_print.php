@@ -145,9 +145,11 @@ $line_contents = function ($item) use ($bundle_contents) {
     return ($contents !== '') ? '<div class="to">' . h($contents) . '</div>' : '';
 };
 
-// Site name from the boot-time config constants (init.php), hostname as a last resort.
-$site_name = '';
-if (defined('ORGANIZATION_NAME')) $site_name = trim((string)ORGANIZATION_NAME);
+// The company as it was on the day of the order; without a name, the site's
+// title, hostname as a last resort.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int)$order['order_date']);
+$site_name = $company['name'];
 if ($site_name === '' && defined('TITLE')) $site_name = trim((string)TITLE);
 if ($site_name === '' && defined('HOSTNAME')) $site_name = (string)HOSTNAME;
 
@@ -181,14 +183,7 @@ $billing_lines = array_merge(
 $order_state = pg_order_customer_state_of($order);
 
 // The seller's address, under its name.
-$seller_lines = pg_order_summary_seller_lines(array(
-    'address_1' => defined('ORGANIZATION_ADDRESS_1') ? ORGANIZATION_ADDRESS_1 : '',
-    'address_2' => defined('ORGANIZATION_ADDRESS_2') ? ORGANIZATION_ADDRESS_2 : '',
-    'zip_code'  => defined('ORGANIZATION_ZIP_CODE') ? ORGANIZATION_ZIP_CODE : '',
-    'city'      => defined('ORGANIZATION_CITY') ? ORGANIZATION_CITY : '',
-    'state'     => defined('ORGANIZATION_STATE') ? ORGANIZATION_STATE : '',
-    'country'   => defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : '',
-));
+$seller_lines = pg_order_summary_seller_lines($company);
 
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(

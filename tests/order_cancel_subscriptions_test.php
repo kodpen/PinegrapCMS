@@ -246,7 +246,7 @@ function test_order_cancel_subscriptions_callers()
 
 	// A partial refund cancels nothing, so nothing before the notices loaded
 	// the module: the refund branch loads it itself.
-	$refund = substr($view, (int) strpos($view, "\$new_refunded_total >= (int)\$order_row['total']"));
+	$refund = substr($view, (int) strpos($view, 'pg_order_refund_follow($refund_done'));
 	$notices = strpos($refund, 'pg_order_subscriptions_cancel_notices(');
 	$module = strpos($refund, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');");
 	pg_assert_true(($module !== false) && ($notices !== false) && ($module < $notices), 'loaded before the refund branch reads it');

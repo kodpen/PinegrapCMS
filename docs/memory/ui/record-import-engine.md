@@ -5,8 +5,8 @@ module: record_import
 ---
 
 ## What is it for?
-- A timing company sends a corrected results file an hour after the race, a school a corrected class list. Import Submitted Forms only adds, so 1,200 records were deleted by hand and imported again, and their addresses and comments went with them (#20147).
-- Owner (2026-12-24): existing records are corrected from a file, with a preview before the write and a way to undo it. The module knows no screen; the panel lists' Excel import is to call it later.
+- A timing company sends corrected results, a school a corrected class list. Import Submitted Forms only adds, so 1,200 records were deleted by hand and imported again, and their addresses and comments went with them (#20147).
+- Owner (2026-12-24): existing records are corrected from a file, with a preview before the write and a way to undo it. Screen: `record-import-screen.md`; the lists' Excel import calls it later.
 
 ## Which functions does a screen call?
 - `pg_record_import_key_options($page_id)`: key => label of what may name a record (`reference_code`, then field ids).
@@ -31,10 +31,11 @@ module: record_import
 - Given back unchanged it is known by its SHA-256, and the run's own plan puts back the exact rows: also an empty required field or a text from before the field was a date. The options do not count then.
 - Saved again by a spreadsheet it is an ordinary file: key `reference_code`, `empty_cells` on, and the checks hold.
 - Added records stay.
+- An erasure reaches these files: `core/record-import-erasure.md`.
 
 ## Where do the files stand?
 - `data/record_imports/<32 hex>.json|plan|skipped|csv`, never served. Not `data/temp`: the Cleanup tool empties it. An unconfirmed preview goes after a day, a confirmed run after 7 days (`pg_record_import_sweep()`, each preview and `job.php`).
 
-5,000 records on a sandbox: preview 1 s, write 28 s. Tests: `tests/record_import_test.php`.
+Tests: `tests/record_import_test.php`.
 
 Related: docs/memory/ui/submitted-form-import-export.md, docs/memory/designer/collection-revisions.md, docs/memory/platform/clean-up-tool-file-list.md

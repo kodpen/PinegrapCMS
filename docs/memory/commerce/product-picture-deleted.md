@@ -12,8 +12,15 @@ module: product_own_picture, product_pictures
 - No `files` row has the name, or its row is in the Recycle Bin, by itself or inside a binned folder.
 - Names are compared as the database does, without case or accents: that is how a visitor's address finds the file.
 - A cover that is gone with a real picture in the gallery is a picture. Each variant has its own names, so each is judged on its own.
-- A file in a private folder is not gone: a members' shop shows it to its buyers. The feeds and the marketplaces leave it out all the same (`pg_product_pictures_open()`), as they need an address everyone can open. Edit Product does not say so yet (issue #19614).
+- A file in a private folder is not gone: a members' shop shows it to its buyers. The feeds and the marketplaces leave it out all the same (`pg_product_pictures_open()`), as they need an address everyone can open. Edit Product says so on its Pictures card, as a plain line and a "Not public" mark (`pg_product_pictures_closed()`): no warning and no count on the list, since such a shop keeps them so on purpose.
 - A `files` row whose bytes are missing on the disk still counts: a list query never touches the disk.
+
+## What does Edit Product draw for a deleted picture?
+- Its head draws the box icon (`pg_product_picture_shown()`), the Pictures card's tile an icon with "File is gone", also for a file in a binned folder. The Preview column takes the first picture that is there. A row of "Variants to Create" hides a picture that does not load.
+- The label printed from the Barcode card still names the main picture without asking (issue #20289).
+
+## When does the "Not public" mark appear?
+- When the screen opens. A private picture just chosen from the File Manager gets it after Save: the tile drawn in the browser (`pgPicsTile()`) does not know the folder's access.
 
 ## When does the SEO score follow?
 - Deleting a file touches no product, so the nightly job (`seo_score_job.php`) queues every product and product group whose stored image check no longer fits (`pg_seo_refresh_pictures()`); opening the analysis reads it at once. A group is judged by its main picture alone.

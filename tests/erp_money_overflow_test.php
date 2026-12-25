@@ -133,7 +133,7 @@ function test_erp_foreign_documents_check_the_base_bound_before_converting()
 	foreach (array('manual' => $manual, 'quotes' => $quotes) as $name => $source) {
 		$offset = 0;
 		$converts = 0;
-		while (($at = strpos($source, 'erp_to_base($totals', $offset)) !== false) {
+		while (($at = strpos($source, 'erp_home_value($totals', $offset)) !== false) {
 			$before = substr($source, max(0, $at - 900), 900);
 			pg_assert_same(true, strpos($before, 'erp_base_amount_fits($totals[\'grand_total\']') !== false, $name . ' converts at ' . $at . ' without the bound');
 			$offset = $at + 1;

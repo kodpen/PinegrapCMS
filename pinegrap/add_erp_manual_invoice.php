@@ -182,7 +182,7 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
-        foreach (erp_stock_fraction_warnings((int) $result['invoice_id']) as $stock_warning) {
+        foreach (array_merge(erp_stock_sale_short_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }
 

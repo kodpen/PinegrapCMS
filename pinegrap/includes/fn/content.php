@@ -2167,7 +2167,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
         GROUP BY form_field_id
 
-        ORDER BY id";
+        ORDER BY " . pg_pfu_answer_order_sql();
     $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
     $form_data_items = array();
     // loop through form data items in order to add them to array
@@ -3946,6 +3946,7 @@ function get_catalog_item_from_url($forget = false)
     $item_inventory = '';
     $item_inventory_quantity = '';
     $item_backorder = '';
+    $item_preorder = array();
 
     // get the product group if there is one
     $query = "SELECT
@@ -3996,7 +3997,7 @@ function get_catalog_item_from_url($forget = false)
                 products.gtin as gtin,
                 inventory,
                 " . pg_stock_web_sql('products') . " AS inventory_quantity,
-                backorder
+                backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
 
             WHERE address_name = ?";
@@ -4021,6 +4022,7 @@ function get_catalog_item_from_url($forget = false)
             $item_inventory = $row['inventory'];
             $item_inventory_quantity = $row['inventory_quantity'];
             $item_backorder = $row['backorder'];
+            $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
     // Tell visitor tracking which catalog item this request actually showed.
@@ -4048,7 +4050,7 @@ function get_catalog_item_from_url($forget = false)
         'inventory' => $item_inventory,
         'inventory_quantity' => $item_inventory_quantity,
         'backorder' => $item_backorder
-    );
+    ) + $item_preorder;
 
     return $cached;
 }

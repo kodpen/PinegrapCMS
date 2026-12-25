@@ -138,7 +138,7 @@ function ws_talk_canvas_note_numbers($value, $count)
  * or an area; or why it cannot be taken. Pure.
  *
  * @param array $note
- * @param array $outline size, layers
+ * @param array $outline size, origin (the canvas's top left, 0, 0 unless named), layers
  * @param bool  $open    the note's scene is the open one, whose layers the
  *                       outline holds
  * @return array place, why ('' when taken)
@@ -200,7 +200,9 @@ function ws_talk_canvas_note_place($note, $outline, $open)
         return $refused('shape');
     }
 
-    if (($left < 0) || ($top < 0) || ($right > $outline['size']['w']) || ($bottom > $outline['size']['h'])) {
+    list($x, $y) = $outline['origin'] ?? array(0, 0);
+
+    if (($left < $x) || ($top < $y) || ($right > $x + $outline['size']['w']) || ($bottom > $y + $outline['size']['h'])) {
         return $refused('outside');
     }
 

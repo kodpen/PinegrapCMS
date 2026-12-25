@@ -40,24 +40,23 @@ function pg_of_product_available($product)
 }
 
 /**
- * The number of payments a recurring product's schedule posts to
- * order_form.php: blank is no limit (0), else a whole number of at most nine
- * digits (the box's maxlength and the unsigned column), within the range of
- * the two gateways that set one while the card is a payment method.
+ * The number of payments a recurring product's schedule posts to the order
+ * form, the cart and the express order: blank is no limit (0), else a whole
+ * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the
+ * range of the two gateways that set one while the card is a payment method.
  *
  * @param mixed  $value       the posted value
  * @param bool   $credit_card ECOMMERCE_CREDIT_DEBIT_CARD
  * @param string $gateway     ECOMMERCE_PAYMENT_GATEWAY
+ * @param array|null $separators pg_number_separators() (null: the site's)
  * @return array array(number to store, error message or '')
  */
-function pg_of_payments_check($value, $credit_card, $gateway)
+function pg_of_payments_check($value, $credit_card, $gateway, $separators = null)
 {
     $text = is_scalar($value) ? trim((string)$value) : null;
     if ($text === '') return array(0, '');
-    if ($text === null || !preg_match('/^\d{1,9}$/', $text)) {
-        return array(0, lang('Number of Payments must be a whole number.'));
-    }
-    $count = (int)$text;
+    $count = ($text === null) ? null : pg_cart_posted_quantity($text, $separators);
+    if ($count === null) return array(0, lang('Number of Payments must be a whole number.'));
     if ($credit_card && $gateway === 'ClearCommerce' && ($count < 2 || $count > 999)) {
         return array($count, lang('Number of Payments requires a value from 2-999.'));
     }
@@ -305,7 +304,7 @@ function _pg_of_schedule_html($product, $lf, $prefill)
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($required ? '*' : '') . '</label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($count) . '">'
+        . '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm' . ($lf->check_field_error('recurring_number_of_payments_' . $id) ? ' is-invalid' : '') . '" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($count) . '">'
         . '<div class="form-text">' . h(trim(get_number_of_payments_message())) . '</div></div>';
     if ($with_start) {
         // data-pg-date brings the date-and-time control

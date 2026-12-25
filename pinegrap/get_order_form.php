@@ -289,7 +289,7 @@ function get_order_form($properties) {
                         }
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get_field_value('recurring_number_of_payments_' . $product['id']) == 0) {
+                        if (trim((string) $form->get_field_value('recurring_number_of_payments_' . $product['id'])) === '0') {
                             $form->assign_field_value('recurring_number_of_payments_' . $product['id'], '');
                         }
                         
@@ -328,7 +328,7 @@ function get_order_form($properties) {
                                                 </tr>
                                                 <tr>
                                                     <td>' . lang('Number of Payments') . $output_recurring_number_of_payments_required_asterisk . ':</td>
-                                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'recurring_number_of_payments_' . $product['id'], 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . get_number_of_payments_message() . '</td>
+                                                    <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'name'=>'recurring_number_of_payments_' . $product['id'], 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . get_number_of_payments_message() . '</td>
                                                 </tr>
                                                 ' . $output_start_date_row . '
                                             </table>
@@ -827,7 +827,7 @@ function get_order_form($properties) {
                     $form->set('recurring_payment_period_' . $product['id'], 'options', get_payment_period_options());
                     
                     // if number of payments is 0, then set to empty string
-                    if ($form->get('recurring_number_of_payments_' . $product['id']) == 0) {
+                    if (trim((string) $form->get('recurring_number_of_payments_' . $product['id'])) === '0') {
                         $form->set('recurring_number_of_payments_' . $product['id'], '');
                     }
 

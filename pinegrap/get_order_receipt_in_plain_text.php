@@ -281,6 +281,10 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // pre-order (its stored date, includes/fn/preorder.php).
                 $preorder_label = pg_preorder_order_line_label($order_item, pg_preorder_today(), pg_order_item_preorder_ready());
 
+                // "Sent when your payment arrives", for a gift card.
+                $gift_cards_waiting = $gift_cards_waiting ?? pg_order_gift_card_waiting_labels($order_id);
+                $preorder_label = pg_order_gift_card_label_with($preorder_label, $gift_cards_waiting, $order_item['id']);
+
                 if ($preorder_label !== '') {
                     $short_description = pg_product_pair_name($short_description, $preorder_label);
                 }
@@ -372,8 +376,8 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                         $output_delivery_date = '';
 
-                        if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                            $output_delivery_date = lang('Immediate');
+                        if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                            $output_delivery_date = $delivery_word;
 
                         } else {
                             $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'));
