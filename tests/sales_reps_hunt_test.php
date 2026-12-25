@@ -102,6 +102,8 @@ function test_sales_reps_counter_sale_received_and_search_word()
 
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER, type TEXT, status TEXT, total INTEGER, erp_invoice_id INTEGER, payment_method TEXT, transaction_id TEXT, erp_on_account INTEGER, refunded_amount INTEGER)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)');
@@ -129,7 +131,7 @@ function test_sales_reps_counter_sale_received_and_search_word()
 	pg_assert_same(array(1 => 0, 2 => 400, 3 => 1000, 4 => 0, 5 => 0, 6 => 0, 7 => 1002), array_map('intval', $received), 'what the receipts brought');
 
 	$words = array('unpaid' => lang('Unpaid'), 'part' => lang('Partially paid'), 'paid' => null);
-	$sql = pg_order_page_list_payment_word_sql(false, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)', '(1 = 0)', '', '', pg_counter_sale_received_sql());
+	$sql = pg_order_page_list_payment_word_sql(false, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => false)), '(1 = 0)', '(1 = 0)', '', '', pg_counter_sale_received_sql());
 
 	foreach ($db->query('SELECT id, type, status, total, ' . pg_counter_sale_received_sql() . ' AS received, ' . $sql . ' AS word FROM orders') as $row) {
 		$pill = ($row['type'] === 'local') ? pg_counter_sale_payment_pill((int) $row['received'], (int) $row['total'], (string) $row['status']) : null;
@@ -148,6 +150,8 @@ function test_sales_reps_counter_sale_paid_by_offline_payment()
 
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER, type TEXT, status TEXT, total INTEGER, erp_invoice_id INTEGER, payment_method TEXT, transaction_id TEXT, erp_on_account INTEGER, refunded_amount INTEGER, paid_at INTEGER, order_date INTEGER)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)');
@@ -165,7 +169,7 @@ function test_sales_reps_counter_sale_paid_by_offline_payment()
 	}
 
 	$awaiting = "(orders.payment_method = 'Offline Payment' AND orders.paid_at = 0 AND orders.status = 'complete')";
-	$sql = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)', $awaiting, '', pg_order_part_payment_unmarked_sql(), pg_counter_sale_received_sql());
+	$sql = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), '(1 = 0)', $awaiting, '', pg_order_part_payment_unmarked_sql(), pg_counter_sale_received_sql());
 	$words = $db->query('SELECT id, ' . $sql . ' AS word FROM orders ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 	pg_assert_same(array(1 => 'unpaid', 2 => 'part', 3 => 'offline', 4 => ''), $words, 'the words the search reads');
 

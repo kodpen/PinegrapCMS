@@ -130,6 +130,8 @@ function test_transfer_payment_known_sql_keeps_what_the_pills_say()
 		$samples = _transfer_payment_known_samples();
 		$columns = array_keys(_transfer_payment_known_order());
 		$db = new PDO('sqlite::memory:');
+		$db->sqliteCreateFunction('GREATEST', 'max', 2);
+		$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT)');
 
 		foreach ($samples as $id => $sample) {
@@ -154,7 +156,7 @@ function test_transfer_payment_known_sql_keeps_what_the_pills_say()
 		pg_assert_same(array(2, 3, 7, 14), $ids("orders.status IN ('complete', 'exported') AND " . pg_pick_payment_ready_sql(false, true, true)), 'the waves and Pack');
 
 		$words = array();
-		foreach ($db->query('SELECT id, ' . pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)',
+		foreach ($db->query('SELECT id, ' . pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), '(1 = 0)',
 			pg_order_list_quick_sql('awaiting_payment', '2026-12-23', true, true, false)) . ' AS word FROM orders') as $row) {
 			$words[(int) $row['id']] = $row['word'];
 		}

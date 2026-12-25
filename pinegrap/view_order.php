@@ -232,7 +232,9 @@ if (!$_POST) {
 
     // The order row as read, for the head's pills: $row is reused below. With
     // it what came in of a bank transfer that does not cover the order.
-    $head_order = $row;
+    // With what its gift cards gave and what is owed of it, which its Refunded
+    // pill reads.
+    $head_order = pg_order_refund_cards_of($id) + $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
     // The gift cards made only once the payment arrives, or once a person of

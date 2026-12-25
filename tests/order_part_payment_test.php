@@ -166,6 +166,8 @@ function _order_part_payment_db()
 	}
 
 	$db = new PDO('sqlite::memory:');
+	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, gift_card_short INT, erp_on_account INT, erp_invoice_id INT, order_date INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT)');
@@ -244,7 +246,7 @@ function test_order_list_payment_search_says_partially_paid_as_the_pill_does()
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
-	$word = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', pg_order_gift_card_short_waits_sql('orders'),
+	$word = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), pg_order_gift_card_short_waits_sql('orders'),
 		pg_order_list_quick_sql('awaiting_payment', '2026-11-22', true, true, false, false, false, true), '', pg_order_part_payment_unmarked_sql());
 	$labels = array('part' => lang('Partially paid'), 'offline' => lang('Awaiting bank transfer'), 'account_waits' => lang('On account'), 'paid' => lang('Paid'), 'not_received' => lang('No payment received'), '' => '');
 	$partly = array();
