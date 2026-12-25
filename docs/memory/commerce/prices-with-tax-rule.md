@@ -23,6 +23,6 @@ module: tax_inside
 - The tax is worked out once a rate on the sum of its lines and shared by `pg_tax_spread()`, so a refund's pieces share a line's tax the same way and add up.
 
 ## Who reads it?
-- The cart and the checkout (`commerce/prices-with-tax-cart.md`), a placed order's papers and its returns (`commerce/prices-with-tax-papers.md`), the ERP and the reports (`erp/prices-with-tax-books.md`). Counter sales and the orders of the API do not yet.
+- The cart and the checkout (`commerce/prices-with-tax-cart.md`), a placed order's papers and its returns (`commerce/prices-with-tax-papers.md`), the shop window, the price labels of the panel and the products and orders routes (`commerce/prices-with-tax-window.md`), the ERP and the reports (`erp/prices-with-tax-books.md`). Counter sales do not yet.
 
 Related: docs/memory/commerce/prices-with-tax-cart.md, docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/commerce/order-totals-overview.md, docs/memory/commerce/tax-automatic-rules.md

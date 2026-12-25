@@ -238,8 +238,9 @@ if (!empty($_POST['orders'])) {
                             $product_name = db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'");
                         }
 
-                        // The dialog's box ticked, or an order whose own prices hold their tax.
+                        //if tax_rate_included_for_parasut checked
                         if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){
+                            // An order whose own prices hold their tax is read so with the box off too.
                             //deduct tax rate from product price, because parasut require tax, calculates and adds to the price.
                             //Pinegrap calculates tax by customer tax zone and add it to order and order can contain taxed product or untaxed.
                             if($product_tax_rate > 0){

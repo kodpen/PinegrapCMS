@@ -1047,6 +1047,14 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // My account: a volunteer's buttons and forms, with the form token
+        // (widgets_volunteering.php).
+        '__volunteer_shift_actions_html',
+        '__volunteer_offer_actions_html',
+        '__volunteer_hours_form_html',
+        '__volunteer_document_form_html',
+        '__volunteer_calls_form_html',
+        '__volunteer_moves_html',
         // My account: a subscription's action forms, built by
         // subscriptions_account.php with the form token.
         '__subscription_actions_html',
@@ -5207,7 +5215,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             + pg_sw_list_account_subscription_rows($values['account_id'], $extras['subscriptions'])
             + pg_sw_list_account_credit_rows($values['account_id'], $extras['store_credit']['cards'])
             + pg_sw_list_account_ticket_rows($values['account_id'], $extras['tickets'])
-            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering']));
+            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering'])
+            + pg_sw_list_account_volunteer_rows($values['account_id'], $extras['volunteer_programmes']));
     }
 
     // ── No loop_area — render entire tree once with account tokens ─────────

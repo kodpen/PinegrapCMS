@@ -2798,6 +2798,7 @@
     "Expire Membership": "Üyeliği Sonlandır",
     "Expire membership.": "Üyeliği sona erdir.",
     "Expired": "Süresi doldu",
+    "Expired (yes/no)": "Süresi dolmuş (evet/hayır)",
     "Expired Balance": "Süresi Dolmuş Bakiye",
     "Expired Member": "Süresi Dolmuş Üye",
     "Expired on {var:1}": "{var:1} tarihinde süresi doldu",

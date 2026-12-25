@@ -1607,6 +1607,19 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The orders that name the person: their contact, or their address on the
+ * bill. An order only their account placed is left out, as a counter sale
+ * they rang up carries it too.
+ *
+ * @param array $scope contact_ids, emails, meant (pg_privacy_erase_scope())
+ * @return string SQL condition over orders, '' when nothing can match
+ */
+function pg_privacy_erase_named_orders_where(array $scope)
+{
+    return pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+}
+
+/**
  * The person's orders. A counter sale keeps the cashier in user_id and its
  * buyer in contact_id, so the person's account finds only the orders it
  * placed itself.
@@ -1617,7 +1630,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  */
 function pg_privacy_erase_order_ids(array $scope)
 {
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+    $mine = pg_privacy_erase_named_orders_where($scope);
     $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
 
     if (($by_user !== '') && pg_schema_has('orders', 'type')) {
@@ -1763,6 +1776,7 @@ function pg_privacy_erase_scope(array $found)
     // the shared walk-in account of counter sales.
     if (pg_schema_has('erp_accounts', 'is_person')) {
         $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
+        $mine = pg_privacy_erase_named_orders_where($scope);
 
         if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));

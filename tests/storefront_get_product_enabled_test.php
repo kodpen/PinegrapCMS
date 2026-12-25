@@ -68,6 +68,7 @@ function pg_product_preorder_ready() { return false; }
 function pg_product_price_shown($id, $base, $offer = null) { return $GLOBALS['shown'] ?: array('list' => $base, 'price' => ($offer === null) ? $base : $offer, 'market' => false); }
 function pg_shown_money($minor, $symbol) { return pg_visitor_money($minor / 100, $symbol); }
 function pg_shown_price_block($list, $price, $symbol) { return _pg_format_price_with_discount($list, $price, $symbol); }
+function pg_tax_note_html($ids) { return ''; }
 function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
 function pg_preorder_today() { return '2026-12-04'; }
 function pg_preorder_variant_fields($product, $today) { return array('preorder' => '0', 'preorder_date' => '', 'preorder_label' => ''); }

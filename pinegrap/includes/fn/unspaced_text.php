@@ -662,6 +662,67 @@ function pg_text_page_utf8($bytes, $page)
 }
 
 /**
+ * Bytes read in one character set from the first to the last, a part that
+ * would be UTF-8 by itself too; a byte with no letter in the set as the
+ * replacement mark.
+ *
+ * @param string $bytes
+ * @param string $encoding a set of pg_office_csv_sets()
+ * @return string
+ */
+function pg_text_set_utf8($bytes, $encoding)
+{
+    return (stripos($encoding, 'windows-') === 0) ? pg_text_page_utf8($bytes, $encoding) : pg_csv_country_utf8($bytes, $encoding);
+}
+
+/**
+ * pg_text_set_utf8() for bytes that have to be in the set: null when one has
+ * no letter there or a letter of several bytes is cut short. The bytes of
+ * the two-byte sets are looked at here, as an older mbstring drops half a
+ * letter without a word. Pure.
+ *
+ * @param string $bytes    whole lines
+ * @param string $encoding 'utf-8' or a set of pg_office_csv_sets()
+ * @return string|null
+ */
+function pg_text_set_strict($bytes, $encoding)
+{
+    $bytes = (string) $bytes;
+    $encoding = strtolower((string) $encoding);
+
+    if ($encoding === 'utf-8') {
+        return mb_check_encoding($bytes, 'UTF-8') ? $bytes : null;
+    }
+
+    if (preg_match('/[\x80-\xFF]/', $bytes) !== 1) {
+        return $bytes;
+    }
+
+    $letters = array(
+        'sjis-win' => '[\xA1-\xDF]|[\x81-\x9F\xE0-\xFC][\x40-\x7E\x80-\xFC]',
+        'uhc'      => '[\x81-\xFE][\x41-\x5A\x61-\x7A\x81-\xFE]',
+        'gb18030'  => '[\x81-\xFE][\x40-\x7E\x80-\xFE]|[\x81-\xFE][0-9][\x81-\xFE][0-9]',
+        'cp950'    => '[\x81-\xFE][\x40-\x7E\xA1-\xFE]',
+    );
+
+    if (isset($letters[$encoding])) {
+        // What is no letter is all that stays.
+        if (preg_replace('/[\x00-\x7F]+|' . $letters[$encoding] . '/', '', $bytes) !== '') {
+            return null;
+        }
+
+        // A pair of bytes that is no letter comes out as the mark.
+        $text = pg_text_set_utf8($bytes, $encoding);
+
+        return (strpos($text, "\xEF\xBF\xBD") === false) ? $text : null;
+    }
+
+    $high = (string) preg_replace('/[\x00-\x7F]+/', '', count_chars($bytes, 3));
+
+    return (strtr($high, array_fill_keys(array_keys(pg_text_page_letters($encoding)), '')) === '') ? pg_text_set_utf8($bytes, $encoding) : null;
+}
+
+/**
  * A file's bytes, or whole lines of them, as UTF-8 from an encoding of
  * pg_text_file_encoding(). In a one-byte page a line that is UTF-8 by itself
  * keeps its letters.

@@ -330,12 +330,13 @@ function pg_volunteer_shift_signups(array $shift_ids)
 /**
  * What a volunteer's page shows of one profile: the programme, the
  * volunteer's coming sign-ups with their actions, the shifts they fit with
- * their choices (active volunteers of an open programme only) and their
- * documents' kinds and dates.
+ * their choices (active volunteers of an open programme only), their
+ * documents' kinds and dates, and an active volunteer's approved minutes of
+ * this year.
  *
  * @param int    $volunteer_id
  * @param string $now
- * @return array|null programme, volunteer, mine, open, documents
+ * @return array|null programme, volunteer, mine, open, documents, approved_minutes
  */
 function pg_volunteer_self_view($volunteer_id, $now)
 {
@@ -383,7 +384,11 @@ function pg_volunteer_self_view($volunteer_id, $now)
         $mine[$id]['asked'] = isset($asked[(int) $row['id']]);
     }
 
-    return array('programme' => $programme, 'volunteer' => $volunteer, 'mine' => array_values($mine), 'open' => $open, 'documents' => $volunteer['documents']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
+    $minutes = ($volunteer['state'] === 'active') ? pg_volunteer_approved_minutes($volunteer['id'], date('Y') . '-01-01', date('Y-m-d')) : 0;
+
+    return array('programme' => $programme, 'volunteer' => $volunteer, 'mine' => array_values($mine), 'open' => $open, 'documents' => $volunteer['documents'],
+        'approved_minutes' => $minutes);
 }
 
 /**

@@ -685,29 +685,6 @@ function ws_task_whole_stage($viewer, $channel_id, $ref)
 }
 
 /**
- * Why a task may not be handed over on those days: somebody on it is away,
- * and the person may not overrule the board, as the task's screen asks.
- *
- * @param array $viewer
- * @param array $task   the task as it will be: id, title, status, start_date,
- *                      due_date, estimate_minutes, department_id
- * @param int[] $people
- * @return string '' or why not
- */
-function ws_task_whole_clash($viewer, $task, $people)
-{
-    if (empty($people) || !ws_task_is_open((string) ($task['status'] ?? 'todo'))) {
-        return '';
-    }
-
-    $check = ws_assignment_check($viewer, $task, $people);
-
-    return ($check['hard'] && !ws_may_override($viewer, (int) $task['department_id']))
-        ? lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.')
-        : '';
-}
-
-/**
  * Why a person may not link these records to a task: one they do not see.
  *
  * @param array    $viewer
@@ -777,7 +754,7 @@ function ws_task_whole_new($viewer, $values)
     }
 
     $clean = $check['clean'];
-    $clash = ws_task_whole_clash($viewer, $clean + array('id' => 0, 'status' => 'todo', 'start_date' => null, 'due_date' => null, 'estimate_minutes' => 0, 'department_id' => 0), $clean['assignees'] ?? array());
+    $clash = ws_task_handover_refusal($viewer, $clean + array('id' => 0, 'status' => 'todo', 'start_date' => null, 'due_date' => null, 'estimate_minutes' => 0, 'department_id' => 0), $clean['assignees'] ?? array());
 
     if ($clash !== '') {
         return $fail($clash);
@@ -892,7 +869,7 @@ function ws_task_whole_next($viewer, $task, $values)
     $clean = $check['clean'];
 
     if (array_intersect(array('assignees', 'start_date', 'due_date', 'estimate_minutes', 'department_id'), array_keys($data))) {
-        $clash = ws_task_whole_clash($viewer, $clean + $task, $clean['assignees'] ?? $check['assignees']);
+        $clash = ws_task_handover_refusal($viewer, $clean + $task, $clean['assignees'] ?? $check['assignees']);
 
         if ($clash !== '') {
             return $fail($clash);

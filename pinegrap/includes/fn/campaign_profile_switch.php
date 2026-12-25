@@ -522,13 +522,36 @@ function pg_profile_flow_followers_drain()
  * upgrade lock is, since sites may share one software directory. A PHP file
  * that exits first, so the web server never serves what it holds.
  *
+ * An installation that finishes in one request has no DB_DATABASE yet, as
+ * data/config.php is written on the way, and leaves its mark under the
+ * database's name alone; the site then reads that file.
+ *
  * @return string
  */
 function pg_profile_flow_switch_file()
 {
-    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $folder = PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_';
 
-    return PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_' . md5($database) . '.php';
+    if (!defined('DB_DATABASE')) {
+        return $folder . md5((string) db_value("SELECT DATABASE()")) . '.php';
+    }
+
+    return pg_profile_flow_switch_newer($folder . md5(DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '')) . '.php', $folder . md5(DB_DATABASE) . '.php');
+}
+
+/**
+ * The file a site's state is read from: its own, unless an installation left
+ * a newer one (a reinstallation finds the file of the site before it).
+ *
+ * @param string $own
+ * @param string $installed
+ * @return string
+ */
+function pg_profile_flow_switch_newer($own, $installed)
+{
+    clearstatcache();
+
+    return (is_file($installed) && (!is_file($own) || (filemtime($installed) > filemtime($own)))) ? $installed : $own;
 }
 
 /**
