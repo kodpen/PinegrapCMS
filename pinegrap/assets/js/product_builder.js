@@ -2475,6 +2475,9 @@
        whole amount in a currency without a smaller unit
        (pg_money_decimals()). */
     function moneyParts(value) {
+        if (cfg.moneyDecimals === 3) {
+            return (Math.round(value * 100) / 100).toFixed(3).split('.');
+        }
         return value.toFixed(((cfg.moneyDecimals === 0) && (Math.round(value * 100) % 100 === 0)) ? 0 : 2).split('.');
     }
 
@@ -3249,6 +3252,14 @@
             return NaN;
         }
 
+        /* Three digits behind the panel's own decimal mark are a fraction in
+           a currency counted in thousandths; one point is left then, and no
+           grouping. */
+        if (cfg.moneyDecimals === 3) {
+            var typed = window.pgTypedAmount(value, cfg.moneySeparators);
+            return (typed === null) ? NaN : typed;
+        }
+
         var m = /^(.*)([.,])([0-9]{1,2})$/.exec(value);
 
         if (m) {
@@ -3269,6 +3280,11 @@
     function typedPrice(amount) {
 
         var seps = cfg.moneySeparators || { decimal: '.', thousands: ',' };
+
+        /* A third decimal is left for the save to refuse by name. */
+        if (cfg.moneyDecimals === 3) {
+            return amount.toFixed(3).replace('.', seps.decimal);
+        }
 
         return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
     }

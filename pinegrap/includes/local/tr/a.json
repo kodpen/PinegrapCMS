@@ -7273,6 +7273,7 @@
     "Amounts are in the document currency. Empty rows are ignored. Picking a product fills the line; everything on it stays editable.": "Tutarlar belge para birimindedir. Boş satırlar dikkate alınmaz. Ürün seçmek satırı doldurur; satırdaki her şey düzenlenebilir kalır.",
     "Amounts are in {var:1}; cancelled documents are left out of the figures.": "Tutarlar {var:1} cinsindendir; iptal edilen belgeler rakamlara katılmaz.",
     "Amounts in settings": "Ayarlardaki tutarlar",
+    "Amounts in this currency are kept to two decimals: {var:1} can be entered, {var:2} cannot.": "Bu para birimindeki tutarlar iki ondalık basamakla tutulur: {var:1} girilebilir, {var:2} girilemez.",
     "Amounts past their date are counted as if they settled today. Draft invoices and cancelled documents are not counted.": "Vadesi geçmiş tutarlar bugün kapanacakmış gibi sayılır. Taslak faturalar ve iptal edilmiş belgeler sayılmaz.",
     "Amounts written in the texts of pages and e-mails stay as they are.": "Sayfa ve e-posta metinlerinde yazan tutarlar olduğu gibi kalır.",
     "Amphibian": "Amfibi",
