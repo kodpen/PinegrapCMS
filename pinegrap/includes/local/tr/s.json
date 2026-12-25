@@ -685,6 +685,7 @@
     "Say what the command does.": "Komutun ne yaptığını yazın.",
     "Say what the guide helps with, such as \"Share a notebook with your team\".": "Rehberin neye yardım ettiğini söyleyin; örneğin \"Bir defteri ekibinizle paylaşın\".",
     "Say what the page is for first.": "Önce sayfanın ne için olduğunu yazın.",
+    "Say what the thing is: a screen reader names it by these words.": "Nesnenin ne olduğunu yazın: ekran okuyucu onu bu sözlerle okur.",
     "Say what to create, a product or a group, like /create product Blue mug 149,90 or /create group Mugs.": "Neyin oluşturulacağını yazın, bir ürün ya da bir grup: /oluştur ürün Mavi kupa 149,90 ya da /oluştur grup Kupalar gibi.",
     "Say what to create, a product, a group or a contact, like /create product Blue mug 149,90 or /create contact Ada Lovelace, Acme, ada@example.com.": "Ne oluşturulacağını yazın: bir ürün, bir grup ya da bir kişi; örneğin /oluştur ürün Mavi kupa 149,90 ya da /oluştur kişi Ayşe Yılmaz, Acme, ayse@example.com.",
     "Say what to create, a product, a group, a contact or a row, like /create product Blue mug 149,90 or /create row Leads.": "Ne oluşturulacağını yazın: bir ürün, bir grup, bir kişi ya da bir satır; örneğin /oluştur ürün Mavi kupa 149,90 ya da /oluştur satır Adaylar.",
