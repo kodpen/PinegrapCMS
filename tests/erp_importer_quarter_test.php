@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/over_allocated.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 
 // 1,072.50 USD booked at 44.2360485 and paid but for 0.07 USD at other rates:
@@ -151,4 +152,16 @@ function test_erp_importer_picked_price_leaves_with_its_currency()
 
 	pg_assert_same(array('', '12.35', '599.58', '15'), $result['prices'], 'only the price a pick wrote and nobody edited');
 	pg_assert_same(array(array('price' => true, 'discount' => false, 'priceOnly' => true)), $result['asked'], 'the discount and the campaign stay');
+}
+
+// An opening debt the firm owes a supplier is no money the supplier left on
+// the account, nor a customer's opening debt money of the firm's.
+function test_erp_importer_opening_debt_is_nobodys_deposit()
+{
+	pg_assert_same(0, erp_over_allocated_account_held('supplier', true, 121048, 0), 'owed to a supplier from before');
+	pg_assert_same(0, erp_over_allocated_account_held('customer', false, 50000, 0), 'owed by a customer from before');
+	pg_assert_same(2000, erp_over_allocated_account_held('supplier', true, 121048, 2000), 'money the supplier sent back is named');
+	pg_assert_same(836573, erp_over_allocated_account_held('supplier', false, 836573, 0), 'an advance to a supplier');
+	pg_assert_same(5000, erp_over_allocated_account_held('customer', true, 5000, 0), 'an opening credit of a customer');
+	pg_assert_same(5000, erp_over_allocated_account_held('both', true, 5000, 0), 'an account that is both');
 }
