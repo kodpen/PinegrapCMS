@@ -357,7 +357,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
             // If this email campaign was created due to a calendar event being reserved, then add fields for that.
             if ($action == 'calendar_event_reserved') {
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
 
                 // Add field for calendar event date and time range.
                 $fields[] = array(

@@ -817,6 +817,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *
  * @param array $item  a row of the widget's items: 'recurring',
  *                     'recurring_payment_period', 'payment_period',
+ *                     'recurring_schedule_editable_by_customer',
+ *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
  *                     'out_of_stock_message', 'preorder_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
@@ -831,7 +833,8 @@ function pg_eo_item_layout_values($item, $event = array())
     $out = (int)($item['inventory'] ?? 0) === 1 && (int)($item['backorder'] ?? 0) !== 1 && (int)($item['inventory_quantity'] ?? 0) <= 0;
     $message = (string)($item['out_of_stock_message'] ?? '');
     return array(
-        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '') ? h(lang($period)) : '',
+        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '')
+            ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),

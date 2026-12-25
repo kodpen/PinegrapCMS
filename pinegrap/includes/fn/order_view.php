@@ -1723,6 +1723,44 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
 }
 
 /**
+ * Whether a line's payment schedule (frequency, number of payments, start
+ * date) is printed on the order preview, the receipts and My Account's order
+ * page: the one the buyer set, and one the product fixes that ends after a
+ * number of payments, or "Monthly" alone reads as a charge without an end.
+ * Pure.
+ *
+ * @param mixed $recurring products.recurring
+ * @param mixed $editable  products.recurring_schedule_editable_by_customer
+ * @param mixed $payments  order_items.recurring_number_of_payments, 0 for no limit
+ * @return bool
+ */
+function pg_order_view_schedule_told($recurring, $editable, $payments)
+{
+    return ((int) $recurring === 1) && (((int) $editable === 1) || ((int) $payments > 0));
+}
+
+/**
+ * The payment period the cart and Express Order print beside a recurring
+ * item: with the number of payments when the product fixes one. A schedule
+ * the customer sets has its own boxes there. As text.
+ *
+ * @param string $period   Monthly, Weekly, ...
+ * @param mixed  $editable products.recurring_schedule_editable_by_customer
+ * @param mixed  $payments products.number_of_payments, 0 for no limit
+ * @return string
+ */
+function pg_order_view_period_told($period, $editable, $payments)
+{
+    $told = lang((string) $period);
+
+    if (((int) $editable === 1) || ((int) $payments <= 0)) {
+        return $told;
+    }
+
+    return $told . ' (' . lang('Number of Payments') . ': ' . pg_format_number((int) $payments, 0) . ')';
+}
+
+/**
  * Whether an order's page (My Account, the receipt) prints the tax of a payment
  * period's recurring charges: while the store charges tax, and on an order
  * that was charged tax before the store switched Tax off, or its total would

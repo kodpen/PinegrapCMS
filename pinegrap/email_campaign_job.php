@@ -190,7 +190,7 @@ function email_campaign_job_prepare($email_recipient)
 
         // If this email campaign was created due to a calendar event being reserved, then add fields for that.
         if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $calendar_event = get_calendar_event($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
+            $calendar_event = pg_calendar_event_reserved($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
 
             // Add field for calendar event date and time range.
             $fields[] = array(
