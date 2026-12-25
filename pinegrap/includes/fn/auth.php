@@ -3230,27 +3230,23 @@ function validate_contact_access($user, $contact_id)
         return true;
         // else user does not have a role greater than user role, so do further checks to see if user has access
     } else {
-        // get all contact groups that contact is in
-        $query = "SELECT contact_group_id as id
+        // the contact is in one of the contact groups the user was given
+        $query = "SELECT contacts_contact_groups_xref.contact_group_id
 
             FROM contacts_contact_groups_xref
 
-            WHERE contact_id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error(lang('Query failed.'));
-        $contact_groups = array();
-        // loop through all contact groups in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $contact_groups[] = $row;
-        }
-        // loop through all contact groups in order to determine if user has access to contact group
-        foreach ($contact_groups as $contact_group) {
-            // if user has access to contact group, then user has access to contact, so return true
-            if (validate_contact_group_access($user, $contact_group['id'])) {
-                return true;
-            }
-        }
-        // we have not returned true by now, so user does not have access to contact, so return false
-        return false;
+            INNER JOIN users_contact_groups_xref ON users_contact_groups_xref.contact_group_id = contacts_contact_groups_xref.contact_group_id
+
+            WHERE
+
+                (contacts_contact_groups_xref.contact_id = ?)
+
+                AND (users_contact_groups_xref.user_id = ?)
+
+            LIMIT 1";
+        $result = db_q($query, array((string) $contact_id, (string) $user['id'])) or output_error(lang('Query failed.'));
+
+        return mysqli_num_rows($result) > 0;
     }
 }
 function validate_contacts_access($user, $only_return = false)

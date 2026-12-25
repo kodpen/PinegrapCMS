@@ -37,7 +37,7 @@ function pg_booking_link_again_open($row, $key, $now)
     return ((string) $key !== '')
         && ((string) ($row['status'] ?? '') === 'confirmed')
         && ((int) ($row['start_at'] ?? 0) > (int) $now)
-        && (trim((string) ($row['email'] ?? '')) !== '');
+        && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '');
 }
 
 /**
