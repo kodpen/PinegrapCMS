@@ -2147,6 +2147,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $sources_before = pg_cf_address_sources($page_id);
 
     $kept         = array();
+    $leaves_index = false;
     $seen_names   = array();
     $written_list = array();
     $order        = 0;
@@ -2241,6 +2242,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         }
 
         if ($id > 0) {
+            if (pg_form_field_leaves_index($existing[$id]['office_use_only'], $set['office_use_only'])) $leaves_index = true;
             $pairs = array();
             foreach ($set as $col => $val) {
                 $pairs[] = '`' . $col . '` = ' . (($val === null && $col === 'rules') ? 'NULL' : "'" . e($val) . "'");
@@ -2326,6 +2328,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     }, $existing), $kept));
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
+
+    if ($leaves_index) pg_search_index_rebuild_soon();
 
     return $result;
 }

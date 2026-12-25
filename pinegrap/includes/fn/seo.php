@@ -2251,10 +2251,14 @@ function pg_submitted_form_author_name($submitted_form_id)
     $contact_name = '';
 
     if ($choice['source'] === 'field') {
-        $field_value = (string) db_value(
-            "SELECT data FROM form_data
-            WHERE (form_id = '" . $submitted_form_id . "') AND (form_field_id = '" . $choice['field_id'] . "')
-            LIMIT 1");
+        // A field for office use only names nobody.
+        $field_values = pg_form_list_view_search_fields(db_items(
+            "SELECT form_data.data, form_fields.office_use_only
+            FROM form_data
+            INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE (form_data.form_id = '" . $submitted_form_id . "') AND (form_data.form_field_id = '" . $choice['field_id'] . "')
+            LIMIT 1"), false);
+        $field_value = (string) ($field_values[0]['data'] ?? '');
     }
 
     if (($choice['source'] !== 'organization') && ((int) ($form['contact_id'] ?? 0) > 0)) {

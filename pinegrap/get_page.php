@@ -944,7 +944,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             id,
                             name,
                             type,
-                            multiple
+                            multiple,
+                            rss_field,
+                            office_use_only
                         FROM form_fields
                         WHERE page_id = ?";
 				$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
@@ -964,19 +966,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				{
 					$sql_select_category = "";
 					// Get info about category field, if one exists, so we know how to select it.
-					$query = "SELECT
-                                id,
-                                type,
-                                multiple
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'category')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$category_field = pg_form_list_view_rss_fields($custom_fields, 'category')[0] ?? null;
 					// if there is a category field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($category_field)
 					{
-						$category_field = mysqli_fetch_assoc($result);
 						// If the category field is a pick list and allow multiple selection is enabled,
 						// or it is a check box, then select field in a certain way, so that multiple values may be retrieved.
 						if ((($category_field['type'] == 'pick list') && ($category_field['multiple'] == 1)) || ($category_field['type'] == 'check box'))
@@ -992,16 +985,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					}
 					$sql_select_title = "";
 					// Get info about title field, if one exists, so we know how to select it.
-					$query = "SELECT id
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'title')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$title_field = pg_form_list_view_rss_fields($custom_fields, 'title')[0] ?? null;
 					// if there is a title field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($title_field)
 					{
-						$title_field = mysqli_fetch_assoc($result);
 						$sql_select_title = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $title_field['id'] . "') LIMIT 1) AS title,";
 					}
 
@@ -1014,16 +1001,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
 					$sql_select_description = "";
 					// Get info about description field, if one exists, so we know how to select it.
-					$query = "SELECT id
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'description')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$description_field = pg_form_list_view_rss_fields($custom_fields, 'description')[0] ?? null;
 					// if there is a description field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($description_field)
 					{
-						$description_field = mysqli_fetch_assoc($result);
 						$sql_select_description = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $description_field['id'] . "') LIMIT 1) AS description,";
 					}
 					// assume that we don't need to join various tables until we find out otherwise
@@ -1585,7 +1566,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                         form_data.data as submitted_form_data,
 
-                                        form_fields.rss_field
+                                        form_fields.rss_field,
+
+                                        form_fields.office_use_only
 
                                      FROM form_data
 
@@ -1600,7 +1583,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                      ORDER BY form_data.id";
 						$result = db_q($query, array((string) $submitted_form['id'])) or output_error(lang('Query failed.'));
 						// put submitted form data into an array
-						while ($row = mysqli_fetch_assoc($result))
+						foreach (pg_form_list_view_search_fields(mysqli_fetch_items($result), false) as $row)
 						{
 							$submitted_form_data_and_rss_fields_in_array[] = array(
 								'submitted_form_data' => $row['submitted_form_data'],

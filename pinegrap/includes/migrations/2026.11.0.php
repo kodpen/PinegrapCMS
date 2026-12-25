@@ -373,6 +373,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
+	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.387
 
 }
 
@@ -13405,5 +13406,41 @@ function upgrade_2026_11_0_named_taxes() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
+
+}
+
+// 11.0.387 - The site search's index is written again once, from the next
+// scheduled run (pg_search_index_rebuild_soon()).  No schema change.
+function upgrade_2026_11_0_index_of_shown_fields() {
+
+	foreach (array('search_items', 'cron_runs', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'index_of_shown_fields'") === 'done') {
+
+		install_skipped(lang('Site search: the index has already been set to be built again'));
+
+		return;
+
+	}
+
+	if (!pg_search_index_rebuild_soon()) {
+
+		return;
+
+	}
+
+	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
+
+	install_ran(lang('Site search: the index is built again at the next scheduled run'));
 
 }

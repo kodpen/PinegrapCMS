@@ -77,6 +77,7 @@ function db_items($sql)
 	return preg_match('/ rss_field(?:, \w+)* FROM form_fields/', $sql) ? $pg_fa_input['rows'] : array();
 }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/form_list_filters.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/form_option_names.php';
