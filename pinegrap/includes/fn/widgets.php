@@ -10512,6 +10512,18 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $timeline_events = pg_sw_order_steps_settled($timeline_events);
+    // Refunded: in the currency the money went back in, as the refund's
+    // e-mail names it.
+    if (pg_schema_has('order_refunds')) {
+        $_ov_refunded_at = pg_schema_has('orders', 'refunded_at');
+        $timeline_events = pg_sw_order_steps_with_refunds($timeline_events, pg_sw_order_refund_steps(
+            db_items("SELECT amount_cents, UNIX_TIMESTAMP(created_at) AS at FROM order_refunds
+                WHERE order_id = '" . (int)$order['id'] . "' ORDER BY id"),
+            $_ov_refunded_at ? (array)db_item("SELECT refund_status, refunded_at FROM orders WHERE id = '" . (int)$order['id'] . "'") : array(),
+            function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, true); },
+            function ($minor) use ($order_charged) { return pg_order_money($order_charged, $minor); }
+        ));
+    }
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
     // a step without a date is never listed.
     $has_timeline = false;
@@ -10884,7 +10896,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => $fmt_money((int)$order['total']),
+        '__order_total'      => pg_order_total_with_charged(
+            $fmt_money((int)$order['total']),
+            pg_order_money($order_charged, (int)$order['total']),
+            !$order_own_currency && pg_order_display_converts()
+        ),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 
