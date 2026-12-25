@@ -17,6 +17,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The folded rows are Site Settings' own, whose file ends the request without
+// this gate.
+if (!defined('PG_SETTINGS_ENTRY')) {
+    define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 
 /**
