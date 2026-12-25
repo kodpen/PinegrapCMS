@@ -261,6 +261,12 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
+    // What a deleted note or conversation left behind keeps its access until
+    // somebody who may open its files changes it.
+    if (pg_folders_right_refused_ids(array($folder_id), $user)) {
+        respond(array('status' => 'error', 'message' => pg_folder_right_refused_message(pg_explorer_own_name($folder['folder_name'], $folder_id))));
+    }
+
     // The access control type: '' means inherit from the parent.
     if (isset($request['access_control_type'])) {
 

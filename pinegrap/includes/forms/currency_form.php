@@ -336,13 +336,39 @@ function pg_currency_form_question($liveform, $currency_id, $action)
 
     $fields = ((int) $currency_id > 0) ? array('id' => (int) $currency_id) : array();
 
-    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base') as $name) {
+    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base', 'opened_values') as $name) {
         $fields[$name] = (string) $liveform->get_field_value($name);
     }
 
     $change = pg_base_move_change($currency_id, $fields);
 
     return ($change === null) ? '' : pg_base_move_question(pg_base_move_ask($change, $currency_id), $action, $fields);
+}
+
+/**
+ * The columns of Edit Currency that move without it: a rate refresh, or
+ * another currency made the base.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function pg_currency_form_opened_kinds()
+{
+    return array('exchange_rate' => 'number', 'base' => 'number', 'keep_rate' => 'number');
+}
+
+/**
+ * The columns a save of Edit Currency does not write: those nobody changed
+ * on the form. A currency made the base takes its rate of 1 with it. Pure.
+ *
+ * @param mixed $opened the posted opened_values
+ * @param array $values pg_store_currency_save()
+ * @return array column names
+ */
+function pg_currency_form_kept($opened, array $values)
+{
+    $kept = pg_form_opened_untouched($opened, $values, pg_currency_form_opened_kinds());
+
+    return (((int) $values['base'] === 1) && !in_array('base', $kept, true)) ? array_values(array_diff($kept, array('exchange_rate'))) : $kept;
 }
 
 /**

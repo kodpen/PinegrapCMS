@@ -30,6 +30,6 @@ module: core, office, unspaced_text
 ## Who passes a pick, and who shows the sentence?
 - "Save as data" in a channel's preview window, for a .csv or .tsv: `encoding` with `import_read` (`workspace_wtables.php`), sent when the set the sheet is drawn in is not the one the file opened in. `ws_wtable_import_file_table()` hands `set` on.
 - The confirmation keeps the rows already read, so its write needs no set; it shows the sentence. Nothing is kept for the next file.
-- The import forms with a "Character set" choice ([[csv-set-on-import-forms]]). Import Contacts, Import Users, the supplier feeds and the API pass none.
+- The import forms with a "Character set" choice ([[csv-set-on-import-forms]]) and the importers that hold bytes ([[csv-set-byte-readers]]). The supplier feeds and the API pass none.
 
 Tests: `tests/csv_picked_set_test.php`

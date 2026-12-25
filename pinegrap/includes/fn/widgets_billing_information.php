@@ -307,7 +307,8 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         }
     }
 
-    $opt_in = empty($contact['id']) || empty($contact['opt_in']);
+    $opt_in_box = pg_consent_checkout_box(!empty($contact['id']) && !empty($contact['opt_in']));
+    $opt_in = ($opt_in_box === 'true');
     $referral = array();
     foreach ((array)db_items("SELECT name, code FROM referral_sources ORDER BY sort_order, name") as $r) {
         $referral[] = array((string)$r['code'], (string)$r['name']);
@@ -391,7 +392,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     $hidden = array(
         'page_id'          => $page_id,
         'next_page_id'     => $next_page_id > 0 ? $next_page_id : '',
-        'opt_in_displayed' => pg_bi_opt_in_displayed($bi_flags['shows_opt_in'], _eo_tree_asks_opt_in($split['static_tree'])),
+        'opt_in_displayed' => $opt_in ? pg_bi_opt_in_displayed(true, _eo_tree_asks_opt_in($split['static_tree'])) : $opt_in_box,
         'update_contact_displayed' => _eo_tree_asks_opt_in($split['static_tree'], 'update_contact') ? 'true' : 'false',
         'folder_id'        => $folder_id,
     );

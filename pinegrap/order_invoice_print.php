@@ -19,8 +19,8 @@
  *   (no CSRF — pure read endpoint, no state changes)
  *
  * Security:
- *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
- *      only renders under ECOMMERCE === true).
+ *   1. The shop's placed orders must be open (pg_shop_part_open()): the
+ *      shop is on, or it is off and still holds some.
  *   2. Ownership — the order's account (pg_order_rights_user_id()) must
  *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
@@ -38,9 +38,7 @@
 
 include('init.php');
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 $order_id = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
 if ($order_id <= 0) {
@@ -102,7 +100,7 @@ $tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numb
 $items = db_items(
     "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
             oi.quantity, oi.price, oi.recurring_start_date,
-            p.short_description, p.recurring, p.start
+            p.short_description, " . pg_order_line_recurring_sql('oi') . " AS recurring, p.start
      FROM order_items oi
      LEFT JOIN products p ON oi.product_id = p.id
      WHERE oi.order_id = '" . e($order_id) . "'
@@ -184,7 +182,7 @@ $order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 // Billing one-liner blocks
 $billing_lines = array_merge(
     pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
-    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
+    array_filter(array((string)$order['billing_phone_number'], pg_privacy_shown_address($order['billing_email_address'])), 'strlen')
 );
 
 // The state the order page shows: an unpaid order awaits its payment.

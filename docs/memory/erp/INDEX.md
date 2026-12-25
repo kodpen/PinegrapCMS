@@ -4,6 +4,7 @@
 
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
+- building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left [decision: decisions-made-product-373.md]
 - car-dealer-hunt.md: Bug hunt of a car dealer's month (2026-12-25, #20434): stock, test drives, trade-in, finance, a deal with a part payment, a car bought in euro, a return; what was fixed, read clean, left [decision: decisions-made-product-351.md]
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
@@ -217,6 +218,7 @@
 - erp-overdue-reminders.md: ERP overdue receivable reminders (erp_overdue_check): thresholds, one summary per period, delivery channels, scheduling, recipients, Workspace collection follow-up.
 - erp-overdue-second-notice.md: ERP overdue round 2 (migration 4.56): candidate states, second notice at threshold+30, snooze, bell/menu badge, customer e-mail switches and stamps. [decision: decisions-made-product-325.md]
 - erp-paged-account-list.md: ERP > Accounts reads 100 rows a batch from the server (#17940): the source and its gate, how amounts, credit limit and e-document notes are searched, the figures over the list, the collation trap
+- erp-papers-recipient.md: Which address of an ERP account a paper is e-mailed to: an invoice the invoice address first, a quote, purchase order and reconciliation letter the main address first; reminders the main one alone [decision: decisions-made-product-373.md]
 - erp-parasut-accounts.md: Paraşüt's customer and supplier cards in ERP › Account sync (accounts capability): the lists a read pages through, archived and unlisted cards, card shape, writing a card, the linked card on invoices
 - erp-parasut-buyer-card-fill.md: A reused Paraşüt buyer card gets the order's details only in the fields it holds empty, in one PUT of the whole card; a refused user stops, any other refusal keeps the card (#12013, decision #2441)
 - erp-parasut-connect-card.md: Paraşüt's boxes on its page of Connections: Connect in three steps, secret and password boxes, Save, Disconnect, which company Connect takes; Default Product/Service ID
@@ -272,7 +274,7 @@
 - erp-profit-goods-lost.md: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php): unfit returned goods, stock count differences and short picks, what is never counted twice, which stock moves stay out and why [decision: here]
 - erp-profit-hunt.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - erp-profit-report-returns-rest.md: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
-- erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
+- erp-profit-report-rows.md: ERP profit and loss rows: the Excel workbook's first sheet says every row of the screen (#19897); no margin on a negative revenue, By account row of an uninvoiced order, costing a bundle line
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes.
 - erp-profit-service-without-cost.md: Labour, services and digital products without a cost count with a cost of 0 and no "no cost known" mark in Profit and loss, an order's profit and Profitability; the one rule, the note, stored profits [decision: here]
 - erp-profitability-hunt.md: The bug hunt of Accounting › Profitability and the order profit pass (2026-12-18): what it fixed, what it read clean, what was left
@@ -298,7 +300,7 @@
 - erp-quote-templates-hunt.md: The bug hunt of ERP sales quote templates (2026-12-19, PR #16795): lines out of bounds refused, failed writes reported, the API list text; what read clean and what was left
 - erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md. [decision: decisions-made-product-9.md]
 - erp-quotes-hunt.md: The bug hunt of the ERP quote screens (2026-12-11): five phone faults fixed on the list, Edit Sales Quote and the guest link page; what was read clean and what was left
-- erp-quotes.md: ERP sales quotes (4.92) and their signature (8.58): own table, numbering, state, printing, invoicing, signature, guest link, expiry, Workspace tag.
+- erp-quotes.md: ERP sales quotes (4.92) and signature (8.58): own table, numbering, state, printing, invoicing, signature, guest link, expiry, Workspace tag.
 - erp-readonly-accountant-right.md: The ERP read-only right for an accountant (user.manage_erp_readonly): what the gate refuses, its areas, USER_ERP_READONLY, writers outside ERP screens, the Workspace's erp_readonly. [decision: decisions-made-product-208.md]
 - erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name [decision: here]
 - erp-receipt-corrections-and-gift-card.md: ERP receipt cancel, settlement removal/late allocation, FX reversal, and the gift card as the only automatic settlement. [decision: decisions-made-product-278.md]
@@ -348,7 +350,8 @@
 - erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column [decision: here]
 - erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, and units put back are in the stock already [decision: here]
 - erp-stock-plan-screen.md: Stock Planning screen (erp_stock_plan.php, #10693): filters, columns, dead stock value, settings card in config_text, the account card's Lead time, New purchase order per supplier by POST
-- erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
+- erp-stock-plan-season-end.md: Stock Planning in the last days of a season: when last year's coming weeks sold next to nothing the season factor is 0.5, not 1; when it stays 1 [decision: decisions-made-product-373.md]
+- erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-373.md, decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
 - erp-stock-shortage-message.md: A return or a cancel that takes goods out of the stock says, per product, how many pieces the stock no longer held and names Stock counts; the stock is not corrected by itself (#18859) [decision: decisions-made-product-317.md]
 - erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than its own move did; where that figure is kept (stock history, or stock_changed on the move)

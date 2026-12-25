@@ -168,7 +168,7 @@ $catalog = array(
         $cutoff_text() . '; ' . lang('choose the day at the checkout.'),
         lang('A bouquet is the regular size; for a deluxe or grand one, or a card message, send an order request.'),
         lang('A renewing subscription is charged again each week, two weeks or month until you stop it under My Account.'),
-        lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
+        lang('A gift card is sent by e-mail with its code as soon as the order is paid.'),
     ),
     'groups'  => $shop_groups,
 );
@@ -565,7 +565,7 @@ $shop_widgets = array(
             ), array_merge($mail_style('margin:0 0 16px'), $show_when('has_shipping'))),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('We arrange the flowers by hand on the morning of the day you chose and tell you when they are delivered. For a subscription we write to agree the day of the first delivery; a gift card comes to this address within one working day, with its code.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('We arrange the flowers by hand on the morning of the day you chose and tell you when they are delivered. For a subscription we write to agree the day of the first delivery; a gift card goes to its recipient by e-mail with its code as soon as the order is paid.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),
             $mail_para(lang('A question about the delivery? Reply to this e-mail or call us:') . ' ' . $florist['phone'], 'small mb-0', 'margin:0;font-size:13px'),

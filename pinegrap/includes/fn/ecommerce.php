@@ -1199,6 +1199,15 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, 
         return true;
     }
 
+    // Neither is one the stock does not cover: the cart's check would take it
+    // out again on every page, and the order could never be placed. Of a gift
+    // of several pieces the shopper gets those that are left.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+    $action['add_product_quantity'] = pg_offer_gift_units($order_id, $action['add_product_product_id'], $action['add_product_quantity']);
+    if ($action['add_product_quantity'] <= 0) {
+        return true;
+    }
+
     // With one recipient a shippable gift goes to the buyer's recipient, the
     // one add_order_item() gives every shippable product, so it is weighed,
     // charged shipping and checked against the destination with the rest.
@@ -2236,10 +2245,12 @@ function pg_order_quick_edit_columns()
 /**
  * The order list's status cell, drawn the one way the list and the answer to
  * a quick edit both use: the status pill, "Awaiting Payment" for a bank
- * transfer whose money has not arrived, and the Parasut mark.
+ * transfer whose money has not arrived, "Waiting for proof approval", and the
+ * Parasut mark.
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
- *                          and parasut_invoice_id of an order
+ *                          and parasut_invoice_id of an order, proof_waits
+ *                          (pg_order_proofs_waiting())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2261,6 +2272,10 @@ function pg_order_list_status_html($order, $paid_known)
     // here because a person may hide the Payment column.
     if ($paid_known && pg_order_awaiting_payment($order)) {
         $html .= ' ' . pg_pill(lang('Awaiting Payment'), 'amber');
+    }
+
+    if (!empty($order['proof_waits'])) {
+        $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
     }
 
     // parasut_exported is set by two different things: the spreadsheet export
@@ -2362,6 +2377,9 @@ function pg_order_quick_update($order_id, $field, $value)
             'previous'     => $previous,
         ));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,
@@ -3341,7 +3359,8 @@ function pg_product_stock_threshold()
  * threshold: what the dashboard's "Running low" counts and the products
  * list's "Running low" view shows. Products on backorder never run out, and
  * ones that do not track stock have no level to run low on; a product at 0
- * is out of stock, not low. Pure.
+ * is out of stock, not low. A product off sale is left out, as the low-stock
+ * bell leaves it out. Pure.
  *
  * @param int $threshold the low-stock line, pg_product_stock_threshold()
  * @return string SQL over products, or ''
@@ -3354,7 +3373,7 @@ function pg_product_low_stock_where($threshold)
         return '';
     }
 
-    return "(products.inventory = '1' AND products.backorder != '1'"
+    return "(products.enabled = '1' AND products.inventory = '1' AND products.backorder != '1'"
         . " AND products.inventory_quantity BETWEEN 1 AND " . $threshold . ')';
 }
 
@@ -9140,6 +9159,13 @@ function apply_offers_to_cart()
             if (($order_item['offer_action_add_product_discount_amount'] != 0) || ($order_item['offer_action_add_product_discount_percentage'] != 0)) {
                 $discounted_by_offer = 1;
             }
+            // The pieces the stock leaves. With none left the line stays as it
+            // is: the cart's check takes it out and tells the shopper, once.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+            $gift_units = pg_offer_gift_units($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['product_id'], $order_item['offer_action_add_product_quantity'], $order_item['id']);
+            if ($gift_units <= 0) {
+                $gift_units = $order_item['offer_action_add_product_quantity'];
+            }
             // update order item quantity and price and mark order item as having been affected by an offer
             $query = "UPDATE order_items
 
@@ -9152,7 +9178,7 @@ function apply_offers_to_cart()
                     discounted_by_offer = ?
 
                 WHERE id = ?";
-            $result = db_q($query, array((string) $order_item['offer_action_add_product_quantity'], (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
+            $result = db_q($query, array((string) $gift_units, (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
             // if it has not already been remembered that this offer and action have added a product, then remember that
             if (in_array($order_item['offer_id'] . '_' . $order_item['offer_action_id'], $offers_and_offer_actions) == false) {
                 $offers_and_offer_actions[] = $order_item['offer_id'] . '_' . $order_item['offer_action_id'];

@@ -230,6 +230,7 @@ if (!$_POST) {
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
                             ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                             ' . pg_import_dates_line() . '
                             ' . pg_contact_import_opt_in_switch() . '
                         </div>
@@ -349,6 +350,7 @@ if (!$_POST) {
     // A checked private folder whose date is not one stops here, before
     // anything is written; a date already gone is named after the import.
     $past_expiry_folders = pg_user_form_check_expiry_dates($_POST);
+    $rights_left_out = pg_user_form_rights_left_out(0, $_POST['role'] ?? 3, $_POST, $user);
 
     // The points and the badge label are checked here: a lenient server
     // would clamp or cut them and the import would still report success.
@@ -401,10 +403,10 @@ if (!$_POST) {
         }
 
         // get file handle for uploaded CSV file
-        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
         if (!$handle) {
-            $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
 
             $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
@@ -428,7 +430,7 @@ if (!$_POST) {
             exit();
         }
 
-        $run = pg_list_run_file('users', $user, $_FILES['file'], $columns, '\\', lang('Import Users'));
+        $run = pg_list_run_file('users', $user, $_FILES['file'], $columns, '\\', lang('Import Users'), $csv_read);
 
         if ($run['refusal'] !== '') {
             $liveform->mark_error('file', h($run['refusal']));
@@ -972,11 +974,18 @@ if (!$_POST) {
             }
         }
 
-        // insert data into aclfolder table
+        // insert data into aclfolder table, but for the folders whose files the
+        // person importing may not open (pg_folders_right_refused_ids())
+        $refused_folder_ids = $refused_folder_ids ?? pg_folders_right_refused_ids(db_values("SELECT folder_id FROM folder"), $user);
         $result = mysqli_query(db::$con, "SELECT folder_id FROM folder") or output_error('Query failed');
         while (!$rights_given && ($row = mysqli_fetch_array($result)))
         {
             $folder_id = $row['folder_id'];
+
+            if (in_array((int) $folder_id, $refused_folder_ids, true)) {
+                continue;
+            }
+
             $folder_rights = pg_user_form_folder_rights($_POST, $folder_id);
             $rights = $folder_rights['rights'];
             $sql_expiration_date = $folder_rights['expiration_date'];
@@ -1298,6 +1307,10 @@ if (!$_POST) {
 
     if ($past_expiry_folders) {
         $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+    }
+
+    if ($rights_left_out) {
+        $liveform_view_users->add_warning(pg_user_form_rights_left_out_warning());
     }
 
     // The first rows skipped, each with its line and reason.

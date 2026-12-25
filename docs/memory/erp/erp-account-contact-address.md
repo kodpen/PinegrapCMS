@@ -7,7 +7,7 @@ module: erp_account_address
 ## What happens when the linked contact's e-mail address changes?
 - Architect (2026-12-24): nothing changes by itself; the shop is told and changes it with one press. An account keeps its own address, so invoices, letters and reminders went on to the old one and nothing said so.
 - `pg_erp_address_offered($account_email, $contact_email)` (`includes/fn/erp_account_address.php`, pure) is the one answer to "does it differ, and to what". Letter case, outer spaces and the two spellings of a domain (例え.jp / xn--) do not count. An empty, erased (a token) or invalid contact address offers nothing, and so does a deleted contact.
-- An account without an address counts as differing: a hand send starts with an empty box and the reminder passes it over. It has words of its own and the same button.
+- An account without an address counts as differing: a hand send starts with the Invoice e-mail address or an empty box and the reminder passes it over. It has its own words, the same button.
 
 ## Where is it said?
 - Edit Account, above the form; the E-mail to the customer card of an issued invoice (`edit_erp_invoice.php`); the Send by e-mail card of the Reconciliation Letter (`erp_reconciliation.php`), the only statement sent by hand. No screen sends a payment reminder by hand: Aging and the Overdue reminders card have no send, so no notice.

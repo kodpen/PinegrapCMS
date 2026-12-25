@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_library.php');
+
 function _library_test_subtree()
 {
 	return array(
@@ -432,4 +434,15 @@ function test_library_missing_pictures_counted()
 	pg_assert_same(1, pg_library_missing_pictures(array('https://shop.test/a.jpg', 'https://other.test/b.jpg', '//shop.test/c.jpg?v=2'), '/',
 		function ($name) { return $name === 'c.jpg'; }, 'shop.test'), 'this site\'s own host counts');
 	pg_assert_same(0, pg_library_item_into_design($item, array(), array())['pictures_missing'], 'no callback: nothing counted');
+}
+
+// Only the designer's window reads the library: not with every request.
+function test_library_is_loaded_where_it_is_used()
+{
+	$line = "/includes/fn/designer_library.php');";
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+
+	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'), $line), 'not in functions.php');
+	pg_assert_true((strpos($panel, $line) !== false) && (strpos($panel, $line) < strpos($panel, 'pg_library_editor(')), 'before the window\'s calls');
+	pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_library_io.php'), 'export and import');
 }

@@ -581,7 +581,7 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                 . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
                     && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . '</p>'
+                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } else {

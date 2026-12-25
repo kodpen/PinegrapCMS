@@ -1988,7 +1988,8 @@ function ws_ai_step($row)
             continue;
         }
 
-        $state['messages'][] = ws_ai_tool_message($call['id'], $result);
+        // The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
     ws_ai_file_parts_flush($state);
@@ -2030,7 +2031,7 @@ function ws_ai_turn_order($calls)
 
 /**
  * Does a tool's result hold back the answer of the same turn? Yes for a
- * page, live page or canvas tool that answered with an error, or whose
+ * page, live page, canvas or 3D drawing tool that answered with an error, or whose
  * arguments were not valid JSON (it never ran): the answer was written
  * before the model saw the result and would describe what is not there.
  * A page tool's warning holds it back too.
@@ -2044,7 +2045,7 @@ function ws_ai_holds_answer($name, $result)
     $name = (string) $name;
     $page = (strpos($name, 'page_') === 0);
 
-    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 
@@ -2874,16 +2875,17 @@ function ws_ai_clean($text)
 /**
  * A tool's answer as the model reads it. What the tool returned - records,
  * pages, what people wrote - goes inside a data block (pg_ai_data_block()),
- * cut at 12,000 characters; the site's own words about the call (arguments
+ * cut at $most characters; the site's own words about the call (arguments
  * that were not valid, an answer held back) go before it, where they still
  * tell the model what to do.
  *
  * @param string $call_id
  * @param mixed  $data null when the note says everything
  * @param string $note the site's own words
+ * @param int    $most the characters of $data
  * @return array
  */
-function ws_ai_tool_message($call_id, $data, $note = '')
+function ws_ai_tool_message($call_id, $data, $note = '', $most = 12000)
 {
     $out = array();
 
@@ -2895,8 +2897,8 @@ function ws_ai_tool_message($call_id, $data, $note = '')
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
         $text = is_string($data) ? $data : (string) json_encode($data, $flags);
 
-        if (mb_strlen($text) > 12000) {
-            $text = mb_substr($text, 0, 12000) . ' …[cut]';
+        if (mb_strlen($text) > $most) {
+            $text = mb_substr($text, 0, $most) . ' …[cut]';
         }
 
         $out[] = pg_ai_data_block('tool answer', $text);
@@ -5204,6 +5206,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // The notes pinned on the canvas ask too: the answer's language and
         // the tools are chosen by their words as well.
         $request_text = ws_talk_canvas_notes_beside($row, $request_text);
+        $asked = array_merge($asked, $claude ? array() : ws_talk_canvas_no_drawing($row, $request_text));
 
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
@@ -5564,6 +5567,10 @@ function ws_ai_tools($row)
         if (function_exists('ws_talk_canvas_asked') && ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
             $tools[] = ws_talk_canvas_tool($tool);
 
+            // 3D drawings, while the site can make one (canvas_ai_drawing3d.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+            $tools = array_merge($tools, ws_canvas_ai_drawing_tools($tool));
+
             // Free photos for it, when the design tools below do not bring them.
             if (!ws_canvas_ai_offered($row, $asker)) {
                 $tools[] = ws_canvas_ai_photo_tool($tool);
@@ -5847,6 +5854,7 @@ function ws_ai_tool_groups()
 {
     $page = array('sayfa', 'page', 'tasarım', 'tasarim', 'design', 'bölüm', 'section', 'başlık', 'heading', 'banner', 'menü', 'menu', 'buton', 'button', 'renk', 'colo', 'font', 'yazı tipi', 'landing', 'açılış', 'html');
     $picture = array('resim', 'görsel', 'gorsel', 'picture', 'image', 'foto', 'photo', 'çiz', 'ciz', 'draw', 'illüstr', 'illustr', 'logo', 'afiş', 'poster', 'video', 'animasyon', 'animat');
+    $canvas = array_merge($picture, array('tuval', 'canvas', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
 
     return array(
         'change' => array(
@@ -5915,7 +5923,12 @@ function ws_ai_tool_groups()
         'canvas' => array(
             'tools' => array('draw_canvas', 'read_canvas', 'edit_canvas', 'find_photos'),
             'about' => 'draw and edit canvases (diagrams, posters, slides) and find free photos',
-            'words' => array_merge($picture, array('tuval', 'canvas', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual')),
+            'words' => $canvas,
+        ),
+        'drawing3d' => array(
+            'tools' => array('read_3d_guide', 'draw_3d'),
+            'about' => 'draw a picture of things with the look of a 3D render on the open canvas',
+            'words' => array_merge($canvas, array('3d', 'boyut', 'render', 'kapak', 'cover', 'ikon', 'icon', 'nesne', 'object', 'maket', 'mockup', 'hikâye', 'hikaye', 'story')),
         ),
         'picture' => array(
             'tools' => array('draw_picture', 'make_video'),
@@ -6061,12 +6074,19 @@ function ws_ai_tools_offered($row, $state)
         return $tools;
     }
 
-    return ws_ai_tools_pick($tools, ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), (array) ($state['tools_loaded'] ?? array())));
+    $loaded = (array) ($state['tools_loaded'] ?? array());
+
+    // An open canvas that holds a 3D drawing: "make the cup green" names none.
+    if (!empty(ws_talk_canvas_asked((int) ($row['id'] ?? 0))['drawings'])) {
+        $loaded[] = 'drawing3d';
+    }
+
+    return ws_ai_tools_pick($tools, ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), $loaded));
 }
 
 /**
- * The most tokens a step's reply may take: a page written out as HTML or a
- * drawing written out as SVG takes more room than an answer. Pure.
+ * The most tokens a step's reply may take: a page written out as HTML, a
+ * drawing written out as SVG or a 3D recipe takes more room than an answer. Pure.
  *
  * @param array   $state
  * @param array[] $tools the step's tools, ws_ai_tools_offered()
@@ -6079,7 +6099,7 @@ function ws_ai_step_room($state, $tools)
     }
 
     foreach ((array) $tools as $tool) {
-        if (($tool['function']['name'] ?? '') === 'draw_canvas') {
+        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'draw_3d'), true)) {
             return 8000;
         }
     }
@@ -6232,6 +6252,13 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // (assistant_talk_canvas.php).
     if (($name === 'change_canvas') && function_exists('ws_talk_canvas_tool_run')) {
         return ws_talk_canvas_tool_run($row, $state, (array) $args);
+    }
+
+    // A 3D drawing for the open canvas (canvas_ai_drawing3d.php).
+    if (in_array($name, array('read_3d_guide', 'draw_3d'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+
+        return ws_canvas_ai_drawing_run($row, $state, $name, (array) $args);
     }
 
     // A page of free photos for a canvas (canvas_ai_photos.php).

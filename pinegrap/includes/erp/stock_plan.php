@@ -1096,7 +1096,8 @@ function erp_stock_plan_speed(array $days, $today, $history_from)
 /**
  * (P4) Season: last year's units in the coming 56 days over last year's
  * units in the 56 days before them, between 0.5 and 2. 1 when either window
- * sold under 10 units or reaches back before the record. Pure.
+ * sold under 10 units or reaches back before the record, but 0.5 when the
+ * coming ones had goods to sell and only they sold under 10. Pure.
  *
  * @param array<string,array{sold:int,stock:int|null}> $days
  * @param string $today
@@ -1113,11 +1114,21 @@ function erp_stock_plan_season(array $days, $today, $history_from)
     }
 
     $ahead = 0;
+    $ahead_in_stock = 0;
     $before = 0;
 
     for ($i = 0; $i < ERP_STOCK_PLAN_SPEED_DAYS; $i++) {
-        $ahead += max(0, (int) ($days[erp_stock_plan_shift_day($year_ago, $i)]['sold'] ?? 0));
+        $row = $days[erp_stock_plan_shift_day($year_ago, $i)] ?? null;
+        $ahead += max(0, (int) ($row['sold'] ?? 0));
+        $ahead_in_stock += (isset($row['stock']) && ((int) $row['stock'] === 0)) ? 0 : 1;
         $before += max(0, (int) ($days[erp_stock_plan_shift_day($before_from, $i)]['sold'] ?? 0));
+    }
+
+    // Weeks that had goods to sell and sold next to none after a window of
+    // twice the minimum: the season was over, so the lower bound is certain.
+    // A thin window before says less, as the product may have been new.
+    if (($ahead < ERP_STOCK_PLAN_SEASON_MIN_UNITS) && ($before >= (2 * ERP_STOCK_PLAN_SEASON_MIN_UNITS)) && ($ahead_in_stock >= ERP_STOCK_PLAN_MIN_DAYS)) {
+        return ERP_STOCK_PLAN_SEASON_MIN;
     }
 
     if (($ahead < ERP_STOCK_PLAN_SEASON_MIN_UNITS) || ($before < ERP_STOCK_PLAN_SEASON_MIN_UNITS)) {

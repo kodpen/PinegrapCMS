@@ -9,7 +9,7 @@ description: Decisions made, schema part 117 (2026-12-25, owner polls 520, 521):
 ## May a site be set never to say whether an address has an account? (owner, 2026-12-25, agent channel poll 520, message 8180)
 - Before and, with the setting off, after: "Forgot password" answers every address alike; the sign-up, the affiliate sign-up, a form's and the checkout's account opening and an address change do not.
 - Asked with three choices: a site setting that starts off; the same on every site without a setting; as today. Owner: "Site ayarı olsun, kapalı başlasın".
-- `config.account_existence_hidden` TINYINT UNSIGNED NOT NULL DEFAULT 0, one switch on Site Settings › Accounts and sign-in. A running site does not change.
+- Kept as the `config_text` row `account_existence_hidden` ('1' is on, no row is off), with no schema step: `config` takes no new column. One switch on Site Settings › Accounts and sign-in. A running site does not change.
 - What every door answers while it is on, and the steps: `plans/account-existence-setting.md`.
 - It is written everywhere as the setting and what it does.
 

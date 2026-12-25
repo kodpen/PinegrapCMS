@@ -441,8 +441,9 @@ function pg_sw_entity_values($entity, $row, $ctx = array())
 // The public values of a form record from its fields' RSS roles
 // (form_fields.rss_field): 'post_title' and 'post_summary' as plain text,
 // 'post_image' the address of its picture ('' when the media field holds
-// none). $data_rows are the form item view's form_data rows (field_name,
-// field_rss, field_type, data, file_name); $custom the record's values by
+// none); a field for office use only gives none. $data_rows are the form item
+// view's form_data rows (field_name, field_rss, field_type, field_office_use,
+// data, file_name); $custom the record's values by
 // field name, in the page's language when the widget translates them
 // (pg_sw_index_form_data()). Read the way the record's page title, meta
 // description and share picture read them.
@@ -451,6 +452,7 @@ function pg_sw_entity_post_values($data_rows, $custom)
     $out = array('post_title' => '', 'post_summary' => '', 'post_image' => '');
     $roles = array('title' => 'post_title', 'description' => 'post_summary');
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
+        if (!empty($data_row['field_office_use'])) continue;
         $role = isset($data_row['field_rss']) ? (string)$data_row['field_rss'] : '';
         if (isset($roles[$role]) && $out[$roles[$role]] === '') {
             // A signature's value is its file's name: no words to read.
@@ -641,7 +643,8 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 
 // $row (an order_items row) with the name and the date range of the event
 // the line reserved, as the classic receipt prints them ('' each when it
-// reserved none or calendars are off), and its order's charged_currency
+// reserved none or calendars are off; a date no longer on the calendar says
+// so), and its order's charged_currency
 // and market_id (pg_order_kept_in()) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
@@ -654,10 +657,11 @@ function pg_sw_entity_order_line_event($row)
     $row['event_date'] = '';
     if (empty($row['calendar_event_id']) || !(defined('CALENDARS') && CALENDARS) || !function_exists('get_calendar_event')) return $row;
 
-    $event = pg_calendar_event_reserved((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    $event = pg_calendar_event_order_line((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
     if (is_array($event)) {
         $row['event_name'] = isset($event['name']) ? (string)$event['name'] : '';
-        $row['event_date'] = isset($event['date_and_time_range']) ? trim(strip_tags((string)$event['date_and_time_range'])) : '';
+        $row['event_date'] = isset($event['date_and_time_range']) ? trim(html_entity_decode(strip_tags((string)$event['date_and_time_range']), ENT_QUOTES, 'UTF-8')) : '';
     }
 
     return $row;

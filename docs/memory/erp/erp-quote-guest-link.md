@@ -24,7 +24,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 
 ## What does the page show on each line?
 - Description, quantity, unit price, discount, VAT % and line total (with taxes) from `erp_quote_line_amounts()`. A second tax has its own total (`erp_quote_tax_split()`).
-- Under 576 px each line is stacked, its figures named by `data-label` (`pg-cart-quote-stack`).
+- Under 820 px each line is stacked, its figures named by `data-label` (`pg-cart-quote-stack`).
 - The bell tells of an acceptance: erp-repeat-and-signature-notices.md.
 
 ## What protects the page?
@@ -32,5 +32,5 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 
 ## How does the link reach the customer?
 - Edit Sales Quote card "Guest link": Create guest link (URL shown once with Copy, then the hint and end date), Stop the link (#5466).
-- The e-mail form's optional switch "Add a guest link…" issues a new link with `$replace` false and puts it in the quote e-mail (`erp_quote_mail_send(…, $link_url)`); the address is the quote account's invoice/account e-mail as before.
+- The e-mail form's optional switch "Add a guest link…" issues a new link with `$replace` false and puts it in the quote e-mail (`erp_quote_mail_send(…, $link_url)`); which address: erp-papers-recipient.md.
 - The new link replaces the old one only after a successful send (then the Site Log line); a failed send drops the new link and the earlier one still works (#3939, PR #4068).

@@ -63,13 +63,14 @@ echo "peak:" . (memory_get_peak_usage(true) / 1048576);', $limit);
 // Each load, its ceiling in MB and the limit it is read under. The first two
 // have to leave a request its own 16 MB and 12 more under PHP's default; the
 // others do not fit it, live by the raise (pg_memory_limit_raise()) and may
-// only not grow.
+// only not grow. The general job loads its part of the Workspace; a tick with
+// something due loads the whole module, which the Site API line holds and guards.
 function request_memory_limit_test_loads()
 {
 	return array(
 		"a visitor's page" => array(100, '128M', ''),
 		'a panel screen' => array(100, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
-		'the general job' => array(142, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php");'),
+		'the general job, nothing due' => array(100, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
 		'a Site API call' => array(172, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
 	);
 }

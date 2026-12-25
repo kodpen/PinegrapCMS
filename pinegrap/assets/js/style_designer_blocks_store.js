@@ -115,7 +115,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var campaign = kit.div('h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', _sdT('Campaign'), [
             kit.h('span', _sdT('New season'), 'badge text-bg-secondary align-self-start mb-3'),
             kit.h('h1', _sdT('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
-            kit.p(_sdT('Fresh arrivals in every category, sent the same working day, and returns within 14 days.'), 'lead mb-4'),
+            kit.p(_sdT('Fresh arrivals in every category, sent the same working day, and no fuss if you send something back.'), 'lead mb-4'),
             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                 // On the primary panel: a solid second-colour button and a
                 // link in the panel's own text colour.

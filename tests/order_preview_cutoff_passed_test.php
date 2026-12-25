@@ -118,6 +118,8 @@ function pg_payment_posted_secret($name) { return ""; }
 function pg_payment_driver($key) { return null; }
 function pg_payment_is_return_mode($mode) { return $mode !== ""; }
 function pg_payment_return_method($mode) { return ""; }
+function pg_checkout_page_serves($type_value, $page_id) { return true; }
+function pg_checkout_back_page_id($type_value, $page_id) { return $page_id; }
 function pg_payment_return_gate($type_value, $mode) {}
 function pg_ship_to_active_sql() { return ""; }
 function pg_sw_cart_url() { return "/shop/cart"; }

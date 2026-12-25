@@ -448,9 +448,11 @@ function ws_note_import_upload_error($name, $error, $file_max)
  * @param string $token the stage's name when the caller made it already
  *                      (the endpoint keeps it in the session before the
  *                      files are read); '' makes one
+ * @param string $encoding the character set a person picked for the text files
+ *                         that are not UTF-8 (ws_note_import_text()), '' for none
  * @return array ok, error, token
  */
-function ws_note_import_stage($viewer, $files, $token = '')
+function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
 {
     // A failed step below is logged with error_get_last(); nothing from
     // before the upload may stand in for it.
@@ -479,6 +481,13 @@ function ws_note_import_stage($viewer, $files, $token = '')
     if (empty($files)) {
         return $fail($choose);
     }
+
+    if (pg_csv_picked_set($encoding) === null) {
+        return $fail(pg_csv_open_message('set'));
+    }
+
+    // What a web page, laid out here, was read as.
+    $set = null;
 
     foreach ($files as $file) {
         $name = (string) ($file['name'] ?? '');
@@ -580,7 +589,7 @@ function ws_note_import_stage($viewer, $files, $token = '')
             return $fail(lang('The file could not be saved.'), $dir);
         }
 
-        $read = ws_note_html_stage($dir, $source, (string) $files[0]['name']);
+        $read = ws_note_html_stage($dir, $source, (string) $files[0]['name'], $encoding, $set);
         $provider = 'html';
 
         if (!$read['ok']) {
@@ -690,6 +699,8 @@ function ws_note_import_stage($viewer, $files, $token = '')
         'provider' => $provider,
         'name'     => mb_substr(ws_note_import_entry_name(pg_basename(str_replace('\\', '/', (string) $files[0]['name']))), 0, 120),
         'entries'  => $entries,
+        'encoding' => (string) $encoding,
+        'set'      => $set,
     );
 
     if (!ws_note_import_save($stage)) {
@@ -944,12 +955,13 @@ function ws_note_import_note_files($note, $dir)
  * @param array $stage
  * @param int   $entry
  * @return array ok, error, title, body, merged, created, updated, note, same,
- *               source (provider, external, hash: where it is remembered)
+ *               source (provider, external, hash: where it is remembered),
+ *               set (what the file was read as, pg_csv_read_state())
  */
 function ws_note_import_entry($viewer, $stage, $entry)
 {
     $path = (string) $stage['entries'][$entry][0];
-    $out = array('ok' => false, 'error' => '', 'title' => ws_note_import_name_title($path), 'body' => '', 'merged' => '', 'created' => 0, 'updated' => 0, 'note' => null, 'same' => false, 'source' => null);
+    $out = array('ok' => false, 'error' => '', 'title' => ws_note_import_name_title($path), 'body' => '', 'merged' => '', 'created' => 0, 'updated' => 0, 'note' => null, 'same' => false, 'source' => null, 'set' => null);
 
     if ((int) $stage['entries'][$entry][1] > WS_NOTE_IMPORT_TEXT_MAX) {
         $out['error'] = lang('The file is too long to be a note.');
@@ -965,7 +977,15 @@ function ws_note_import_entry($viewer, $stage, $entry)
         return $out;
     }
 
-    $parsed = ws_note_import_parse(ws_note_import_text($bytes), $path, (int) $stage['entries'][$entry][2]);
+    $text = ws_note_import_text($bytes, (string) ($stage['encoding'] ?? ''), $out['set']);
+
+    if ($text === null) {
+        $out['error'] = pg_csv_open_message($out['set']['error'], $out['set']);
+
+        return $out;
+    }
+
+    $parsed = ws_note_import_parse($text, $path, (int) $stage['entries'][$entry][2]);
     $dir = ws_note_import_dir_of($path);
 
     $out['title'] = $parsed['title'];
@@ -1069,16 +1089,27 @@ function ws_note_import_count_files($stage, $index, $entry, $body)
  * @param array $viewer
  * @param array $stage
  * @return array the stage with rows, capacity (notes the person may still
- *               add), more (note files past WS_NOTE_IMPORT_NOTES_MAX)
+ *               add), more (note files past WS_NOTE_IMPORT_NOTES_MAX), read_as
+ *               (the sentences saying which character sets were read), refused
+ *               (why the picked one cannot be, naming the first such file; '')
  */
 function ws_note_import_plan($viewer, $stage)
 {
     $index = ws_note_import_index($stage);
     $rows = array();
+    $stage['read_as'] = array_filter(array(pg_csv_read_text($stage['set'] ?? null)));
+    $stage['refused'] = '';
 
     foreach (array_slice($index['notes'], 0, WS_NOTE_IMPORT_NOTES_MAX) as $entry) {
         $item = ws_note_import_entry($viewer, $stage, $entry);
         $row = array('i' => $entry, 'path' => (string) $stage['entries'][$entry][0], 'title' => $item['title'], 'kind' => 'error', 'note' => 0, 'name' => '', 'error' => $item['error'], 'warnings' => array(), 'files' => 0);
+
+        if (($item['set']['error'] ?? '') !== '') {
+            $stage['refused'] = $row['path'] . ': ' . $item['error'];
+            break;
+        }
+
+        $stage['read_as'][] = pg_csv_read_text($item['set']);
 
         if (!$item['ok']) {
             $rows[] = $row;
@@ -1123,6 +1154,7 @@ function ws_note_import_plan($viewer, $stage)
         $rows[] = $row;
     }
 
+    $stage['read_as'] = array_values(array_unique(array_filter($stage['read_as'])));
     $stage['rows'] = $rows;
     $stage['capacity'] = max(0, WS_NOTE_LIMIT - (int) db_value("SELECT COUNT(*) FROM ws_notes WHERE user_id = '" . (int) $viewer['id'] . "'" . ws_note_own_sql('')));
     $stage['more'] = max(0, count($index['notes']) - WS_NOTE_IMPORT_NOTES_MAX);

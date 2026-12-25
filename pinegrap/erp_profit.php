@@ -116,6 +116,7 @@ if ($has_lost) {
     $store = pg_stock_moves_user_may($user);
     $lost_screens = array(
         'returns' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
+        'not_back' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
         'counts' => array(($report['goods_lost']['counts']['id'] > 0) ? 'erp_stock_count.php?id=' . $report['goods_lost']['counts']['id'] : 'erp_stock_counts.php', lang('Stock counts')),
         'picks' => $store ? array('view_stock_moves.php?' . http_build_query(array('reason' => 'count', 'from' => $period['from'], 'to' => $period['to'])), lang('Stock history')) : null,
     );

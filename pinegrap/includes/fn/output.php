@@ -5169,9 +5169,20 @@ function output_menu($properties = false)
         }
     }
 
+    // The shop switched off with orders, returns or subscriptions left: their
+    // screens alone.
+    if ((ECOMMERCE !== true) && USER_MANAGE_ECOMMERCE) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+        $owed_row = pg_shop_owed_menu_row($output_parent_target, $menu_link_class);
+
+        if ($owed_row !== null) {
+            $menu_items[10] = $owed_row;
+        }
+    }
+
     // A user with the "Packing only" right and no store right: one row, Pick
     // waves, the screen that right opens.
-    if ((ECOMMERCE === true) && ($user['role'] == 3) && !USER_MANAGE_ECOMMERCE && !empty($user['manage_packing']) && pg_pick_waves_ready()) {
+    if (($user['role'] == 3) && !USER_MANAGE_ECOMMERCE && !empty($user['manage_packing']) && pg_pick_waves_ready() && pg_shop_part_open('orders')) {
         $menu_items[29]['id'] = 29;
         $menu_items[29]['href'] = 'view_pick_waves.php';
         $menu_items[29]['menu_icon'] = 'orders';
@@ -5649,6 +5660,7 @@ function output_menu($properties = false)
         case 'add_submitted_form.php':
         case 'edit_submitted_form.php':
         case 'import_submitted_forms.php':
+        case 'ticked_consents.php':
         case 'view_application_programs.php':
         case 'edit_application_program.php':
             $active_menu = 5;
@@ -5685,6 +5697,7 @@ function output_menu($properties = false)
         case 'view_users.php':
         case 'add_user.php':
         case 'edit_user.php':
+        case 'user_held.php':
         case 'import_users.php':
             $active_menu = 8;
             break;
@@ -5805,6 +5818,7 @@ function output_menu($properties = false)
         case 'view_orders.php':
         case 'view_order.php':
         case 'edit_order_answers.php':
+        case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
         case 'view_parasut_inbox.php':
