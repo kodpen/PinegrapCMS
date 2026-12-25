@@ -11,6 +11,7 @@ description: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '
 - `'\\'` is what PHP has always used, so nothing any file reads or writes changes on any version, and files the product writes and reads back (the XLSX-to-CSV step of the product import, the translation export and import) keep matching.
 - `''` follows RFC 4180, as spreadsheets do: a field holding `a\"b` is written `"a\""b"` instead of `"a\"b"`. Each setting misreads the other's form (`"a\"b"` read with `''` gives `a\b"`), so switching changes how such a field reads and writes: a change of its own. The product feeds and the visitor report export write CSV by hand for this reason (commerce/product-feeds.md, `csv-formula-guard.md`).
 - Import Contacts reads an uploaded CSV with `pg_csv_escape_char()` (`''` from PHP 7.4), as the panel exports are written, and a converted workbook with `'\\'`, as `pg_sheet_import_csv_line()` writes it: `pg_contact_import_csv_escape()` (#17739). Before, an exported cell ending in a backslash swallowed the cells after it, the e-mail among them.
+- The WooCommerce import reads with `"\0"`, as WooCommerce writes (`platform/import-woocommerce-cells.md`).
 
 ## How is it held?
 - `tests/csv_escape_argument_test.php` reads every PHP file under `pinegrap/` with the tokenizer, the vendored libraries excluded in `tools/phpcs.xml` left out, and lists each call with too few arguments. PHPCompatibility's `RemovedProprietaryCSVEscaping` sniff has no entry left in `tools/phpcs-baseline.json`, so a new call without the argument fails CI there too.
