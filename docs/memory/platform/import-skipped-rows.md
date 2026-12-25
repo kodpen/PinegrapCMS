@@ -1,6 +1,6 @@
 ---
 name: import-skipped-rows
-description: Content import: when an item counts as imported before (another shop's handle, deleted since, after 30 days) and what a skipped row still does: its no to marketing e-mail, the old address named
+description: Content import: when an item counts as imported before (another shop's handle, deleted since, 30 days on) and what a skipped row still does: its no to marketing e-mail and SMS, the old address
 module: importers
 ---
 
@@ -16,6 +16,7 @@ module: importers
 
 ## What does a skipped contact still do?
 - A no in its row (`opt_out`: Shopify's "no", Wix's "Unsubscribed") opts out every contact of the address (`pg_import_skipped_contact()`), as Import Contacts does (`core/contact-import-opt-in.md`), and the report says so. Also for a contact an earlier import made. Symptom before: a customer of both firms who had left the other firm's list went on getting campaigns.
+- A no to marketing SMS stops the SMS of those contacts in the same way, once: `import-sms-consent.md`.
 - An empty cell, "Never subscribed" and "Pending" are no answer and change nothing.
 - Once an address: with a `refused` / `import` line in `consent_log` the same no is not news, so uploading the file again takes nobody off who subscribed since.
 - A yes, tags and other cells of a skipped row change nothing. Undo gives no permission back.
