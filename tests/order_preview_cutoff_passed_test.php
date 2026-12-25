@@ -54,7 +54,7 @@ function order_preview_cutoff_press($shop)
 	mkdir($dir . '/includes/fn', 0777, true);
 
 	// The shipping layer is the fake below; the module under test is the real one.
-	file_put_contents($dir . '/shipping.php', '<?php');
+	file_put_contents($dir . '/shipping.php', "<?php\n");
 	file_put_contents($dir . '/includes/fn/cart_restored_shipping.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/cart_restored_shipping.php";');
 
 	file_put_contents($dir . '/run.php', <<<'PHP'
