@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 
 // 1,072.50 USD booked at 44.2360485 and paid but for 0.07 USD at other rates:
 // the seven cents are 3.10 in the home currency, whatever the payments' rates
@@ -60,4 +62,93 @@ function test_erp_importer_paid_order_leaves_the_balance_by_the_ledger()
 	$paid = array(array('currency' => 'EUR', 'exchange_rate' => 30, 'open' => 1000, 'open_base' => 30000, 'open_ledger' => -1500));
 
 	pg_assert_same(array('base' => 0, 'fc' => 0, 'other' => 0, 'currency' => 'EUR'), erp_storefront_paid_orders_off($position, $paid, array()));
+}
+
+// A document of an account kept in dollars starts in dollars, while the ERP
+// offers them; a currency it does not offer, or none, starts in the home one.
+function test_erp_importer_document_starts_in_the_accounts_currency()
+{
+	$offered = array('TRY', 'USD', 'JPY');
+
+	pg_assert_same('USD', erp_fx_start_currency('USD', $offered, 'TRY'));
+	pg_assert_same('JPY', erp_fx_start_currency(' jpy ', $offered, 'TRY'));
+	pg_assert_same('TRY', erp_fx_start_currency('CHF', $offered, 'TRY'), 'taken off the ERP\'s list');
+	pg_assert_same('TRY', erp_fx_start_currency('', $offered, 'TRY'), 'an account with no currency stored');
+	pg_assert_same('EUR', erp_fx_start_currency('USD', array(), 'EUR'), 'foreign currencies switched off');
+
+	foreach (array('add_erp_purchase_order.php', 'add_erp_manual_invoice.php', 'add_erp_quote.php', 'add_erp_receipt.php') as $screen) {
+		pg_assert_contains('erp_fx_account_currency(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
+// A filled line's price is a cost in the home currency: an order in another
+// one leaves the box empty, not 0.00.
+function test_erp_importer_filled_line_leaves_a_foreign_price_to_be_typed()
+{
+	$row = array('product_id' => 7, 'product_name' => 'Lamp', 'quantity' => 1, 'unit_price' => '', 'picked' => array('id' => 7, 'sku' => 'L'));
+
+	pg_assert_same('', erp_invoice_form_line($row, true)['unit_price']);
+	pg_assert_same('599.58', erp_invoice_form_line(array('unit_price' => 59958) + $row, true)['unit_price']);
+	pg_assert_same('0.00', erp_invoice_form_line(array('unit_price' => 0) + $row, true)['unit_price']);
+	pg_assert_same(array('id' => 7, 'sku' => 'L'), erp_invoice_form_line($row, true)['picked']);
+	pg_assert_same(null, erp_invoice_form_line($row, false)['picked'] ?? null, 'never taken from a request');
+}
+
+/**
+ * Runs an expression against functions of the invoice editor's script.
+ *
+ * @param string[] $names
+ * @param string   $body  JavaScript that leaves its answer in `out`
+ * @return array|null  null where Node is not at hand
+ */
+function erp_importer_editor_run($names, $body)
+{
+	@exec('node --version 2>&1', $version, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	$script = '';
+
+	foreach ($names as $name) {
+		$found = preg_match('/^    function ' . $name . '\(.*?^    }$/ms', $source, $match);
+		pg_assert_same(1, $found, $name . '() is in the editor script');
+		$script .= $match[0] . "\n";
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgimp');
+	file_put_contents($file, $script . $body . "\nconsole.log(JSON.stringify(out));");
+	$lines = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	return json_decode(implode("\n", $lines), true);
+}
+
+// 599.58 liras, the last cost a pick wrote, must not become 599.58 dollars.
+function test_erp_importer_picked_price_leaves_with_its_currency()
+{
+	$result = erp_importer_editor_run(array('pickedPriceStands', 'repriceForCurrency'), '
+		function line(price, picked, id, product) {
+			return { price: { value: price }, dataset: { erpPickPrice: picked }, erpProduct: product,
+				querySelector: function () { return { value: String(id) }; } };
+		}
+		var lamp = { id: 7 };
+		var all = [line("599.58", "599.58", 7, lamp), line("12.35", "599.58", 7, lamp), line("599.58", "599.58", 8, lamp), line("15", undefined, 0, undefined)];
+		var asked = [];
+		function rows() { return all; }
+		function field(row) { return row.price; }
+		function updateHint() {}
+		function applyPricing(row, product, parts) { asked.push(parts); row.price.value = ""; }
+		repriceForCurrency();
+		var out = { prices: all.map(function (row) { return row.price.value; }), asked: asked };');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '12.35', '599.58', '15'), $result['prices'], 'only the price a pick wrote and nobody edited');
+	pg_assert_same(array(array('price' => true, 'discount' => false, 'priceOnly' => true)), $result['asked'], 'the discount and the campaign stay');
 }
