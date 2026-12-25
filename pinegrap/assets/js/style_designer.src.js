@@ -55914,7 +55914,7 @@ const StyleDesigner = (function () {
         }
         if (section === 'keywords') {
             return [list('product.keywords', [
-                _sdPartEl('a', '', _sdT('Keyword'), { href: '#',
+                _sdPartEl('a', '', _sdT('Keyword'), { href: '#', text: _sdT('Keyword'),
                     _bindings: { href: '__keyword_url', text: '__keyword_text', show_if: '__keyword_url' },
                     _bindParams: { show_if: { op: 'not_empty' } } }),
                 // Without a catalog page to search, the word alone.

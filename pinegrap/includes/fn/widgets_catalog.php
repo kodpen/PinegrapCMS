@@ -5622,7 +5622,7 @@ function pg_civ_part($section)
     }
     if ($section === 'keywords') {
         return array($list('product.keywords', array(
-            pg_sw_part_el('a', '', lang('Keyword'), array('href' => '#',
+            pg_sw_part_el('a', '', lang('Keyword'), array('href' => '#', 'text' => lang('Keyword'),
                 '_bindings' => array('href' => '__keyword_url', 'text' => '__keyword_text') + $when('__keyword_url')['_bindings'],
                 '_bindParams' => $when('__keyword_url')['_bindParams'])),
             // Without a catalog page to search, the word alone.

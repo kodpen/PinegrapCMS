@@ -25,4 +25,7 @@ module: widgets_catalog, widgets_lists_product
 ## What stays closed?
 - `group_tree`, in the catalog and here: a nested tree made from the request.
 
+## How was it checked?
+- The test compares the opened parts with a copy of the sections' code before the change. On a sandbox: unconverted pages byte-identical to the old code, converted ones the same words and links and the same number of queries, with prices including tax, an offer, a sold-out and a disabled variant, Turkish and English.
+
 Test: `tests/catalog_detail_lines_keywords_test.php`. Related: docs/memory/designer/canvas-closed-blocks-widgets.md, docs/memory/designer/widget-own-boxes-once.md

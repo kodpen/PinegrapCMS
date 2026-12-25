@@ -16,7 +16,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - CB7 (#9895, [[member-widgets-open-slots]]): password rules and the sign-in, sign-up and forgotten password links as elements; the social sign-in and sign-up buttons drawn true (settings only).
 
 ## Shop?
-- Catalog detail (CB6a, #9849, #9871): payment methods drawn true; price block and variant picker drawn true ([[catalog-detail-variant-price-blocks]]); recipient picker keeps children.
+- Catalog detail (CB6a, #9849, #9871): payment methods, `group_tree`, price block and variant picker drawn true ([[catalog-detail-variant-price-blocks]]); recipient picker keeps children; `product_lines`, `keywords`: [[catalog-detail-lines-keywords-open]].
 - Catalog (CB6b, #9890, [[catalog-listing-open-blocks]]): `group_tree`, `filters_offcanvas`, legacy `attribute_filters` drawn true.
 - Cart (CB6c, #9901, [[cart-open-blocks]]): `quick_add`, `pending_offers` drawn true; `applied_offers` and `payment_periods` open into elements ([[cart-offers-periods-open-blocks]]).
 - Shipping Method (#19957): the items open into elements ([[shipping-method-items-open]]). Shipping Address (#20076): the verified addresses too ([[shipping-address-verified-open]]). Order Form (#20158): [[order-form-schedule-open]].
@@ -28,7 +28,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - Calendar (CB9, #9932; CB9b, #9981, [[calendar-widgets-open-slots]]): `month_grid` converts to the grid lists; `calendar_picker` and the event's `reserve_form` drawn true.
 
 ## Data widget?
-- The chart is a tree ([[data-view-chart-open]]); its drawing stays one element. The ready table opens as designed rows ([[data-view-widget-rows-editor]]).
+- The chart is a tree ([[data-view-chart-open]]); its drawing stays one element. Ready table: designed rows ([[data-view-widget-rows-editor]]).
 
 ## What stays closed, and why?
 - A form's own answers: `billing_form`, `custom_shipping_form`, `custom_billing_form`, `__ship_to_form_html`, `__line_forms_html`, drawn as their form draws them.
