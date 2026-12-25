@@ -35,7 +35,8 @@ $query =
         reference_code,
         status" . (pg_order_charged_ready() ? ",
         charged_currency,
-        charged_rate" : "") . "
+        charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
+        prices_include_tax" : "") . "
     FROM orders
     WHERE id = ?";
 $result = db_q($query, array((string) $old_order_id)) or output_error(lang('Query failed.'));
@@ -219,6 +220,9 @@ foreach ($lines as $line) {
             'line' => (int) $added_line,
             'product_id' => $line['product_id'],
             'quantity' => $line['quantity'],
+            'name' => (trim((string) $line['short_description']) !== '') ? trim((string) $line['short_description']) : (string) $line['product_name'],
+            // The giver sets a donation's amount, not the shop.
+            'old_price' => ($line['selection_type'] === 'donation') ? null : $line['old_price'],
             'before' => $added_units[(int) $added_line] ?? 0,
         );
         $added_units[(int) $added_line] = ($added_units[(int) $added_line] ?? 0) + (int) $line['quantity'];
@@ -250,6 +254,10 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
     $refused->mark_error('reorder', $quantity_refusals ? implode(' ', $quantity_refusals) : lang('None of these products can be ordered now.'));
     go($my_account_url);
 }
+
+$reorder_notices = array_merge($reorder_notices, pg_order_reorder_price_notices($new_order_id, $old_order, array_filter($added_lines, function ($line) {
+    return $line['old_price'] !== null;
+})));
 
 $_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
 
