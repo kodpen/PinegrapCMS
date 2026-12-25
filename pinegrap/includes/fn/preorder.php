@@ -1036,12 +1036,32 @@ function pg_preorder_rows_labelled($rows, $id_key, $labels)
 }
 
 /**
+ * The condition that a line sold on pre-order was handed over by its access,
+ * for a query on order_items once access_from is there. A line that waits for
+ * its order's payment holds a mark in that column, not a day. A line to be
+ * sent to an address whose product gives no access takes the day too when
+ * the product is out (pg_preorder_access_none_close()): its parcel decides.
+ *
+ * @return string
+ */
+function pg_preorder_line_opened_sql()
+{
+    return "(order_items.access_from IS NOT NULL
+                    AND NOT " . pg_order_paid_access_waits_sql() . "
+                    AND (order_items.ship_to_id = 0
+                        OR EXISTS (SELECT 1 FROM products AS opened
+                            WHERE opened.id = order_items.product_id
+                                AND opened.grant_private_access = 1
+                                AND (opened.private_folder > 0 OR opened.send_to_page > 0))))";
+}
+
+/**
  * The queries that count the units of a product sold on pre-order, one
  * number each: the placed lines of the product that keep a pre-order date,
  * and the units of it inside the bundles sold that way, less what those took
  * from stock. A cancelled order and a returned unit give their place back. A
  * line whose day has come and that was sent, or whose access opened, belongs
- * to an earlier pre-order and is left out.
+ * to an earlier pre-order and is left out (pg_preorder_line_opened_sql()).
  *
  * @param  int    $product_id
  * @param  string $today YYYY-MM-DD in the site's time zone.
@@ -1069,7 +1089,7 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
     $where = "order_items.preorder_date IS NOT NULL
             AND orders.status IN ('complete', 'exported')
             AND NOT (order_items.preorder_date <= '" . $today . "'
-                AND (order_items.shipped_quantity >= order_items.quantity" . (empty($has['access']) ? '' : ' OR order_items.access_from IS NOT NULL') . "))";
+                AND (order_items.shipped_quantity >= order_items.quantity" . (empty($has['access']) ? '' : ' OR ' . pg_preorder_line_opened_sql()) . "))";
 
     $sql = array("SELECT IFNULL(SUM(" . $units . "), 0)
         FROM order_items
