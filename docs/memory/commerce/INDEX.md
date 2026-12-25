@@ -123,6 +123,7 @@
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
 - booking-untold-customer.md: What the manage page and Edit Booking say went to the customer after a booking was moved, cancelled or confirmed, also when nothing did, and how a made message is found
 - booking-visitor-hunt.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
+- booking-widget-two-tabs-back-pay.md: Booking widget with two tabs of one browser: Back (release) names its time, Pay names its booking and is refused before a charge (state other_window); focus after a taken time
 - booking-without-email.md: A booking made by phone without an e-mail address: whose contact it is (number and whole name), for the Customer card, the export, the erasure and the passive contacts rule
 - bookings-decisions.md: Lasting rules of appointment bookings (plan closed in BK10): UTC times, no account needed, no new calendar engine, deposits via the form payment step, open retention work [decision: decisions-made-product-19.md, decisions-made-product-25.md, decisions-made-schema-10.md, decisions-made-schema-105.md, decisions-made-schema-9.md]
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-product-19.md, decisions-made-schema-105.md]
@@ -373,6 +374,7 @@
 - event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read [decision: decisions-made-product-301.md]
 - event-changed-notice-sms.md: "Notify the people who reserved" by text message: whose order has no e-mail address is texted about a moved, cancelled or put-back date; its words, its length, the list of those staff have to call
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
+- event-check-in-awaiting-payment.md: Ticket check-in marks a ticket whose order awaits its payment (#20509): the list, the answer to a code, the file, the API's order_awaiting_payment; check-in is as before
 - event-check-in-list.md: Ticket check-in lists who reserved the picked date (#19623): the filters All, Not checked in and Checked in, Load more, the row's Check in and Undo, the file, the link on Edit Event
 - event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
@@ -471,6 +473,7 @@
 - language-school-hunt.md: Bug hunt of a language school in Poland (2026-12-25): placement test, an evening group with a waiting list, online lessons and homework, the office's lists; what was fixed, read clean, left
 - last-pieces-channels-hunt.md: Bug hunt of the last pieces sold on the site and several marketplaces at once - silent marketplace, long outage, late answers, paused account; what read clean, what is left
 - latin-america-gulf-shop-hunt.md: Bug hunt of a small shop in Brazil, Mexico, the Emirates and Saudi Arabia (2026-12-24, #20072): what was fixed, what read clean, what is left
+- laundry-van-hunt.md: Bug hunt (2026-12-25) of a laundry and dry cleaner with a van: price list, pick-up booking, counted pieces, credit, lost shirt, monthly hotel invoice, holidays; what was fixed, read clean, left
 - legal-documents-hunt.md: Checkout legal documents hunt (2026-12-17): the only payment method on the document page, a market order's amounts converted twice; what read clean, what is left
 - list-add-to-cart-open-amount-donation.md: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076, PR #15087) [decision: here]
 - loyal-customer-year-hunt.md: Bug hunt (2026-12-23) of one good customer over a year: points, store credit, referral, returns, a counter sale; fixed the credit choice on a cancelled counter sale (#19275)
@@ -772,6 +775,7 @@
 - outside-warehouse-hunt.md: Bug hunt of a shop whose parcels an outside warehouse packs (2026-12-23): Pack, packing slip, ShipWorks, tracking numbers by file and API; what was fixed and what was left
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
+- panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-asked-before-close.md: A payment that was started is always asked about before its order is closed: which doors ask (checkout, form fee, deposit, deletion), PayTR's status inquiry, what staff read when nobody knows
 - payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059) [decision: here]
@@ -993,6 +997,7 @@
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
 - refund-money-off-other-invoice.md: "A confirmed refund takes its money off the other ERP invoice it paid: what is lowered, a closed period, the note on the invoice and the account, the order's step, the API field (#19909)" [decision: here]
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
+- removal-firm-hunt.md: Bug hunt of a removal firm (2026-12-25, #20537), from the price request to the signed quote, the hired boxes and an office move billed in three parts: what was fixed, clean, left
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - return-fit-for-sale-boxes.md: The "Fit for sale" boxes of a return and of a counter sale's return are read as typed: "1,5" is refused and its box marked, "1.250" is 1250 where the site groups that way
@@ -1066,6 +1071,8 @@
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
 - shop-own-tax-rate.md: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976)
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
+- shop-return-period.md: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count [decision: here]
+- shop-return-shipping-payer.md: Who pays for sending returned goods back: one function (country, day asked, reason), the shop's fault, countries whose law decides, where the buyer reads it, OrderReturn.return_shipping_paid_by [decision: here]
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
@@ -1073,6 +1080,7 @@
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
+- ski-resort-winter-hunt.md: Bug hunt of a ski resort's winter (2026-12-25, #20495): season passes, family day passes, ski hire, lessons, closed days, gift cards, the end sale; fixed, read clean, left
 - software-licences-year-hunt.md: Bug hunt (2026-12-24) of a software maker who sells licences and downloads for a year: an ended licence on the receipt, doubled messages, My Account's Purchased Access; what read clean, what is left
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
 - sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
@@ -1182,6 +1190,7 @@
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean
 - theatre-season-hunt.md: Bug hunt of a theatre's season (2026-12-25, #20494): performances, Friends, gift tickets, a school paying by transfer, an evening moved and one cancelled, the door, the month's end
 - three-decimal-currencies.md: The seven currencies counted in thousandths (BHD, IQD, JOD, KWD, LYD, OMR, TND) keep amounts to two decimals, print three (1.250) and refuse a typed third decimal other than 0 [decision: here]
+- three-decimal-typed-doors.md: Where 1.255 typed in dinars is refused by name beside the panel forms (product file, refunds, bulk prices, form fee, flows, supplier feed), and how a feed's 1.250 is read
 - tiktok-orders-hunt.md: Bug hunt of TikTok Shop orders and shipment (December 2026, #15027): what was fixed, what read clean, what was left
 - tiktok-shop-categories.md: TikTok Shop categories and attributes on the Listings view: a shop's tree under tiktok:<region>, v2 or v1 by market, unusable leaves left out, sales attributes as variant rows
 - tiktok-shop-connection.md: TikTok Shop marketplace accounts: the tiktok_shop connect provider (service ID, own authorize page and token address), the signed call, shop and warehouse selects

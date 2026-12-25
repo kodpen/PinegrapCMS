@@ -440,6 +440,10 @@ function pg_supplier_feed_state($feed, $run)
  * record, like one whose barcode belongs to a product not live, is skipped:
  * the pull writes nothing for it and makes no draft of it.
  *
+ * A buy price with a third decimal in a currency counted in thousandths is not
+ * taken: its record is named in 'refused' with the reason and priced as one
+ * without a buy price.
+ *
  * With $pricing each row carries the record's buy price (net of VAT when the
  * feed's prices include it) and the selling price the rule gives, with
  * whether the floor lifted it. A buy price that would be held (under half or
@@ -457,16 +461,17 @@ function pg_supplier_feed_state($feed, $run)
  *                               closed_by_feed, follow_price, buy_price
  * @param array|null $pricing    rules (the feed's rules with a margin, else
  *                               null), rate, vat_included, step (the home
- *                               currency's smallest unit), home (its code);
- *                               null for none
+ *                               currency's smallest unit), home (its code),
+ *                               currency (the feed's); null for none
  * @return array added, changed, closed, reopened (each 'count', 'rows' of
- *               code, name, note, buy, price, floor), 'records', 'skipped'
+ *               code, name, note, buy, price, floor), refused ('count',
+ *               'rows' of code, name, note), 'records', 'skipped'
  */
 function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $products, $items, $pricing = null)
 {
     $out = array('records' => 0, 'skipped' => 0);
 
-    foreach (array('added', 'changed', 'closed', 'reopened') as $kind) {
+    foreach (array('added', 'changed', 'closed', 'reopened', 'refused') as $kind) {
         $out[$kind] = array('count' => 0, 'rows' => array());
     }
 
@@ -496,10 +501,32 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         return (($key !== '') && isset($record[$key])) ? trim((string) $record[$key]) : '';
     };
 
+    $currency = (string) ($pricing['currency'] ?? '');
+    $mark = '';
+
+    if (pg_currency_thousandths($currency)) {
+        $seen_prices = array();
+
+        foreach ((array) $records as $record) {
+            $seen_prices = pg_supplier_feed_price_seen($seen_prices, $field($record, 'buy_price'));
+        }
+
+        $mark = pg_supplier_feed_price_mark($seen_prices, $currency);
+    }
+
     // The buy price net of VAT and the selling price the rule gives.
-    $price_of = function ($record, $product) use ($pricing, $field, $unpriced) {
+    $price_of = function ($record, $product) use ($pricing, $field, $unpriced, $add, $currency, $mark) {
         $text = $field($record, 'buy_price');
-        $buy = (($pricing === null) || ($text === '')) ? null : pg_supplier_feed_parse_amount($text, 2);
+        $refused = pg_supplier_feed_price_refusal($text, $currency, $mark);
+
+        if ($refused !== '') {
+            $name = $field($record, 'name');
+            $add('refused', ($product !== null) ? $product['name'] : $field($record, 'supplier_key'), (($name !== '') || ($product === null)) ? $name : $product['name'], $refused, array());
+
+            return $unpriced;
+        }
+
+        $buy = (($pricing === null) || ($text === '')) ? null : pg_supplier_feed_parse_amount($text, 2, $mark);
 
         // 0 is a supplier's placeholder, no buy price, as the pull reads it.
         if (($buy === null) || ($buy === 0)) {
@@ -703,6 +730,21 @@ function pg_supplier_feed_rules_decode($json)
 }
 
 /**
+ * A fixed amount typed on the price rule card, in minor units: read as a feed
+ * writes one, but in a currency counted in thousandths as any other box of the
+ * panel is ("1.250" by the site's decimal mark). Null for no number or a
+ * negative one.
+ *
+ * @param string $text
+ * @param string $code the feed's currency
+ * @return int|null
+ */
+function pg_supplier_feed_typed_amount($text, $code)
+{
+    return pg_supplier_feed_parse_amount($text, 2, pg_currency_thousandths($code) ? pg_number_separators()['decimal'] : '');
+}
+
+/**
  * The price rule card's values, checked (F4). An empty margin saves no
  * margin, so the sync leaves prices alone and only stock follows. A rule row
  * names a category or a brand and sets a margin, a fixed amount or both;
@@ -713,7 +755,8 @@ function pg_supplier_feed_rules_decode($json)
  *                    rule_floor, rule_kind[], rule_name[], rule_row_margin[],
  *                    rule_row_fixed[]
  * @param string     $code   the feed's currency, which the fixed amounts are in:
- *                           one without decimals refuses a fraction
+ *                           one without decimals refuses a fraction, one
+ *                           counted in thousandths a third decimal
  * @param array|null $stored pg_supplier_feed_rules_decode() of the rule saved now,
  *                           whose fraction may stay; null for none, or for
  *                           amounts in another currency
@@ -739,7 +782,7 @@ function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
     $margin = pg_supplier_feed_percent_input($text($post['rule_margin'] ?? ''));
     $floor = pg_supplier_feed_percent_input($text($post['rule_floor'] ?? ''));
     $fixed_text = $text($post['rule_fixed'] ?? '');
-    $fixed = ($fixed_text === '') ? 0 : pg_supplier_feed_parse_amount($fixed_text, 2);
+    $fixed = ($fixed_text === '') ? 0 : pg_supplier_feed_typed_amount($fixed_text, $code);
     $rounding = $text($post['rule_rounding'] ?? '');
     $shown = array(
         'margin'       => $text($post['rule_margin'] ?? ''),
@@ -759,7 +802,7 @@ function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
         $errors[] = lang('The fixed amount must be a number of 0 or more.');
     } else {
         $rules['fixed'] = (int) $fixed;
-        $fraction = pg_money_fraction_refusal(lang('Fixed amount'), $fixed, $code, $stored['fixed'] ?? null);
+        $fraction = pg_money_fraction_refusal(lang('Fixed amount'), $fixed, $code, $stored['fixed'] ?? null, $fixed_text);
 
         if ($fraction !== '') {
             $errors[] = $fraction;
@@ -802,7 +845,7 @@ function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
         $name = mb_substr($name, 0, 150, 'UTF-8');
         $row = array($kind => $name);
         $row_margin = pg_supplier_feed_percent_input($row_margin_text);
-        $row_fixed = ($row_fixed_text === '') ? null : pg_supplier_feed_parse_amount($row_fixed_text, 2);
+        $row_fixed = ($row_fixed_text === '') ? null : pg_supplier_feed_typed_amount($row_fixed_text, $code);
 
         if ($row_margin === false) {
             $errors[] = lang(array('string' => 'The margin of the rule for {var:1} must be a percent from 0 to 1000.', 'vars' => array($name)));
@@ -814,7 +857,7 @@ function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
             $errors[] = lang(array('string' => 'The fixed amount of the rule for {var:1} must be a number of 0 or more.', 'vars' => array($name)));
         } elseif ($row_fixed !== null) {
             $row['fixed'] = (int) $row_fixed;
-            $fraction = pg_money_fraction_refusal(lang('Fixed amount') . ' (' . $name . ')', $row_fixed, $code, $stored_rows[$kind . ':' . pg_supplier_feed_lower($name)] ?? null);
+            $fraction = pg_money_fraction_refusal(lang('Fixed amount') . ' (' . $name . ')', $row_fixed, $code, $stored_rows[$kind . ':' . pg_supplier_feed_lower($name)] ?? null, $row_fixed_text);
 
             if ($fraction !== '') {
                 $errors[] = $fraction;
@@ -849,8 +892,8 @@ function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
  * typed (a refused save) and is drawn as it is. $zero draws an amount of 0:
  * a rule row's 0 is a rule of its own (it drops the feed's fixed amount), and
  * a row drawn empty would be refused at the next save. A whole amount in a
- * currency without decimals has none; never three, which
- * pg_supplier_feed_parse_amount() would read back as thousands.
+ * currency without decimals has none; never three, which would be read back as
+ * thousands in most currencies.
  *
  * @param int|string|null $minor
  * @param string          $code  the currency it is in
@@ -1048,6 +1091,23 @@ function pg_supplier_feed_test_drawer_html($test, $pull_button, $feed_code, $hom
         if ($diff[$kind]['count'] > count($diff[$kind]['rows'])) {
             $rows .= '<p class="pg-text-meta">' . h(lang(array('string' => 'The first {var:1} of {var:2}.', 'vars' => array(count($diff[$kind]['rows']), $diff[$kind]['count'])))) . '</p>';
         }
+    }
+
+    // The buy prices left out, each with the reason, under the rest.
+    $refused = $diff['refused'] ?? array('count' => 0, 'rows' => array());
+
+    if ($refused['rows'] !== array()) {
+        $rows .= '<h3 class="pg-title-status mt-5">' . h(lang('Buy prices that are not taken')) . '</h3><div>';
+
+        foreach ($refused['rows'] as $row) {
+            $rows .= '<div class="pg-list-row is-read" data-pg-sf-refused><div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h($row['code']) . '</span></div>'
+                . (($row['name'] !== '') ? '<div class="pg-list-row-text">' . h($row['name']) . '</div>' : '')
+                . '<div class="pg-list-row-text d-block">' . h($row['note']) . '</div></div></div>';
+        }
+
+        $rows .= '</div>' . (($refused['count'] > count($refused['rows']))
+            ? '<p class="pg-text-meta">' . h(lang(array('string' => 'The first {var:1} of {var:2}.', 'vars' => array(count($refused['rows']), $refused['count'])))) . '</p>'
+            : '');
     }
 
     $line = lang(array('string' => '{var:1} records read. Nothing was written.', 'vars' => array(pg_format_number($diff['records'], 0))))
@@ -1618,7 +1678,7 @@ function pg_supplier_feed_test_pull($feed)
     return array(
         'ok'    => true,
         'error' => '',
-        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'], 'step' => $context['step'], 'home' => pg_shop_currency_code())),
+        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'], 'step' => $context['step'], 'currency' => $context['currency'], 'home' => pg_shop_currency_code())),
         'cut'   => ($cursor !== null),
     );
 }

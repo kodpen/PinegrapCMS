@@ -875,6 +875,15 @@ if (!$_POST) {
     // the save and cancel buttons will only be outputted if a real ship to exists
     $output_save_button = '';
 
+    // Which of the lines' pictures have their file, asked once for all the
+    // recipients: a line whose picture was deleted has none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $line_pictures = pg_product_pictures_read(db_values(
+        "SELECT DISTINCT products.image_name
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . e($id) . "') AND (products.image_name != '')"));
+
     // What the head's pills and grey line are worked out from, gathered as
     // the addresses, their parcels and the lines are read below.
     $head_addresses = array();
@@ -1488,7 +1497,7 @@ if (!$_POST) {
             foreach ($order_items as $order_item) {
                 $order_item_id = $order_item['id'];
                 $product_name = $order_item['product_name'];
-                $image_name = $order_item['image_name'];
+                $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
                 $quantity = $order_item['quantity'];
                 $product_price = $order_item['price'] / 100;
                 $product_total = ($order_item['price'] * $quantity) / 100;
@@ -1822,7 +1831,7 @@ if (!$_POST) {
         // loop through order items in order to output them
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
-            $image_name = $order_item['image_name'];
+            $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
             $product_name = $order_item['product_name'];
             $quantity = $order_item['quantity'];
             $product_price = $order_item['price'] / 100;
@@ -3343,6 +3352,8 @@ if (!$_POST) {
         $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
         $refund_done = pg_order_refund_send($order_id, array(
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
+            // As it was typed: a third decimal is gone from the cents.
+            'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
             'quantities'      => $refund_by_lines ? ((isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array()) : null,
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,

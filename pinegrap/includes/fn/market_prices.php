@@ -711,14 +711,17 @@ function pg_market_price_import_columns(array $headings, array $markets)
  *
  * @param array $row
  * @param array $positions position => market id
+ * @param array $markets   id => row with currency_code
+ * @param bool  $comma     the file writes its decimals with a comma
  * @return array|false
  */
-function pg_market_price_import_row(array $row, array $positions)
+function pg_market_price_import_row(array $row, array $positions, array $markets = array(), $comma = false)
 {
     $prices = array();
 
     foreach ($positions as $position => $market_id) {
-        $price = pg_market_price_cell(isset($row[$position]) ? (string) $row[$position] : '');
+        $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
+        $price = pg_market_price_cell(pg_market_price_import_cell($row, $position, $currency, $comma), $currency);
 
         if ($price === false) {
             return false;
@@ -730,6 +733,54 @@ function pg_market_price_import_row(array $row, array $positions)
     }
 
     return $prices;
+}
+
+/**
+ * One market price cell of an import row, a decimal comma of the file made a
+ * point where the market's currency is counted in thousandths
+ * (pg_products_import_comma_cell()). Pure.
+ *
+ * @param array  $row
+ * @param int    $position
+ * @param string $currency
+ * @param bool   $comma
+ * @return string
+ */
+function pg_market_price_import_cell(array $row, $position, $currency, $comma)
+{
+    $cell = trim(isset($row[$position]) ? (string) $row[$position] : '');
+
+    return ($comma && pg_currency_thousandths($currency)) ? pg_products_import_comma_cell($cell, $currency) : $cell;
+}
+
+/**
+ * Why an import row's fixed prices are refused: a third decimal in a market
+ * whose currency is counted in thousandths, one sentence a cell under its
+ * column's heading. Plain text.
+ *
+ * @param array $row
+ * @param array $positions position => market id
+ * @param array $markets   id => row with name, currency_code
+ * @param bool  $comma     the file writes its decimals with a comma
+ * @return array
+ */
+function pg_market_price_import_refusals(array $row, array $positions, array $markets, $comma = false)
+{
+    $refusals = array();
+
+    foreach ($positions as $position => $market_id) {
+        $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
+        $refusal = pg_money_cell_refusal(
+            PG_MARKET_PRICE_COLUMN_PREFIX . (string) ($markets[$market_id]['name'] ?? ''),
+            pg_market_price_import_cell($row, $position, $currency, $comma),
+            $currency);
+
+        if ($refusal !== '') {
+            $refusals[] = $refusal;
+        }
+    }
+
+    return $refusals;
 }
 
 /**

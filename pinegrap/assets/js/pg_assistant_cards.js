@@ -196,8 +196,9 @@
     var compareDialog = null;
 
     // A list of rows as a table: head, rows (text cells, the first one the
-    // row's name) and an empty cell's words.
-    function table(head, rows, words) {
+    // row's name) and an empty cell's words; keep, the columns whose cells
+    // stay on one line (a product code, a price).
+    function table(head, rows, words, keep) {
         var node = el("table", "table pg-assistant-compare");
         var line = el("tr", "");
         head.forEach(function (text) {
@@ -215,6 +216,9 @@
                 var cell = el(index ? "td" : "th", (index && !text) ? "pg-text-meta" : "", text || (index ? words.nothing : ""));
                 if (!index) {
                     cell.scope = "row";
+                }
+                if (keep && keep.indexOf(index) !== -1) {
+                    cell.classList.add("text-nowrap");
                 }
                 tr.appendChild(cell);
             });
@@ -256,7 +260,7 @@
         // A variant set's columns are its attributes: a wide one scrolls in
         // its own box, never the window.
         var box = el("div", "table-responsive");
-        box.appendChild(table(head, rows, words));
+        box.appendChild(table(head, rows, words, list && list.keep));
         compareDialog.body.appendChild(box);
         if (list && list.more) {
             compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));

@@ -172,14 +172,14 @@ function api_app_acts_text($acts) {
 
 }
 
-// A guide's numbered steps (Bootstrap's stepper, .pg-stepper-cards), the MCP
-// clients' own steps and the notes. $prefix keeps the ids of the window and
-// New application apart; $skip leaves out steps by value id.
-function api_app_guide_body_html($guide, $prefix, $skip = array()) {
+// Numbered steps as the items of a .pg-stepper-cards list. $prefix keeps the
+// ids of the window and New application apart; $skip leaves out steps by
+// value id.
+function api_app_guide_steps_html($list, $prefix, $skip = array()) {
 
 	$steps = '';
 
-	foreach ($guide['steps'] as $step) {
+	foreach ($list as $step) {
 
 		if (($step['value_id'] !== '') && in_array($step['value_id'], $skip, true)) {
 			continue;
@@ -189,7 +189,7 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 
 		$steps .= '
 				<li class="stepper-item"><div>
-					<div class="pg-list-row-title"' . (($step['value_id'] !== '') ? ' id="' . $id . '_label"' : '') . '>' . h($step['title']) . '</div>
+					<div class="pg-list-row-title text-wrap"' . (($step['value_id'] !== '') ? ' id="' . $id . '_label"' : '') . '>' . h($step['title']) . '</div>
 					<div class="pg-text-meta">' . h($step['text']) . '</div>'
 					. (($step['value'] !== '') ? '<div class="mt-2' . ((strpos($step['value'], "\n") !== false) ? ' api-snippet' : '') . '">' . api_app_value_box($id, $step['value'], $id . '_label') . '</div>' : '')
 					. (($step['link'] !== '') ? '<div class="mt-2"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h($step['link']) . '"'
@@ -197,6 +197,15 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 				</div></li>';
 
 	}
+
+	return $steps;
+
+}
+
+// A guide's body: its numbered steps (Bootstrap's stepper, .pg-stepper-cards)
+// or, for an agent, the two ways it runs (app_agent_setup.php), the MCP
+// clients' own steps and the notes.
+function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 
 	$clients = '';
 
@@ -224,8 +233,8 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 			<p class="pg-text-2 mb-3"><i class="bi ' . (($guide['acts'] === 'person') ? 'bi-person' : 'bi-box') . ' me-1" aria-hidden="true"></i>'
 				. lang('Acts as:') . ' <b>' . h(api_app_acts_text($guide['acts'])) . '</b></p>
 			<p class="alert theme-warning py-2 px-4 small mb-3" data-guide-off hidden></p>
-			<ol class="stepper pg-stepper-cards mb-0">' . $steps . '
-			</ol>'
+			' . (!empty($guide['ways']) ? api_app_agent_setup_html($guide['ways'], $prefix) : '<ol class="stepper pg-stepper-cards mb-0">' . api_app_guide_steps_html($guide['steps'], $prefix, $skip) . '
+			</ol>')
 			. (($clients !== '') ? '
 			<div class="api-guide mt-3 mb-0">
 				<div class="api-guide-title"><i class="bi bi-window-stack me-1" aria-hidden="true"></i>' . lang('Steps for each application') . '</div>' . $clients . '
