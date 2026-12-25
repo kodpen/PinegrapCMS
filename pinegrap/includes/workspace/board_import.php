@@ -453,6 +453,26 @@ function ws_board_import_stage_board($viewer, $board, $name, $token, $extra = ar
 }
 
 /**
+ * The line that counts what a board brings. The lists beside it count open
+ * cards alone, so archived ones among the cards are named. Pure.
+ *
+ * @param array $counts the reader's counts
+ * @return string
+ */
+function ws_board_import_summary($counts)
+{
+    $vars = array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members'], (int) ($counts['fields'] ?? 0));
+
+    if (empty($counts['archived'])) {
+        return lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => $vars));
+    }
+
+    $vars[] = (int) $counts['archived'];
+
+    return lang(array('string' => '{var:1} lists, {var:2} cards ({var:6} archived), {var:3} labels, {var:4} people, {var:5} fields', 'vars' => $vars));
+}
+
+/**
  * The preview's answer for a stage: the board's name and topic, counts,
  * the rows to correct, the labels and what is left out.
  *
@@ -474,7 +494,7 @@ function ws_board_import_preview($viewer, $stage, $token)
         'name'     => (string) $board['name'],
         'topic'    => (string) $board['topic'],
         'counts'   => $counts,
-        'summary'  => lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members'], (int) ($counts['fields'] ?? 0)))),
+        'summary'  => ws_board_import_summary($counts),
         'lists'    => $rows['lists'],
         'members'  => $rows['members'],
         'statuses' => $rows['statuses'],
