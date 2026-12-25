@@ -421,6 +421,9 @@ function test_privacy_erase_audit_entry()
 		'entry'
 	);
 
+	$several = pg_privacy_erase_audit_entry(array('tokens' => array(str_repeat('a', 64), str_repeat('b', 64))) + privacy_erase_test_scope(), $tables);
+	pg_assert_same(array(str_repeat('b', 64)), pg_audit_redact($several)['others'] ?? null, 'the tokens of further addresses');
+
 	pg_assert_same($entry, pg_audit_redact($entry), 'nothing masked');
 	pg_assert_false(strpos(json_encode($entry), '@') !== false, 'no address');
 }

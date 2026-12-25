@@ -535,6 +535,11 @@ if (!$_POST) {
             // that have it, and its left lists are not joined again.
             $row_address = isset($email_address_key) ? $row[$email_address_key] : '';
 
+            // Of a new contact only: a row that updates one opts nobody in.
+            if (($row_action !== 'update') && ($row_action !== 'skip')) {
+                $row_opt_in = pg_contact_import_hold_refusal($row_opt_in, $row_address, $opt_in_key !== false);
+            }
+
             switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'update_member_contacts':
                     if ($row_action === 'skip') {
@@ -645,6 +650,10 @@ if (!$_POST) {
             
             if ($contact_id) {
                 $added_ids[$contact_id] = true;
+
+                if (!empty($row_opt_in['held'])) {
+                    $kept_opted_out++;
+                }
 
                 if (!isset($email_address_key) || ($row[$email_address_key] === '')) {
                     $unaddressed_contacts++;
