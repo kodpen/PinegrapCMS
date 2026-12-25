@@ -8,7 +8,9 @@ module: widgets_account, membership
 - `get_page.php`, `case 'membership'`, asks `pg_sw_sign_in_url()` as the private and registration cases do, with the classic type `membership entrance`. The designed sign-in page (a page carrying the login widget) gets the page as `send_to`.
 - The classic `membership_entrance.php` stays the answer when the site has no designed sign-in page the visitor can open, and for a classic page while the site has a live classic membership entrance page.
 - A page of a visual design goes to the designed sign-in page even when a classic entrance page is live: every new site has one among its sample pages.
-- Whose sign-in page (`pg_sw_sign_in_url()`, private and registration pages too): one with the login widget in the design of the page asked for; else that design's own classic page of the type (a design moved from classic styles has one); else another design's page with the widget; else the classic screen.
+- Whose sign-in page (`pg_sw_sign_in_url()`, private and registration pages too): one with the login widget in the design of the page asked for; else that design's own classic page of the type (a design moved from classic styles has one); else another design's page with the widget; else the classic screen. Before, only pages with the widget counted, and a moved design's visitors landed on the main design's page.
+- The classic screen draws one page of the type for the whole site (`pg_page_type_live_row()`), so it answers only when that is the design's own page; else the redirect names the page's own address with `send_to`.
+- A classic page in a closed folder, the Drafts folder or the Recycle Bin does not count (`_pg_sw_open_classic_page()`).
 
 ## Which symptom did it fix?
 - Online Courses, Members' library: the visitor landed on the sample site's classic entrance, with another header and English menu words, while "My courses" (a registration folder) opened the design's own sign-in page.
@@ -23,6 +25,6 @@ module: widgets_account, membership
 ## What about the classic photo gallery page?
 - `get_photo_gallery.php` (both layouts): an album in a private, registration or membership folder sends its visitor the same way, and the classic screen keeps the page's language (`pg_tr_script_url()`). The guest case stays on `registration_entrance.php?allow_guest=true`, which offers going on as a guest.
 
-Tests: `tests/membership_designed_sign_in_test.php`.
+Tests: `tests/membership_designed_sign_in_test.php`, `tests/sign_in_page_of_own_design_test.php`.
 
 Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/core/translation-sign-in-redirects.md
