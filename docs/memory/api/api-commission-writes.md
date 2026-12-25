@@ -9,6 +9,7 @@ module: commission_list
 - It returns the status before, or `false`; the fourth parameter (by reference) says why: `status`, `not_found`, `referral`, `query` or `changed`. `edit_commission.php` and `api_commissions_update()` (`includes/api/resources/commissions.php`) both call it.
 - Read, write and event run in one transaction with the row locked (`SELECT … FOR UPDATE`), so a second save waits and its event gets the later queue number; the UPDATE stays guarded on the status read for a MyISAM table, retried three times.
 - `changed` (other saves kept moving the status): Edit Commission marks the Status field "This record changed meanwhile; reload it and try again."; the API answers 409 `commission_changed` (was "Query failed." and 500 `api_fail_server`). `not_found` there answers 404, the rest 500.
+- A commission paid before the shop moved to another base currency is converted when it leaves Paid; the answer and the event carry the new amount (`commerce/commission-set-back-after-move.md`). `changed` is answered too while a move is opened and its base not written yet.
 - Route `commissions.update`: `POST /commissions/{id}` (PATCH also accepted), scope `commissions:write`, `dry_run`, body `status` enum required. The handler re-reads and answers the `Commission` object.
 - `commissions:write` is the group's write side, given in the commerce ceiling beside `commissions:read`: the screen and its edit open to the same people.
 

@@ -87,6 +87,16 @@ if (!$_POST) {
         $status_field = '
                                             <label for="status" class="form-label">' . lang('Status') . '</label>
                                             ' . $liveform->output_field(array('type'=>'select', 'name'=>'status', 'id'=>'status', 'class'=>'form-control', 'options'=>$status_options));
+
+        // Paid out before the shop moved to another base currency: any other
+        // status converts the figure (pg_commission_status_save()).
+        if (pg_base_move_past_commission($commission, pg_base_move_past())) {
+            $status_field .= '
+                                            <div class="form-text">' . h(lang(array(
+                'string' => 'This commission was paid before the shop moved to another base currency. Saved with any status but Paid, its amount becomes {var:1}.',
+                'vars' => array(pg_order_money(array(), pg_base_move_past_commission_base($commission, pg_base_move_past()))),
+            ))) . '</div>';
+        }
         $save_button = '
                                         <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">save</span><span class="pg-btn-label">' . lang('Save') . '</span></button>';
     }
@@ -160,7 +170,10 @@ if (!$_POST) {
         exit();
     }
 
-    if (($step === 'save') && (pg_commission_status_save($id, $status, $user['id'], $save_error) === false)) {
+    // A status left as the form was drawn is not written.
+    $status_before = ($step === 'save') ? pg_commission_status_save($id, $status, $user['id'], $save_error) : $status;
+
+    if ($status_before === false) {
         // Other saves kept moving the status while this one ran: not a
         // server fault, the operator reloads and chooses again.
         if ($save_error === 'changed') {
@@ -176,7 +189,16 @@ if (!$_POST) {
     
     $liveform->remove_form();
     $liveform_view_commissions = new liveform('view_commissions');
-    $liveform_view_commissions->add_notice(lang('The commission has been saved.'));
+    $notice = lang('The commission has been saved.');
+
+    if (($status_before === 'paid') && ($status !== 'paid') && pg_base_move_past_commission($commission, pg_base_move_past())) {
+        $notice .= ' ' . h(lang(array(
+            'string' => 'Its amount was converted from {var:1} to {var:2}.',
+            'vars' => array(pg_base_move_past_commission_text($commission), pg_order_money(array(), pg_base_move_past_commission_base($commission, pg_base_move_past()))),
+        )));
+    }
+
+    $liveform_view_commissions->add_notice($notice);
     
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_commissions.php');
     

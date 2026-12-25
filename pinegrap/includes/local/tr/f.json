@@ -2291,6 +2291,7 @@
     "Free photo “{var:1}”": "Ücretsiz fotoğraf “{var:1}”",
     "Free photos": "Ücretsiz fotoğraflar",
     "Free photos are searched this way only for a request of a task or of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.": "Ücretsiz fotoğraflar bu yolla yalnızca bir görevdeki ya da bir asistanla konuşmadaki istek için aranır; başka yerde GET /workspace/canvas/photos kullanın.",
+    "Free photos are searched this way only for a request of a task, of a note or of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.": "Ücretsiz fotoğraflar bu yolla yalnızca bir görevdeki, bir nottaki ya da bir asistanla konuşmadaki istek için aranır; başka yerde GET /workspace/canvas/photos kullanın.",
     "Free photos cannot be searched for now. Try again later.": "Ücretsiz fotoğraflar şu anda aranamıyor. Daha sonra yeniden deneyin.",
     "Free photos cannot be searched here.": "Ücretsiz fotoğraflar burada aranamıyor.",
     "Free photos searched for in the Artifact Canvas, by the assistants and by \"Describe it\"": "Yapıt Tuvali’nde, asistanlarca ve “Anlat” ile aranan ücretsiz fotoğraflar",

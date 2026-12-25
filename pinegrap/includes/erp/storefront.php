@@ -307,6 +307,56 @@ function erp_storefront_on_account_hold($account_id, $total)
 }
 
 /**
+ * The condition on erp_invoices that makes a document one of the customer's
+ * own: an issued sales invoice or return of the account.
+ *
+ * @param int $account_id
+ * @return string  SQL over erp_invoices AS i
+ */
+function erp_storefront_documents_sql($account_id)
+{
+    return "i.account_id = '" . (int) $account_id . "'
+          AND i.direction = 'sales'
+          AND i.doc_type IN ('invoice', 'return')
+          AND i.status NOT IN ('draft', 'cancelled')
+          AND i.full_number <> ''";
+}
+
+/**
+ * How many documents the account has in all, in every currency, listed or
+ * not. A list that is not full holds them all, so only a full one asks.
+ *
+ * @param int $account_id
+ * @param int $listed  How many erp_storefront_documents() gave
+ * @param int $limit   The most it was asked for
+ * @return int
+ */
+function erp_storefront_document_count($account_id, $listed, $limit)
+{
+    if ((int) $listed < (int) $limit) {
+        return (int) $listed;
+    }
+
+    return max((int) $listed, (int) db_value("SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id)));
+}
+
+/**
+ * What a list that holds only the newest documents says of the rest.
+ *
+ * @param int $listed
+ * @param int $total  erp_storefront_document_count()
+ * @return string  '' when everything is listed
+ */
+function erp_storefront_documents_note($listed, $total)
+{
+    if ((int) $total <= (int) $listed) {
+        return '';
+    }
+
+    return lang(array('string' => 'Showing the newest {var:1} of {var:2} documents.', 'vars' => array((int) $listed, (int) $total)));
+}
+
+/**
  * The account's issued sales invoices and returns, newest first.
  *
  * Drafts and cancelled documents are never shown; a document without a
@@ -340,11 +390,7 @@ function erp_storefront_documents($account_id, $limit = 50)
             o.order_number
         FROM erp_invoices i
         LEFT JOIN orders o ON o.id = i.order_id
-        WHERE i.account_id = '" . $account_id . "'
-          AND i.direction = 'sales'
-          AND i.doc_type IN ('invoice', 'return')
-          AND i.status NOT IN ('draft', 'cancelled')
-          AND i.full_number <> ''
+        WHERE " . erp_storefront_documents_sql($account_id) . "
         ORDER BY i.issue_date DESC, i.id DESC
         LIMIT " . $limit);
 

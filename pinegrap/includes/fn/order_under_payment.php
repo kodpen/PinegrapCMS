@@ -41,12 +41,15 @@ const PG_ORDER_UNDER_PAYMENT_KEEP = 60;
  *
  * @param int   $order_id
  * @param array $io stand-ins: lock, unlock, order, look, earlier, complete,
- *                  record, log, alert, kept, keep; now
+ *                  record, log, alert, kept, keep, let_go,
+ *                  mine; now
  * @param bool  $ask_again true for the visit that started the payment: it has
  *                  just been to the service, so no kept answer is used
+ * @param bool  $opening   true when somebody takes the cart over: a payment
+ *                  that ran out is let go of (pg_payment_let_go())
  * @return string free, open or taken
  */
-function pg_order_under_payment($order_id, $io = array(), $ask_again = false)
+function pg_order_under_payment($order_id, $io = array(), $ask_again = false, $opening = false)
 {
     $order_id = (int) $order_id;
     $io += pg_order_under_payment_io();
@@ -56,7 +59,12 @@ function pg_order_under_payment($order_id, $io = array(), $ask_again = false)
         return 'open';
     }
 
-    $state = pg_order_under_payment_state($io['order']($order_id), $io, $ask_again);
+    $order = $io['order']($order_id);
+    $state = pg_order_under_payment_state($order, $io, $ask_again);
+
+    if ($opening && ($state === 'free') && ((string) ($order['transaction_id'] ?? '') !== '') && !$io['let_go']($order)) {
+        $state = 'open';
+    }
 
     if ($state !== 'free') {
         $io['unlock']($order_id);
@@ -199,6 +207,8 @@ function pg_order_under_payment_io()
         'alert'    => function ($line, $order) {
             return pg_payment_unclear_alert($line, $order, false);
         },
+        'let_go'   => 'pg_payment_let_go',
+        'mine'     => 'pg_order_payment_is_mine',
         'kept'     => 'pg_order_under_payment_kept',
         'keep'     => 'pg_order_under_payment_keep',
     );
@@ -282,8 +292,23 @@ function pg_order_under_payment_keep($order, $state, $now)
 function pg_order_payment_started_here($order_id)
 {
     if (((int) $order_id > 0) && isset($_SESSION)) {
-        $_SESSION['ecommerce']['payment_started'][(int) $order_id] = 1;
+        $_SESSION['ecommerce']['payment_started'][(int) $order_id] = time();
     }
+}
+
+/**
+ * Whether the order's payment is still the one this visit started: it did
+ * start one, and nobody has opened the cart since.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_order_payment_is_mine($order_id)
+{
+    $shop = $_SESSION['ecommerce'] ?? array();
+
+    return pg_order_payment_is_ours($order_id, $shop)
+        && !pg_payment_let_go_since($order_id, (int) ($shop['payment_started'][(int) $order_id] ?? 0));
 }
 
 /**
@@ -329,10 +354,10 @@ function pg_order_payment_is_ours($order_id, $shop)
  */
 function pg_order_under_payment_door($order_id)
 {
-    $state = pg_order_under_payment($order_id);
+    $state = pg_order_under_payment($order_id, array(), false, true);
 
     if ($state === 'open') {
-        if (pg_order_payment_is_ours($order_id, $_SESSION['ecommerce'] ?? array())) {
+        if (pg_order_payment_is_mine($order_id)) {
             return 'own';
         }
 
@@ -430,7 +455,8 @@ function pg_order_under_payment_told($now = false)
  */
 function pg_order_under_payment_may_bind($order_id)
 {
-    $free = pg_order_under_payment($order_id, array(), pg_order_payment_is_ours($order_id, $_SESSION['ecommerce'] ?? array())) === 'free';
+    $mine = pg_order_payment_is_mine($order_id);
+    $free = pg_order_under_payment($order_id, array(), $mine, !$mine) === 'free';
 
     if ($free) {
         unset($_SESSION['ecommerce']['customer_waits']);
@@ -454,15 +480,15 @@ function pg_order_under_payment_may_bind($order_id)
  */
 function pg_order_under_payment_bill($order_id, $write, $io = array())
 {
-    if (pg_order_payment_is_ours($order_id, $_SESSION['ecommerce'] ?? array())) {
+    $io += pg_order_under_payment_io();
+
+    if ($io['mine']($order_id)) {
         $write();
 
         return true;
     }
 
-    $io += pg_order_under_payment_io();
-
-    if (pg_order_under_payment($order_id, $io) !== 'free') {
+    if (pg_order_under_payment($order_id, $io, false, true) !== 'free') {
         return false;
     }
 
@@ -487,7 +513,7 @@ function pg_order_under_payment_visit($order, $get)
 {
     $order_id = (int) ($order['id'] ?? 0);
 
-    if (pg_order_payment_is_ours($order_id, $_SESSION['ecommerce'] ?? array())) {
+    if (pg_order_payment_is_mine($order_id)) {
         if (((int) ($_SESSION['ecommerce']['customer_waits'] ?? 0) === $order_id) && empty($get['mode'])) {
             require_once(PG_FUNCTIONS_DIR . '/connect_user_to_order.php');
             connect_user_to_order();
@@ -496,8 +522,19 @@ function pg_order_under_payment_visit($order, $get)
         return true;
     }
 
-    if (pg_payment_earlier_driver($order) === '') {
+    // A card being saved for the order (Stripe's seti_) is no payment to ask
+    // about, but the one who saves it is the one completing.
+    if ((pg_payment_earlier_driver($order) === '') && (strpos((string) ($order['transaction_id'] ?? ''), 'seti_') !== 0)) {
         return true;
+    }
+
+    // Back from a payment the order does not hold any more: the cart is
+    // somebody else's, and the return itself is answered by
+    // pg_payment_return_hold().
+    if (pg_payment_is_return_mode($get['mode'] ?? '')) {
+        unset($_SESSION['ecommerce']['order_id']);
+
+        return false;
     }
 
     if (pg_order_under_payment_door($order_id) === 'free') {

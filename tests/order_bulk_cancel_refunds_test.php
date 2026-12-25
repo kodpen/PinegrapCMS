@@ -42,17 +42,18 @@ function test_order_bulk_cancel_refunds_empty()
 function test_order_bulk_cancel_refunds_groups()
 {
 	$groups = pg_order_bulk_cancel_refunds(array(
-		array('order' => order_bulk_cancel_refunds_row(456, '1185', 'Offline Payment', 4103568, 1790000000), 'refund_status' => 'manual_required'),
+		array('order' => order_bulk_cancel_refunds_row(456, '1185', 'Offline Payment', 4103568, 1790000000), 'refund_status' => 'manual_required', 'payment_by_hand' => true),
 		array('order' => order_bulk_cancel_refunds_row(457, '1186', 'Credit/Debit Card', 5000, 1790000000), 'refund_status' => 'refunded'),
-		array('order' => order_bulk_cancel_refunds_row(458, '1187', 'Credit/Debit Card', 7000, 1790000000), 'refund_status' => 'failed'),
+		array('order' => order_bulk_cancel_refunds_row(458, '1187', 'Credit/Debit Card', 7000, 1790000000), 'refund_status' => 'manual_required', 'payment_by_hand' => true),
 		array('order' => order_bulk_cancel_refunds_row(459, '1188', 'Offline Payment', 9000, 0), 'refund_status' => ''),
-		array('order' => order_bulk_cancel_refunds_row(460, '', 'Credit/Debit Card', 0, 1790000000, 2500), 'refund_status' => 'manual_required'),
+		array('order' => order_bulk_cancel_refunds_row(460, '', 'Credit/Debit Card', 0, 1790000000, 2500), 'refund_status' => 'manual_required', 'payment_by_hand' => false),
 		array('order' => order_bulk_cancel_refunds_row(461, '1190', 'Credit/Debit Card', 3000, 1790000000, 1500), 'refund_status' => 'none'),
+		array('order' => order_bulk_cancel_refunds_row(462, '1191', 'PayPal Checkout', 3000, 0, 500), 'refund_status' => 'manual_required', 'payment_by_hand' => true),
 	));
 
 	pg_assert_same(array('1186'), $groups['refunded'], 'a refunded payment is told');
 	pg_assert_same(array('1185'), $groups['transfer'], 'a paid bank transfer goes back by transfer; one never received owes nothing');
-	pg_assert_same(array('1187'), $groups['provider'], 'a failed card refund goes to the provider dashboard');
-	pg_assert_same(array('460', '1190'), $groups['gift_card'], 'gift card parts are named by number, the row id without one');
-	pg_assert_same(4000, $groups['gift_card_amount'], 'the gift card amounts add up in minor units');
+	pg_assert_same(array('1187', '1191'), $groups['provider'], 'a refused void goes to the provider dashboard, of a payment still pending beside a gift card too');
+	pg_assert_same(array('460', '1190', '1191'), $groups['gift_card'], 'gift card parts are named by number, the row id without one');
+	pg_assert_same(4500, $groups['gift_card_amount'], 'the gift card amounts add up in minor units');
 }
