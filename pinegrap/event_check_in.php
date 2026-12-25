@@ -278,6 +278,7 @@ if (!pg_event_tickets_ready()) {
     <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
         <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
             <span class="pg-pill" id="check_in_answer_pill"></span>
+            <span class="pg-pill pg-tone-gray d-none" id="check_in_answer_awaiting"></span>
             <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
             <p class="mb-0" id="check_in_answer_detail"></p>
             ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
