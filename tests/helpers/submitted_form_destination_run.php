@@ -129,11 +129,12 @@ function pg_coll_rows_of($form_id, $field_id, $page_id) { return array(); }
 function pg_coll_rows_kept_values($rows) { return array(); }
 function pg_coll_rows_spec_asked($spec, $kept, $posted) { return $spec; }
 function pg_reference_visitor_rows_spec($spec, $kept, $posted) { return $spec; }
+function pg_coll_rows_taken_refusal($codes, $child_page_id, $form_id, $field_id, $name) { return ''; }
 function pg_coll_rows_check($spec, $stored, $posted, $complete, $kept) { return array('ok' => true, 'errors' => array()); }
 
 $source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
 
-foreach (array('pg_coll_rows_posted', 'pg_coll_rows_screen_check', 'pg_coll_rows_visitor_values', 'pg_coll_rows_screen_refusal', 'pg_coll_rows_site_refusal') as $name) {
+foreach (array('pg_coll_rows_posted', 'pg_coll_rows_posted_codes', 'pg_coll_rows_screen_check', 'pg_coll_rows_visitor_values', 'pg_coll_rows_screen_refusal', 'pg_coll_rows_site_refusal') as $name) {
 	preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found);
 	eval($found[0]);
 }

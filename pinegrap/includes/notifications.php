@@ -183,8 +183,9 @@ function pg_notification_off_line($user_id, $inbox_id)
 
 // Whether the Workspace inbox line a bell row points at is still its
 // person's to see (ws_inbox_row_visible(), as ws_bell_describe() asks it). A
-// line that is gone keeps the row: its title was written for that day. One
-// read per line and person per request; the badge asks it of unread rows only.
+// line that is gone keeps the row: its title was written for that day. Asked
+// once per line and person per request; a list is read ahead for it
+// (pg_notification_ws_lines_ahead()).
 function pg_notification_ws_line_open($user_id, $inbox_id)
 {
 	static $open = array();
@@ -200,21 +201,77 @@ function pg_notification_ws_line_open($user_id, $inbox_id)
 	if (!isset($open[$key])) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-		$row = ws_ready() ? db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "'") : null;
+		$row = ws_ready() ? ws_inbox_row($inbox_id, $user_id) : null;
 
 		if (!is_array($row) || empty($row)) {
 			$open[$key] = true;
 		} else {
 			include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
-			$user = pg_load_user_row($user_id);
-			$viewer = is_array($user) ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
-
-			$open[$key] = (bool) ws_inbox_row_visible($viewer, $row);
+			$open[$key] = (bool) ws_inbox_row_visible(ws_bell_viewer($user_id), $row);
 		}
 	}
 
 	return $open[$key];
+}
+
+// How many bell rows are read ahead at a time.
+if (!defined('PG_NOTIFICATION_AHEAD')) {
+	define('PG_NOTIFICATION_AHEAD', 500);
+}
+
+// Reads the Workspace lines of one person among these bell rows together,
+// with the channels, messages, tasks, notes and plans they name, so that
+// pg_notification_ws_line_open() and pg_notification_display() read nothing
+// more for each. The rows of other kinds and of other people are left alone.
+//
+// @param array[] $rows     notifications rows, with their target and reference
+// @param int     $user_id
+// @param bool    $describe the rows are drawn too, not asked alone
+// @return bool true when the caller forgets it (ws_rows_ahead_forget())
+function pg_notification_ws_lines_ahead($rows, $user_id, $describe = false)
+{
+	$user_id = (int) $user_id;
+	$lines = array();
+	$workspace_on = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+	foreach ($rows as $row) {
+		$line = (int) ($row['reference_id'] ?? 0);
+
+		if ((($row['action'] ?? '') == 'workspace') && ($user_id > 0) && ((int) ($row['target_user_id'] ?? 0) === $user_id) && ($line > 0)
+			&& ($workspace_on || pg_notification_off_line($user_id, $line))) {
+			$lines[] = $line;
+		}
+	}
+
+	if (empty($lines)) {
+		return false;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+
+	return ws_ready() && ws_bell_lines_ahead($user_id, $lines, $describe);
+}
+
+// These bell rows in their order, each page of them read ahead for the person
+// before its first row is given. With $describe the rows are drawn by the
+// caller; without it they are only asked for (pg_notification_visible()).
+function pg_notification_rows_ahead($rows, $user_id, $describe = false)
+{
+	foreach (array_chunk(is_array($rows) ? $rows : array(), PG_NOTIFICATION_AHEAD) as $page) {
+		$ahead = pg_notification_ws_lines_ahead($page, $user_id, $describe);
+
+		try {
+			foreach ($page as $row) {
+				yield $row;
+			}
+		} finally {
+			if ($ahead) {
+				ws_rows_ahead_forget();
+			}
+		}
+	}
 }
 
 // Can this person see this notification?

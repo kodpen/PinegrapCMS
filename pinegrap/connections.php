@@ -3327,6 +3327,20 @@ function connections_driver_webhook_help($definition, $webhook) {
 
 }
 
+/* What "Where it is used" says of a payment method: whether buyers see it at
+   checkout, which the switch alone does not tell (pg_payment_method_pages()).
+   The pages are read only when the answer hangs on them. */
+
+function connections_method_use_line($active, $connected, $method) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_method_pages.php');
+
+	$pages = ($active && $connected) ? pg_payment_method_pages($method) : array('drawn' => array(), 'left_out' => array());
+
+	return pg_payment_method_use_line($active, $connected, $pages, $method);
+
+}
+
 /* A payment driver's page (Stripe, PayPal, PayTR): "Connection details"
    holds the keys the Payment Methods card held (a secret never drawn back)
    with where to find them and the webhook address, for who may open Site
@@ -3447,7 +3461,7 @@ function connections_driver_page($page, $id, $may_manage) {
 		$use_line = $active ? lang('It takes the card payments now.') : lang('Another gateway, or none, takes the card payments now.');
 	} else {
 		$use_name = $definition['label'];
-		$use_line = $active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.');
+		$use_line = connections_method_use_line($active, $connected, $definition['method']);
 	}
 
 	$page['uses'] = '
@@ -3542,7 +3556,7 @@ function connections_method_page($page, $id, $may_manage) {
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(($id === 'givex') ? lang('Gift cards at checkout') : $definition['label']) . '</span>
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h($card_name) . '</span>
-						<span class="pg-text-meta d-block">' . h($active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.')) . '</span>
+						<span class="pg-text-meta d-block">' . h(connections_method_use_line($active, $connected, ($id === 'givex') ? 'Givex' : 'PayPal Express Checkout')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>

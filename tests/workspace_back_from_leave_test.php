@@ -242,6 +242,7 @@ function test_workspace_back_from_leave_a_settled_request_says_how_it_ended()
 {
 	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
 $approval = array();
+function ws_row_ahead($kind, $id) { return false; }
 function db_item($sql) { global $approval; return $approval; }
 function ws_approvals_ready() { return true; }
 eval("?>" . str_replace("function ws_approvals_ready(", "function ws_approvals_ready_file(", (string) file_get_contents($pg_dir . "/includes/workspace/approvals.php")));

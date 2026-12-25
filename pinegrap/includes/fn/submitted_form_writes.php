@@ -621,8 +621,9 @@ function pg_submitted_form_delete($form_id, array $fee_ask = array())
     // What the announcement names, read while the row is there.
     $record = db_item("SELECT page_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
 
-    // The rows its Record rows fields list, read while their codes are there.
-    $row_ids = pg_coll_rows_held_ids(array($form_id));
+    // The rows its Record rows fields list, read while their codes are there;
+    // one another record still lists stays.
+    $row_ids = pg_coll_rows_held_ids(array($form_id), true);
 
     if ($row_ids === false) {
         return false;
