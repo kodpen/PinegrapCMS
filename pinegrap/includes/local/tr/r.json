@@ -2943,6 +2943,7 @@
     "Rows hold a choice this takes away. Send choice_targets with the key of the choice they take, or null to leave them empty.": "Kaldırılan bir seçenek satırlarda duruyor. Alacakları seçeneğin anahtarını choice_targets ile gönderin, boş bırakmak için null gönderin.",
     "Rows in a workflow table's bin": "Bir iş akışı tablosunun çöp kutusundaki satırlar",
     "Rows in the list": "Listedeki satır sayısı",
+    "Rows marked tax exempt that made no contact: {var:1}": "Vergiden muaf işaretli olup kişi oluşturmayan satırlar: {var:1}",
     "Rows meet": "Satırların uyacağı",
     "Rows of a contact or user import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Yarıda kesilen kişi ya da kullanıcı içe aktarmasının satırları, devam edebilsin diye; yalnızca başlatana sunulur ve veri silme bunlara da ulaşır",
     "Rows of a table were read.": "Bir tablonun satırları okundu.",

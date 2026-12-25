@@ -200,7 +200,9 @@ function pg_import_shopify_plan($item)
     $data = (array) ($item['data'] ?? array());
 
     if (($item['kind'] ?? '') === 'contact') {
-        return array('title' => (string) ($item['title'] ?? ''), 'detail' => (string) ($data['email_address'] ?? ''));
+        $parts = array((string) ($data['email_address'] ?? ''), !empty($data['tax_exempt']) ? lang('Tax exempt') : '');
+
+        return array('title' => (string) ($item['title'] ?? ''), 'detail' => implode(' · ', array_filter($parts, 'strlen')));
     }
 
     $detail = (($data['type'] ?? '') === 'variable')
@@ -528,7 +530,7 @@ function pg_import_shopify_customer($row, $line)
     return array(
         'kind'       => 'contact',
         'source_key' => $key,
-        'title'      => ($name !== '') ? $name : $email,
+        'title'      => ($name !== '') ? $name : (($email !== '') ? $email : $cell('default address company', 'company')),
         'data'       => array(
             'first_name'         => (string) ($row['first name'] ?? ''),
             'last_name'          => (string) ($row['last name'] ?? ''),
@@ -550,6 +552,9 @@ function pg_import_shopify_customer($row, $line)
             'opt_out'            => pg_import_contact_unsubscribed($cell('accepts email marketing', 'accepts marketing')),
             // Null for an empty cell, another word or a file without it.
             'sms_opt_in'         => pg_opt_in_answer($row['accepts sms marketing'] ?? ''),
+            // Named in the report; nobody is made exempt by the import. The
+            // words a spreadsheet saves TRUE as are read too.
+            'tax_exempt'         => pg_opt_in_answer($row['tax exempt'] ?? '', true) === true,
             'tags'               => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
         ),
     );
