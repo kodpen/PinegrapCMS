@@ -442,7 +442,8 @@ function _pg_sw_tree_reach_listed(&$reach, $form, $filter)
  * @param array   $record_pages page id => anything: pages whose records count
  * @param array[] $lists        the record lists the caller reads itself:
  *                              page_id (their record page), form, list and
- *                              view (the two widgets' settings)
+ *                              view (the two widgets' settings), and
+ *                              where: SQL that narrows the list further
  * @return array[] id => id, reference_code, address_name,
  *                 last_modified_timestamp, form, page_id and page_name (the
  *                 record page), pretty
@@ -587,8 +588,9 @@ function pg_sw_tree_reach($hosts, $record_pages, $lists)
     $listed = array();
     $read_list = function ($i) use (&$listed, &$reach, $lists) {
         if (!isset($listed[$i])) {
-            $listed[$i] = _pg_sw_tree_reach_listed($reach, $lists[$i]['form'],
-                pg_sw_list_record_filter_clause($lists[$i]['form'], $lists[$i]['list'], $lists[$i]['view'], (int) $lists[$i]['page_id']));
+            $clause = pg_sw_list_record_filter_clause($lists[$i]['form'], $lists[$i]['list'], $lists[$i]['view'], (int) $lists[$i]['page_id']);
+            $clause['where'] .= (string) ($lists[$i]['where'] ?? '');
+            $listed[$i] = _pg_sw_tree_reach_listed($reach, $lists[$i]['form'], $clause);
         }
 
         return $listed[$i];

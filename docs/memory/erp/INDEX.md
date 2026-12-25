@@ -14,6 +14,7 @@
 - erp-account-fc-position-side.md: An ERP account kept in another currency writes its own-currency position with its own side when it runs against the base balance, on the panel screens and in the reconciliation letter.
 - erp-account-lead-days.md: erp_accounts.lead_days (11.0.251, #10654): the supplier's typed lead time, saved on every account save, clamped 0 to 365; the account card's Lead time field
 - erp-account-overview.md: Start file of the ERP account card notes: the card's rules by country, its link to a contact, saving part of a card, the accounts CSV out and in, prices and currency, which note holds what
+- erp-account-postal-address.md: A person's ERP account whose postal address is not its linked contact's: the notice on Edit Account, Fill in this address, the Accounts filter, how the two addresses are compared [decision: decisions-made-product-361.md]
 - erp-account-prices-api.md: An ERP account's own prices over the Site API and MCP (#19871): discount_rate on the account, its price rows read in pages, set and removed up to 500 a call, all or none
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them. [decision: decisions-made-product-255.md]
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
@@ -189,7 +190,7 @@
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
-- erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: here]
+- erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: decisions-made-product-371.md]
 - erp-order-documents-flow.md: The order screen's documents card (includes/erp/order_flow.php): the four documents, step states, the one Next button, and why a step only calls its own screen's function.
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]
 - erp-order-invoice-header.md: An order's invoice header: header-only order amounts, charge lines and gift card, subtotal and grand_total, and the status and total checks that refuse before a number is spent.
@@ -228,7 +229,7 @@
 - erp-parasut-driver.md: Paraşüt e-document driver (includes/erp/edoc/parasut.php): requests, buyer card, sales invoice, conversion, poll, PDF, cancel; what the live API showed
 - erp-parasut-final-consumer-card.md: Which Paraşüt card the invoice of a buyer without a TCKN (final consumer, 11111111111) goes on, why a name match is not enough, how many pages of cards are read, and what is still open
 - erp-parasut-hunt.md: Bug hunt of the Paraşüt integration (2026-12-17): the ERP driver and the legacy order path; the cancel 404 fix, the E-Shipment issue, what read clean
-- erp-parasut-invoice-lines.md: How an ERP invoice's lines go to Paraşüt, how Paraşüt takes VAT and withholding (per group, not per line), why some ERP totals are refused or unreachable there; shapes tried live
+- erp-parasut-invoice-lines.md: How an ERP invoice's lines go to Paraşüt, how Paraşüt takes VAT and withholding (per group, not per line), why some ERP totals are refused or unreachable there; shapes tried live [decision: decisions-made-product-371.md]
 - erp-parasut-legacy-buyer-card.md: The Paraşüt card the order screen's buttons put an order on: the one Paraşüt holds for the buyer's VKN/TCKN (#1543), else a new one with the order's identity (#1408) and address (#1518)
 - erp-parasut-legacy-buyer-number.md: The buyer's VKN/TCKN the order screen's Paraşüt buttons send: a Turkish buyer's digits, and Create Invoice refuses a number that fails the check digits instead of issuing an e-Archive (#7674, #8371)
 - erp-parasut-legacy-export-discount.md: Orders > Export for Paraşüt Selected: the order discount in İNDİRİM TUTARI (column Q) of the product lines, spread by line value, so the invoice is what was paid (#9139)
@@ -273,6 +274,7 @@
 - erp-profit-report-returns-rest.md: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes.
+- erp-profit-service-without-cost.md: Labour, services and digital products without a cost count with a cost of 0 and no "no cost known" mark in Profit and loss, an order's profit and Profitability; the one rule, the note, stored profits [decision: here]
 - erp-profitability-hunt.md: The bug hunt of Accounting › Profitability and the order profit pass (2026-12-18): what it fixed, what it read clean, what was left
 - erp-profitability-line-without-cost.md: Accounting › Profitability marks only the product without a known cost in an incomplete order, and gives a product without a cost no break-even price [decision: decisions-made-product-351.md]
 - erp-purchase-order-double-press.md: Two people or two presses on one purchase order: a save from an outdated screen is refused once, the invoice draft is made under the row lock, status moves announce once. [decision: decisions-made-product-325.md]
@@ -286,6 +288,7 @@
 - erp-quote-followup-settle.md: The expiry follow-up task of a sales quote is marked done by the hourly job once the quote is decided, invoiced, opened again or given another date; which tasks it leaves alone
 - erp-quote-guest-link.md: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_links, erp_quote.php, one live link, expiry, acceptance through erp_signatures and erp_quote_set_status(), WAF, e-mail [decision: decisions-made-product-9.md]
 - erp-quote-link-accept-lock.md: Guest link Sign and accept under the quote's row lock (#11860): one transaction, a refused move rolls back; the shown hash with the notes, a second press, a used link, a quote e-mail that did not go
+- erp-quote-link-decline-and-change.md: The quote guest page's "Decline the quote" and "Ask for a change" (#20556): the lock, where the note is kept, the limit, who is told, erp.quote.change_requested, customer_answer in the API
 - erp-quote-panel-sign-lock.md: Edit Sales Quote's Sign is kept and accepted under the quote's row lock, as the guest link's Sign and accept; a refused move rolls the signature back
 - erp-quote-screen-layout.md: edit_erp_quote.php toolbar, two-column layout and where the messages of the signature, guest link and e-mail cards are drawn.
 - erp-quote-search.md: What ERP > Quotes and the Workspace's # list find a sales quote by (note, lines, account's phone, e-mail, tax number), and how a line's text is read out of the stored JSON
@@ -392,6 +395,8 @@
 - erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it [decision: here]
 - erp-year-end-count-hunt.md: Bug hunt of the shelf count at the year's end: a count while the site sells, its approval, the stock value on 31 December, a mistake put right; what was fixed, read clean and left
 - erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case [decision: here]
+- farmers-cooperative-hunt.md: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' deliveries, the monthly statement after 12 per cent, a debt taken off, two growers of one name, a member who left, a corrected price
+- funeral-home-hunt.md: Bug hunt of a funeral director's year (2026-12, #20572): nothing asks a disabled account to come back (review, cart, credit, survey, reorder, "not ordered" flow); what read clean, what was left
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left
 - lead-to-sale-hunt.md: Bug hunt of a lead from the first message to the sale (2026-12-23): the deal in a Sales pipeline table, its sales quote changed, signed and invoiced; five faults fixed, what read clean, what was left
@@ -399,6 +404,7 @@
 - order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out [decision: decisions-made-product-81.md]
 - order-to-invoice-hunt.md: The bug hunt of an order turned into an invoice and walked on to its delivery note (order_bridge.php, order_flow.php, PR #12714): the four faults fixed, what was read clean, what was left
 - parasut-import-sheets.md: Paraşüt's two import sheets written from code by pg_xlsx_write_layout(): the head as data, the column formats, what the old template files had that the new file has not
+- prices-with-tax-books.md: "Prices include tax" in the books: the ERP invoice of an order, its returns and refunds, profit, reports and exports take a line without its tax by the order's mark; what is owed
 - quote-revised-three-times-hunt.md: The bug hunt of one ERP sales quote from its template to its invoice (2026-12-23), revised three times on the way: five faults fixed, what read clean and what was left (PR #18999)
 - records-inspection-hunt.md: Bug hunt of a tax inspection (2026-12-23, PR #19194): two years of invoices, returns, receipts, expenses and counts from the lists, ERP Export, the Accountant pack and the reports
 - repair-counter-to-warranty-hunt.md: Second bug hunt of a repair workshop with a shop (2026-12-24, #20256), walked in a browser from the counter to the warranty claim: five faults fixed, what read clean, what was left

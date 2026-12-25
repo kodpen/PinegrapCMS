@@ -562,8 +562,9 @@ $member_widgets = array(
                 $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
-                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('Your membership is ready')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Once the payment is confirmed, your membership starts and the members\' pages open. Sign in with the address you bought it with, and say your name at the front desk on your first day.'), 'mb-0', 'margin:0'),
+                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
+                $mail_para(lang('A membership you bought starts once the payment is confirmed. Create an account or sign in with this e-mail address, open the membership with its Member ID, and say your name at the front desk on your first visit.'), 'mb-2', 'margin:0 0 8px'),
+                $mail_para(lang('An event ticket comes in its own e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to the Members\' Area'), '{{page:members}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

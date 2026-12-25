@@ -20,6 +20,7 @@
 - ai-prompt-data-blocks.md: Untrusted text set apart in AI prompts, tool answers and the designer's page brief (pg_ai_data_block(), PR #1854, #1953): the marks, forged marks, what is framed
 - ai-prompt-rules.md: The rules block every language-model prompt ends with (pg_ai_prompt_rules(), PR #1124) writer and assistant profiles, the builders, the test that fails for a prompt without it
 - ai-prompt-version.md: pg_ai_prompt_version() (r + 8 hex of the rules' SHA-1), ws_ai_requests.prompt_version (11.0.112, #2829), the insert helper and its scan test, where the version is shown
+- alumni-association-hunt.md: Bug hunt along a school's alumni association: the old list, members' pages, year groups, reunion tickets, a member who dies, an erasure; what was fixed, what read clean, what was left
 - api-panel-gate.md: How panel code loads a gated includes/api/ file (keys.php, scopes.php) after init.php: pg_api_panel_require(), the empty page it fixed, the test that refuses a bare require
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
@@ -95,6 +96,7 @@
 - campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run [decision: here]
 - campaign-waiting-present-text.md: An automatic campaign e-mail still waiting to go out takes its profile's present text, sender and page; what keeps the old text (changed by hand, profile off or deleted) and why a waiting flow differs
 - checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
+- choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
@@ -105,6 +107,7 @@
 - code-editor-syntax-lint.md: The code editor's syntax lint (_syntaxLinter): what is marked, empty documents, the whole document parsed in slices first (files over 100 KB), what stops a running parse, the 200-mark cap
 - concurrent-agents.md: Several agents or threads on the repo at once: own branch and area, rebase before push, migration sub-step numbers that do not collide
 - config-file-opcache.md: Why every write of data/config.php asks OPcache to forget the file (pg_opcache_forget()), what a save lost without it, which screens write config.php (#12696)
+- confirm-my-address.md: The "Confirm my address" button of My Account and the link in a new account's welcome mail: which way the link goes, where the button stands, who never sees it [decision: decisions-made-product-355.md]
 - consent-log-and-audit-trail.md: consent_log and audit_log (11.0.16): the person token, consent row rules, what pg_audit() keeps (changed fields, masked secrets, size limits), who writes them
 - consent-log-checkout-writer.md: The checkout writer of consent_log (source checkout): where pg_consent_log_checkout() is called, which posts write a row, which buyers get none
 - consent-log-cookie-notice.md: How the cookie notice's answers reach consent_log: consent_answer.php, the cookie as baseline, the same-origin check instead of a token, rate limit, signed-in and ghosting visitors
@@ -154,6 +157,7 @@
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
 - content-translation-uses.md: translation_uses (where a text of the front-end translation is drawn): owner types, who rewrites them, and how a deleted or binned page's texts leave the counts and the pending list [decision: decisions-made-product-284.md]
+- create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision] [decision: decisions-made-product-136.md]
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
 - css-bundles.md: The panel stylesheet served minified from one or more sources (pg_css_bundles(), tools/build_css.php, tools/css_minify.php): what the minifier keeps, src mode, private label, how it was proved equal
 - csv-escape-argument.md: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '"' and escape '\\': PHP 8.4 deprecates leaving the escape out; why '\\' and not '', and the test that holds it
@@ -165,6 +169,8 @@
 - csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
+- csv-read-in-a-picked-set.md: A CSV read in the character set a person picks (PR #20428): the order (byte order mark, pick, UTF-8, guess), what a wrong pick does, the refusal naming the line, what the reader says it read (Read as)
+- csv-set-on-import-forms.md: The "Character set" choice of the import forms (PR #20641): one shared select, how the pick reaches the reader, where a form says "Read as …", a refused pick, which importers have no choice yet
 - currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
@@ -189,7 +195,7 @@
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
 - email-campaign-html-body.md: How an HTML campaign body is drawn from a page: an e-mail render with no session token and signed-out account widgets, the token cut as a guard, and no hard wrap of mail bodies
 - email-campaign-job-log-user.md: Which user email_campaign_job.php writes into its activity log lines: the manager of a web run, else UNKNOWN (no session read in a scheduled run)
-- email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked [decision: here]
+- email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked [decision: decisions-made-product-363.md]
 - email-campaign-schedule-label.md: The schedule label on My Campaign Profiles built from two whole keys, the send time as {var:4} at the end
 - email-campaign-scheduler-right.md: A scheduled campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - email-campaign-send-claims.md: Send now and the campaign job claim recipients with one conditional UPDATE, so overlapping runs never deliver twice; follow-ups only from the run that finished the campaign
@@ -222,12 +228,13 @@
 - fn-module-errors-mail-backup-consent.md: The 2026.4.8 modules errors, mail_queue, backup and consent in includes/fn/: entry functions, gates, storage keys and behaviour rules.
 - fn-module-map.md: Which includes/fn/ module holds which kind of function (core, auth, forms, ecommerce, seo, content, designer, widgets, output, system_status ...).
 - fn-modules.md: Generated from the module field of the memory files: each includes/fn/ module so named and the memory files that describe it
-- form-account-shared-device.md: On a device several people use each form's entry belongs to the person who sent it: auto-registration in kiosk mode and outside it, the session's note, the address compared
+- form-account-shared-device.md: On a device several people use each form's entry belongs to the person who sent it: auto-registration in kiosk mode and outside it, the session's note, the address compared [decision: decisions-made-product-366.md]
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - form-item-view-offered-fields.md: A visitor's save from a form item view page writes the fields the page offers, and how those are worked out
+- form-item-view-own-edit-form.md: An edit form written by hand on a form item view page counts as offering its fields; where it may stand, how it is told, and the Site Log line of a refused field
 - form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
@@ -273,6 +280,7 @@
 - language-added-later-hunt.md: Bug hunt of a second and third language added to a site open for a while (2026-12-23): index answers, prefixes, default language changed, languages switched off and on; what read clean, what is left
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it [decision: decisions-made-product-295.md]
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
+- list-import-goes-on.md: Import Contacts and Import Users cut off (time limit, closed connection, restart) go on from the row reached: Continue, Begin Again, Give Up, the kept files, the log of each row, no row twice
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
@@ -443,7 +451,7 @@
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
 - recycle-bin-restore-order.md: File Manager Restore of several items: an item goes back into its own folder whatever order they were sent in; a restored folder brings its pages' binned styles
 - recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
-- refusal-outlives-contact.md: A marketing refusal belongs to the address, not to the contact: what the three imports ask before they opt anybody in, which answers count, when a file's yes counts over an earlier file's no [decision: decisions-made-product-357.md]
+- refusal-outlives-contact.md: A marketing refusal belongs to the address, not to the contact: what the imports and Create Contact ask before an opt-in, which answers count, when a file's yes does [decision: decisions-made-product-357.md]
 - refused-form-reason.md: Which reason a refused form or sign-in gives (server could not keep the session, no cookie, session ended), how a full or unwritable session folder is found, and where the administrator reads it
 - registration-gate-form-submitter.md: The registration folder gate in get_page.php lets a visitor without a session reach a custom form's confirmation page with the code of a form this session submitted (PR #4959, bug #4804)
 - remembered-sign-in-refusals.md: The one decision that refuses a remembered device (software[auth] token): disabled, blocked member, required two-step missing; asked by initialize_user() and get_file.php alike (#11454)

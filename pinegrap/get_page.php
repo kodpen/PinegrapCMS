@@ -409,9 +409,15 @@ case 'membership entrance':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
+	// An account without a membership stays: it types its member number here.
 	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
 	{
-		send_user_to_login_home();
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+
+		if (pg_membership_entrance_forwards(pg_membership_link_visitor(), USER_MEMBER == true))
+		{
+			send_user_to_login_home();
+		}
 	}
 break;
 case 'my account':
@@ -564,7 +570,7 @@ case 'membership':
 			date('Y-m-d'));
 		if ($membership_refusal === 'member_id')
 		{
-			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
+			output_error(pg_membership_page_no_member_message(pg_url_with_send_to(pg_membership_entrance_url(), pg_visitor_return_url())), 403);
 		}
 		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
 		{
@@ -944,7 +950,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             id,
                             name,
                             type,
-                            multiple
+                            multiple,
+                            rss_field,
+                            office_use_only
                         FROM form_fields
                         WHERE page_id = ?";
 				$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
@@ -964,19 +972,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				{
 					$sql_select_category = "";
 					// Get info about category field, if one exists, so we know how to select it.
-					$query = "SELECT
-                                id,
-                                type,
-                                multiple
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'category')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$category_field = pg_form_list_view_rss_fields($custom_fields, 'category')[0] ?? null;
 					// if there is a category field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($category_field)
 					{
-						$category_field = mysqli_fetch_assoc($result);
 						// If the category field is a pick list and allow multiple selection is enabled,
 						// or it is a check box, then select field in a certain way, so that multiple values may be retrieved.
 						if ((($category_field['type'] == 'pick list') && ($category_field['multiple'] == 1)) || ($category_field['type'] == 'check box'))
@@ -992,16 +991,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					}
 					$sql_select_title = "";
 					// Get info about title field, if one exists, so we know how to select it.
-					$query = "SELECT id
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'title')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$title_field = pg_form_list_view_rss_fields($custom_fields, 'title')[0] ?? null;
 					// if there is a title field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($title_field)
 					{
-						$title_field = mysqli_fetch_assoc($result);
 						$sql_select_title = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $title_field['id'] . "') LIMIT 1) AS title,";
 					}
 
@@ -1014,16 +1007,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
 					$sql_select_description = "";
 					// Get info about description field, if one exists, so we know how to select it.
-					$query = "SELECT id
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'description')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
+					$description_field = pg_form_list_view_rss_fields($custom_fields, 'description')[0] ?? null;
 					// if there is a description field, then select it
-					if (mysqli_num_rows($result) > 0)
+					if ($description_field)
 					{
-						$description_field = mysqli_fetch_assoc($result);
 						$sql_select_description = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $description_field['id'] . "') LIMIT 1) AS description,";
 					}
 					// assume that we don't need to join various tables until we find out otherwise
@@ -1585,7 +1572,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                         form_data.data as submitted_form_data,
 
-                                        form_fields.rss_field
+                                        form_fields.rss_field,
+
+                                        form_fields.office_use_only
 
                                      FROM form_data
 
@@ -1600,7 +1589,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                      ORDER BY form_data.id";
 						$result = db_q($query, array((string) $submitted_form['id'])) or output_error(lang('Query failed.'));
 						// put submitted form data into an array
-						while ($row = mysqli_fetch_assoc($result))
+						foreach (pg_form_list_view_search_fields(mysqli_fetch_items($result), false) as $row)
 						{
 							$submitted_form_data_and_rss_fields_in_array[] = array(
 								'submitted_form_data' => $row['submitted_form_data'],
@@ -2208,6 +2197,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// The products' gallery pictures, read once (empty under the
 				// Structured data switch turned off).
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
+				// The products' own pictures and their groups', read once: none whose file was deleted.
+				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
+				$rss_group_pictures = array_column(pg_shop_rows_pictures(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
 				// loop through all products in order to prepare RSS
 				foreach ($products as $product)
 				{
@@ -2258,7 +2250,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					$product['address_name'] = $row['address_name'];
 					$product['meta_description'] = $row['meta_description'];
 					$product['full_description'] = $row['full_description'];
-					$product['image_name'] = $row['image_name'];
+					$product['image_name'] = $rss_product_pictures[(int) $product['id']] ?? '';
 					$product['price'] = $row['price'];
 					$product['name'] = $row['name'];
 					$product['google_product_category'] = $row['google_product_category'];
@@ -2372,7 +2364,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						else
 						{
-							$image_name = $parent_product_group['image_name'];
+							$image_name = (string) ($rss_group_pictures[(int) $product['product_group_id']] ?? '');
 						}
 						$output_image_link = '';
 						// if the image name is not blank, then output image link
@@ -3485,6 +3477,13 @@ elseif (!empty($pg_feed_kept)) {
 // and a reader that sends them back unchanged gets 304 with no body.
 if (isset($pg_feed_newest)) {
 	$content = pg_feed_conditional_answer($content, $pg_feed_newest);
+}
+
+// A save that did not take every answer says so on the page it leads to,
+// put in after the page cache took its copy.
+if (isset($_SESSION['software']['form_refused_sentence'])) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+	$content = pg_form_refused_said($content);
 }
 
 echo $content;

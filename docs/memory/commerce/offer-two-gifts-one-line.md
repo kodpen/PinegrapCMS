@@ -18,9 +18,10 @@ module: ecommerce
 ## What was the symptom?
 - Five pieces at 10,00, two of them at half price, and two offers that each give two free: the line cost 0,00 where half a piece (5,00) is still paid. The second gift took both its pieces at the list price.
 - The same with ten percent off the whole line: the second gift took 10,00 off a piece charged 9,00.
+- A gift at a part of its price, as large as the line or larger, charged every piece the gift's price, the free ones too (#20528): two at 10,00 with one free cost 10,00, and 12,00 with a gift of two at 6,00 each. It is 6,00, as with a gift of one.
 
 ## What stayed as it was?
-- One gift, and gifts that find enough full-price pieces, charge to the minor unit what they did.
+- Any other single gift, and gifts that find enough full-price pieces, charge to the minor unit what they did.
 - "The cheapest item" (`pg_offer_spread_unit_price()`) and `get_best_offer_id()` do not ask the split: the first always meets a line whose pieces stand at one price, the second weighs one offer alone, a gift at the product's own price.
 
 Tests: `tests/offer_two_gifts_one_line_test.php`.

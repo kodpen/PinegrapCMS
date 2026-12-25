@@ -1020,6 +1020,7 @@ function pg_sw_raw_token_keys()
         // A product's code field and its lines (catalog detail).
         '__code',
         '__product_line',
+        '__product_line_price_html',
         '__product_lines_html',
         '__product_choice_options',
         '__recipient_options_inner_html',
@@ -1047,6 +1048,14 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // My account: a volunteer's buttons and forms, with the form token
+        // (widgets_volunteering.php).
+        '__volunteer_shift_actions_html',
+        '__volunteer_offer_actions_html',
+        '__volunteer_hours_form_html',
+        '__volunteer_document_form_html',
+        '__volunteer_calls_form_html',
+        '__volunteer_moves_html',
         // My account: a subscription's action forms, built by
         // subscriptions_account.php with the form token.
         '__subscription_actions_html',
@@ -1602,17 +1611,26 @@ function pg_sw_url_filter_query($state, $with_page = true)
 // byte (the `exact` condition). Only text stored in the data is printed,
 // so a crafted link cannot put its own words on the page, its title or its
 // social card. A reference value prints the label of the record it named
-// (`labels`), also text found in the data. '' otherwise.
+// (`labels`), also text found in the data; an account's number has an empty
+// one and prints nothing. '' otherwise.
 function pg_sw_url_filter_value($filter_sql, $total_records)
 {
-    if (!is_array($filter_sql) || empty($filter_sql['params']) || !is_array($filter_sql['params'])) return '';
-    if (!empty($filter_sql['inexact']) || (int)$total_records <= 0) return '';
+    if (!pg_sw_url_filter_found($filter_sql, $total_records)) return '';
     $labels = (isset($filter_sql['labels']) && is_array($filter_sql['labels'])) ? $filter_sql['labels'] : array();
     $values = array();
     foreach ($filter_sql['params'] as $name => $value) {
-        $values[] = isset($labels[$name]) ? (string)$labels[$name] : (string)$value;
+        $text = isset($labels[$name]) ? (string)$labels[$name] : (string)$value;
+        if ($text !== '') $values[] = $text;
     }
     return implode(', ', $values);
+}
+
+// Whether the values a list took from the address name records it found, as
+// stored: what has_filter_value tells, also for a value that prints nothing.
+function pg_sw_url_filter_found($filter_sql, $total_records)
+{
+    if (!is_array($filter_sql) || empty($filter_sql['params']) || !is_array($filter_sql['params'])) return false;
+    return empty($filter_sql['inexact']) && (int)$total_records > 0;
 }
 
 // The page number a list adds to the page's canonical: the later page it
@@ -1837,6 +1855,9 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
     $size_operators = array('is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to');
     $standard = pg_sw_standard_fields();
     $custom   = null;
+    // The renderer supplies this one itself, so its entry has no SQL; a
+    // filter compares the column, which tells two members of one name apart.
+    $standard['submitter_user_id']['sql'] = 'forms.user_id';
 
     // At most 50 filters are applied. A filter past them cannot be applied
     // and is counted in `invalid`, so the set closes rather than showing the
@@ -2038,6 +2059,8 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
 
         if ($url_param !== '') {
             $out['params'][$url_param] = $url_value;
+            // An account's number names the page but is never printed.
+            if ($field === 'submitter_user_id') $out['labels'][$url_param] = '';
             if ($asked_operator !== 'is equal to') {
                 $out['inexact'] = true;
             } else {
@@ -2243,12 +2266,32 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
 }
 
 /**
+ * The Reference field a list is sorted by, for the visitor of this request:
+ * pg_sw_list_search_visitor_references() of one field.
+ *
+ * @param int    $custom_form_page_id the list's form
+ * @param int    $field_id
+ * @param string $collection_kind     form_fields.collection_kind
+ * @return array|null row of field, form, title, shown; null for a field that
+ *                    is no reference or names records without a title
+ */
+function pg_sw_list_sort_reference($custom_form_page_id, $field_id, $collection_kind)
+{
+    if ((string)$collection_kind !== 'reference') return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+    $references = pg_sw_list_search_visitor_references($custom_form_page_id, array((int)$field_id));
+
+    return $references ? $references[0] : null;
+}
+
+/**
  * The ORDER BY part (and join) of a form_list sorted by one form field. A
  * check box, or a pick list that allows several values, keeps one form_data
  * row per chosen value, so a join would list the record once per value:
  * those sort by their values joined in a subquery, as the classic list view
  * does (get_form_list_view.php). A collection's number field sorts as a
- * number, empty ones last. Pure.
+ * number, empty ones last. A Reference field sorts by the title of the
+ * record it names, which the page prints, not by the stored code. Pure.
  *
  * @param string     $alias      the form_data alias (sort_data, sort_data2)
  * @param int        $field_id
@@ -2256,9 +2299,10 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
  * @param int|string $multiple   form_fields.multiple
  * @param string     $collection_kind form_fields.collection_kind
  * @param string     $direction  ASC or DESC
+ * @param array|null $reference  pg_sw_list_sort_reference() of the field
  * @return array array('sql' => ORDER BY part, 'join' => '' or a LEFT JOIN)
  */
-function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction)
+function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction, $reference = null)
 {
     $alias     = preg_replace('/[^a-z0-9_]/i', '', (string)$alias);
     $field_id  = (int)$field_id;
@@ -2266,6 +2310,14 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
     $type      = (string)$type;
 
     if ($type === 'check box' || ($type === 'pick list' && (int)$multiple === 1)) {
+        if ($reference) {
+            return array(
+                'sql'  => "(SELECT GROUP_CONCAT({$alias}_named.title ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
+                        . " INNER JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = LEFT($alias.data, 240)"
+                        . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
+                'join' => '',
+            );
+        }
         return array(
             'sql'  => "(SELECT GROUP_CONCAT($alias.data ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
                     . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
@@ -2277,6 +2329,16 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
                    ON $alias.form_id = forms.id
                   AND $alias.form_field_id = '$field_id'";
 
+    if ($reference) {
+        // A text box may hold several codes joined by commas: the first counts.
+        // Cut as pg_sw_list_reference_titles_sql() cuts it, the value is looked
+        // up by key; the longtext column cannot be.
+        $code = ($type === 'text box') ? "LEFT(TRIM(SUBSTRING_INDEX($alias.data, ',', 1)), 240)" : "LEFT($alias.data, 240)";
+        return array(
+            'sql'  => "{$alias}_named.title $direction",
+            'join' => $join . " LEFT JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = $code",
+        );
+    }
     if (pg_coll_field_kind((string)$collection_kind, $type) === 'number') {
         return array('sql' => pg_coll_number_order_sql($alias, $direction), 'join' => $join);
     }
@@ -2427,7 +2489,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         );
         $fid = $row ? (int)$row['id'] : 0;
         if ($fid <= 0) return null;
-        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction);
+        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction,
+            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']));
     };
 
     $order_join   = '';
@@ -2602,7 +2665,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $search_where = '';
     if ($search_active) {
         $search_day_format = pg_sw_default_date_format('date');
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
+        $search_references = pg_sw_list_search_visitor_references($custom_form_page_id, $search_field_ids);
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $search_references, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_field_ids);
@@ -2623,20 +2687,12 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
             }
             $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $text) : array();
-            if ($record_or && $search_field_ids) {
-                // One set of ids: the server builds it once, while an OR beside
-                // the EXISTS reads the fields again for every record.
+            $title_sql = $search_references
+                ? pg_sw_list_search_reference_sql($search_references, pg_list_search_text_sql('title_q.data', $text))
+                : array();
+            if (($record_or || $title_sql) && $search_field_ids) {
                 $record_or = array_merge($record_or, array_slice($search_or, 1));
-                $search_or = array(
-                    "forms.id IN (SELECT found_q.id FROM (
-                     SELECT fd_q.form_id AS id FROM form_data fd_q
-                      WHERE fd_q.form_field_id IN ($sf_in)
-                        AND $q_found
-                     UNION
-                     SELECT forms.id FROM forms
-                      WHERE forms.page_id = '$custom_form_page_id'
-                        AND (" . implode(' OR ', $record_or) . ")
-                 ) found_q)");
+                $search_or = array(pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or, $title_sql));
             } elseif ($record_or) {
                 $search_or = $record_or;
             }
@@ -2748,7 +2804,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     $filter_value = pg_sw_url_filter_value($filter_sql, $total_records);
     $flags = array(
-        'has_filter_value' => $filter_value !== '',
+        'has_filter_value' => pg_sw_url_filter_found($filter_sql, $total_records),
         'no_filter_value'  => empty($filter_sql['params']),
         'has_records'      => $result_count > 0,
         'no_records'       => $result_count === 0,
@@ -5026,7 +5082,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $logged_in = $viewer['signed_in'];
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
-    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note']);
+    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5037,6 +5093,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         $account_page = $tree_decoded;
         if (pg_acct_place_bought_access($account_page, '-')) {
             _pg_inject_html_after_messages($tree_decoded, pg_membership_account_note($viewer['id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+            pg_confirm_address_place($tree_decoded, pg_confirm_address_block($viewer['id'], 'address'));
         }
     }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
@@ -5207,7 +5265,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             + pg_sw_list_account_subscription_rows($values['account_id'], $extras['subscriptions'])
             + pg_sw_list_account_credit_rows($values['account_id'], $extras['store_credit']['cards'])
             + pg_sw_list_account_ticket_rows($values['account_id'], $extras['tickets'])
-            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering']));
+            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering'])
+            + pg_sw_list_account_volunteer_rows($values['account_id'], $extras['volunteer_programmes']));
     }
 
     // ── No loop_area — render entire tree once with account tokens ─────────
@@ -5245,7 +5304,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             }
         }
 
-        // Fetch at most 200 completed submissions owned by this user.
+        // Fetch at most 200 completed submissions of this account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
         $submission_rows = db_items(
             "SELECT
                 forms.id,
@@ -5256,7 +5316,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 page.page_title AS form_name
              FROM forms
              LEFT JOIN page ON forms.page_id = page.page_id
-             WHERE forms.user_id = '" . e($uid) . "'
+             WHERE " . pg_submission_customer_account_where($uid, $viewer['email']) . "
                AND forms.complete = 1
                $form_where
              ORDER BY forms.submitted_timestamp DESC
@@ -6583,16 +6643,23 @@ function pg_sw_form_list_jsonld($page_id)
 // Returns array('title' => string, 'description' => string).
 function pg_sw_submitted_form_rss_text($form_id, $figures = array())
 {
-    $out = array('title' => '', 'description' => '');
-    $rows = db_items(
-        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.id AS field_id, form_fields.name AS field_name
+    return pg_sw_rss_text_of_rows(db_items(
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    );
-    foreach ((array)$rows as $row) {
+    ), $figures);
+}
+
+// pg_sw_submitted_form_rss_text() of the values read, those of the fields
+// everybody may read (pg_form_list_view_search_fields()), a number of the
+// fields $figures names as a figure.
+function pg_sw_rss_text_of_rows($rows, $figures = array())
+{
+    $out = array('title' => '', 'description' => '');
+    foreach (pg_form_list_view_search_fields((array)$rows, false) as $row) {
         $text = (string)$row['data'];
         if ($row['type'] == 'html' && $text != '') $text = trim(convert_html_to_text($text));
         $text = trim($text);
@@ -6775,14 +6842,14 @@ function pg_sw_feed_pictures_xml($pictures, $media_rss)
     return $xml;
 }
 
-// The ids of form page $form_page_id's fields with the media role, in field
-// order (pg_record_media_field_ids()).
+// The ids of form page $form_page_id's fields with the media role that
+// everybody may read, in field order (pg_record_media_field_ids()).
 function pg_sw_feed_media_field_ids($form_page_id)
 {
-    return pg_record_media_field_ids(db_items(
-        "SELECT id, type, rss_field FROM form_fields
+    return pg_record_media_field_ids(pg_form_list_view_rss_fields(db_items(
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
          WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'media'
-         ORDER BY sort_order ASC, id ASC"));
+         ORDER BY sort_order ASC, id ASC"), 'media'));
 }
 
 // The pictures of record $form_id in its media fields $field_ids, in that
@@ -6838,8 +6905,8 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
 }
 
 // The records a form feed lists, as rows, picked as the feed picks them:
-// the record page's own filters, or the list's together with its detail
-// page's, complete records only, the newest first by the moment each was
+// the record page's own filters, or the list's (and its newest record per
+// submitter) together with its detail page's, complete records only, the newest first by the moment each was
 // made, or first shown where the filters hold one date field to now
 // (`feed_timestamp`, ws_flow_records_date()), 50 at most. The feed and the
 // flows' list box (flow_records.php) read through it; $extra widens the
@@ -6888,6 +6955,7 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
         // The list's URL filters read the feed's own address
         // (/tag?tag=climate&rss=true lists that tag's records).
         $filter_clause = pg_sw_list_record_filter_clause($form_page_id, $cfg, $detail_view ? $detail_view['cfg'] : array(), $filter_detail_id, pg_sw_filter_request());
+        $filter_clause['where'] .= pg_sw_form_list_one_per_submitter_sql($cfg);
     }
 
     if (is_callable($extra)) $extra = (array)$extra($filters, $form_page_id);
@@ -7147,14 +7215,15 @@ function pg_feed_content_encoded_xml($html)
 }
 
 // The id of form page $form_page_id's field with the RSS role "content"
-// (the first in field order), under the Structured data switch; 0 without
-// one or with the switch off.
+// (the first in field order everybody may read), under the Structured data
+// switch; 0 without one or with the switch off.
 function pg_feed_content_field_id($form_page_id)
 {
     if ((int)$form_page_id <= 0 || !pg_feed_structured_data_on()) {
         return 0;
     }
-    return (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'content' ORDER BY sort_order ASC, id ASC LIMIT 1");
+    $fields = pg_form_list_view_rss_fields(db_items("SELECT id, rss_field, office_use_only FROM form_fields WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'content' ORDER BY sort_order ASC, id ASC"), 'content');
+    return (int)($fields[0]['id'] ?? 0);
 }
 
 // The <content:encoded> of submitted form $form_id's feed item: the value of
@@ -7408,7 +7477,8 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
 
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().
-    $category_field_id = (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC LIMIT 1");
+    $category_fields   = pg_form_list_view_rss_fields(db_items("SELECT id, rss_field, office_use_only FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC"), 'category');
+    $category_field_id = (int)($category_fields[0]['id'] ?? 0);
     $media_field_ids   = pg_sw_feed_media_field_ids($form_page_id);
     $media_rss         = pg_feed_structured_data_on();
     $content_field_id  = pg_feed_content_field_id($form_page_id);
@@ -8319,6 +8389,9 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         }
     }
 
+    // No picture whose file was deleted, asked once for the rows shown.
+    $rows = pg_shop_rows_pictures($rows, 'item_id', 'image_name');
+
     $path       = defined('PATH') ? PATH : '/';
     $host       = (defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME') ? HOSTNAME : '');
     $base       = $path . encode_url_path((string)$detail_name) . '/';
@@ -8335,6 +8408,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         $rows[$i]['url'] = $url . $back_query;
         // Shown under the title, so without the back-link query.
         $rows[$i]['full_url'] = $host . $url;
+        $rows[$i]['image'] = pg_product_picture_url($r['image_name'] ?? '', $path);
         if ($r['type'] === 'product group') {
             $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
         } else {
@@ -8344,7 +8418,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
             $is_discounted = isset($discounted[$id]);
             $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
         }
-        unset($rows[$i]['item_id'], $rows[$i]['item_price']);
+        unset($rows[$i]['item_id'], $rows[$i]['item_price'], $rows[$i]['image_name']);
     }
     return $rows;
 }
@@ -8385,19 +8459,20 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
+    $tax_note = pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);
     if ($range['smallest_price'] == $range['largest_price']) {
         if (($range['number_of_products'] == 1) && $discounted) {
-            return pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
+            return pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html') . $tax_note;
         }
         $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
     } else {
         $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
                . pg_shown_price_output($range['largest_price'], false, '', 'html');
     }
-    return $discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price;
+    return ($discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price) . $tax_note;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
@@ -8499,7 +8574,8 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 'full_url'   => '',
                 'excerpt'    => '',
                 'type'       => $is_group ? 'product group' : 'product',
-                'image'      => pg_product_picture_url($item['image_name'], $path),
+                'image'      => '',
+                'image_name' => (string)($item['image_name'] ?? ''),
                 'price'      => '',
                 'item_id'    => (int)$item['id'],
                 'item_price' => $priced ? (int)$item['price'] : null,
@@ -8802,8 +8878,9 @@ function pg_sw_search_index_record_url($page_name, $reference_code, $address_nam
 }
 
 // The title and description of a record's search item. $rows: the record's
-// values in form field order, each with the field's name and rss_field and
-// the value's data and type. The title is the one the record page names it
+// values in form field order, each with the field's name, rss_field and
+// office_use_only and the value's data and type; those of a field for office
+// use only are not read. The title is the one the record page names it
 // by (pg_sw_record_title(): the record view's title field, else the form's
 // RSS title fields) without the page's title suffix; the description is the
 // first RSS description value as text. Both fit the columns' 255.
@@ -8812,7 +8889,7 @@ function pg_sw_search_index_record_texts($view_cfg, $rows, $reference_code)
     $values      = array('reference_code' => (string)$reference_code);
     $titles      = array();
     $description = null;
-    foreach ((is_array($rows) ? $rows : array()) as $row) {
+    foreach (pg_form_list_view_search_fields(is_array($rows) ? $rows : array(), false) as $row) {
         if (!is_array($row)) continue;
         $text = isset($row['data']) ? (string)$row['data'] : '';
         if ($text !== '' && isset($row['type']) && $row['type'] === 'html') $text = convert_html_to_text($text);
@@ -10136,6 +10213,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The page a line's product opens on, as the cart links it.
     $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
+        // No picture whose file was deleted, asked once for the order.
+        $item_rows = pg_shop_rows_pictures($item_rows, 'product_id');
         foreach ($item_rows as $r) {
             $qty        = (int)$r['quantity'];
             $unit_cents = (int)$r['price'];
@@ -10661,6 +10740,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
+    // Before the gift card's line, which is made from one of these rows.
+    if (empty($sw_ctx['email'])) {
+        pg_sw_fit_order_totals($tree_decoded);
+    }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
     // A converted classic layout's flags: the order's further columns and

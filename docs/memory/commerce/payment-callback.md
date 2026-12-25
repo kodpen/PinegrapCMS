@@ -18,7 +18,7 @@ description: payment_callback.php?driver=<key> (PR #2143): what reaches notify()
   - `paid`/`authorized` for a `cancelled` order with `paid_at` 0: `alerted`, "refund … or restore the order" (was silent, #7199). `paid_at` set: the cancellation handled it, `nothing`.
   - Otherwise `paid`/`authorized` for an order not `incomplete`: 200 `nothing`. For an `incomplete` one whose own payment it is, for its total, in the order's currency (`pg_payment_notify_matches_order()`): `complete`, the receiver completes it (`order-completion-from-payment.md`).
   - The receiver then answers `completed` (log line with the order number), `nothing` (another request first) or `alerted` (refused). Any mismatch: the line + "… not for its own payment, its total or the store's currency. The order was not completed …".
-  - `refunded` for more than `orders.refunded_amount` (else `nothing`, `payment-callback-known-refund.md`), `cancelled` (not for an `incomplete` order: a declined try, `nothing`), `pending` (Stripe's dispute): the line + "The order was not changed."
+  - `refunded` for more than `orders.refunded_amount` (else `nothing`, `payment-callback-known-refund.md`), `cancelled` (not for an `incomplete` order: a declined try, `nothing`), a dispute (`payment-dispute-alert.md`): the line + "The order was not changed."
 - An `alerted` line goes to `log_activity(…, 'SYSTEM')` and `pg_ops_alert('payment_notice', …)` (once per order a day, a second payment by its number; log line every time).
 
 ## Why complete here? (A3, #3021)

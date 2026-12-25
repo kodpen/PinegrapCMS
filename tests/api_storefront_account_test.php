@@ -94,7 +94,8 @@ function _storefront_account_order()
 		),
 		'reference_code' => 'AAAA', 'note' => 'Ring twice',
 		'state' => array('text' => 'Complete', 'stage' => 'complete'),
-		'withdrawal' => array('deadline' => '2026-12-20', 'estimated' => true, 'open' => true, 'text' => 'STAFF')
+		'withdrawal' => array('deadline' => '2026-12-20', 'estimated' => true, 'open' => true, 'text' => 'STAFF'),
+		'return_options' => null, 'returns' => array()
 	);
 }
 

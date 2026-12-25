@@ -765,12 +765,29 @@ function pg_print_order_answer_row(array $rows, $label, $name, $value_html)
 }
 
 /**
+ * The day a parcel arrived, as the panel writes a date; '' for a parcel that
+ * is not marked delivered or whose day is not known.
+ *
+ * @param array $row a row of pg_shipment_rows()
+ * @return string plain text
+ */
+function pg_shipment_delivered_day(array $row)
+{
+    $at = (($row['status'] ?? '') === 'delivered') ? (int) ($row['delivered_at'] ?? 0) : 0;
+
+    return ($at > 0) ? (string) get_absolute_time(array('timestamp' => $at, 'type' => 'date', 'format' => 'plain_text')) : '';
+}
+
+/**
  * A recipient's tracking numbers as the printed order lists them: every
  * number, one a line, its carrier in brackets when known. Paper takes no
  * link, so unlike the order screen a number is printed whether or not its
- * carrier has a tracking page. Escaped.
+ * carrier has a tracking page. A parcel that arrived says on which day: the
+ * paper is what a shop shows a bank or a carrier. Escaped.
  *
- * @param array $parcels rows of pg_shipment_view(): number, carrier_name
+ * @param array $parcels rows of pg_shipment_view(): number, carrier_name, and
+ *                       delivered_on, the day it arrived as text, '' or left
+ *                       out for one that has not (pg_shipment_delivered_day())
  * @return string
  */
 function pg_print_order_tracking_text(array $parcels)
@@ -785,7 +802,9 @@ function pg_print_order_tracking_text(array $parcels)
         }
 
         $carrier = isset($parcel['carrier_name']) ? trim((string) $parcel['carrier_name']) : '';
-        $lines[] = h($number) . (($carrier !== '') ? ' (' . h($carrier) . ')' : '');
+        $arrived = isset($parcel['delivered_on']) ? trim((string) $parcel['delivered_on']) : '';
+        $lines[] = h($number) . (($carrier !== '') ? ' (' . h($carrier) . ')' : '')
+            . (($arrived !== '') ? ', ' . h(lang(array('string' => 'delivered on {var:1}', 'vars' => array($arrived)))) : '');
     }
 
     return implode('<br />', $lines);
@@ -1648,6 +1667,57 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
+ * How the order screen and the printed order name an order's offers. An offer
+ * whose only name is the code the buyer typed is not named a second time: the
+ * typed code has a row of its own, which then says that it applied.
+ *
+ * @param array  $offers     rows of pg_sw_list_order_applied_offers()
+ * @param string $typed_code orders.special_offer_code
+ * @return array 'names' the offers' names, plain text; 'typed' the typed code
+ *               names an applied offer
+ */
+function pg_order_view_offer_names(array $offers, $typed_code)
+{
+    $typed_code = pg_list_search_fold(trim((string) $typed_code));
+    $names = array();
+    $typed = false;
+
+    foreach ($offers as $offer) {
+        $name = pg_offer_public_label($offer);
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (($typed_code !== '') && (pg_list_search_fold($name) === $typed_code)) {
+            $typed = true;
+            continue;
+        }
+
+        $names[] = $name;
+    }
+
+    return array('names' => $names, 'typed' => $typed);
+}
+
+/**
+ * The Order Information card's row of the applied offers, a line each.
+ *
+ * @param array $names plain text (pg_order_view_offer_names())
+ * @return string '' without an offer
+ */
+function pg_order_view_offers_row(array $names)
+{
+    $lines = '';
+
+    foreach ($names as $name) {
+        $lines .= '<span class="d-block' . (($lines !== '') ? ' mt-2' : '') . '"><bdi>' . h($name) . '</bdi></span>';
+    }
+
+    return pg_order_view_kv((count($names) > 1) ? lang('Applied Offers') : lang('Applied Offer'), $lines);
+}
+
+/**
  * A recurring line's amounts added to its payment period's sums on My
  * Account's order page. A recurring product may be saved without a payment
  * period, and an older order may hold a name no longer offered: such a
@@ -1669,6 +1739,44 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
     $periods[$period] = $row;
 
     return $periods;
+}
+
+/**
+ * Whether a line's payment schedule (frequency, number of payments, start
+ * date) is printed on the order preview, the receipts and My Account's order
+ * page: the one the buyer set, and one the product fixes that ends after a
+ * number of payments, or "Monthly" alone reads as a charge without an end.
+ * Pure.
+ *
+ * @param mixed $recurring products.recurring
+ * @param mixed $editable  products.recurring_schedule_editable_by_customer
+ * @param mixed $payments  order_items.recurring_number_of_payments, 0 for no limit
+ * @return bool
+ */
+function pg_order_view_schedule_told($recurring, $editable, $payments)
+{
+    return ((int) $recurring === 1) && (((int) $editable === 1) || ((int) $payments > 0));
+}
+
+/**
+ * The payment period the cart and Express Order print beside a recurring
+ * item: with the number of payments when the product fixes one. A schedule
+ * the customer sets has its own boxes there. As text.
+ *
+ * @param string $period   Monthly, Weekly, ...
+ * @param mixed  $editable products.recurring_schedule_editable_by_customer
+ * @param mixed  $payments products.number_of_payments, 0 for no limit
+ * @return string
+ */
+function pg_order_view_period_told($period, $editable, $payments)
+{
+    $told = lang((string) $period);
+
+    if (((int) $editable === 1) || ((int) $payments <= 0)) {
+        return $told;
+    }
+
+    return $told . ' (' . lang('Number of Payments') . ': ' . pg_format_number((int) $payments, 0) . ')';
 }
 
 /**

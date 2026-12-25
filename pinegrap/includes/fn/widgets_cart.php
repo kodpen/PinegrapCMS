@@ -1359,7 +1359,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         if ($_pg_order_code !== '' && function_exists('get_offer_code_for_special_offer_code')) {
             $_pg_offer_code = (string)get_offer_code_for_special_offer_code($_pg_order_code);
         }
-        $_pg_auto_query = "SELECT id, description, code, require_code
+        $_pg_auto_query = "SELECT id, description, code, require_code, scope
                            FROM offers
                            WHERE status = 'enabled'
                              AND start_date <= CURRENT_DATE()
@@ -1436,7 +1436,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // product of that group, the same test the discount
                         // loop applies item by item.
                         if (pg_offer_action_target($_pg_act) === 'cheapest') {
-                            if (!empty($_pg_cart_pids)) {
+                            if (pg_offer_cheapest_applies($_pg_aid, $_pg_aor['scope'], $_pg_act)) {
                                 $_pg_has_applicable = true;
                                 break;
                             }
@@ -1608,6 +1608,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 }
             }
         }
+        // No picture whose file was deleted, asked once for the cart.
+        if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -1800,6 +1802,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // catalog cards / product detail / cross-sell so the
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
+                    'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
                     'unit_orig_price'          => $unit_orig_price_str,
                     'line_orig_total'          => $line_orig_total_str,
                     'has_discount'             => (string)$has_d,
@@ -2073,7 +2076,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => !empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2089,7 +2092,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without
@@ -3489,24 +3492,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // empty `$shopping_cart_label` / `$special_offer_code_label`. A tiny
     // INSERT IGNORE keeps the rest of the system happy.
     if ($_eo_page_id > 0 && $_eo_write) {
-        // Compute offline_payment_always_allowed default from the global
-        // toggle. Without this, picking "Çevrimdışı Ödeme" from the radio
-        // list hits the "Seçilen ödeme yöntemi mevcut değil" guard in
-        // submit_order.php (the per-page flag defaults to 0 — legacy
-        // expressorder_pages admin had to set it manually). When the global
-        // setting is enabled, the operator's clear intent is "offline payment
-        // is acceptable" — we mirror that into the per-page row.
-        $_eo_offline_default = (defined('ECOMMERCE_OFFLINE_PAYMENT') && ECOMMERCE_OFFLINE_PAYMENT == true) ? 1 : 0;
-
-        if (!pg_express_order_page_row_add($_eo_page_id, $cfg, $_eo_offline_default)) {
-            // Defensive sync for EXISTING rows: when the global toggle is on
-            // and the per-page flag is still 0, surface the operator's intent
-            // by enabling it. We never DISABLE — if the operator explicitly
-            // turned it off on a specific page, that wins.
-            if ($_eo_offline_default === 1) {
-                db("UPDATE express_order_pages SET offline_payment_always_allowed = 1
-                     WHERE page_id = '" . (int)$_eo_page_id . "' AND offline_payment_always_allowed = 0");
-            }
+        // The row says whether the page offers offline payment on every order.
+        // It starts by the store's box and later follows the widget's switch
+        // alone (includes/fn/offline_payment_offer.php).
+        if (!pg_express_order_page_row_add($_eo_page_id, $cfg)) {
+            pg_express_order_offline_store($_eo_page_id, $cfg);
         }
 
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
@@ -3690,6 +3680,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
+        // No picture whose file was deleted, asked once for the page.
+        if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 
@@ -3905,9 +3897,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
     $_eo_cod_html = ($total_cents > 0) ? pg_sms_cod_field_html() : '';
+    // Read as submit_order.php weighs the posted method.
+    $_eo_offline_offered = pg_express_order_offline_offered($_eo_page_id, $cfg, (int)$order_id);
     // A line paid again later needs a method at a total of 0 too.
     $payment_html = ($total_cents > 0 || pg_payment_order_recurring((int)($_SESSION['ecommerce']['order_id'] ?? 0)))
-        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html) . $_eo_cod_html
+        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html
         : '<div class="alert alert-info mb-3">' . h(lang('No payment is required for this order.')) . '</div>';
 
     // ── Section: Order totals sidebar ────────────────────────────────────────
@@ -3952,7 +3946,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'billing'                => $billing_html,            // legacy full block
         'billing_country_select' => _eo_render_billing_country_select($_eo_lf),
         'payment'                => $payment_html,            // legacy full block
-        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
+        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
         'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,

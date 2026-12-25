@@ -37,14 +37,15 @@ function pg_erp_account_list_allowed($user)
 /**
  * The filter the list is narrowed to: 'edoc' (cards an e-document would be
  * refused for), 'over_limit' (past their credit limit), 'address' (an
- * e-mail address other than the linked contact's) or '' for all.
+ * e-mail address other than the linked contact's), 'postal' (a person's
+ * postal address other than the linked contact's) or '' for all.
  *
  * @param mixed $filter
  * @return string
  */
 function pg_erp_account_list_filter($filter)
 {
-    return in_array($filter, array('edoc', 'over_limit', 'address'), true) ? $filter : '';
+    return in_array($filter, array('edoc', 'over_limit', 'address', 'postal'), true) ? $filter : '';
 }
 
 /**
@@ -301,9 +302,28 @@ function pg_erp_account_list_address_ids()
 }
 
 /**
+ * The people's accounts whose postal address is not their contact's. Walked
+ * once a request.
+ *
+ * @return int[]
+ */
+function pg_erp_account_list_postal_ids()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_postal.php');
+        $ids = pg_erp_account_postal_ids();
+    }
+
+    return $ids;
+}
+
+/**
  * How many accounts each filter holds, of all accounts.
  *
- * @return array array('edoc' => int, 'over_limit' => int, 'address' => int)
+ * @return array array('edoc' => int, 'over_limit' => int, 'address' => int,
+ *               'postal' => int)
  */
 function pg_erp_account_list_counts()
 {
@@ -311,6 +331,7 @@ function pg_erp_account_list_counts()
         'edoc' => array_sum(array_map('count', pg_erp_account_list_edoc_gaps())),
         'over_limit' => erp_credit_ready() ? (int) db_value('SELECT COUNT(*) FROM erp_accounts WHERE ' . pg_erp_account_list_over_sql(true)) : 0,
         'address' => count(pg_erp_account_list_address_ids()),
+        'postal' => count(pg_erp_account_list_postal_ids()),
     );
 }
 
@@ -510,6 +531,9 @@ function pg_erp_account_list_source($user, $params)
     } elseif ($filter === 'address') {
         $address_ids = pg_erp_account_list_address_ids();
         $where = $address_ids ? 'erp_accounts.id IN (' . implode(',', $address_ids) . ')' : '1 = 0';
+    } elseif ($filter === 'postal') {
+        $postal_ids = pg_erp_account_list_postal_ids();
+        $where = $postal_ids ? 'erp_accounts.id IN (' . implode(',', $postal_ids) . ')' : '1 = 0';
     }
 
     $columns = pg_erp_account_list_columns($credit_ready, erp_tax_id_label());

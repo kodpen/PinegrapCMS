@@ -138,7 +138,8 @@ function test_number_figure_fields_of_a_tree()
 }
 
 // The feed's title and description follow the binding; without it, and for
-// every other reader of the text, the stored form stays.
+// every other reader of the text, the stored form stays. A field for office
+// use only is in neither.
 function test_number_figure_in_the_feed()
 {
 	$run = pg_test_php_run(<<<'PHP'
@@ -162,10 +163,12 @@ function db_items($sql) {
 		array('data' => '2026', 'type' => 'standard', 'rss_field' => 'title', 'field_name' => 'year', 'field_id' => '1'),
 		array('data' => '125000', 'type' => 'standard', 'rss_field' => 'title', 'field_name' => 'Mileage', 'field_id' => '2'),
 		array('data' => '12500.50', 'type' => 'standard', 'rss_field' => 'description', 'field_name' => '', 'field_id' => '3'),
+		array('data' => '99000', 'type' => 'standard', 'rss_field' => 'title', 'office_use_only' => '1', 'field_name' => 'mileage', 'field_id' => '4'),
 	);
 }
 require $pg_dir . '/includes/fn/widgets_fill.php';
-foreach (array('designer.php' => '_vt_collect_shared_ids', 'widgets.php' => 'pg_sw_submitted_form_rss_text') as $file => $name) {
+require $pg_dir . '/includes/fn/form_list_filters.php';
+foreach (array('_vt_collect_shared_ids' => 'designer.php', 'pg_sw_submitted_form_rss_text' => 'widgets.php', 'pg_sw_rss_text_of_rows' => 'widgets.php') as $name => $file) {
 	$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/' . $file));
 	$from = strpos($source, "\nfunction " . $name . '(');
 	eval(substr($source, $from, strpos($source, "\n}\n", $from) + 2 - $from));

@@ -257,6 +257,8 @@ $room_widgets = array(
                 $detail(lang('Best time'), '', lang('Best time'), $bound($sample_room_time, 'preferred_time')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_room_notes,

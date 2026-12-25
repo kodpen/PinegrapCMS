@@ -3629,6 +3629,7 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now, $http =
                 $amount = isset($object['amount']) ? $object['amount'] : null;
                 $line = pg_log_lang(array('string' => 'Stripe reports a dispute of {var:1} on payment {var:2} (reason: {var:3})', 'vars' => array(pg_payment_stripe_log_amount($amount, $currency), $intent, ($text('reason') !== '') ? $text('reason') : pg_log_lang(array('string' => 'none given')))));
                 $status = 'pending';
+                $raw['dispute'] = $text('id');
             }
 
             return array(

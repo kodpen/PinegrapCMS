@@ -46,6 +46,8 @@ $query =
         commissions.reference_code,
         commissions.status,
         commissions.amount,
+        commissions.created_timestamp,
+        commissions.last_modified_timestamp,
         commissions.order_id,
         contacts.affiliate_name,
         orders.order_number,

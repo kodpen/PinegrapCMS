@@ -376,10 +376,11 @@ function pg_coll_ref_load_products($ids)
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
     pg_market_prices_read($ids);
-    foreach ((array)db_items(
+    // No picture whose file was deleted, asked once for all of them.
+    foreach (pg_shop_rows_pictures(db_items(
         "SELECT id, name, short_description, address_name, price, image_name
          FROM products
-         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned") as $row) {
+         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned")) as $row) {
         $id = (int)$row['id'];
         $out['codes'][(string)$id] = $id;
         $out['rows'][$id] = pg_coll_ref_product_fields($row, $prefix, $base);
@@ -782,6 +783,32 @@ function pg_coll_choices_asked($kind, $asked)
     return pg_reference_with_asked($choices, $asked, function ($codes) use ($kind) {
         return pg_coll_choices_named($kind, $codes);
     });
+}
+
+/**
+ * Why a reference, product or page field does not take an answer that comes
+ * from outside the form's screens, by the rule of the screens
+ * (pg_coll_check_field()): each pick of it names one of the field's choices.
+ * '' when it does, when it is empty and for a field of another kind.
+ *
+ * @param array  $kinds    pg_coll_field_kinds()
+ * @param int    $field_id
+ * @param mixed  $answer
+ * @param string $label    the field's label
+ * @return string plain text
+ */
+function pg_coll_choice_answer_refusal($kinds, $field_id, $answer, $label)
+{
+    $kind = $kinds[(int)$field_id] ?? null;
+    if ($kind === null || !in_array($kind['kind'], array('reference', 'product', 'page'), true)) return '';
+
+    $choices = pg_coll_choices_asked($kind, $answer);
+    $unknown = ($choices === null) ? array() : pg_coll_choices_unknown($answer, $choices);
+
+    return !$unknown ? '' : lang(array(
+        'string' => 'The {var:1} field cannot hold "{var:2}": it names nothing the field offers.',
+        'vars'   => array((string)$label, mb_strimwidth(implode(', ', $unknown), 0, 60, '…', 'UTF-8')),
+    ));
 }
 
 /**

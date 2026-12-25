@@ -23,7 +23,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 // The actions POST /returns/{id} takes, each with the status it moves the
 // return to: the buttons of view_return.php but the return label, which may
 // cost money at the carrier and stays on the screen. stock moves no status: it
-// says where the goods of a received return went, or puts that right.
+// says where the goods of a received return went, or puts that right. Nor does
+// not_sent: a closed return stays closed and gives its goods free.
 function api_return_actions() {
 
 	return array(
@@ -33,6 +34,7 @@ function api_return_actions() {
 		'receive' => 'received',
 		'stock'   => 'stock',
 		'close'   => 'closed',
+		'not_sent' => 'not_sent',
 		'give_back' => 'given_back',
 		'refund'  => 'refunded'
 	);
@@ -50,6 +52,7 @@ function api_return_action_fields() {
 		'receive' => array('items'),
 		'stock'   => array('items'),
 		'close'   => array(),
+		'not_sent' => array(),
 		'give_back' => array(),
 		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere')
 	);
@@ -435,7 +438,14 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	}
 
-	$allowed = ($to === 'stock') ? true : (($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status, $row), true));
+	// The two moves of a return closed while its parcel was on its way.
+	if ((($to === 'not_sent') || (($to === 'received') && ($status === 'closed'))) && !pg_return_can_take_up($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_take_up_text(), 'action');
+
+	}
+
+	$allowed = in_array($to, array('stock', 'not_sent'), true) ? true : (($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status, $row), true));
 
 	if (!$allowed) {
 
@@ -776,7 +786,7 @@ function api_returns_update($params) {
 	api_dry_run_stop('updated', 'order_return', array(
 		'id'              => (int)$row['id'],
 		'action'          => $action,
-		'status'          => ($checked['to'] === 'stock') ? (string)$row['status'] : $checked['to'],
+		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : $checked['to'],
 		'previous_status' => (string)$row['status']
 	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array()));
 
@@ -811,6 +821,16 @@ function api_returns_update($params) {
 		}
 
 		$done['stock'] = array('done' => $done['done']);
+
+	} elseif ($checked['to'] === 'not_sent') {
+
+		$done = pg_return_not_sent((int)$row['id'], $options);
+
+		if (!$done['ok']) {
+
+			api_return_write_refuse($done['code'], $done['error']);
+
+		}
 
 	} else {
 

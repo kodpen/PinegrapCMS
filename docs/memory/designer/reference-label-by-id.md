@@ -10,11 +10,11 @@ module: reference_labels
 
 ## Is an answer older than the newest 500 taken?
 - Yes, wherever it is written: a choice the list leaves out is asked for by itself, by the rule of the side that writes (`reference-choices-for-visitors.md`, "Which side is each caller on?").
-- The staff's side is `pg_coll_choices_asked($kind, $asked)`: the list and the older ones the value names, one query for all values of a field (`pg_coll_choices_named()`). Add / Edit Submitted Form draws and checks with it, the external API's create and update (`api_form_answer_choices()`, `api_form_kind_answers()`), MCP through the API, a submission the Workspace assistant makes.
+- The staff's side is `pg_coll_choices_asked($kind, $asked)`: the list and the older ones the value names, one query for all values of a field (`pg_coll_choices_named()`). Add / Edit Submitted Form draws and checks with it, the external API's create and update (`api_form_answer_choices()`, `api_form_kind_answers()`), MCP through the API, a submission the Workspace assistant makes, and a change proposed to one (`pg_coll_choice_answer_refusal()`: every pick, and an answer nobody changed passes).
 - The rows of a record: `pg_coll_rows_spec_asked()` for staff, `pg_reference_visitor_rows_spec()` for a visitor, once a field for all rows. The write (`pg_coll_rows_screen_write()`) is told whose save it is: checked again by the staff's list, a visitor's rows passed the check and were not written.
 - An older one of the same name as a listed one has its code after it.
-- Imports: Import Submitted Forms and a table's import ask by code (`pg_submitted_form_import_choice_exists()`); the WordPress and collection import looks the names the list lacks up by title (`pg_import_record_named()`).
-- Refused as before: a deleted, incomplete or binned one, a code in other letter case, several codes in a field of one.
+- Imports: Import Submitted Forms and a table's import ask by code (`pg_submitted_form_import_choice_code()`) and store it as the record has it; the WordPress and collection import looks the names the list lacks up by title (`pg_import_record_named()`).
+- Refused as before: a deleted, incomplete or binned one, a code in other letter case (but in an import), several codes in a field of one.
 - Symptom (#20456): "Please choose one of the listed items for …" on the API and in a row, in a shop or a directory of more than 500 records.
 
 ## What stays an id?

@@ -1259,22 +1259,32 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused, $kept
  * @param bool       $visitor  a visitor's edit from the site: a row's
  *                             reference names what they are offered, or what
  *                             a row holds already
+ * @param array      $not_offered  ids of the fields the visitor's page does
+ *                                 not offer: their rows stay as they are
+ * @param array      $spared  id => bool of the fields staff are not asked
+ *                            for: a required one may stay empty. true: nobody
+ *                            was asked, and its empty list is not written, as
+ *                            an empty answer would read as one left empty
  */
-function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false)
+function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false, $not_offered = array(), $spared = array())
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
-        if (!$item['spec']['ok']) continue;
+        if (!$item['spec']['ok'] || in_array((int)$field_id, array_map('intval', $not_offered), true)) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         $refusal = pg_coll_rows_screen_refusal($posted, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id)),
-            !empty($item['field']['required']), $complete, h((string)$item['field']['label']));
+            !empty($item['field']['required']) && !isset($spared[(int)$field_id]), $complete, h((string)$item['field']['label']));
         if ($refusal !== '') {
             $liveform->mark_error('rows_' . $field_id, $refusal);
             continue;
         }
         if ($posted === null) continue;
+        if ($posted === array() && !empty($item['field']['required']) && !empty($spared[(int)$field_id])) {
+            $liveform->assign_field_value('rows_' . $field_id, '');
+            continue;
+        }
         $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
         $item['spec'] = $visitor
             ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)

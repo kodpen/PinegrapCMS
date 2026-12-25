@@ -337,6 +337,9 @@ $board_param     = $f('board', 'is equal to', '', 'url parameter', 'board');
 // The member the address names (?member=): the name a topic shows, which
 // comes from the profile of the member who started it.
 $member_param    = $f('submitter_name', 'is equal to', '', 'url parameter', 'member');
+// The account of that member (?member_id=), which every link sends beside
+// the name: two members may share a name.
+$member_id_param = $f('submitter_user_id', 'is equal to', '', 'url parameter', 'member_id');
 // A word of the topic's tags (?tag=). "contains", since the tags are one
 // line: the page never prints the word or takes it as its title, and stays
 // out of search engines.
@@ -862,12 +865,12 @@ $topic_badges = function ($s, $pinned = false, $class = 'mb-1') use ($el, $icon,
     return $el('p', trim('pf-badges ' . $class), lang('Badges'), $children);
 };
 // The name of the member who started the topic, linking to the topics they
-// started (/member?member=<the name>). The name comes from their profile
+// started (/member?member=<the name>&member_id=<the account>). The name comes from their profile
 // (submitter_name); the link is the element the empty test reads, so a
 // record without a name drops the whole byline around it.
 $member_link = function ($s, $class = 'pg-field-value pf-person') use ($link, $page_link) {
     return $link($s['author'], '#', $class, array(),
-        array_merge($page_link('member', array('member' => 'submitter_name')), array('_bindings' => array('text' => 'submitter_name', 'href' => '__page_link'))));
+        array_merge($page_link('member', array('member' => 'submitter_name', 'member_id' => 'submitter_user_id')), array('_bindings' => array('text' => 'submitter_name', 'href' => '__page_link'))));
 };
 // Who started the topic and when it was last active, and who wrote its last
 // reply. A record without an author's name (a sample sent by the setup
@@ -4937,7 +4940,7 @@ $widgets['tag_topics'] = $topic_list('tag', 20, 0, array($tag_param),
 // exactly. While it does, the member's name, the number of their topics and
 // the topics, twenty to a page, under the title "Topics started by <name>".
 // A name no live topic carries says so; without a name, how to find one.
-$widgets['member_topics'] = $topic_list('member', 20, 0, array($member_param), '',
+$widgets['member_topics'] = $topic_list('member', 20, 0, array($member_param, $member_id_param), '',
     array(
         $el('div', '', lang('Member\'s Topics'), array(
             $el('div', 'mb-4 pb-4 border-bottom', lang('Member Header'), array(
@@ -5757,7 +5760,7 @@ $widgets['doc_submission_view'] = array(
                     $el('p', 'mb-2', lang('Link'), array(
                         $el('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-2', lang('Link'), array(
                             $icon('bi-paperclip'),
-                            $span(lang('Open the attachment'), '', lang('Link Text')),
+                            $span(lang('Open the attachment'), 'text-break', lang('Link Text'), $bind('attachment__file_name')),
                         ), array('href' => '#', '_bindings' => array('href' => 'attachment'))),
                     )),
                     $para(lang('Until the guide is published, only the moderators can open its attachment.'), 'small text-body-secondary mb-0'),
@@ -5904,7 +5907,7 @@ $widgets['staff_docs_all'] = $desk_list('staff_docs', $desk_doc_base, 20, 0, arr
     array(
         'order_by_direction' => 'DESC',
         'search_enabled'     => true,
-        'search_fields'      => array('title', 'summary', 'body', 'byline', 'section', 'status', 'tags'),
+        'search_fields'      => array('title', 'summary', 'body', 'byline', 'section', 'status', 'tags', 'reference_code'),
         'search_width'       => 'full',
         'search_label'       => lang('Search by title, text, writer, section, status or tag…'),
     ));
@@ -5923,7 +5926,7 @@ $widgets['staff_reports_all'] = $desk_list('staff_reports', $report_base, 20, 0,
     array(
         'order_by_direction' => 'DESC',
         'search_enabled'     => true,
-        'search_fields'      => array('post', 'reason', 'details', 'status', 'staff_note'),
+        'search_fields'      => array('post', 'reason', 'details', 'status', 'staff_note', 'reference_code'),
         'search_width'       => 'full',
         'search_label'       => lang('Search by post, reason, details, status or note…'),
     ));
@@ -6120,6 +6123,9 @@ $widgets['conversation'] = array(
                 $el('div', 'pf-card pf-tint mb-4', lang('First Message'), array(
                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                    )),
                     $el('div', 'text-break', lang('Message'), array(), array_merge(
                         array('text' => lang('Hello, I would like to change the e-mail address of my account. Can you help?')), $bind('message'))),
                 )),
@@ -6408,7 +6414,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.5',
+    'version'     => '1.5.6',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

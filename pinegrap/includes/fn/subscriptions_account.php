@@ -425,6 +425,8 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'renewal_shop_off':
+            return lang('Not charged: the shop was closed');
         case 'address_changed':
             return lang('Delivery address changed');
         case 'address_cleared':
@@ -626,7 +628,7 @@ function pg_subscription_customer_view_html($view)
     foreach ($view as $s) {
         $html .= '<div class="list-group-item">'
             . '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-            . '<span class="fw-semibold">' . h($s['product']) . '</span>'
+            . '<span class="fw-semibold text-break">' . h($s['product']) . '</span>'
             . '<span>' . h($s['amount']) . '</span>'
             . '</div>'
             . '<div class="small text-body-secondary">'

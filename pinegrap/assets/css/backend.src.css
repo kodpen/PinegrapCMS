@@ -25550,8 +25550,18 @@ button.ws-tr-chip:focus-visible,
 }
 .ws-tr-person > .avatar {
   --pg-avatar-size: 24px;
+  flex: none;
   width: 24px;
   height: 24px;
+}
+/* Somebody on the task who left the team: the mark under the name. */
+.ws-tr-person:has(> .ws-tr-person-left) {
+  min-width: 0;
+}
+.ws-tr-person-left {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ws-tr-dot {
   display: inline-flex;
@@ -36709,7 +36719,8 @@ label.ws-cb-mi:hover {
 .ws-form-card-head {
     display: flex;
     align-items: center;
-    gap: .4rem;
+    flex-wrap: wrap;
+    gap: .1rem .4rem;
     margin-bottom: .3rem;
     font-weight: 600;
     color: var(--pg-fg-body);

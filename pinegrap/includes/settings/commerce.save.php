@@ -216,7 +216,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $referral_decision = pg_referral_settings_check($_POST, function ($offer_id) {
             return (int) db_value("SELECT id FROM offers WHERE id = '" . (int) $offer_id . "'") === (int) $offer_id;
         });
-        $referral_errors = pg_referral_settings_errors();
+        $referral_errors = pg_referral_settings_errors($_POST);
 
         foreach ($referral_decision['errors'] as $referral_field => $referral_error) {
             $liveform->mark_error($referral_field, $referral_errors[$referral_error]);
@@ -438,6 +438,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
         pg_config_text_save('ecommerce_tax_by_country', post_value('ecommerce_tax_by_country') ? '1' : '');
+    }
+
+    // Free products ordered on their own: the same, '1' on, no row off.
+    if (post_value('ecommerce_free_products_alone_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
     }
 
     // The bonus on refunds given as store credit: a config_text row, '' is

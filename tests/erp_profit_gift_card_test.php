@@ -274,7 +274,7 @@ function test_erp_gift_card_order_has_a_basis_of_its_own()
 
 	pg_assert_same($before, erp_order_profit_basis($order + array('has_gift_card' => false)));
 	pg_assert_false($before === erp_order_profit_basis($order + array('has_gift_card' => true)));
-	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_profit_run'), 'erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items('));
+	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_profit_run'), 'erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items('));
 }
 
 // The order's Profit card names no product cost where nothing has one.

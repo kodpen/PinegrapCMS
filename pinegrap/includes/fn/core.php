@@ -1527,28 +1527,44 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // to UTF-8 first (pg_csv_utf16_handle()).
 // A file that is not UTF-8 is read in the code page of the site's own
 // language, or of Japan, China, Korea or Thailand (pg_csv_utf8_handle()).
+// $encoding is the character set a person picked, '' for none; a byte order
+// mark wins over it, and it wins over valid UTF-8 and the guess.
 // Returns the handle, or false with $error 'open' when the file cannot be
-// opened and 'write' when its copy does not fit the temporary folder
-// (pg_csv_open_message() has the sentence for each).
-function pg_csv_open($path, &$error = '')
+// opened, 'write' when its copy does not fit the temporary folder, 'set' when
+// the picked name is not one of the list and 'letters' when the file cannot
+// be in the picked set (pg_csv_open_message() has the sentence for each).
+// $read says what was read: pg_csv_read_state().
+function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 {
     $error = '';
+    $read = pg_csv_read_state();
     $handle = @fopen($path, 'r');
 
     if (!$handle) {
-        $error = 'open';
+        $error = $read['error'] = 'open';
         return false;
     }
 
-    $handle = pg_csv_utf16_handle($handle);
+    $utf16 = pg_csv_utf16_mark_encoding((string) fread($handle, 4));
+    rewind($handle);
+
+    // An unknown name is refused below, before a UTF-16 file is copied.
+    if (($utf16 !== '') && (pg_csv_picked_set($encoding) !== null)) {
+        $handle = pg_csv_utf16_handle($handle);
+        $encoding = '';
+    }
 
     if ($handle) {
-        $handle = pg_csv_utf8_handle($handle);
+        $handle = pg_csv_utf8_handle($handle, $encoding, $read);
     }
 
     if (!$handle) {
-        $error = 'write';
+        $error = $read['error'] = ($read['error'] !== '') ? $read['error'] : 'write';
         return false;
+    }
+
+    if ($utf16 !== '') {
+        $read = pg_csv_read_state(strtolower($utf16), 'mark');
     }
 
     $head = (string) fread($handle, 8192);
@@ -1594,18 +1610,101 @@ function pg_csv_open($path, &$error = '')
     $copy = pg_csv_copy_finish($handle, $copy, $written);
 
     if (!$copy) {
-        $error = 'write';
+        $error = $read['error'] = 'write';
     }
 
     return $copy;
 }
 
-// The sentence for a file pg_csv_open() refused. Not escaped.
-function pg_csv_open_message($error)
+// What a CSV file was read as: encoding ('windows-1252', as
+// pg_office_csv_sets() names it), source ('mark' a byte order mark, 'pick' a
+// person's, 'utf-8' its bytes, 'guess' the site's language), error (as
+// pg_csv_open()'s, '' when it was read) and line, the first line of the file
+// that is not in the picked set.
+function pg_csv_read_state($encoding = '', $source = '', $error = '', $line = 0)
 {
+    return array('encoding' => $encoding, 'source' => $source, 'error' => $error, 'line' => $line);
+}
+
+// The sentence that says which character set a file was read as ("Read as
+// Windows-1252"), '' for a file read as UTF-8 or by its byte order mark, and
+// for one that was refused. Not escaped.
+function pg_csv_read_text($read)
+{
+    $encoding = isset($read['encoding']) ? (string) $read['encoding'] : '';
+
+    if (($encoding === '') || ($encoding === 'utf-8') || !empty($read['error']) || !in_array($read['source'], array('pick', 'guess'), true)) {
+        return '';
+    }
+
+    return lang(array('string' => 'Read as {var:1}', 'vars' => pg_text_encoding_label($encoding)));
+}
+
+// The sentence for a file pg_csv_open() refused; $read, as it set it, names
+// the set and the line of a pick the file cannot be in. Not escaped.
+function pg_csv_open_message($error, $read = null)
+{
+    if ($error === 'set') {
+        return lang('That character set is not one a file can be read in here. Choose one from the list.');
+    }
+
+    if ($error === 'letters') {
+        return lang(array('string' => 'The file cannot be read as {var:1}: line {var:2} has a character that is not in it. Nothing was imported; choose another character set.', 'vars' => array(
+            pg_text_encoding_label(isset($read['encoding']) ? $read['encoding'] : ''),
+            isset($read['line']) ? (int) $read['line'] : 0,
+        )));
+    }
+
     return ($error === 'open')
         ? lang('The file could not be read.')
         : lang('The server could not write a temporary file.');
+}
+
+// What a form says about the character set of the file chosen on it: the set
+// it was read as, or why it cannot be read; '' for a workbook ($read null) and
+// a file that leaves nothing to tell. Not escaped.
+function pg_csv_set_told($read)
+{
+    if (!is_array($read)) {
+        return '';
+    }
+
+    return ($read['error'] !== '') ? pg_csv_open_message($read['error'], $read) : pg_csv_read_text($read);
+}
+
+// The "Character set" choice of an import form, posted as "encoding": the one
+// select every importer of a CSV file draws under its file box. The first
+// option is no pick, so the set is found from the file (pg_csv_open()).
+// $picked is the option chosen, as a refused form comes back with it; $told
+// adds the line a screen's script fills with the answer about the chosen file
+// (pg_csv_set_told()); $small is the field of a drawer.
+function pg_csv_set_field($picked = '', $told = false, $small = false)
+{
+    $picked = is_string($picked) ? strtolower($picked) : '';
+    $sets = array_merge(array(array('encoding' => 'utf-8', 'label' => 'UTF-8')), pg_office_csv_sets());
+    $options = '<option value="">' . h(lang('Find it from the file')) . '</option>';
+
+    foreach ($sets as $set) {
+        $options .= '<option value="' . h($set['encoding']) . '"' . (($set['encoding'] === $picked) ? ' selected' : '') . '>' . h($set['label']) . '</option>';
+    }
+
+    return '<div class="my-3">
+        <label class="pg-field-label" for="csv_set">' . h(lang('Character set')) . '</label>
+        <select class="pg-input' . ($small ? ' pg-input-sm' : '') . '" id="csv_set" name="encoding" aria-describedby="csv_set_help">' . $options . '</select>
+        <div class="pg-field-help" id="csv_set_help">' . h(lang('For a CSV file whose letters come out wrong: choose the set it was saved in. A workbook needs no choice.')) . '</div>'
+        . ($told ? '
+        <div class="pg-field-help" id="csv_set_told" role="status"></div>' : '') . '
+    </div>';
+}
+
+// The pick of pg_csv_set_field() in this request, for pg_csv_open(), which
+// refuses a name it does not know: '' for no pick, and for a workbook, whose
+// rows pg_sheet_import_upload() wrote to the file as UTF-8.
+function pg_csv_set_posted($field = 'file')
+{
+    $picked = $_POST['encoding'] ?? '';
+
+    return (is_string($picked) && empty($_FILES[$field]['from_workbook'])) ? $picked : '';
 }
 
 // Ends the copy of a CSV file into a temporary stream: the copy at its start,
@@ -1703,13 +1802,33 @@ function pg_csv_utf16_handle($handle)
 // UTF-8; otherwise the file is copied into a temporary stream, read in the
 // code page its bytes and the site's own language say
 // (pg_text_handle_encoding()); a UTF-8 line beside one in a one-byte page
-// keeps its letters. Returns false, the handle closed, when the copy does
-// not fit the temporary folder.
-function pg_csv_utf8_handle($handle)
+// keeps its letters.
+// $encoding is the set a person picked, '' for none: unless the file starts
+// with a UTF-8 byte order mark, all of it is read in that set.
+// $read is set to what was read (pg_csv_read_state()). Returns false, the
+// handle closed, when the copy does not fit the temporary folder ('write'),
+// the name is unknown ('set') or the file is not in the set ('letters').
+function pg_csv_utf8_handle($handle, $encoding = '', &$read = null)
 {
+    $picked = pg_csv_picked_set($encoding);
+
+    if ($picked === null) {
+        fclose($handle);
+        $read = pg_csv_read_state('', 'pick', 'set');
+        return false;
+    }
+
+    $marked = ((string) fread($handle, 3) === "\xEF\xBB\xBF");
+    rewind($handle);
+
+    if (($picked !== '') && !$marked) {
+        return pg_csv_picked_handle($handle, $picked, $read);
+    }
+
     $encoding = pg_text_handle_encoding($handle);
 
     if ($encoding === 'UTF-8') {
+        $read = pg_csv_read_state('utf-8', $marked ? 'mark' : 'utf-8');
         return $handle;
     }
 
@@ -1720,7 +1839,83 @@ function pg_csv_utf8_handle($handle)
         $written = pg_stream_write_all($copy, pg_text_file_utf8($line, $encoding));
     }
 
-    return pg_csv_copy_finish($handle, $copy, $written);
+    $copy = pg_csv_copy_finish($handle, $copy, $written);
+    $read = pg_csv_read_state(strtolower($encoding), 'guess', $copy ? '' : 'write');
+
+    return $copy;
+}
+
+// A picked character set by its name in the one list, pg_office_csv_sets(),
+// or 'utf-8': '' when nothing was picked, null for a name that is neither.
+function pg_csv_picked_set($encoding)
+{
+    $encoding = strtolower((string) $encoding);
+
+    if (($encoding === '') || ($encoding === 'utf-8')) {
+        return $encoding;
+    }
+
+    return in_array($encoding, array_column(pg_office_csv_sets(), 'encoding'), true) ? $encoding : null;
+}
+
+// The UTF-8 copy of a file read in the one set $encoding
+// (pg_csv_picked_set()), from its start. The whole file is read before the
+// copy is handed over, so a set the file cannot be in is found before any
+// row: false then, with the line in $read. Read a block at a time, each
+// ending at a line break, which is never a part of a letter in these sets.
+function pg_csv_picked_handle($handle, $encoding, &$read = null)
+{
+    $read = pg_csv_read_state($encoding, 'pick');
+    $copy = fopen('php://temp', 'w+');
+    $written = true;
+    $pending = '';
+    $line = 1;
+
+    while ($written && (($pending !== '') || !feof($handle))) {
+        $looked = max(0, strlen($pending) - 1);
+        $pending .= (string) fread($handle, 65536);
+        $end = strlen($pending);
+
+        if (!feof($handle)) {
+            // A CR at the end may be the first half of a CRLF.
+            $end = 0;
+
+            foreach (array("\n", "\r") as $break) {
+                $at = strrpos($pending, $break, $looked);
+                $end = (($at !== false) && (($break === "\n") || ($at < strlen($pending) - 1))) ? max($end, $at + 1) : $end;
+            }
+
+            if ($end === 0) {
+                continue;
+            }
+        }
+
+        $block = (string) substr($pending, 0, $end);
+        $pending = (string) substr($pending, $end);
+        $text = pg_text_set_strict($block, $encoding);
+
+        if ($text === null) {
+            foreach (preg_split('/\r\n?|\n/', $block) as $index => $part) {
+                if (pg_text_set_strict($part, $encoding) === null) {
+                    $line += $index;
+                    break;
+                }
+            }
+
+            fclose($handle);
+            fclose($copy);
+            $read = pg_csv_read_state($encoding, 'pick', 'letters', $line);
+            return false;
+        }
+
+        $line += preg_match_all('/\r\n?|\n/', $block);
+        $written = pg_stream_write_all($copy, $text);
+    }
+
+    $copy = pg_csv_copy_finish($handle, $copy, $written);
+    $read['error'] = $copy ? '' : 'write';
+
+    return $copy;
 }
 
 // The separator of an imported CSV file, read from its header line: of the

@@ -1228,7 +1228,7 @@ function pg_customer_value_order_names_query($numbers)
     }
 
     return array(
-        'SELECT id, order_number, billing_first_name, billing_last_name, billing_company FROM orders'
+        'SELECT id, order_number, billing_first_name, billing_last_name, billing_company, billing_country FROM orders'
             . " WHERE (status IN ('complete', 'exported')) AND (order_number IN (" . implode(', ', array_fill(0, count($numbers), '?')) . '))',
         $numbers,
     );
@@ -1240,7 +1240,7 @@ function pg_customer_value_order_names_query($numbers)
  * the summary cannot say which buyer it kept, and another buyer's name must
  * not be shown in their place. Pure.
  *
- * @param array $rows id, order_number, billing_first_name, billing_last_name, billing_company
+ * @param array $rows id, order_number, billing_first_name, billing_last_name, billing_company, billing_country
  * @return array order number => array('id' => int, 'name' => string)
  */
 function pg_customer_value_order_names_from_rows($rows)

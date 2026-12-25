@@ -120,6 +120,9 @@ function get_search_results($properties) {
 
             // preorder_label: "Pre-order, ships from <date>", '' when none runs.
             $catalog_items = pg_preorder_label_rows($catalog_items);
+
+            // No picture whose file was deleted, asked once for the page.
+            $catalog_items = pg_shop_rows_pictures($catalog_items);
         }
 
         // If the search type is simple, then get results in that way.
@@ -670,7 +673,9 @@ function get_search_results($properties) {
                                     }
                                 }
                             }
-                            
+
+                            $output_price = pg_tax_note_range_box($output_price, $price_range);
+
                         // else this item is a product, so if product is not a donation, then output product's price
                         } elseif ($item['selection_type'] != 'donation') {
                             // assume that the product is not discounted, until we find out otherwise
@@ -950,7 +955,9 @@ function get_search_results($properties) {
                                     }
                                 }
                             }
-                            
+
+                            $output_price = pg_tax_note_range_box($output_price, $price_range);
+
                         // else this item is a product, so if product is not a donation, then output product's price
                         } elseif ($item['selection_type'] != 'donation') {
                             // assume that the product is not discounted, until we find out otherwise
@@ -1127,7 +1134,9 @@ function get_search_results($properties) {
                                 }
                             }
                         }
-                        
+
+                        $output_price .= pg_tax_note_range_html($price_range);
+
                     // else this item is a product, so if product is not a donation, then output product's price
                     } elseif ($item['selection_type'] != 'donation') {
                         // assume that the product is not discounted, until we find out otherwise

@@ -37,6 +37,7 @@ function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = '') { return false; }
 function pg_base_move_waits($part) { return false; }
+function pg_shop_off() { return false; }
 
 function db($sql)
 {

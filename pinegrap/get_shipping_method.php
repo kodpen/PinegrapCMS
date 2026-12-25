@@ -1011,6 +1011,9 @@ function get_shipping_method_content($properties) {
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         $items = pg_preorder_label_rows($items, 'product_id');
 
+        // No picture whose file was deleted, asked once for the page.
+        $items = pg_shop_rows_pictures($items, 'product_id');
+
         // we will assume that all products are valid until we find one that is invalid
         $products_are_valid = true;
 

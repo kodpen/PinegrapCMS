@@ -311,7 +311,9 @@ function get_delivery_date($properties) {
     $response = get_ship_date(array(
         'preparation_time' => $preparation_time,
         'shipping_method' => $shipping_method,
-        'excluded_transit_dates' => $excluded_transit_dates
+        'excluded_transit_dates' => $excluded_transit_dates,
+        // A pre-order is handled once its goods are there.
+        'from' => pg_preorder_address_days($ship_to_id)['last']
     ));
 
     // A ship date error carries no delivery date; every caller reads one.
@@ -2719,6 +2721,7 @@ function verify_address($properties) {
 }
 
 // Used to figure out the ship date for a product preparation time and method handling time.
+// 'from' (Y-m-d, optional) is the day the goods are there: nothing is handled before it.
 
 function get_ship_date($properties) {
 
@@ -2822,7 +2825,9 @@ function get_ship_date($properties) {
     } else {
         $date = date('Y-m-d', strtotime('+1 day'));
     }
-    
+
+    $date = max($date, (string) ($properties['from'] ?? ''));
+
     $count = 0;
     $handle_count = 0;
     

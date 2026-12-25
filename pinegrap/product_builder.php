@@ -494,25 +494,17 @@ function pg_pb_product_attribute_rows($product_id)
  * Prices are stored as integer cents throughout the codebase. The input mask
  * on these fields writes the panel language's separators
  * (pg_money_mask_attributes(): 1.234,56 on a Turkish panel, 1,234.56 on an
- * English one), and the rule below reads both without a locale guess.
+ * English one); pg_pb_price_figure() reads either.
  *
- * round() rather than (int): a 33% discount on 1499 produces 1004.33 and
- * truncation loses a cent against the feed and the card charge.
+ * A third decimal is rounded here, the same on every PHP version. A box
+ * refuses it first, with the text as it was typed (pg_money_fraction_refusal()).
  *
  * @param string $value
  * @return int cents
  */
 function pg_pb_price_to_cents($value)
 {
-    $figure = pg_pb_price_figure($value);
-
-    if ($figure === '') {
-        return 0;
-    }
-
-    // round(), not truncation: a discounted price lands on fractional cents and
-    // dropping them puts the feed and the card charge a cent apart.
-    return (int) round(((float) $figure) * 100);
+    return (int) pg_amount_figure_minor(pg_pb_price_figure($value));
 }
 
 /**
@@ -533,14 +525,14 @@ function pg_pb_price_above_column_top($value)
         return true;
     }
 
-    $figure = pg_pb_price_figure($value);
-
-    return ($figure !== '') && (round(((float) $figure) * 100) > 2147483647);
+    return pg_amount_figure_minor(pg_pb_price_figure($value)) > 2147483647;
 }
 
 /**
- * A typed price as a dot-decimal figure ('1234.56'), by the rule of
- * pg_pb_price_to_cents(), or '' when it holds no digit or separator.
+ * A typed price as a dot-decimal figure without its sign ('1234.56'), '' when
+ * it holds no digit: pg_amount_typed_figure(), as every amount typed on the
+ * panel is read. The old screen's input mask is a convenience, not a
+ * guarantee: paste, autofill and a browser without scripts send any text.
  *
  * Kept apart so a caller that must bound the amount (the product import) can
  * check the float before the int cast: on a 32-bit build the cast wraps an
@@ -551,45 +543,7 @@ function pg_pb_price_above_column_top($value)
  */
 function pg_pb_price_figure($value)
 {
-    $value = trim((string) $value);
-
-    // A shop whose currency is counted in thousandths writes three digits
-    // behind the decimal mark (1.250), so there the site's mark decides.
-    if (pg_currency_thousandths(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) {
-        return ltrim(pg_amount_typed_figure($value), '-');
-    }
-
-    // Keep digits and separators only; a currency symbol pasted in with the
-    // number should not turn the whole thing into zero.
-    $value = (string) preg_replace('/[^0-9.,]/', '', $value);
-
-    if ($value === '') {
-        return '';
-    }
-
-    // Which separator is the decimal point cannot be assumed. The old screen
-    // strips every comma and treats the dot as decimal, which is right for
-    // "1,234.56" and catastrophically wrong for "12,50" — the Turkish way of
-    // writing twelve lira fifty becomes one thousand two hundred and fifty.
-    // The legacy screen gets away with it because an inputmask makes that
-    // input impossible; a mask is a UI convenience, not a guarantee, and it is
-    // defeated by paste, autofill and any caller that is not that screen.
-    //
-    // Rule: the last separator is the decimal point when one or two digits
-    // follow it and nothing else does. Every other separator groups thousands.
-    //
-    //   12,50     -> 12.50      1,234.56 -> 1234.56
-    //   12.50     -> 12.50      1.234,56 -> 1234.56
-    //   1,234     -> 1234       1.234    -> 1234
-    if (preg_match('/^(.*)([.,])([0-9]{1,2})$/', $value, $matches)) {
-        $whole   = preg_replace('/[.,]/', '', $matches[1]);
-        $decimal = $matches[3];
-        $value   = ($whole === '' ? '0' : $whole) . '.' . $decimal;
-    } else {
-        $value = preg_replace('/[.,]/', '', $value);
-    }
-
-    return (string) $value;
+    return ltrim(pg_amount_typed_figure($value), '-');
 }
 
 /**
@@ -1272,6 +1226,11 @@ function pg_pb_common_from_post($metric = null)
     // "Open when the order is paid" (includes/fn/order_access_paid.php).
     if (pg_schema_has('products', 'access_when_paid')) {
         $common['access_when_paid'] = $switch('access_when_paid');
+    }
+
+    // "Needs a proof before it is made" (includes/fn/order_proofs.php).
+    if (pg_schema_has('products', 'proof_required')) {
+        $common['proof_required'] = $switch('proof_required');
     }
 
     /* ---------------------------------------------------- checkout */
@@ -6211,7 +6170,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $labels = array(
         'Product ID / SKU'   => lang('Product ID / SKU'),
         'Product Name'       => lang('Product Name'),
-        'Unit Price'         => lang('Unit Price'),
+        'Unit Price'         => pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')),
         'Inventory Quantity' => lang('Inventory Quantity'),
 
         // The per-variant advanced panel. These were reaching label() without ever
@@ -6254,6 +6213,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),
         'price_negative'     => lang(array('string' => '{var:1} cannot be negative.', 'vars' => array(lang('Unit Price')))),
         'price_not_number'   => lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Unit Price')))),
+        'price_too_fine'     => lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array(lang('Unit Price'), '{price}'))),
         'price_too_large'    => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Unit Price')))),
         'request_failed'     => lang('Sorry, we could not accept your request.'),
         'no_images_to_apply' => lang('There are no images to apply.'),
@@ -6505,11 +6465,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
 
                                     <div class="col-12 md:col-3 my-3">
-                                        <label for="price" class="form-label">' . lang('Unit Price') . '</label>
+                                        <label for="price" class="form-label">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</label>
                                         <label class="form-control form-adorn form-adorn-end">
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
                                         </label>
+                                        <div class="invalid-feedback"></div>
                                         ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
                                     </div>
@@ -6801,7 +6762,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                                     <th>' . lang('Combinations') . '</th>
                                                                     <th style="width:16%">' . lang('Product ID / SKU') . '</th>
                                                                     <th style="width:22%">' . lang('Product Name') . '</th>
-                                                                    <th style="width:10rem">' . lang('Unit Price') . '</th>
+                                                                    <th style="width:10rem">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</th>
                                                                     <th style="width:7rem">' . lang('Inventory Quantity') . '</th>
                                                                     <th style="width:9rem">' . lang('Images') . '</th>
                                                                 </tr>
@@ -6976,7 +6937,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             <div class="card-body">
                                 <div class="accordion" id="pg_pb_advanced">
 
-                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access')) ? ' open' : '') . '>
+                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access') or $v('contact_group_id')) ? ' open' : '') . '>
                                         <summary class="accordion-header"><i class="bi bi-person-badge me-3"></i>' . lang('Membership and access') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
                                                 <div class="row">
@@ -7033,8 +6994,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'id'    => 'access_when_paid',
                                                 'name'  => 'access_when_paid',
                                                 'label' => lang('Open when the order is paid'),
-                                                'help'  => lang('While an order waits for its payment, the membership days and the private access wait too; their days count from the payment. Off, they open with the order.'),
-                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access')) ? '' : 'd-none') : '') . '
+                                                'help'  => lang('While an order waits for its payment, the membership days, the private access and the contact group wait too; the days count from the payment. Off, they open with the order.'),
+                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access') || ((int) $v('contact_group_id') > 0)) ? '' : 'd-none') : '') . '
                                                 </div>
                                             </div>
                                     </details>
@@ -7118,6 +7079,22 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
     ' : '') . '
+    ' . (pg_schema_has('products', 'proof_required') ? '
+                                    <details class="accordion-item"' . ($v('proof_required') ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-patch-check me-3"></i>' . lang('Proof') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                    ' . pg_pb_render_switch_row(
+                                                pg_pb_render_switch(array(
+                                                    'id'    => 'proof_required',
+                                                    'name'  => 'proof_required',
+                                                    'label' => lang('Needs a proof before it is made'),
+                                                    'help'  => lang('For goods made to order, such as print, engraving or a cake: an order of it waits until the buyer has approved the proof you send.'),
+                                                ))) . '
+                                                </div>
+                                            </div>
+                                    </details>
+    ' : '') . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-bag-check me-3"></i>' . lang('Order Complete Options') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
@@ -7145,7 +7122,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label class="form-label" for="contact_group_id">' . lang('Add to Contact Group') . '</label>
                                         <select class="form-control" id="contact_group_id" name="contact_group_id">
                                             <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Contact Group')))) . '-</option>' . select_contact_group($v('contact_group_id'), $user) . '
-                                        </select>
+                                        </select>' . (pg_schema_has('products', 'access_when_paid') ? '
+                                        <div class="form-text' . ((((int) $v('contact_group_id') > 0) && !$v('access_when_paid')) ? '' : ' d-none') . '" id="pg_pb_group_before_payment">' . lang('This group is joined before the payment') . '</div>' : '') . '
                                     </div>
                                     <div class="col-12 pg-field-span-3 my-3">
                                         <label for="reward_points" class="form-label">' . lang('Reward Points') . '</label>
@@ -8693,7 +8671,7 @@ function pg_pb_quick_edit_columns($choices = null)
     $columns = array(
         'short_description'  => array('type' => 'text', 'label' => lang('Product Name'), 'max' => 100),
         'enabled'            => array('type' => 'select', 'label' => lang('Enabled'), 'options' => array('1' => lang('Enabled'), '0' => lang('Disabled'))),
-        'price'              => array('type' => 'money', 'label' => lang('Price')),
+        'price'              => array('type' => 'money', 'label' => pg_typed_price_label(lang('Price'), lang('Price (with tax)'))),
     );
 
     // The "was" price may be emptied, which takes it off. Offered where the

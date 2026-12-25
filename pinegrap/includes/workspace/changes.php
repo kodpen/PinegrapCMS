@@ -186,7 +186,7 @@ function ws_change_types()
                 'gtin'                    => array('text', 50, lang('GTIN'), 'gtin'),
                 'mpn'                     => array('text', 50, lang('MPN'), 'mpn'),
                 'google_product_category' => array('text', 255, lang('Google Product Category'), 'google_product_category'),
-                'price'                   => array('money', 2147483647, lang('Price'), 'price'),
+                'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),
                 'enabled'                 => array('bool', 0, lang('On sale'), 'enabled'),
                 'taxable'                 => array('bool', 0, lang('Taxable'), 'taxable'),
                 // Empty follows the tax zone.
@@ -238,6 +238,7 @@ function ws_change_types()
                 'bundle_items'            => array('bundle_items', 50, lang('Products in the bundle'), '__bundle_items'),
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
                 'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
+                'proof_required'          => array('bool', 0, lang('Needs a proof before it is made'), 'proof_required'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
                 'container_required'      => array('bool', 0, lang('Container Required'), 'container_required'),
@@ -286,7 +287,7 @@ function ws_change_types()
             // A code on a label, stock, the date promised to customers, what a
             // bundle holds or costs, what a purchase charges again, gives or
             // pays, and who hears of it wait for a person.
-            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
+            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
                 'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
                 'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
@@ -529,7 +530,7 @@ function ws_change_types()
                 // the order the picker shows them.
                 'axes'        => array('axes', 20, lang('Options'), ''),
                 // The base the rules price from; a row's own price stays.
-                'price'       => array('money', 2147483647, lang('Base price'), ''),
+                'price'       => array('money', 2147483647, pg_typed_price_label(lang('Base price'), lang('Base price (with tax)')), ''),
                 'price_rules' => array('price_rules', 0, lang('Price rules'), ''),
                 // [at most, longest SKU or short description].
                 'variants'    => array('variants', array(100, 100), lang('Variants'), ''),
@@ -660,7 +661,7 @@ function ws_change_types()
                 'conditions'   => array('objects', array(20, 4000), lang('Conditions'), ''),
                 'actions'      => array('objects', array(20, 4000), lang('Results'), ''),
             ),
-            'guide'    => 'A new one names code and actions (its results), with conditions, status (enabled, the default, or disabled), require_code, description, start_date and end_date as needed. conditions and actions are lists of objects as POST /offers takes them, amounts in minor units: a condition {type: subtotal, amount}, {type: products, product_ids, quantity}, {type: product_group, group_ids, quantity}, {type: cart_quantity, quantity}, {type: usage_limit, total_limit, customer_limit}, {type: new_customer, mode, days}, {type: contact_group, contact_group_id}; a result {type: discount_order, amount or percentage}, {type: discount_product, target, product_id or group_id, amount or percentage, with target cheapest also repeat and from_condition}, {type: add_product, product_id, quantity}, {type: discount_shipping, percentage, shipping_method_ids}. An update changes only status, description and the dates',
+            'guide'    => 'A new one names code and actions (its results), with conditions, status (enabled, the default, or disabled), require_code, description, start_date and end_date as needed. conditions and actions are lists of objects as POST /offers takes them, amounts in minor units: a condition {type: subtotal, amount}, {type: products, product_ids, quantity}, {type: product_group, group_ids, quantity}, {type: cart_quantity, quantity}, {type: usage_limit, total_limit, customer_limit}, {type: new_customer, mode, days}, {type: contact_group, contact_group_id}; a result {type: discount_order, amount or percentage}, {type: discount_product, target, product_id or group_id, amount or percentage, with target cheapest also repeat and from_condition; gift cards and donations are never the cheapest item and do not count toward its conditions}, {type: add_product, product_id, quantity}, {type: discount_shipping, percentage, shipping_method_ids}. An update changes only status, description and the dates',
         ),
         // A submitted form: complete or not, and the answers of its text
         // fields (text box, text area, e-mail address), as the screen that
@@ -680,6 +681,7 @@ function ws_change_types()
             ),
             'create'  => array(
                 'form_id' => array('int', array(1, 2147483647), lang('Form'), ''),
+                'contact_id' => array('int', array(1, 2147483647), lang('For the customer'), ''),
             ),
             // With a new e-mail address of the record: the account that sent
             // it stops seeing it (includes/fn/record_sender.php). It has no
@@ -689,7 +691,7 @@ function ws_change_types()
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -848,6 +850,8 @@ function ws_change_types()
                 'organization_state'      => array('text', 100, lang('Organization State'), 'organization_state'),
                 'organization_zip_code'   => array('text', 10, lang('Organization Zip Code'), 'organization_zip_code'),
                 'organization_country'    => array('text', 100, lang('Organization Country'), 'organization_country'),
+                // Kept in config_text, read by ws_change_setting_record().
+                'organization_phone'      => array('text', 100, lang('Organization Phone'), '__organization_phone'),
                 'date_format'             => array('enum', array('month_day', 'day_month'), lang('Date Format'), 'date_format'),
                 'time_format'             => array('enum', array('twelve_hours', 'twenty_four_hours'), lang('Time Format'), 'time_format'),
                 'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
@@ -3167,8 +3171,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
 
                 // An answer nobody changed may be older than its field's kind.
-                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
-                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
+                $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -4541,6 +4546,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
                 return (string) ws_order_ship_show($type, $name, $value);
             }
 
+            // The form a new submission is made on, by its name.
+            if (($type === 'form') && ($name === 'form_id') && function_exists('ws_ai_agenda_form_name')) {
+                return ws_ai_agenda_form_name((int) $value);
+            }
+
             return (string) (int) $value;
 
         // An order's parcels: "number (carrier)".
@@ -5897,9 +5907,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} was changed on Claude\'s proposal. {var:2}';
     }
 
+    $answer = ($action === 'create') ? ws_change_decision_answer($type, $values, implode(' · ', $lines)) : '';
 
     return array(
-        'body'  => trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
+        'body'  => ($answer !== '') ? $answer : trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
         'lines' => $lines,
     );
 }
@@ -6784,6 +6795,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
         if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
             $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
+        }
+
+        // A contact group the buyer is still in.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        foreach (pg_order_group_left_notes((int) $record['id']) as $group_note) {
+            $notice = trim($notice . ' ' . pg_order_group_left_text($group_note['group_name']));
         }
 
         // A booking that could not be cancelled with it is not left unsaid.
@@ -8712,8 +8729,8 @@ function ws_change_write_note($viewer, $action, $record, $values)
 
 /**
  * The site's settings as a record of kind setting: the fields of the named
- * list this site keeps, each under its column (a config_text switch under
- * __share_card), and id 1. Nothing else of the settings row is read.
+ * list this site keeps, each under its column (a config_text row under
+ * its name after two underscores), and id 1. Nothing else of the settings row is read.
  *
  * @param int $id
  * @return array|null

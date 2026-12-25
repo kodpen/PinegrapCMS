@@ -6,7 +6,8 @@
  * which of them cannot be applied, and whether the list is closed for it.
  * Every path that turns those rows into SQL asks here first: the page, the
  * form view directory, the feed, the sitemap and the search index. Also the
- * fields the page's search, browse and advanced search read.
+ * fields the page's search, browse, advanced search and script, the feed and
+ * the search index read.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -163,6 +164,78 @@ function pg_form_list_view_search_fields($custom_fields, $edits)
 }
 
 /**
+ * The fields of a form with one RSS element that everybody may read, in the
+ * order given. The feed of a list and the site search's index are one text
+ * for all, so they take the fields a visitor searches. Pure.
+ *
+ * @param array  $fields    the form's fields or a record's values, each with
+ *                          `rss_field` and `office_use_only`
+ * @param string $rss_field the RSS element
+ * @return array
+ */
+function pg_form_list_view_rss_fields($fields, $rss_field)
+{
+    return array_values(array_filter(pg_form_list_view_search_fields($fields, false), function ($field) use ($rss_field) {
+        return (string) $field['rss_field'] === (string) $rss_field;
+    }));
+}
+
+/**
+ * The dynamic fields of an advanced search as its script needs them
+ * (init_form_list_view(), frontend.src.js): each field's name and pick list,
+ * and for each choice the records that hold it. The script only compares the
+ * records with each other, so they are numbered within the page. Pure.
+ *
+ * @param array $dynamic_fields the page's dynamic fields with their filters
+ * @return array
+ */
+function pg_form_list_view_script_fields($dynamic_fields)
+{
+    $numbers = array();
+    $out = array();
+
+    foreach ($dynamic_fields as $field) {
+        $filters = array();
+
+        foreach ($field['filters'] ?? array() as $filter) {
+            $forms = array();
+
+            foreach ($filter['forms'] as $form_id) {
+                if (!isset($numbers[$form_id])) {
+                    $numbers[$form_id] = count($numbers) + 1;
+                }
+
+                $forms[] = $numbers[$form_id];
+            }
+
+            $filters[] = array('name' => $filter['name'], 'forms' => $forms);
+        }
+
+        $out[] = array(
+            'name' => $field['name'],
+            'html_field_name' => $field['html_field_name'] ?? '',
+            'filters' => $filters,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a saved field was readable by everybody and now is for office use
+ * only: the site search's index then holds text to be written again
+ * (pg_search_index_rebuild_soon()). Pure.
+ *
+ * @param mixed $was the field's stored `office_use_only`
+ * @param mixed $is  the saved one
+ * @return bool
+ */
+function pg_form_field_leaves_index($was, $is)
+{
+    return empty($was) && !empty($is);
+}
+
+/**
  * The browse fields of a view without those its reader does not see. A row
  * whose field is not in the view's form is left as it is. Pure.
  *
@@ -196,4 +269,71 @@ function pg_form_list_view_reader_lacks($name, $custom_fields, $reader_fields)
     };
 
     return in_array($name, $names($custom_fields), true) && !in_array($name, $names($reader_fields), true);
+}
+
+/**
+ * The names a row of a classic Form List View prints whoever's record it is,
+ * as keys. A part between {if} and {endif} is left out, and of a [[...||...]]
+ * part only the name it asks for counts, as it is printed whenever it has a
+ * value. A link to the record counts as its code, unless the form's records
+ * have readable addresses. Read in the order the page draws a row. Pure.
+ *
+ * @param string $layout      the layout of a row
+ * @param bool   $pretty_urls check_if_pretty_urls_are_enabled() of the form
+ * @return array
+ */
+function pg_form_list_view_shown_names($layout, $pretty_urls)
+{
+    $layout = str_replace('^^form_item_view^^', $pretty_urls ? '' : '^^reference_code^^', (string) $layout);
+
+    // A name no field has stands in for the {if} part, so a [[...]] part
+    // around it is not taken to ask for the name that follows.
+    $layout = preg_replace('/\{if\s*(.*?\^\^(.*?)\^\^.*?)?(\s*(.*?)\s*)?(\'(.*?)\')?(\s*\}(.*?))?(\{\s*else\s*\}(.*?))?\{\s*endif\s*\}/si', '^^{if}^^', $layout);
+
+    if (!is_string($layout)) {
+        return array();
+    }
+
+    $layout = preg_replace_callback('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', function ($part) {
+        $name = mb_strtolower($part[2]);
+
+        // The page asks for the next name after the code, if there is one.
+        if (($name === 'reference_code') && preg_match('/\^\^reference_code\^\^.*?\^\^(.*?)\^\^/si', $part[1], $next)) {
+            $name = mb_strtolower($next[1]);
+        }
+
+        return '^^' . $name . '^^';
+    }, $layout);
+
+    return is_string($layout) ? pg_sw_template_tokens($layout) : array();
+}
+
+/**
+ * The record's own columns a classic Form List View searches and offers in
+ * its advanced search, by the rule of the designed lists
+ * (pg_sw_list_search_reads()): those its rows show, or all of them for
+ * whoever may edit the form's records. Pure.
+ *
+ * @param array  $standard_fields        get_standard_fields_for_view()
+ * @param array  $layout_standard_fields those the layout's names stand for
+ *                                       (pg_form_view_standard_fields())
+ * @param string $layout                 the layout of a row
+ * @param bool   $pretty_urls            check_if_pretty_urls_are_enabled()
+ * @param bool   $edits                  pg_sw_can_edit_submitted_forms()
+ * @return array rows of $standard_fields
+ */
+function pg_form_list_view_search_standard($standard_fields, $layout_standard_fields, $layout, $pretty_urls, $edits)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+
+    $shown = array_intersect_key(
+        pg_form_list_view_shown_names($layout, $pretty_urls),
+        array_flip(array_column($layout_standard_fields, 'value')));
+
+    // The names already hold the code a link carries.
+    $reads = pg_sw_list_search_reads(array_column($standard_fields, 'value'), array(), $shown, false, $edits);
+
+    return array_values(array_filter($standard_fields, function ($standard_field) use ($reads) {
+        return in_array($standard_field['value'], $reads['columns'], true);
+    }));
 }

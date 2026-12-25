@@ -1351,8 +1351,9 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
  *                        a moment ago: the welcome is written), app_id (an API
  *                        application acting for $viewer writes the pinned
  *                        message)
- * @return array ok, error, message, warning, tasks, notes, unassigned (made
- *               with nobody on them), denied (of those, for want of the
+ * @return array ok, error, message, warning, away (tasks on days their
+ *               person is away), away_url (ws_tasks_away_told()), tasks, notes,
+ *               unassigned (made with nobody on them), denied (of those, for want of the
  *               right), summary_kept, pinned_kept, links_skipped, task_ids,
  *               note_ids
  */
@@ -1361,7 +1362,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     $result = array(
         'ok' => false, 'error' => '', 'message' => '', 'warning' => false,
         'tasks' => 0, 'notes' => 0, 'unassigned' => 0, 'denied' => 0, 'summary_kept' => false, 'pinned_kept' => false,
-        'links_skipped' => 0, 'task_ids' => array(), 'note_ids' => array(),
+        'links_skipped' => 0, 'task_ids' => array(), 'note_ids' => array(), 'away' => 0, 'away_url' => '',
     );
 
     $checked = ws_template_apply_check($viewer, $channel, $template, $options);
@@ -1592,9 +1593,18 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         $parts[] = lang('The channel already had a pinned message; it was left as it was.');
     }
 
+    // Nobody was asked about people who are away: how many tasks it is.
+    $away = ws_tasks_away_told($viewer, $channel, $made);
+
+    if ($away['count'] > 0) {
+        $parts[] = $away['text'];
+        $result['away'] = $away['count'];
+        $result['away_url'] = $away['url'];
+    }
+
     $result['ok'] = true;
     $result['message'] = implode(' ', $parts);
-    $result['warning'] = ($result['unassigned'] > 0) || $result['summary_kept'] || $result['pinned_kept'];
+    $result['warning'] = ($result['away'] > 0) || ($result['unassigned'] > 0) || $result['summary_kept'] || $result['pinned_kept'];
 
     pg_announce('workspace.template.applied', array(
         'channel_id'  => (int) $channel['id'],
@@ -1910,6 +1920,7 @@ function ws_templates_js_config($viewer)
 function ws_templates_js_strings()
 {
     return array(
+        'tpl_clashes'         => lang('Show clashes'),
         'tpl_from'            => lang('From a template'),
         'tpl_none'            => lang('No template'),
         'tpl_none_help'       => lang('An empty channel'),

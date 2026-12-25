@@ -317,6 +317,7 @@ function ws_ai_parity_writes()
             'orders.create'         => 'owed:a counter sale recorded',
             'orders.update'         => 'propose_change:order',
             'orders.ship'           => 'propose_change:order',
+            'orders.answers.update' => 'owed:a typing mistake in an order line\'s answers corrected',
             'orders.payment.record' => 'owed:a payment that arrived recorded on an order',
             'orders.payment.undo'   => 'owed:a payment recorded by mistake taken back',
             'orders.refund.record'  => 'owed:money of an order sent back, or a cancelled order\'s refund recorded',

@@ -28,6 +28,7 @@ require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
 require_once(dirname(__FILE__) . '/resources/storefront_customer.php');
 require_once(dirname(__FILE__) . '/resources/storefront_account.php');
+require_once(dirname(__FILE__) . '/resources/storefront_addresses_returns.php');
 
 // Everything here that takes a password or gives a token is closed to MCP
 // ('mcp' => false): a person's password is not typed to a model.
@@ -211,10 +212,162 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => 'StorefrontOrder',
 			'summary' => 'One of the signed-in customer\'s orders',
-			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment and the last day of the right of withdrawal. An order that is not in the customer\'s list is 404, whether or not it exists.',
-			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. file_url opens for the customer signed in on the website.',
+			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
+			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. file_url and label_url open for the customer signed in on the website.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.addresses',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/addresses',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_addresses',
+			'customer_token' => true,
+			'mcp'     => false,
+			'returns' => array('list' => 'StorefrontAddress'),
+			'summary' => 'The signed-in customer\'s address book',
+			'description' => 'Every address the customer keeps, by ship_to_name. subscriptions names the running subscriptions delivered to it: a change of the address applies to their next deliveries.',
+			'params'  => array()
+		),
+
+		array(
+			'id'      => 'storefront.customer.addresses.create',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/addresses',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_address_save',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontAddress',
+			'status'  => 201,
+			'summary' => 'Add an address to the signed-in customer\'s address book',
+			'description' => 'Saves the address by the rules of the website\'s own form. A refused value is 422 naming the field, a ship_to_name the customer already uses among them.',
+			'params'  => array(
+				array('name' => 'ship_to_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'The name the address is kept under, as Home; no two of one customer are the same.'),
+				array('name' => 'salutation', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'One of the website form\'s list.'),
+				array('name' => 'first_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'last_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'company', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => '50 characters on a site whose address lines are not widened yet.'),
+				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
+				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'A country code of the store, as DE or TR.'),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.addresses.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/storefront/customer/addresses/{id}',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_address_save',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontAddress',
+			'summary' => 'Change an address of the signed-in customer',
+			'description' => 'Only the fields you send are changed; an empty string clears one, but not a field the website\'s form requires. A new country asks for state and zip again where it needs them. The next deliveries of a subscription sent to this address go to the changed one. An address that is not in the customer\'s book is 404, whether or not it exists.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'ship_to_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The name the address is kept under, as Home; no two of one customer are the same.'),
+				array('name' => 'salutation', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'One of the website form\'s list.'),
+				array('name' => 'first_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'last_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose address lines are not widened yet.'),
+				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
+				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.addresses.delete_post',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/addresses/{id}/delete',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_address_delete',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'subscriptions' => 'string[]'),
+			'summary' => 'Remove an address of the signed-in customer',
+			'description' => 'Removes the address from the book; an order already placed keeps its own copy. subscriptions names those that were delivered there: their next deliveries go to the address of their first order again. A dry run names them too.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.returns.create',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/returns',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_return_create',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontReturn',
+			'status'  => array(201, 200),
+			'summary' => 'Ask to send back goods of an order',
+			'description' => 'Records the request as the website\'s order page does, by the same rules: the customer gets the same e-mail and the shop the same notice. What can be asked for is in return_options of GET /storefront/customer/orders/{number}. The same request sent again within a minute is 200 with the return it repeats. The customer has ten return actions an hour, the website\'s included, then 429 with Retry-After.',
+			'details' => '409 returns_off: customers cannot ask for returns on this site. 409 not_sent: the goods have not left yet. 409 delivery_date_unknown: the delivery date is not known yet. 409 return_period_ended: the last day has passed. 409 order_not_returnable: a cancelled order. 409 no_shipping_address: nothing of the order was shipped. 409 return_in_progress: another request for the order is being written, try again. More of a line than is left is 422 on items.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'shipment_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in. Optional while the order went to one address.'),
+				array('name' => 'items',       'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of that delivery, each once. pieces: the numbers of the pieces that come back, for a line whose pieces are listed.'),
+				array('name' => 'reason',      'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true),
+				array('name' => 'note',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.returns.withdraw',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/returns/{id}/withdraw',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_return_withdraw',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontReturn',
+			'summary' => 'Withdraw a return request',
+			'description' => 'Takes back a request while can_withdraw is true; afterwards 409 return_not_movable. Counts in the customer\'s ten return actions an hour.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.returns.shipped',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/returns/{id}/shipped',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_return_shipped',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontReturn',
+			'summary' => 'Say that the goods of a return were sent back',
+			'description' => 'Tells the shop the parcel is on its way, while can_mark_sent is true; otherwise 409 return_not_movable. Counts in the customer\'s ten return actions an hour.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Of the parcel sent back, when there is one.')
 			)
 		)
 

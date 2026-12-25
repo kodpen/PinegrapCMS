@@ -97,7 +97,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="number" class="form-control" id="erp_default_due_days" name="erp_default_due_days" value="' . (int) $erp_default_due_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_default_due_days_help" />
                         <div class="form-text" id="erp_default_due_days_help">' . lang('A new invoice falls due this many days after its date, unless the account carries its own term. 0 means due on the invoice date.') . '</div>
                     </div>
-' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . '
+' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . erp_settings_phone_html($organization_phone, 'pane') . '
                 </div>
             </div>
         </div>

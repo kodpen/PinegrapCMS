@@ -399,6 +399,7 @@ function ws_ai_pk_show($type, $name, $value)
             return $department ? (string) $department['name'] : (((int) $value > 0) ? '#' . (int) $value : lang('(empty)'));
 
         case 'plan_item.contact_id':
+        case 'form.contact_id':
             return ((int) $value > 0) ? lang('A customer') : lang('(empty)');
 
         case 'own_plan.repeat':

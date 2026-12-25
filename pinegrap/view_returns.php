@@ -100,7 +100,7 @@ foreach ($rows as $row) {
     }
 
     $order_number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['order_id'];
-    $refund_due = pg_return_refund_due($row, (string) $row['order_status']);
+    $refund_due = pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']);
     $output_refund_due = '';
 
     if ($refund_due !== '') {

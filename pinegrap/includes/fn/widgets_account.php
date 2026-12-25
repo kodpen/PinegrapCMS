@@ -784,6 +784,12 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     if ((string)$lf->get('screen') === 'confirm') {
         $state = 'confirm';
     } elseif ($token !== '') {
+        // A link this session asked for confirms the account's address and
+        // goes to My Account; any other one sets a password.
+        if ($mode !== 'edit') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+            pg_confirm_address_open($token);
+        }
         // A disabled account's link answers as an invalid one, as in
         // set_password.php, which would refuse the post.
         $user = db_item(
@@ -1317,6 +1323,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    // A long address leaves no room for its buttons on a phone.
+    pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
     unset($fill['state']);
     _pg_acct_fill_values($tree, $fill, array(
@@ -2230,7 +2238,8 @@ function _pg_acct_staff_url($staff_page_id)
 // pg_booking_customer_section_html()), store_credit (shop sites: the
 // balance, the cards with the orders that spent them and the reward points
 // conversion form, pg_credit_account_section_html()). Flags: has_orders,
-// no_orders, is_staff, has_bookings, has_upcoming_bookings,
+// no_orders, has_complete_orders and has_cancelled_orders (which of the two
+// kinds the history holds), is_staff, has_bookings, has_upcoming_bookings,
 // has_past_bookings, has_store_credit, has_store_credit_cards,
 // has_subscriptions, has_tickets; section store_credit_convert: the points
 // conversion form alone; section tickets (shop sites: the orders holding
@@ -2251,7 +2260,8 @@ function _pg_acct_staff_url($staff_page_id)
 // volunteer programmes: next shifts, shifts for them, documents,
 // pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
-// the account.volunteering list's rows). 'bookings': the booking lists' rows
+// the account.volunteering list's rows), 'volunteer_programmes' what its cards
+// say (pg_volunteer_account_programmes(), the opened section's lists). 'bookings': the booking lists' rows
 // (pg_booking_customer_view_rows()); 'subscriptions'
 // (pg_subscription_customer_view_rows()) and 'store_credit'
 // (pg_credit_account_view(): balance_info, cards) likewise.
@@ -2281,14 +2291,15 @@ function _pg_my_account_extras($logged_in, $cfg = array())
     // page, for a list of the member's orders (pg_sw_list_account_rows()).
     $out = array('links' => $links, 'sections' => array('order_history' => '', 'subscriptions' => '', 'bookings' => '', 'store_credit' => '',
                                                         'store_credit_convert' => '', 'tickets' => '', 'referral' => '', 'referral_link' => '', 'volunteering' => '', 'requests' => ''),
-                 'flags' => array('has_orders' => false, 'no_orders' => true, 'is_staff' => false, 'has_bookings' => false,
+                 'flags' => array('has_orders' => false, 'no_orders' => true, 'has_complete_orders' => false, 'has_cancelled_orders' => false,
+                                  'is_staff' => false, 'has_bookings' => false,
                                   'has_upcoming_bookings' => false, 'has_past_bookings' => false, 'has_store_credit' => false,
                                   'has_store_credit_cards' => false, 'has_subscriptions' => false, 'has_tickets' => false,
                                   'has_referral' => false, 'can_refer' => false, 'referral_no_order' => false, 'referral_affiliate' => false,
                                   'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
-                 'volunteering' => array(), 'requests_note' => '');
+                 'volunteering' => array(), 'volunteer_programmes' => array(), 'requests_note' => '', 'requests_confirm' => '');
     if (!$logged_in) return $out;
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
@@ -2327,8 +2338,9 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         if ($volunteer_ids) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
             $out['volunteering'] = pg_volunteer_account_views($volunteer_ids);
-            $out['sections']['volunteering'] = pg_volunteer_account_html($out['volunteering'],
+            $out['volunteer_programmes'] = pg_volunteer_account_programmes($out['volunteering'],
                 pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/'));
+            $out['sections']['volunteering'] = pg_volunteer_account_html($out['volunteer_programmes']);
             $out['flags']['has_volunteering'] = ($out['sections']['volunteering'] !== '');
         }
         // The member's support requests, each with its signed page link.
@@ -2337,6 +2349,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $out['sections']['requests'] = $requests['section'];
         $out['flags']['has_requests'] = $requests['has'];
         $out['requests_note'] = $requests['note'];
+        $out['requests_confirm'] = $requests['confirm'];
     }
 
     if ($shop && $viewer['id'] > 0) {
@@ -2358,6 +2371,9 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['order_view_url'] = $view;
             $out['flags']['has_orders'] = true;
             $out['flags']['no_orders']  = false;
+            $cancelled = count(array_filter($orders, function ($o) { return $o['status'] === 'cancelled'; }));
+            $out['flags']['has_complete_orders']  = ($cancelled < count($orders));
+            $out['flags']['has_cancelled_orders'] = ($cancelled > 0);
         }
         // Balance, cards with the orders that spent them, and the points
         // conversion form, which comes back here with its notice.
@@ -2515,8 +2531,9 @@ function pg_acct_place_bought_access(&$tree, $html)
  * action forms drawn by the section's own builder, with the form token),
  * the store credit on account.store_credit and its orders (the points
  * conversion form stays the section's own, store_credit_convert), the
- * tickets on account.tickets, the support requests on account.requests and
- * the referral programme on its values and account.referrals (the link box
+ * tickets on account.tickets, the support requests on account.requests,
+ * the volunteer programmes on their four lists
+ * (pg_volunteer_account_part()) and the referral programme on its values and account.referrals (the link box
  * with its Copy script stays the section's own, referral_link), in the
  * markup and words the sections print. Empty for any other section.
  *
@@ -2593,7 +2610,7 @@ function pg_acct_part($section)
     if ($section === 'subscriptions') {
         $item = pg_sw_part_el('div', 'list-group-item', lang('Subscription'), array(), array(
             pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', lang('Heading'), array(), array(
-                $bound('span', 'fw-semibold', lang('Product'), '__subscription_product'),
+                $bound('span', 'fw-semibold text-break', lang('Product'), '__subscription_product'),
                 $bound('span', '', lang('Amount'), '__subscription_amount'),
             )),
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
@@ -2699,6 +2716,10 @@ function pg_acct_part($section)
                         $when('__request_last_answer', 'empty'))),
                 ), $tones('', '__request_state_label', '__request_tone', array('success', 'warning', 'secondary'))),
             )))));
+    }
+    if ($section === 'volunteering') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
+        return pg_volunteer_account_part();
     }
     if ($section === 'referral') {
         $if = function ($flag) {
@@ -3166,8 +3187,9 @@ function pg_account_email_subject($configured, $fallback)
 // the editor's preview (sample values, both parts shown); anything else
 // leaves every token empty, so no account data and no link is drawn.
 // $member: user_username, user_email, first_name, last_name. $links: the
-// absolute '__login_url' and '__my_account_url'. $set_password_url is used
-// for a reset (and the preview) only.
+// absolute '__login_url' and '__my_account_url'. $set_password_url is the
+// link of the e-mail: '__set_password_url' in a reset, '__confirm_address_url'
+// in a welcome, both in the preview.
 function pg_account_email_values($kind, $member, $links, $set_password_url, $site_name = '')
 {
     $tokens = array(
@@ -3179,8 +3201,9 @@ function pg_account_email_values($kind, $member, $links, $set_password_url, $sit
         '__login_url'        => '',
         '__my_account_url'   => '',
         '__set_password_url' => '',
+        '__confirm_address_url' => '',
     );
-    $flags = array('is_welcome' => false, 'is_password_reset' => false);
+    $flags = array('is_welcome' => false, 'is_password_reset' => false, 'can_confirm_address' => false);
     $kind  = (string)$kind;
     if ($kind !== 'welcome' && $kind !== 'password_reset' && $kind !== 'preview') {
         return array('tokens' => $tokens, 'flags' => $flags);
@@ -3200,9 +3223,11 @@ function pg_account_email_values($kind, $member, $links, $set_password_url, $sit
     $tokens['__login_url']       = isset($links['__login_url']) ? (string)$links['__login_url'] : '';
     $tokens['__my_account_url']  = isset($links['__my_account_url']) ? (string)$links['__my_account_url'] : '';
     if ($kind !== 'welcome') $tokens['__set_password_url'] = (string)$set_password_url;
+    if ($kind !== 'password_reset') $tokens['__confirm_address_url'] = (string)$set_password_url;
 
     $flags['is_welcome']        = ($kind !== 'password_reset');
     $flags['is_password_reset'] = ($kind !== 'welcome');
+    $flags['can_confirm_address'] = ($tokens['__confirm_address_url'] !== '');
     return array('tokens' => $tokens, 'flags' => $flags);
 }
 
@@ -3219,6 +3244,47 @@ function pg_account_email_has_link($body, $token)
     $token = is_scalar($token) ? (string)$token : '';
     if ($token === '' || !is_string($body) || $body === '') return false;
     return (bool)preg_match('/[?&;]k=' . preg_quote($token, '/') . '(?![A-Za-z0-9])/', $body);
+}
+
+// Whether the layout of an Account E-mail widget carries the link that
+// confirms the address ('__confirm_address_url') in a welcome e-mail: bound
+// to an element, or written as ^^token^^ in a text or an attribute, in a part
+// the welcome draws. A part under another condition, the main loop and a
+// condition that only asks about the link carry nothing. The designer's line
+// asks the same rule: _swAccountEmailLayoutConfirms() in
+// style_designer.src.js; tests/fixtures/designer/account_email_confirm_layouts.json
+// holds both to one table.
+function pg_account_email_layout_confirms($node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    $token = '__confirm_address_url';
+    foreach ($node['children'] as $child) {
+        if (!is_array($child)) continue;
+        if (isset($child['type']) && $child['type'] === 'loop_area' && !pg_sw_list_is_sourced($child)) continue;
+        $props = (isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $binds = (isset($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
+        if (!empty($binds['eo_visible_if']) && !in_array($binds['eo_visible_if'], array('is_welcome', 'can_confirm_address'), true)) continue;
+        foreach (array_merge(array('eo_visible_if'), pg_sw_cond_names()) as $name) unset($binds[$name]);
+        if (in_array($token, $binds, true)) return true;
+        $props['_bindings'] = $binds;
+        $written = false;
+        array_walk_recursive($props, function ($value) use ($token, &$written) {
+            if (is_string($value) && strpos($value, '^^' . $token . '^^') !== false) $written = true;
+        });
+        if ($written || pg_account_email_layout_confirms($child)) return true;
+    }
+    return false;
+}
+
+// Whether a welcome e-mail is kept out of the failure log and the failure
+// notice: a link was made ($token) and the drawn body holds its token in any
+// form, wherever on the page it stands, or the widget's layout carries the
+// link ($layout, pg_account_email_layout_confirms()).
+function pg_account_email_confirm_secret($body, $layout, $token)
+{
+    $token = is_scalar($token) ? (string)$token : '';
+    if ($token === '') return false;
+    return $layout || (is_string($body) && strpos($body, $token) !== false);
 }
 
 // The subject and the drawn page of an account's e-mail, both in the
@@ -3249,6 +3315,10 @@ function pg_account_email_body($page_id, $ctx)
 // ('registration', 'membership'), queued to the account's stored address.
 // No page chosen: nothing is sent. $widget_id is the widget the form was
 // drawn by, 0 for the legacy screens and the social sign-up.
+// A page that shows a link bound to ^^__confirm_address_url^^ carries the
+// link that confirms the address (confirm_address.php), while the new
+// account is signed in in this session, which notes the link; for any other
+// sign-up, and on a page without it, the e-mail goes out without a link.
 function pg_account_email_send_welcome($user_id, $type, $widget_id)
 {
     $user_id = (int)$user_id;
@@ -3264,8 +3334,21 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
     $to = is_array($user) ? (string)$user['user_email'] : '';
     if ($to === '') return false;
 
-    list($subject, $body) = pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id),
-        $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
+    // The widget notes in $layout that its layout carries the link.
+    $layout = new \ArrayObject();
+    $draw = function ($link) use ($user, $user_id, $set, $layout) {
+        return pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id, 'set_password_url' => $link, 'layout' => $layout),
+            $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
+    };
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
+    $token = (pg_confirm_address_account($user_id) !== null) ? pg_password_reset_new_token() : null;
+    list($subject, $body) = $draw(($token !== null) ? pg_confirm_address_link($token['token'], false) : '');
+    $secret = ($token !== null) && pg_account_email_confirm_secret($body, !empty($layout['confirms']), $token['token']);
+    if ($token !== null && pg_account_email_has_link($body, $token['token']) && !pg_confirm_address_store($user_id, $token['hash'])) {
+        list($subject, $body) = $draw('');
+        $secret = false;
+    }
 
     return email(array(
         'to'                 => $to,
@@ -3274,7 +3357,9 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         'subject'            => $subject,
         'format'             => 'html',
         'body'               => $body,
-        'queue'              => true));
+        'queue'              => true,
+        // A live link: kept out of the failure log and the failure notice.
+        'secret'             => $secret));
 }
 
 // What a session list calls an auth_tokens row: the browser and system of a
@@ -3345,10 +3430,12 @@ function _pg_account_email_absolute($path)
 // Render an 'account_email' system widget: the member part of a welcome or
 // password reset e-mail page.
 //
-// Flags: is_welcome, is_password_reset. Tokens: ^^__site_name^^,
+// Flags: is_welcome, is_password_reset, can_confirm_address (a welcome that
+// carries its link). Tokens: ^^__site_name^^,
 // ^^__user_name^^, ^^__user_first_name^^, ^^__user_email^^, ^^__username^^,
 // and the links ^^__login_url^^, ^^__my_account_url^^,
-// ^^__set_password_url^^ (the reset link, reset only). A link with nowhere
+// ^^__set_password_url^^ (the reset link, reset only),
+// ^^__confirm_address_url^^ (welcome only). A link with nowhere
 // to go leaves with its node.
 //
 // Filled only in an e-mail render the sender told about the member (the
@@ -3363,6 +3450,8 @@ function _render_system_widget_account_email($tree_json, $widget_id, $cfg = arra
 
     $ctx  = pg_sw_render_context();
     $acct = (!empty($ctx['email']) && isset($ctx['account_email']) && is_array($ctx['account_email'])) ? $ctx['account_email'] : null;
+    // What the sender of a welcome asks (pg_account_email_send_welcome()).
+    if (isset($acct['layout']) && $acct['layout'] instanceof \ArrayObject && pg_account_email_layout_confirms($tree)) $acct['layout']['confirms'] = true;
 
     $kind   = '';
     $member = array();
@@ -3405,6 +3494,7 @@ function _render_system_widget_account_email($tree_json, $widget_id, $cfg = arra
     _eo_apply_visibility_bindings($tree, array(
         'is_welcome'        => $values['flags']['is_welcome'],
         'is_password_reset' => $values['flags']['is_password_reset'],
+        'can_confirm_address' => $values['flags']['can_confirm_address'],
     ));
     _pg_member_drop_empty_links($tree, $values['tokens']);
     pg_cf_link_labels($tree);
