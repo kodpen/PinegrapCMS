@@ -1255,6 +1255,26 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'orders.answers.update',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/answers',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_answers_update',
+			'dry_run' => true,
+			'returns' => 'OrderAnswers',
+			'summary' => 'Correct the answers of an order line',
+			'description' => 'A typing mistake in the product form of one piece of a line (the engraved name), as Edit the answers on the order screen, until that piece is sent: answer_units and answer_fields of GET /orders/{id} say what may change. Only the fields sent change, all or none; nobody is mailed. changed is 0 when they already read so. 409 order_incomplete, order_cancelled, piece_not_waiting, answer_is_file, answer_changed (read again, ask), order_busy (retry).',
+			'details' => 'GET /orders/{id} gives on each line answer_fields, each field once with its label, type, required, multiple (takes several choices), rich_text, format (how a date or a time is written), max_length in characters (null for none), options and changeable (false for a file or a signature), and answer_units, each piece with changeable and, when it is false, reason (the code this call would answer) and reason_text; both are empty on a line without a form. The prints, the export and the customer\'s order page show the new text; the audit trail keeps the old and the new one with the application\'s name. No webhook is sent; the order\'s modified_at moves. The checks are the cart\'s: a required answer is not emptied, max_length holds, a choice is one of options or the one stored, a date is a real one; the refused answers are listed in error.errors. 409 order_incomplete: the order is a basket. 409 order_cancelled: it was cancelled. 409 piece_not_waiting: the piece is not waiting to be sent any more (sent, given back, a counter sale, or an old order that does not say); of a line sent in parts the lower units count as sent first. A line that goes to no address stays open. 409 answer_is_file: a file or a signature is what the customer sent and is not changed. 409 answer_changed: an answer no longer reads as answers_was says; the message gives its present text and nothing is written. 409 order_busy: the order\'s shipping was still being written after 30 seconds; send it again. The answer lists the piece\'s answers as they are stored now. A dry run makes the same checks and names in detail.field_ids what would change.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'order_item_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}.'),
+				array('name' => 'unit',          'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which piece, the unit of its answers. Optional while the line has one form; required when each piece has its own.'),
+				array('name' => 'answers',       'in' => 'body', 'type' => 'list', 'of' => array('field_id' => 'integer', 'value' => 'string'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {field_id, value}: the new answer in the form answers[].value has, a date YYYY-MM-DD, a time HH:MM, a date and time YYYY-MM-DD HH:MM. A field with multiple true repeats its field_id once a choice and keeps only the choices sent. An empty value clears an answer that is not required. Rich text is reduced to what a visitor may write.'),
+				array('name' => 'answers_was',   'in' => 'body', 'type' => 'list', 'of' => array('field_id' => 'integer', 'value' => 'string'), 'max_items' => 200, 'description' => 'The same fields as you read them. With it a text somebody changed since is refused (409 answer_changed); left out, yours replaces it.')
+			)
+		),
+
+		array(
 			'id'      => 'orders.payment.record',
 			'method'  => 'POST',
 			'path'    => '/orders/{id}/payment',

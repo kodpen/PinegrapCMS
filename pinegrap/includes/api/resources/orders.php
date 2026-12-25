@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
+require_once(dirname(__FILE__) . '/order_answers.php');
 
 // The store's own vocabulary, spelled the way the column spells it.
 //
@@ -743,6 +744,8 @@ function api_order_full($id) {
 
 	$answers = api_order_item_answers($id);
 
+	$correctable = api_order_answers_correctable($id, array_keys($answers));
+
 	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
 
 	foreach ($item_rows as $item) {
@@ -765,6 +768,9 @@ function api_order_full($id) {
 			// until its product is out.
 			'access_from'    => pg_preorder_access_from($item, $row),
 			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array(),
+			// What POST /orders/{id}/answers takes for them, and of which piece.
+			'answer_fields'  => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['fields'] : array(),
+			'answer_units'   => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['units'] : array(),
 			'components'     => api_order_item_components_present(
 				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
 		);
@@ -2693,6 +2699,8 @@ function api_order_schema() {
 			'shipping'       => 'integer',
 			'access_from'    => 'date?',
 			'answers'        => array(api_order_answer_schema()),
+			'answer_fields'  => array(api_order_answer_field_schema()),
+			'answer_units'   => array(api_order_answer_unit_schema()),
 			'components'     => array(array(
 				'product_id'  => 'integer',
 				'name'        => 'string?',

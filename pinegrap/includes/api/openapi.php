@@ -1090,6 +1090,7 @@ function api_openapi_objects()
         'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
         'OrderShipment' => 'api_order_shipment_schema',
+        'OrderAnswers' => 'api_order_answers_schema',
         'OrderPayment' => 'api_order_payment_schema',
         'OrderPaymentPart' => 'api_order_payment_part_schema',
         'OrderPaymentUndo' => 'api_order_payment_undo_schema',
