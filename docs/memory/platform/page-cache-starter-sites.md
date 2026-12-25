@@ -1,10 +1,28 @@
 ---
 name: page-cache-starter-sites
-description: Page cache on the shipped starter sites (#19354): which of a template's public pages are kept, which are drawn each time and for which reason, how it was proven
-module: page_cache
+description: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit
+module: page_cache, widgets
 ---
 
-## Is a page of a starter site kept when the page cache is on?
-- A page that prints a form's token or its CAPTCHA question is drawn for each visitor (`page-cache-gate.md`). A shared footer that carries a newsletter form puts both on every page of the site.
+## How many pages of a starter site are kept?
+- Measured 2026-12-25 (#21031): the 57 templates installed by the real installer, the 2,197 addresses of their sitemaps, signed out, cache on: 1,155 kept (53%). A drawn page 95 ms and 80 queries, a kept one 3 ms and 8 (median of four sites, 14 pages each) (confirmed 1, 2026-12-25).
+- None at all: Store, Boutique, Bookshop, Market, Charity, Events. One: Cafe, Salon, Clinic, Law, Launch. Nearly all: Forum, Social, Construction, Campsite, Ferry, Hello.
+- The classic sample site has an empty sitemap; 4 of its 85 public pages are kept (a calendar and a form in its shared parts).
 
-Related: docs/memory/platform/page-cache-gate.md, docs/memory/platform/page-cache-decisions.md, docs/memory/platform/page-cache-record-address.md
+## Why are the others drawn each time?
+- Proven by taking the parts away one after the other, on the 1,042 pages not kept: without the CAPTCHA none is kept (the token stays); without the site form as well 503; without the Add to Cart forms as well 445; without the guest comment form 4.
+- The site form is the newsletter form of the shared footer on Events, Launch, Law, Clinic and others: one form in a shared part keeps every page of the site from being kept. The Speed settings say so in one sentence.
+- An Add to Cart button on a card or a product page is a form with a token too: 336 pages carry nothing else.
+- The last 90: 72 event pages at `?id=N` (`query`) and 18 calendar pages.
+- Keeping pages with forms is option C of #19354, a change of the gate's rule: not built.
+
+## Does looking at a calendar end the cache for the visit?
+- Not any more (#21031). `pg_sw_keep_calendar_address()` writes `software.last_calendar_view_url`, which made the session personal: after one look every page of the visit was drawn. 16 templates have a calendar and kept pages: once it was looked at they gave none of their 474 kept pages from the cache, now all (681 to 1,155 over all templates).
+- The key is on the session allow-list. The page that writes it (`personal_calendar`) and the event page that prints it as "Back to Calendar" (`personal_calendar_back`, with or without an address in the session) are drawn each time. A new reader of the key must call `pg_page_cache_personal()` too; the test lists the readers.
+- The classic calendar page also writes `software.calendar_views`, the visitor's own date and view: that one stays personal.
+
+## How is it measured again?
+- `tools/setup_sandbox.sh` for the server, then one copy of `pinegrap/` and one database a template: the installer posted with `design_template` and `design_template_starters` (`StyleDesigner.starterTree()` in a browser), then its `design_template` request. About four seconds a site.
+- The gate's reason goes to staff only, so the copy prints it in a header of its own.
+
+Tests: `tests/page_cache_calendar_visit_test.php`. Related: docs/memory/platform/page-cache-gate.md, docs/memory/platform/page-cache-decisions.md, docs/memory/platform/page-cache-record-address.md, docs/memory/ui/calendar-back-address.md
