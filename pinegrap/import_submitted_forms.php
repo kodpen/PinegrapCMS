@@ -510,7 +510,7 @@ if (!$_POST && isset($record_import['main'])) {
                             $unlisted = pg_submitted_form_import_unlisted($read['values'], $field);
 
                             if ($unlisted !== '') {
-                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field has no option "{var:1}", so it was stored as written.', 'vars' => array(mb_strimwidth($unlisted, 0, 60, '…', 'UTF-8'), $field['name']))));
+                                $name_row($line, lang(array('string' => 'The {var:2} field has no option "{var:1}", so it was stored as written.', 'vars' => array(mb_strimwidth($unlisted, 0, 60, '…', 'UTF-8'), $field['name']))));
                             }
 
                             // Stored without its seconds: said, or a list

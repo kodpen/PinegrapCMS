@@ -757,6 +757,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         if (!$by_code && ($id === (int) $key_field['id'])) {
             $key_column = $column['key'];
             $fields[$id]['options'] = $column['options'];
+            $fields[$id]['labels'] = $column['labels'];
         } elseif ($column['type'] === 'file upload') {
             $state['headings']['files'][] = $column['name'];
         } elseif ($column['key'] !== $key_column) {

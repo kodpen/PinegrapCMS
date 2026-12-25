@@ -87,6 +87,7 @@ function test_import_unused_named_submitted_forms_file_cells_named()
 	$source = import_unused_named_test_source('import_submitted_forms.php');
 
 	pg_assert_true(strpos($source, '$name_row($line, lang(') !== false, 'unresolved file cell recorded');
+	pg_assert_same(false, strpos($source, '$file_problems[]'), 'every problem is noted with its row, so an import that goes on keeps it');
 	pg_assert_true(strpos($source, 'pg_csv_problem_list($file_problems)') !== false, 'unresolved file cells listed');
 	pg_assert_true(strpos($source, "\$line = \$entry['line'];") !== false, 'rows numbered by file line');
 }
