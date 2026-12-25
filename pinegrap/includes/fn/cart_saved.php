@@ -117,6 +117,18 @@ function pg_cart_saved_is_cart($order)
 }
 
 /**
+ * The start time an open order has when it is a cart, as SQL: the order of a
+ * form's fee, a booking's deposit or a subscription's renewal has none
+ * (pg_cart_saved_is_cart()), and nobody left it behind in the shop. Pure.
+ *
+ * @return string
+ */
+function pg_cart_started_sql()
+{
+    return '(orders.order_date > 0)';
+}
+
+/**
  * Whether the cart a cookie names is still this browser's: an open cart with
  * a product in it that nobody else has taken over since. Pure.
  *

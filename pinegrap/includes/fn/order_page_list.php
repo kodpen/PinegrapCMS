@@ -597,12 +597,27 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, 
         . " WHEN orders.status = 'incomplete' OR (orders.total <= 0 AND " . $cards . " <= 0) THEN ''"
         . " WHEN orders.total <= 0 THEN CASE " . $refund . " WHEN 'refunded' THEN 'refunded' WHEN 'partly' THEN 'partly' ELSE 'paid' END"
         . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . pg_order_page_list_deposit_word_sql()
         . (($cod !== '') ? ' WHEN ' . $cod . " THEN 'cod'" : '')
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
         . ' WHEN ' . $refund . " = 'refunded' THEN 'refunded' WHEN " . $refund . " = 'partly' THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
         . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
         . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ' OR ' . pg_order_card_uncharged_sql() . ") THEN 'not_received'" : '')
         . " ELSE 'paid' END";
+}
+
+/**
+ * The payment word of a booking's unpaid deposit, one WHEN of
+ * pg_order_page_list_payment_word_sql(); '' where no booking takes one.
+ *
+ * @param bool|null $ready pg_booking_deposit_ready(), read when null
+ * @return string
+ */
+function pg_order_page_list_deposit_word_sql($ready = null)
+{
+    $deposit = pg_order_booking_deposit_sql($ready);
+
+    return ($deposit !== '') ? " WHEN orders.payment_method = 'Offline Payment' AND " . $deposit . " THEN 'arrival'" : '';
 }
 
 /**
@@ -642,6 +657,7 @@ function pg_order_page_list_pill_search(array $filter)
             'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),
             'paypal' => lang('Payment pending on PayPal'),
+            'arrival' => lang('Payment on arrival'),
             'cod' => lang('Payment on delivery'),
             'offline' => lang('Awaiting bank transfer'),
             'refunded' => lang('Refunded'),
@@ -880,6 +896,7 @@ function pg_order_page_list_select($paid_known)
         . (pg_schema_has('orders', 'refund_status') ? 'orders.refund_status, ' : '') . pg_order_refund_cards_select_sql() . ', '
         . (pg_schema_has('orders', 'erp_on_account') ? 'orders.erp_on_account, ' : '0 AS erp_on_account, ')
         . (pg_cod_event_on() ? pg_order_hands_over_sql() . ' AS hands_over, ' : '')
+        . ((pg_order_booking_deposit_sql() !== '') ? pg_order_booking_deposit_sql() . ' AS booking_deposit, ' : '0 AS booking_deposit, ')
         . 'orders.parasut_exported, orders.parasut_invoice_id, orders.order_number, user.user_username AS username, orders.tracking_code, contacts.member_id, orders.affiliate_code,'
         . ' orders.card_number, orders.card_verification_number, orders.total, orders.order_date, orders.type';
 }
