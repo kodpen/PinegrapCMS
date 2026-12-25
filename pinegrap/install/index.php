@@ -6343,7 +6343,7 @@ else {
 
 			if ($install_region_written == false) {
 
-				mysqli_query(db::$con, 'START TRANSACTION');
+				db('START TRANSACTION');
 
 				$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
 
@@ -6351,7 +6351,7 @@ else {
 
 				$install_words_error = mysqli_error(db::$con);
 
-				mysqli_query(db::$con, 'COMMIT');
+				db('COMMIT');
 
 			}
 
