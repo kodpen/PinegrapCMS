@@ -12,6 +12,9 @@ description: Released versions are closed, the unreleased one open: where the st
 - An unreleased number is open: add the new schema step as a sub-step of that version's entry (e.g. `upgrade_2026_11_0_<topic>()`); the changelog section describes the final state (docs/memory/release/upgrade-changelog-rules.md).
 - Never open a new number while an unreleased version exists. Reason: the old rule ("a number that ran once on dev is also closed") piled up eight numbers after 2026.4.3; on 2026-08-28 they were collapsed into one 2026.4.4 and the rule changed.
 
+## In what shape does the open version create what it adds?
+- In its last shape, in the step that creates it; a change edits that step and adds a catch-up step. The rule and the test that keeps it: `release/open-version-creates-last-shape.md`.
+
 ## What happens to schema the open version added and then gave up?
 - Owner (2026-11-19, `workflow/decisions-made-schema-28.md`): "eski sürümlerde değilse ekleme aynı sürüm içinde eklendiği yerden kaldırabiliriz"; "bir kere eklendi artık değişemez yada kaldırılamaz mantığında olmamıza gerek yok".
 - A table, column or index that only the open version's sub-steps add and that no code reads or writes any more is taken out where it was added: its line leaves the sub-step (the sub-step and its call too when nothing else is in it), a table leaves `get_tables()`, and the memory that named it is corrected. A site upgrading from the released version never gets it.
