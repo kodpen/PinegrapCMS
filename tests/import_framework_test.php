@@ -125,6 +125,7 @@ function test_import_field_fits()
 	pg_assert_true(pg_import_field_fits('file upload', array()), 'no list takes every type');
 	pg_assert_true(!pg_import_field_fits('information', array()), 'an information field holds no value');
 	pg_assert_true(!pg_import_field_fits('', array()), 'no type');
+	pg_assert_true(!pg_import_field_fits('text box', array(), 'rows'), 'a rows field takes no imported text');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
 	$mapping = pg_import_wordpress_mapping();
