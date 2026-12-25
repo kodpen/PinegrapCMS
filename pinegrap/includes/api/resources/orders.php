@@ -697,23 +697,17 @@ function api_orders_get($params) {
 
 	}
 
-	api_ok($order + array('parasut_invoice_total' => api_order_parasut_invoice_total((int)$params['id'])));
+	// Only an order whose prices hold their tax is ever lower there.
+	api_ok($order + array('parasut_invoice_total' => empty($order['prices_include_tax']) ? null : api_order_parasut_invoice_total((int)$params['id'])));
 
 }
 
 // What the order's sales invoice at Paraşüt comes to where that is lower than
 // what was paid (parasut_order_document_lower()); null while none is there, and
-// for one that comes to the order's total. Nothing is read further for an
-// order whose prices do not hold their tax: its invoice is never lower.
+// for one that comes to the order's total.
 function api_order_parasut_invoice_total($id) {
 
 	$id = (int)$id;
-
-	if (!pg_order_include_tax($id)) {
-
-		return null;
-
-	}
 
 	$order = api_row("SELECT * FROM orders WHERE id = '" . $id . "' LIMIT 1");
 

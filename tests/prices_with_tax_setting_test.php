@@ -193,8 +193,34 @@ function test_prices_with_tax_setting_api_names_the_amount_at_parasut()
 	pg_assert_same(null, $answer['totals'][5], 'an order with the tax on top');
 	pg_assert_same(5792, $answer['totals'][6], 'sent through the ERP');
 	pg_assert_same(5792, $answer['totals'][7], 'the gift card added back');
-	pg_assert_same(1, $answer['queries'][5], 'one look at the order\'s rule');
+	pg_assert_contains('empty($order[\'prices_include_tax\']) ? null : api_order_parasut_invoice_total(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php'), 'nothing is read for an order with the tax on top');
 
 	// The buyer's own address of the API never carries it.
 	pg_assert_false(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_account.php'), 'parasut') !== false);
+}
+
+// A checkout page left open while the switch was turned: its order is held
+// once and the buyer sees the new total, a lower one too, which the check of
+// the total lets pass. A payment's return is never held.
+function test_prices_with_tax_setting_an_open_checkout_page_is_shown_the_new_total()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_tax_inside.php');
+
+	$session = $_SESSION ?? null;
+
+	foreach (array(1 => 'now include tax', 0 => 'now added to our prices') as $to => $words) {
+		$_SESSION['ecommerce'] = array('tax_rule_changed' => array(7 => $to));
+		$notices = pg_cart_tax_rule_notices(7);
+		pg_assert_same(1, count($notices));
+		pg_assert_contains($words, $notices[0]);
+		pg_assert_same(array(), pg_cart_tax_rule_notices(7), 'once');
+	}
+
+	$_SESSION = $session;
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$held = strpos($source, 'foreach ($payment_returned ? array() : pg_cart_tax_rule_notices(');
+	pg_assert_true($held !== false);
+	pg_assert_true($held > strpos($source, 'update_order_item_taxes();'), 'once the cart follows the rule');
+	pg_assert_true($held < strpos($source, 'if (($liveform->check_form_errors() == TRUE) || ($liveform->check_form_notices() == TRUE)) {'), 'before the order is sent back');
 }

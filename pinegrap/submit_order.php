@@ -1571,6 +1571,12 @@ function submit_order($type) {
         $liveform->add_notice(lang('The shop\'s currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.'));
     }
 
+    // The same for a page left open while the shop turned "Prices include tax": the total moved, a
+    // lower one too, which the check of the total below lets pass.
+    foreach ($payment_returned ? array() : pg_cart_tax_rule_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $tax_rule_notice) {
+        $liveform->add_notice($tax_rule_notice);
+    }
+
     // Check min and max quantity requirements for products.
     if (!$payment_returned) {
         check_quantity($liveform);
