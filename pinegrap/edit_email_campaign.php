@@ -768,6 +768,14 @@ if (!$_POST || $refusals) {
         ? h(lang(array('string' => 'The status was changed to "{var:1}" while this screen was open. It stays so.', 'vars' => array(get_email_campaign_status_name($new_status)))))
         : '';
 
+    // Scheduled by somebody who may not send it: said now, not first at its
+    // send time.
+    $refused_text = (($type == 'manual') && ($new_status === 'ready'))
+        ? pg_campaign_save_refused_text(
+            pg_email_campaign_sender_refusal($user['id'], db_item("SELECT id, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'")),
+            $new_status, 'email', email_campaign_job_enabled())
+        : '';
+
     // A test: the campaign as just saved, to the checked addresses, at most
     // pg_campaign_test_hourly_limit() presses an hour per user (fails open
     // without the firewall's rate buckets). The screen stays open.
@@ -796,6 +804,10 @@ if (!$_POST || $refusals) {
             $edit_liveform->add_warning($status_moved_text);
         }
 
+        if ($refused_text !== '') {
+            $edit_liveform->add_warning(h($refused_text));
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
@@ -809,20 +821,30 @@ if (!$_POST || $refusals) {
             $edit_liveform->add_warning($status_moved_text);
         }
 
+        if ($refused_text !== '') {
+            $edit_liveform->add_warning(h($refused_text));
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
 
-    $liveform->add_notice(pg_email_campaign_saved_html($new_status, $id, pg_messages_campaign_start_time($saved_start_time), time(), email_campaign_job_enabled()));
+    if ($refused_text !== '') {
+        $liveform->add_notice(h(lang('The campaign has been saved.')));
+        $liveform->add_warning(h($refused_text));
+    } else {
+        $liveform->add_notice(pg_email_campaign_saved_html($new_status, $id, pg_messages_campaign_start_time($saved_start_time), time(), email_campaign_job_enabled()));
+    }
 
     if ($status_moved_text !== '') {
         $liveform->add_warning($status_moved_text);
     }
 
     // If there is a send to set, then forward user to send to. A campaign that
-    // waits for "Send Campaign" goes to the campaigns list instead of another
-    // screen: only there is the notice that says so shown.
-    $waits = (pg_email_campaign_waits_text($new_status, email_campaign_job_enabled()) !== '');
+    // waits for "Send Campaign", or will be put on hold, goes to the campaigns
+    // list instead of another screen: only there is the notice that says so
+    // shown.
+    $waits = ($refused_text !== '') || (pg_email_campaign_waits_text($new_status, email_campaign_job_enabled()) !== '');
 
     if (($_POST['send_to'] != '') && (!$waits || (strpos($_POST['send_to'], '/view_email_campaigns.php') !== false))) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_POST['send_to']));

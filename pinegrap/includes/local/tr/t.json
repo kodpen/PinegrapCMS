@@ -12054,6 +12054,7 @@
     "This campaign is on hold and does not go out by itself.": "Bu kampanya beklemede ve kendiliğinden gönderilmez.",
     "This campaign is paused: its start time was {var:1} ago, and a campaign more than 24 hours late is not sent by itself.": "Bu kampanya duraklatıldı: başlangıç zamanının üzerinden {var:1} geçti ve 24 saatten fazla geciken bir kampanya kendiliğinden gönderilmez.",
     "This campaign will be cancelled. A cancelled campaign cannot be scheduled again.": "Bu kampanya iptal edilecek. İptal edilen bir kampanya yeniden zamanlanamaz.",
+    "This campaign will not be sent at its send time: it will be put on hold.": "Bu kampanya gönderim zamanında gönderilmeyecek, beklemeye alınacak.",
     "This can be at most {var:1} characters long.": "Bu alan en çok {var:1} karakter olabilir.",
     "This cannot be attached.": "Bu eklenemez.",
     "This cannot be changed later.": "Bu daha sonra değiştirilemez.",

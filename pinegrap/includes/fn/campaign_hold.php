@@ -417,11 +417,22 @@ function pg_sms_campaigns_hold_late($now, $log_user)
         }
 
         $held++;
-        $counts = array('sent' => 0, 'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])));
-        pg_campaign_held_tell('sms', (int) $campaign['id'], (string) $campaign['name'], (int) $campaign['created_by'], (int) $now - (int) $campaign['start_at'], $counts, $log_user);
+        pg_campaign_held_tell('sms', (int) $campaign['id'], (string) $campaign['name'], (int) $campaign['created_by'], (int) $now - (int) $campaign['start_at'], pg_sms_campaign_hold_counts($campaign['id']), $log_user);
     }
 
     return $held;
+}
+
+/**
+ * How many numbers a held SMS campaign waits to go to. It is queued whole, so
+ * none has got it.
+ *
+ * @param int $campaign_id
+ * @return array sent, waiting
+ */
+function pg_sms_campaign_hold_counts($campaign_id)
+{
+    return array('sent' => 0, 'waiting' => count(pg_sms_campaign_audience((int) $campaign_id)));
 }
 
 /**
@@ -430,7 +441,8 @@ function pg_sms_campaigns_hold_late($now, $log_user)
  *
  * @param array $campaign  id, status, start_at
  * @param int   $now
- * @return array|null late (seconds), sent, waiting
+ * @return array|null late (seconds), sent, waiting; reason in place of late
+ *                    for one held for its scheduler's right
  */
 function pg_sms_campaign_held($campaign, $now)
 {
@@ -438,11 +450,10 @@ function pg_sms_campaign_held($campaign, $now)
         return null;
     }
 
-    return array(
-        'late'    => max(0, (int) $now - (int) $campaign['start_at']),
-        'sent'    => 0,
-        'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])),
-    );
+    $reason = pg_campaign_held_reason('sms', $campaign['id'], $campaign['status']);
+
+    return (($reason !== '') ? array('reason' => $reason) : array('late' => max(0, (int) $now - (int) $campaign['start_at'])))
+        + pg_sms_campaign_hold_counts($campaign['id']);
 }
 
 /**
@@ -471,7 +482,7 @@ function pg_sms_campaign_held_answer($id, $answer, $user_id, $now)
         return false;
     }
 
-    pg_campaign_held_bell_clear('sms', $id);
+    pg_campaign_held_clear('sms', $id);
 
     return true;
 }
@@ -513,9 +524,10 @@ function pg_email_campaign_held_bells_prune()
  * @param int    $id
  * @param array  $held    late or reason, sent, waiting
  * @param bool   $may_send whether the reader may send it
+ * @param string $channel  'email' or 'sms'
  * @return string
  */
-function pg_campaign_held_card($action, $id, $held, $may_send = true)
+function pg_campaign_held_card($action, $id, $held, $may_send = true, $channel = 'email')
 {
     $text = isset($held['reason'])
         ? lang('This campaign is on hold and does not go out by itself.') . ' ' . pg_email_campaign_held_text($held['reason'])
@@ -528,7 +540,7 @@ function pg_campaign_held_card($action, $id, $held, $may_send = true)
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <div class="flex-grow-1">
                 <p>' . h($text) . '</p>' . ($may_send ? '' : '
-                <p>' . h(pg_email_campaign_sender_refused_text()) . '</p>') . '
+                <p>' . h(pg_email_campaign_sender_refused_text($channel)) . '</p>') . '
                 <div class="d-flex flex-wrap gap-2">' . ($may_send ? '
                     <button type="submit" name="held_answer" value="send" class="pg-button pg-button-fill"><i class="bi bi-send me-1" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>' : '') . '
                     <button type="submit" name="held_answer" value="cancel" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>

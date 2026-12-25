@@ -22,6 +22,7 @@ module: campaign_hold
 
 ## How is an SMS campaign held?
 - `pg_sms_campaigns_run_due()` calls `pg_sms_campaigns_hold_late()` first; `sms_campaigns.status` becomes `paused`, a value of the VARCHAR column. It is edited, cancelled and deleted like a scheduled one; only `ready` is ever queued, and the calendar shows only `ready`, as for e-mail.
+- One whose scheduler may not send it is held before that: `sms-campaign-scheduler-right.md`.
 - Edit SMS Campaign shows the same question. Saved with "Send at this Date & Time" and the old time it asks for a new one; "Send now" goes however late.
 - A half-sent one needs no hold: it is queued whole and unsent messages expire after 6 hours. No bulk WhatsApp campaign exists.
 
