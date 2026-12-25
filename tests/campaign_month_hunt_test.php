@@ -69,13 +69,12 @@ function test_a_long_run_sends_only_what_it_still_holds()
 $pdo = new PDO("sqlite::memory:");
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $now = 10000;
-$pdo->sqliteCreateFunction("UNIX_TIMESTAMP", function () { return $GLOBALS["now"]; });
 $pdo->exec("CREATE TABLE email_campaigns (id INTEGER, status TEXT)");
 $pdo->exec("INSERT INTO email_campaigns VALUES (1, \'ready\')");
 $pdo->exec("CREATE TABLE email_recipients (id INTEGER, email_campaign_id INTEGER, complete INTEGER DEFAULT 0, claimed_at INTEGER DEFAULT 0, claim_token TEXT DEFAULT \'\', next_attempt_at INTEGER DEFAULT 0)");
 $pdo->exec("INSERT INTO email_recipients (id, email_campaign_id) VALUES (1, 1), (2, 1)");
 function e($value) { return $value; }
-function db($sql) { return $GLOBALS["pdo"]->exec($sql); }
+function db($sql) { return $GLOBALS["pdo"]->exec(str_replace("UNIX_TIMESTAMP()", (string) $GLOBALS["now"], $sql)); }
 function db_q($sql, $params = array()) { $s = $GLOBALS["pdo"]->prepare($sql); $s->execute($params); return $s; }
 function db_value($sql) { return $GLOBALS["pdo"]->query($sql)->fetchColumn(); }
 ' . $functions . '
