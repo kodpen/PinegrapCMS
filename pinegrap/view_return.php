@@ -981,7 +981,7 @@ $output_goods_back = $can_give_back ? '
 
 $close_confirm = $can_give_back
     ? lang('The return will be closed without a refund.')
-    : (($status === 'shipped') ? lang('The return will be closed. If the parcel arrives later, it can still be marked as received.') : lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.'));
+    : (($status === 'shipped') ? lang('This return will be closed. If its parcel arrives later, it can still be marked as received.') : lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.'));
 
 $output_close = '';
 
