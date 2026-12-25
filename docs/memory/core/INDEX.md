@@ -74,6 +74,7 @@
 - auto-campaign-group-opt-out.md: A commercial "joined a contact group" campaign profile skips a contact whose opt_in row for that subscription group is 0, as a manual campaign to the group does (#7596)
 - auto-registration-set-password-link.md: Accounts a form auto-registers or an administrator creates (add user, import) get a single-use set password link, not the password; who sees it, what $auto_registration_password holds.
 - boxpacker-embedding.md: The bundled BoxPacker (includes/boxpacker, 1.x): which code loads it, and the local patch that keeps it quiet on PHP 8.5 (#10323)
+- browser-prints-right-to-left.md: Papers the browser prints (order summary, signature receipt, posters, certificates, slips) in Arabic or Hebrew - which take dir, how a Latin address keeps its order, what is left
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
 - built-in-text-settings-save.md: A settings form that draws a built-in text (SMS Messages, Type Label) and stores it empty while untouched - what the save compares with after the panel changed its language
 - campaign-bcc-copy.md: A campaign e-mail's BCC (campaign BCC field, flow e-mail box Sender BCC) gets its own message: no personal unsubscribe link, no web version link, no List-Unsubscribe headers [decision: here]
@@ -187,6 +188,7 @@
 - email-campaign-job-log-user.md: Which user email_campaign_job.php writes into its activity log lines: the manager of a web run, else UNKNOWN (no session read in a scheduled run)
 - email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked [decision: here]
 - email-campaign-schedule-label.md: The schedule label on My Campaign Profiles built from two whole keys, the send time as {var:4} at the end
+- email-campaign-scheduler-right.md: A scheduled campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - email-campaign-send-claims.md: Send now and the campaign job claim recipients with one conditional UPDATE, so overlapping runs never deliver twice; follow-ups only from the run that finished the campaign
 - email-campaign-send-hunt.md: Bug hunt of e-mail campaign sending and scheduling (PR #16183): guest unsubscribe link, follow-ups of a guest's mail, joined-group opt-out at the send; what read clean, what was left
 - email-campaign-send-opt-out.md: The opt-out reading of a commercial campaign recipient at the send (Send now and the job) (#11402): global opt-in by contact or by address, the campaign's own lists unticked since it was made [decision: decisions-made-product-20.md]
@@ -496,6 +498,7 @@
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - text-file-code-pages.md: Which encoding a text or CSV file that is not UTF-8 is read in: the Windows code page of the site's own language (pg_text_file_encoding()), where it is asked, what an undefined byte does
+- times-on-the-site-clock.md: Which function writes a time of day a person reads (pg_short_time_text(), pg_form_output_time(), PGWsDates.clock()), which fixed H:i patterns stay as values, and the test that stops a new one
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns

@@ -167,6 +167,7 @@
 - feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers [decision: here]
 - feedback-whatsapp.md: A satisfaction survey's WhatsApp message (FD4b, #11111): the template chosen on the Sent by card, kept in the texts JSON, its values, rows waiting while it cannot be sent, kind feedback
 - ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line [decision: decisions-made-product-196.md]
+- file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
 - file-copy-chat-attachments.md: File Manager paste, folder copy, zip archives and the Workspace file picker refuse a team chat attachment to anyone get_file.php refuses it to; an archive holding a form upload stays an attachment
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
@@ -297,6 +298,7 @@
 - install-region-own-states.md: The region files of Australia, Switzerland, Canada and India: GST 10 % and VAT 8.1 % with their sources, whose states are listed, why CH has no cantons and CA and IN no tax [decision: here]
 - install-region-second-set.md: The region files of AE, PL, CZ, RO, GR, SA and MX: rate and source, the tax's own word, sample price, shipping days; why Ukraine and Brazil have none [decision: here]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
+- install-region-states-data.md: The states a new site lists: its own country's alone, from Google's address data, else ISO 3166-2; codes, names in two scripts, how a country is added, what a running site keeps [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
 - install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why [decision: here]

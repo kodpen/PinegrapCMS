@@ -46,6 +46,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
 - `pick-pack-*`: 14 files; start at `pick-pack.md`.
+- `product-attribute-*`: 6 files.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
