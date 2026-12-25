@@ -5,6 +5,7 @@
  * Where Edit Submitted Form goes after a save that changed the record's
  * address name: a send_to that is the record's own address
  * (/<page>/<address name>) follows the new name, any other address stays.
+ * The parameter that opens the edit form is taken out of either.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -76,6 +77,35 @@ function pg_submitted_form_renamed_send_to($send_to, $old_name, $new_name, $base
     return substr($address, 0, strrpos($address, '/') + 1)
         . encode_url_path($new_name)
         . substr($send_to, strlen($address));
+}
+
+/**
+ * A send_to without edit_submitted_form=true, wherever it stands in the query
+ * string, so the save leads to the record and not to its edit form. The other
+ * parameters and the fragment stay as they are written. Pure.
+ *
+ * @param string $send_to
+ * @return string
+ */
+function pg_submitted_form_send_to_without_edit($send_to)
+{
+    $send_to = (string) $send_to;
+    $address = substr($send_to, 0, strcspn($send_to, '#'));
+    $fragment = (string) substr($send_to, strlen($address));
+    $parts = explode('?', $address, 2);
+
+    if (!isset($parts[1])) {
+        return $send_to;
+    }
+
+    $all = explode('&', $parts[1]);
+    $kept = array_diff($all, array('edit_submitted_form=true'));
+
+    if (count($kept) === count($all)) {
+        return $send_to;
+    }
+
+    return $parts[0] . ($kept ? '?' . implode('&', $kept) : '') . $fragment;
 }
 
 /**
