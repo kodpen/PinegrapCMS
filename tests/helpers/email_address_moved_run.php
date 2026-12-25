@@ -27,6 +27,7 @@ $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
 function _pg_moved_sql($sql) { return trim((string) preg_replace('/\s+/', ' ', (string) $sql)); }
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 
 function db_value($sql)

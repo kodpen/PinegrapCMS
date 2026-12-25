@@ -26,7 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function workspace_note_lock_readers()
 {
 	return array(
-		'get_file.php'                              => 'ws_note_lock_folder_closed(',
+		'includes/fn/file_open.php'                 => 'ws_note_lock_folder_closed(',
 		'workspace_file_save.php'                   => 'ws_note_lock_gate(',
 		'workspace_notes_export.php'                => 'ws_note_lock_closed(',
 		'includes/workspace/actions.php'            => 'ws_action_note_locked(',
@@ -60,7 +60,6 @@ function workspace_note_lock_readers()
 		'includes/workspace/changes.php'            => 'none: names the table for a new note',
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
 		'includes/explorer/recycle_bin.php'         => 'none: the folder ids kept from the bin, no text',
-		'includes/fn/image_editor.php'              => 'ws_note_lock_folder_closed(',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
 		'includes/fn/user_left_behind.php'          => 'none: counts notes before an account is deleted, no text',
 		'includes/panel/actions.php'                => 'none: action names',

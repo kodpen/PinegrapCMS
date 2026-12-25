@@ -27,6 +27,7 @@ $pg_mc_input = json_decode((string) $argv[1], true) + array('contacts' => array(
 $pg_mc_seen = array('queries' => array(), 'patched' => array(), 'asked' => array(), 'saved' => array());
 
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_format_number($number, $decimals) { return (string) $number; }
