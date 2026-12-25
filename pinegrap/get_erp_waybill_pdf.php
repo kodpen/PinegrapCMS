@@ -73,9 +73,10 @@ if ($preview_template !== null) {
 }
 
 if (!empty($_GET['html'])) {
+    $html = !empty($_GET['print']) ? erp_document_print_page($html) : $html;
     header('Content-Type: text/html; charset=utf-8');
     header('X-Robots-Tag: noindex');
-    echo !empty($_GET['print']) ? erp_document_print_page($html) : $html;
+    echo $html;
     exit();
 }
 
