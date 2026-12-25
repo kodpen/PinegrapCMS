@@ -1,9 +1,34 @@
 ---
 name: customer-address-changes-hunt
-description: Hunt of a customer's e-mail address, name and phone change across account, contact, orders, subscriptions, consent, Accounting and the services told
+description: Bug hunt of a customer who changes their e-mail address, name and phone (2026-12-25, #20763): what the account has not finished takes the new details; what read clean, what was left
+module: contact_details_moved
 ---
 
-## What follows when a customer's e-mail address, name or phone changes?
-- This file is the result of the hunt: what was fixed, what read clean, what was left.
+## What was fixed?
+- A member's waiting back-in-stock notice kept the old address and was sent there. `pg_email_move_bookings()` moves it with the coming bookings.
+- E-mail Preferences and the affiliate sign-up changed the account's address without a line in the audit log; the contact had one. Both write a `user` line with source `site` ([[audit-trail-writers]]).
+- A username that is the address in other letter case stayed the old address after the change. It is compared with `pg_email_address_matches()`.
+- The text reminder of a coming booking and a waiting back-in-stock text went to the old phone number.
+- A cart begun before the change brought the old details back: the checkout fills its form from the cart first, then writes the form to the contact, so the receipt and the contact had the old address, name and phone again.
 
-Related: docs/memory/core/account-profile-hunt.md, docs/memory/core/email-address-proof-hunt.md
+## What takes a contact's new details, and where?
+- `pg_contact_details_moved($contact_id, $before)` (`includes/fn/contact_details_moved.php`), called after the write by My Account Profile, Edit Contact, the Contacts list, the `/customers` API and the Workspace.
+- The accounts whose contact it is: unfinished carts take address, name and phone; coming bookings and waiting back-in-stock requests take the phone. An account's own new address reaches them through `pg_email_move_bookings()`.
+- Only a detail that is the old one is replaced. A cart, booking or request made with somebody else's details keeps them; the name of a cart moves only when both its parts are the old ones.
+- A number still kept in another box of the contact, or only taken out, is no change. A back-in-stock request whose new number cannot be texted is sent by e-mail.
+- A cart under a payment is asked about first (`commerce/order-under-payment.md`) and keeps its details while the answer is open.
+- A new screen that writes a contact's name, address or phone calls it as well. Imports and the checkout do not: an import may hold older data, and the checkout's phone belongs to one order.
+
+## What read clean?
+- Issued orders, receipts and Accounting papers keep the old name and address; the next order starts with the contact's new ones.
+- Gift cards sent earlier stay at the address they were sent to; subscriptions, volunteers, the membership's activation and the cart reminder read the contact when they send.
+- The opt-out follows to the new address, a pending reset link ends, and waiting campaign e-mails move ([[email-address-moved]]).
+- The Users list, Edit User, the API and the Workspace already wrote the account's audit line.
+- An Accounting account does not follow the contact by itself (decided).
+
+## What was left?
+- A coming booking keeps the name it was made with.
+- `customer.updated` and `user.updated` are sent for changes made through the API only, as defined.
+- Not walked: course mails, event tickets, push, an import that matches by address, the consent for a text to a new number, Undo in the Workspace.
+
+Tests: `tests/contact_details_moved_test.php`, `tests/member_account_change_test.php`, `tests/email_address_moved_test.php`.
