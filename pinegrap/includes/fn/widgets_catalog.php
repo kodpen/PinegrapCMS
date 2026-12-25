@@ -5697,10 +5697,10 @@ function _civ_search_form_node(&$node, $form_id)
 // field, its line, a group's lines or pick list ($products: the variant
 // rows of a select group, else none), the add and back buttons' words (the
 // page's settings) and the page the visitor came from. $line_rows:
-// _civ_product_line_rows() of the same product.
-function _civ_layout_values($p, array $products, array $cfg, $back_url, $currency_symbol, array $line_rows)
+// _civ_product_line_rows() of the same product, null reads them here.
+function _civ_layout_values($p, array $products, array $cfg, $back_url, $currency_symbol, $line_rows = null)
 {
-    $lines = array_map('pg_civ_product_line_markup', $line_rows);
+    $lines = array_map('pg_civ_product_line_markup', is_array($line_rows) ? $line_rows : _civ_product_line_rows($p, $products, $currency_symbol));
     $choices = array();
     foreach ($products as $vp) {
         $out = ($vp['out_of_stock'] === '1') ? (string)$vp['out_of_stock_message'] : '';
