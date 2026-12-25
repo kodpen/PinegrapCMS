@@ -81,12 +81,12 @@ function ws_canvas_ai_drawing_closed(array $context = array())
         }
 
         if (!pg_drawing_3d_allowed($context)) {
-            return '3D drawings are switched off for this site (Site Settings > Connections > 3D drawings)';
+            return '3D drawings are switched off for this site (System tools > Connections > 3D drawings)';
         }
 
         return ($state['asked'] > 0)
             ? 'this site\'s licence does not include 3D drawings'
-            : 'it is not known yet whether this site\'s licence includes 3D drawings (Site Settings > Connections > 3D drawings, Check again)';
+            : 'it is not known yet whether this site\'s licence includes 3D drawings (System tools > Connections > 3D drawings, Check again)';
     }
 
     $by = pg_drawing_3d_used_by($state, 'draft', $now);
