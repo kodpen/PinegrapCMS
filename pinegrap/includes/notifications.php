@@ -279,7 +279,10 @@ function pg_notification_visible($notification, $rights)
 			return false;
 		}
 
-		return ((ECOMMERCE === true) && $rights['manage_ecommerce']);
+		// While the shop is off the lines about what it still owes stay.
+		$parts = array('order_return' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
+
+		return $rights['manage_ecommerce'] && (isset($parts[$action]) ? pg_shop_part_open($parts[$action]) : (ECOMMERCE === true));
 	}
 
 	// A submission is for whoever may open it: edit_submitted_form.php also

@@ -258,7 +258,10 @@ function get_my_account($properties) {
                 $commissions[$key] = $commission;
             }
         }
+    }
 
+    // The member's own orders, also while the shop is off and holds some.
+    if (pg_shop_part_open('orders')) {
         // A market's order keeps its total in the currency it was charged
         // in: the rows read that currency and print the total in it, as the
         // designer's order history does (pg_sw_list_account_order_total()).
@@ -298,7 +301,8 @@ function get_my_account($properties) {
                 AND (status = 'cancelled')
             ORDER BY order_date DESC");
 
-        $incomplete_orders = db_items(
+        // A cart is opened again only while the shop is on.
+        $incomplete_orders = pg_shop_off() ? array() : db_items(
             "SELECT
                 id,
                 reference_code,
@@ -394,7 +398,9 @@ function get_my_account($properties) {
             }
 
         }
+    }
 
+    if (ECOMMERCE) {
         // If shipping is enabled, then prepare address book.
         if (ECOMMERCE_SHIPPING) {
             $address_book = true;

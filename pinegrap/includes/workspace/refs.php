@@ -607,8 +607,8 @@ function ws_record_address($kind, $id, $base, $by = '')
 /**
  * Whether the site feature a kind belongs to is on (Site Settings,
  * Features). A closed feature's records keep their tags, but neither search
- * box offers them, as the menu offers none of its screens. Pure but for the
- * feature's constant.
+ * box offers them, as the menu offers none of its screens. The orders of a
+ * shop that is switched off are the exception (pg_shop_part_open()).
  *
  * @param string $kind
  * @return bool
@@ -617,7 +617,8 @@ function ws_record_module_on($kind)
 {
     $module = ws_searched_record_kind($kind)['module'] ?? '';
 
-    return ($module === '') || (defined($module) && (constant($module) == true));
+    return ($module === '') || (defined($module) && (constant($module) == true))
+        || (($kind === 'order') && pg_shop_part_open('orders'));
 }
 
 /**

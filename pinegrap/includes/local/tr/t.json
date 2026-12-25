@@ -9539,6 +9539,8 @@
     "The shop cannot move yet: the database keeps {var:1} in an old format, and a conversion that is interrupted could leave records unconverted. Convert the table to InnoDB in Site Settings › Maintenance › Database Engine, then try again.": "Mağaza henüz geçemez: veritabanı {var:1} tablosunu eski biçimde tutuyor ve yarıda kesilen bir çevirme bazı kayıtları çevrilmemiş bırakabilir. Site Ayarları › Bakım › Veritabanı Motoru ekranında tabloyu InnoDB'ye çevirip yeniden deneyin.",
     "The shop door": "Dükkânın kapısı",
     "The shop has orders, balances or accounting records, so nothing is saved before you choose.": "Mağazanın siparişleri, bakiyeleri veya muhasebe kayıtları var; siz seçmeden hiçbir şey kaydedilmez.",
+    "The shop is closed, so your store credit cannot be spent. Contact us about it.": "Mağaza kapalı, bu yüzden mağaza krediniz harcanamıyor. Bunun için bize ulaşın.",
+    "The shop is closed, so your store credit cannot be spent. Write to {var:1} about it.": "Mağaza kapalı, bu yüzden mağaza krediniz harcanamıyor. Bunun için {var:1} adresine yazın.",
     "The shop is moving from {var:1} to {var:2}": "Mağaza {var:1} para biriminden {var:2} para birimine geçiyor",
     "The shop is moving from {var:1} to {var:2}, and the accounting records are being carried over. Nothing can be saved in accounting until that is done; try again in a few minutes.": "Mağaza {var:1} para biriminden {var:2} para birimine geçiyor ve muhasebe kayıtları çevriliyor. Bu bitene kadar muhasebeye kayıt yapılamaz; birkaç dakika sonra yeniden deneyin.",
     "The shop is moving to another base currency; amounts are compared again when it is complete.": "Mağaza başka bir ana para birimine geçiyor; tutarlar geçiş bitince yeniden karşılaştırılır.",

@@ -12,11 +12,23 @@ module: shop_switch
 - `parcels`: the tracking job and the carrier webhook.
 - `credit`: the store credit balance in My Account.
 - A closed part answers as before: "E-commerce is not enabled on this site.", the webhook 403, no menu row, no query beyond the one.
+- The main menu's Orders row shows the open parts alone (`pg_shop_owed_menu_row()`): All Orders with the count to ship, Returns, Pick waves, Pack, Subscriptions. The panel's search box finds orders, no product or offer.
+- The API: `orders:read` and `orders:write` stay in force with `orders`, `customers:addresses` with `subscriptions` (`api_scope_shop_open()`). Under `orders:write` only the writes named in `pg_shop_owed_writes()` run; `POST /orders` and the cart quotes answer 503 and are no MCP tool (`api_route_shop_shut()`). A new write route is sorted there; `tests/shop_owed_test.php` counts them.
 - Rights are asked first, as with the shop on: the switch opens nothing to anybody.
+
+## What does a customer with store credit read?
+- The balance and the cards, and in place of the points form: "The shop is closed, so your store credit cannot be spent. Write to (the shop's order e-mail) about it." (`pg_shop_owed_credit_text()`).
 
 ## Why "holds something" and not "still open"?
 - A return settled a minute ago stays readable, so the screen does not close under the person who settled it, and the refund can still be shown to the customer. A shop that never sold has no row anywhere and sees no change.
 
 ## What stays closed?
-- Selling: carts, Reorder, Retrieve, Create Order's API route, cart quotes, points turned into store credit.
+- Selling: carts, Reorder, Retrieve, Create Order's API route, cart quotes, points turned into store credit (`convert_reward_points.php`), referrals.
 - The customer's own cancellation of an order (`cancel_order.php`); staff can cancel.
+- Automatic shipping labels, the delivery tower (Delivery problems) and the Workspace's order cards and store changes.
+
+Owner (2026-12-25, poll 522): two states of the switch, no third; what is owed stays reachable. #20623, PR #20689; renewals, marketplaces and the line beside the switch are the other half.
+
+Tests: `tests/shop_owed_test.php`, `tests/shop_off_classic_pages_test.php`.
+
+Related: docs/memory/commerce/shop-off-classic-pages.md, docs/memory/commerce/shop-closes-down-hunt.md, docs/memory/commerce/carrier-webhook.md

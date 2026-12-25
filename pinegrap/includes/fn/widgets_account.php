@@ -2350,7 +2350,9 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $out['requests_confirm'] = $requests['confirm'];
     }
 
-    if ($shop && $viewer['id'] > 0) {
+    // What a shop that is switched off still owes the member stays, each part
+    // as long as the shop holds some of it (pg_shop_part_open()).
+    if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // The site orders and the counter sales made to the member; the
         // user_id of a counter sale is the cashier.
         $orders = (array)db_items(
@@ -2370,6 +2372,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['flags']['has_orders'] = true;
             $out['flags']['no_orders']  = false;
         }
+    }
+    if (($viewer['id'] > 0) && pg_shop_part_open('credit')) {
         // Balance, cards with the orders that spent them, and the points
         // conversion form, which comes back here with its notice.
         // The section and the store credit lists read the same view.
@@ -2381,6 +2385,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['store_credit_convert'] = pg_credit_account_convert_html($credit['convert']);
             $out['flags']['has_store_credit_cards'] = !empty($credit['cards']);
         }
+    }
+    if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
         // The actions post back to the page the member is on; ?change_address=
         // opens the address form of one of the member's own rows.
         $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
@@ -2393,12 +2399,16 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
+    }
+    if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
         $tickets = pg_event_tickets_account($viewer['id']);
         $out['tickets'] = $tickets['view'];
         $out['sections']['tickets'] = $tickets['section'];
         $out['flags']['has_tickets'] = $tickets['has'];
+    }
+    if ($shop && ($viewer['id'] > 0)) {
         // The referral part: the link while the customer can refer, else why not.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
         $referral = pg_referral_account($viewer['id'], $viewer['contact_id']);

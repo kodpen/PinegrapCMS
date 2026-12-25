@@ -19,8 +19,8 @@
  *   (no CSRF — pure read endpoint, no state changes)
  *
  * Security:
- *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
- *      only renders under ECOMMERCE === true).
+ *   1. The shop's placed orders must be open (pg_shop_part_open()): the
+ *      shop is on, or it is off and still holds some.
  *   2. Ownership — the order's account (pg_order_rights_user_id()) must
  *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
@@ -38,9 +38,7 @@
 
 include('init.php');
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 $order_id = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
 if ($order_id <= 0) {

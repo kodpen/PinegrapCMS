@@ -22,7 +22,7 @@ module: shop_switch
 - The site's structured data holds no opening hours, so nothing goes on saying "open".
 
 ## What was left?
-- What is still owed cannot be done with Commerce off (subscriptions, returns, refund reminders, parcel tracking, the customer's old orders): needs a decision, #20623.
+- What is still owed (subscriptions, returns, refund reminders, parcel tracking, the customer's old orders) could not be done with Commerce off; since #20623 it stays open while the shop holds some (`shop-off-what-is-owed.md`).
 - A product a supplier feed closed itself (stock 0) is put back on sale when the feed has stock again, also when staff meant every product to stay off: its feed is to be paused before the closing.
 - Not there, so no fault: a "stop selling" state beside the switch, ending many subscriptions at once, paying a gift card's balance out in money.
 - Not tried: a real card charge or payment service, a marketplace account, a carrier, the Workspace's flows and assistants, scheduled posts, booking, chat, the closing of tills and the accountant's yearly look in the ERP.
