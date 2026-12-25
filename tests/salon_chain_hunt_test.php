@@ -51,3 +51,17 @@ function test_salon_deposit_on_arrival_list_word()
 	pg_assert_same(array(1 => 'arrival', 2 => 'offline', 3 => 'paypal'), $words);
 	pg_assert_same('', pg_order_page_list_deposit_word_sql(false));
 }
+
+// Reorder put a booking's deposit alone into a new cart: the customer paid it
+// with no time kept behind it.
+function test_salon_deposit_order_is_not_ordered_again()
+{
+	pg_assert_same('', pg_order_reorder_paid_record_message(''), 'an order of goods');
+	pg_assert_same(lang('This order is the deposit of a booking. Please make a new booking.'), pg_order_reorder_paid_record_message('booking'));
+	pg_assert_same(lang('This order is the fee of a form. Please fill in the form again.'), pg_order_reorder_paid_record_message('form'));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_history_reorder.php');
+	$asked = strpos($source, 'pg_order_reorder_paid_record($old_order_id)');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($source, 'pg_order_reorder_lines($old_order_id)')), 'asked before any cart is made');
+}
