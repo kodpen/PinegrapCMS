@@ -86,6 +86,7 @@ function pg_is_whole_number($value) { return is_int($value) || ctype_digit((stri
 function ws_change_new_split($field, $value) { return null; }
 function ws_change_new_replaces($value) { return false; }
 function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ""; }
+function ws_change_item_kept($type, $item, $record) { return $item; }
 function ws_changes_ready() { return true; }
 function ws_scheduled_change_skipped() { return array(); }
 function ws_change_fields_for($kind, $action) { return $kind['fields']; }
@@ -132,9 +133,7 @@ function ws_approval_create($viewer, $channel, $data) { global $box_asked; $box_
 define('WS_CHANGES_PER_ANSWER', 5);
 define('WS_MESSAGE_MAX', 4000);
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
-
-foreach (array('changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
+foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
 	$box_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $box_file . '.php'));
 
 	// The files of the other kinds stay out: this catalogue has none of them.
