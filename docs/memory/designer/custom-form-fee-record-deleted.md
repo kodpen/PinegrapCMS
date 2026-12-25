@@ -27,6 +27,7 @@ module: form_fee_delete
 | Workspace assistant | no | yes |
 | Rows deleted with a record, undone import, erasure, retention | no | no |
 
+- A record whose sender leaves it is there still: `$ask['of_form']` lets it name the order, no "Submitted form is gone" is written, and `reason` words the cancel (`core/record-leaves-its-account-whole.md`).
 - A new door passes `$fee_ask` to `pg_submitted_form_delete()` (left out: no e-mail, no service asked) and reads `pg_form_fee_delete_results()`.
 
 ## What of a payment that comes for a deleted record?
