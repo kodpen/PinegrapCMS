@@ -2454,12 +2454,13 @@ function pg_payment_unclear_settled($order, $return, $now)
  * Raises the operations alert of a checkout payment that got no clear answer
  * (pg_payment_unclear_line()): once per order a day, and not when the
  * service's own message about the order was told or completed it while the
- * checkout waited.
+ * checkout waited. A message names a placed order by its order number, so a
+ * number another order has says nothing about this one.
  *
  * @param string $line   '' raises nothing
  * @param array  $order  the orders row before the call
  * @param bool   $return the visitor's return from the service
- * @param array  $io     stand-ins for tests: order(id), told(), alert(code, detail, subject)
+ * @param array  $io     stand-ins for tests: order(id), told(), number_taken(id), alert(code, detail, subject)
  * @return bool whether an alert was sent
  */
 function pg_payment_unclear_alert($line, $order, $return, $io = array())
@@ -2480,6 +2481,9 @@ function pg_payment_unclear_alert($line, $order, $return, $io = array())
                 WHERE (action = 'ops') AND (order_total = 'payment_notice')
                     AND (timestamp > '" . (time() - pg_ops_alert_window('payment_notice')) . "')");
         },
+        'number_taken' => function ($id) {
+            return (int) db_value("SELECT COUNT(*) FROM orders WHERE order_number = '" . (int) $id . "' AND id <> '" . (int) $id . "'") > 0;
+        },
         // Read by the staff, so in the software language, not the visitor's.
         'alert' => function ($code, $detail, $subject) {
             return pg_staff_lang(function () use ($code, $detail, $subject) {
@@ -2489,7 +2493,7 @@ function pg_payment_unclear_alert($line, $order, $return, $io = array())
     );
 
     if (pg_payment_unclear_settled($order, $return, $io['order']($order_id))
-        || pg_payment_notice_names_order($io['told'](), $order_id)) {
+        || (pg_payment_notice_names_order($io['told'](), $order_id) && !$io['number_taken']($order_id))) {
         return false;
     }
 
