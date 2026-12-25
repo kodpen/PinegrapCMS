@@ -3708,6 +3708,7 @@
     "Not probed": "Yoklanmadı",
     "Not proposed": "Önerilmedi",
     "Not proposed: {var:1}. {var:2}": "Önerilmedi: {var:1}. {var:2}",
+    "Not public": "Herkese açık değil",
     "Not published": "Yayında değil",
     "Not published yet: open it in Flows to publish it.": "Henüz yayımlanmadı: yayımlamak için Akışlar'da açın.",
     "Not published: another variant of this article was refused by eBay.": "Yayınlanmadı: bu ürün kartının başka bir varyantı eBay tarafından reddedildi.",
