@@ -65,6 +65,7 @@ assets/js/pg_image_editor_actions.js
 assets/js/pg_image_editor_assistant.js
 assets/js/pg_image_editor_notes.js
 assets/js/pg_image_editor_shadow.js
+assets/js/pg_image_editor_drawing3d.js
 assets/js/pg_image_editor_light.js
 assets/js/pg_image_editor_style.js
 assets/js/workspace_dates.js

@@ -129,7 +129,7 @@ function get_view_order_screen_body($properties)
             orders.payment_method,
             orders.transaction_id,
             " . (pg_schema_has('orders', 'paid_at') ? 'orders.paid_at,' : '') . "
-            " . $state_columns . "
+            " . $state_columns . pg_order_refund_cards_select_sql() . ",
             orders.card_type,
             orders.card_number,
             orders.cardholder,

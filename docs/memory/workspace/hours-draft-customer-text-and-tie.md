@@ -16,7 +16,7 @@ description: "Undo the tie" on a channel's "Time spent" card for the person who 
 
 ## What does a customer read on a draft made from hours?
 - Lines: "Time spent, <first day> - <last day>" of that task; note: "Period: <first day> - <last day>" of all of them; one day is written once (`ws_task_time_bill_texts()`). Never the channel's or a task's name, unless a person types it. Drafts made before keep their text.
-- The dates take the form of the invoice document (`erp_document_date()`). "Time spent" and "Period" were in every language pack already: a new key would print in English on a customer's invoice until each pack has it.
+- They are in the account's language, not the panel's (`ws_task_time_account_texts()`, #20492). The dates take the form of the invoice document (`erp_document_date()`). "Time spent" and "Period" were in every language pack already: a new key would print in English on a customer's invoice until each pack has it.
 - Symptom it fixed: the note named the channel and each line the task's title, and the PDF and the API's answer carried both. The e-mail names only the organisation, the document's kind and its number.
 
 ## How does the person tell two alike lines apart?

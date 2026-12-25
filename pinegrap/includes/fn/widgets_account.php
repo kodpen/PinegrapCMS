@@ -2345,7 +2345,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE " . pg_order_rights_orders_sql($viewer['id']) . " AND status IN ('complete', 'exported', 'cancelled')
+             WHERE " . pg_order_history_sql($viewer['id']) . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
             $view = _pg_acct_page_url(0, 'view order');

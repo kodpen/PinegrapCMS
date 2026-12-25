@@ -93,6 +93,16 @@ if (pg_base_move_sale_refuse($held, 'reorder')) {
     go($my_account_url);
 }
 
+// A booking's deposit or a form's fee is no product to buy again: the cart
+// would hold the money alone, with no time kept and no form sent.
+$paid_record = pg_order_reorder_paid_record_message(pg_order_reorder_paid_record($old_order_id));
+
+if ($paid_record !== '') {
+    $refused = new liveform('my_account');
+    $refused->mark_error('reorder', $paid_record);
+    go($my_account_url);
+}
+
 // The lines whose product can be ordered now, and the ones left out. When
 // nothing can be, the cart the shopper has stays as it is.
 $lines = array();

@@ -6878,17 +6878,19 @@ function ws_change_write_order($viewer, $action, $record, $values)
  * address that opted out stays so for the contact given it, unless the change
  * switches the opt-in itself, which then holds for the whole address; the
  * e-mails waiting for their send time go to the new address. The contact's
- * own audit line is ws_change_write()'s.
+ * own audit line is ws_change_write()'s. The answer goes to the consent log,
+ * a new contact's once the contact is announced.
  *
  * @param int   $contact_id
  * @param array $stored the contact before the write, empty for a new one
  * @param array $values field => new value
- * @return void
+ * @return bool|null the answer that now stands for the address, null for none;
+ *                   a new contact's is left to the caller to log
  */
 function ws_change_contact_address_kept($contact_id, $stored, $values)
 {
     if (!array_key_exists('email', $values) && !array_key_exists('opt_in', $values)) {
-        return;
+        return null;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
@@ -6900,13 +6902,18 @@ function ws_change_contact_address_kept($contact_id, $stored, $values)
     if (pg_email_given($old, $email) && !pg_email_opt_in_answered($stored['opt_in'] ?? 0, $opt_in)) {
         // The 0 a new contact starts with where the change says nothing of
         // the opt-in is no opt-out.
-        pg_email_keep_opt_out($contact_id, $email, false, !empty($stored) || ($opt_in !== null));
+        $answer = pg_email_keep_opt_out($contact_id, $email, false, !empty($stored) || ($opt_in !== null), !empty($stored)) ? false : null;
     } elseif ($opt_in !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
-        pg_contact_form_sync_opt_in($contact_id, $email, $opt_in);
+        pg_contact_form_sync_opt_in($contact_id, $email, $opt_in, !empty($stored));
+        $answer = ($opt_in === '1');
+    } else {
+        $answer = null;
     }
 
     pg_email_move_waiting_mail($old, $email);
+
+    return $answer;
 }
 
 /**
@@ -6984,7 +6991,7 @@ function ws_change_write_contact($viewer, $action, $record, $values)
         }
 
         // Before it is announced and recorded, with the opt-in it keeps.
-        ws_change_contact_address_kept($id, array(), $values);
+        $answer = ws_change_contact_address_kept($id, array(), $values);
 
         ws_change_log(lang(array('string' => 'Contact ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => $id)));
 
@@ -6992,6 +6999,10 @@ function ws_change_write_contact($viewer, $action, $record, $values)
             pg_announce_contact_created($id, (string) ($values['email'] ?? ''));
         } else {
             pg_announce('customer.created', array('id' => $id, 'email' => (string) ($values['email'] ?? '')));
+        }
+
+        if ($answer !== null) {
+            pg_consent_log_staff($id, (string) ($values['email'] ?? ''), $answer);
         }
 
         return array('ok' => true, 'error' => '', 'id' => $id);
@@ -8057,7 +8068,8 @@ function ws_change_write_file($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('This site has no recycle bin, so a file is not deleted from here.'), 'id' => $id);
         }
 
-        // As in the file manager: who deletes a file opens it in the bin.
+        // As in the file manager: a conversation's or a note's file is binned
+        // only by who may open it.
         if (pg_files_held_ids(array($id), array('id' => (int) $viewer['id']))) {
             return array('ok' => false, 'error' => pg_file_held_message((string) $record['name']), 'id' => $id);
         }

@@ -490,7 +490,8 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
  * The product a barcode names, or null.
  *
  * With the barcode feature on, the product_barcodes table; without it the
- * SKU doubles as the code, the way the local-sale screen reads a scan.
+ * SKU doubles as the code, the way the local-sale screen reads a scan. Last
+ * the GTIN and MPN, when they are one product's (pg_whole_code_product()).
  *
  * @param string $barcode
  * @return array|null  A products row
@@ -511,6 +512,11 @@ function erp_product_by_barcode($barcode)
 
     if ($product_id <= 0) {
         $product_id = (int) db_value("SELECT id FROM products WHERE name = '" . escape($barcode) . "' LIMIT 1");
+    }
+
+    if ($product_id <= 0) {
+        $whole = pg_whole_code_product($barcode);
+        $product_id = $whole['id'];
     }
 
     if ($product_id <= 0) {

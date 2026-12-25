@@ -260,6 +260,28 @@ function pg_record_import_key_ok($field)
 }
 
 /**
+ * The fields by their label as plain text; the name follows where two have
+ * the same label, and stands alone where there is none. Pure.
+ *
+ * @param array $fields id => pg_record_import_fields() row
+ * @return array id => text, not escaped
+ */
+function pg_record_import_key_labels($fields)
+{
+    $labels = array_map(function ($field) {
+        return pg_submitted_form_import_label_text($field['label']);
+    }, $fields);
+    $uses = array_count_values($labels);
+
+    foreach ($labels as $id => $label) {
+        $name = (string) $fields[$id]['name'];
+        $labels[$id] = ($label === '') ? $name : ($label . (($uses[$label] > 1) ? ' (' . $name . ')' : ''));
+    }
+
+    return $labels;
+}
+
+/**
  * What a person may pick to name a record: 'reference_code' first, then the
  * fields that can, as key => label.
  *
@@ -268,15 +290,7 @@ function pg_record_import_key_ok($field)
  */
 function pg_record_import_key_options($page_id)
 {
-    $options = array('reference_code' => lang('Reference Code'));
-
-    foreach (pg_record_import_fields($page_id) as $id => $field) {
-        if (pg_record_import_key_ok($field)) {
-            $options[$id] = pg_submitted_form_field_caption($field);
-        }
-    }
-
-    return $options;
+    return array('reference_code' => lang('Reference Code')) + pg_record_import_key_labels(array_filter(pg_record_import_fields($page_id), 'pg_record_import_key_ok'));
 }
 
 /**
@@ -648,7 +662,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'offset'  => 0,
         'hashes'  => array(),
         'done'    => array('changed' => 0, 'added' => 0, 'skipped' => 0),
-        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'files' => array(), 'seconds' => array()),
+        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'double' => array(), 'files' => array(), 'seconds' => array()),
     );
 
     // Counts an entry of the plan and writes it.
@@ -741,7 +755,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         }
     }
 
-    foreach (array('unknown', 'repeated', 'rows') as $list) {
+    foreach (array('unknown', 'double', 'repeated', 'rows') as $list) {
         $state['headings'][$list] = $map[$list];
     }
 
@@ -753,13 +767,14 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     if ($key_column === null) {
         fclose($handle);
 
-        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])));
+        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])))
+            . ($map['double'] ? ' ' . implode(' ', pg_submitted_form_import_notes(array('double' => $map['double']))) : '');
     }
 
     if (!$mapped) {
         fclose($handle);
 
-        return lang('A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.');
+        return implode(' ', array_merge(array(lang('The file has no column that can be corrected beside the one that names the records. A heading is the name of a field, or its label as the form shows it.')), pg_submitted_form_import_notes($state['headings'])));
     }
 
     // First pass: how often the file has each key, and where first.
@@ -768,7 +783,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $seen = array();
     $line = $first_line;
 
-    while ($row = pg_submitted_form_import_row($handle, $separator)) {
+    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
         $key = '=' . pg_record_import_key($row[$key_column] ?? '', $key_field);
         $seen[$key] = isset($seen[$key]) ? array($seen[$key][0], $line) : array($line, 0);
         $line += pg_csv_row_lines($row);
@@ -799,7 +814,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     do {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator, count($columns)))) {
             $at = $line;
             $line += pg_csv_row_lines($row);
 
@@ -1142,7 +1157,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
         foreach ($fields as $id => $field) {
             if (in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
-                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array());
+                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array(), false);
                 $fields[$id]['options'] = $map['fields'][0]['options'] ?? array();
             }
         }

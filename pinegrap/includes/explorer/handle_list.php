@@ -84,7 +84,27 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
         'origin_name' => $origin_name);
 }
 
-// A bin's file row for somebody who may not open the file: its name, size and
+// $files (rows of pg_explorer_file_payload()) with those of a deleted note or
+// conversation closed to somebody who may not open them, who neither moves,
+// renames nor deletes them. Only the files in such a folder are asked.
+function pg_explorer_left_files_closed($files, $user)
+{
+    $folders = array_flip(pg_folders_left_ids(array_unique(array_column($files, 'folder_id'))));
+    $asked = array_filter($files, function ($file) use ($folders) {
+        return isset($folders[(int) $file['folder_id']]);
+    });
+    $refused = $asked ? array_flip(pg_files_refused_ids(array_column($asked, 'id'), $user, array('left'))) : array();
+
+    foreach ($files as $index => $file) {
+        if (isset($refused[(int) $file['id']])) {
+            $files[$index] = array_merge(pg_explorer_bin_closed_file($file), array('can_edit' => false));
+        }
+    }
+
+    return $files;
+}
+
+// A file's row for somebody who may not open the file: its name, size and
 // dates, nothing of what is in it.
 function pg_explorer_bin_closed_file($payload)
 {
@@ -465,6 +485,10 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
     }
 
     $bin_entries = array();
+
+    if (!$recycle['inside']) {
+        $files = pg_explorer_left_files_closed($files, $user);
+    }
 
     if ($recycle['available'] && $recycle['inside']) {
         $map_for_names = pg_explorer_folder_map();

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
 
 /**
  * Whether a save gives a person an address they did not have. A change of
@@ -68,9 +69,11 @@ function pg_email_opt_in_answered($stored, $saved)
  * @param bool   $own_counts false for a contact that started at 0 because
  *                           nobody was asked: its own 0 is no opt-out (the
  *                           mark says so by itself once the column is there)
+ * @param bool   $log        false where the caller keeps the refusal of a
+ *                           staff change in the consent log itself
  * @return bool  whether the address is opted out
  */
-function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true)
+function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true, $log = true)
 {
     $email = trim((string) $email);
 
@@ -95,6 +98,11 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
         pg_audit_site_record_many('update', 'contacts', $audit_before);
     } else {
         pg_audit_record_many('update', 'contacts', $audit_before);
+
+        // The refusal now stands for this address too.
+        if ($log) {
+            pg_consent_log_staff($contact_id, $email, false);
+        }
     }
 
     return true;
