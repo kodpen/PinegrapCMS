@@ -24,6 +24,7 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 - No: it comes back, to the rounding of the average (one unit at 5.00 under 100 bought at 9.00 comes back as 4.96); where nothing can be worked out the average stays.
 - Limit: a typed cost under two purchases or more, with a later purchase or return, can be read as the standing purchase's price: the row does not say that a cost was typed.
 - Limit: a typed cost equal to the purchase's price, or that the average rounds to, goes with the purchase and reads "Cost not known". It is typed again in Opening costs.
+- Both limits are known and left (architect, 2026-12-25): mending them needs a mark on the cost row that says the cost was typed.
 
 ## Where does the last price come from once the row is gone?
 - `erp_stock_price_hint()` reads the last purchase that was not cancelled; the line of a purchase invoice, a purchase order and the shares of a bought bundle use it. Profit and loss and the order's profit took it for an average of 0; they do not now.
