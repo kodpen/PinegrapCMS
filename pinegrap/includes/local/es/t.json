@@ -11080,7 +11080,7 @@
     "The {var:1} who joined this week have not heard from you yet.": "Esta semana se unieron {var:1} y aún no han tenido noticias suyas.",
     "The {var:1} you entered does not match a membership that can be linked to your account.": "El {var:1} que introdujo no coincide con ninguna membresía que se pueda vincular a su cuenta.",
     "The {var:1} you entered was not found. Please enter a different {var:1}.": "No se encontró el dato \"{var:1}\" que introdujo. Introduzca otro distinto ({var:1}).",
-    "The {var:2} field has no option \"{var:1}\", so it was stored as written.": "El campo {var:2} no tiene la opción «{var:1}», por lo que se guardó tal como estaba escrita.",
+    "The {var:2} field has no option \"{var:1}\", so it was stored as written.": "El campo {var:2} no tiene la opción \"{var:1}\", por lo que se guardó tal como estaba escrita.",
     "The {var:2} field keeps hours and minutes, so the seconds of \"{var:1}\" were left out. Use a Text Box field for a finish time or a duration.": "El campo {var:2} guarda horas y minutos, así que se omitieron los segundos de \"{var:1}\". Use un campo Cuadro de texto para un tiempo de llegada o una duración.",
     "The {var} changed options go back to their defaults. Undo brings them back.": "Las {var} opciones cambiadas vuelven a sus valores predeterminados. Deshacer las recupera.",
     "The {var} draft pages of the design will be put on the site: visitors will be able to open them.": "Las {var} páginas en borrador del diseño se pondrán en el sitio: los visitantes podrán abrirlas.",
