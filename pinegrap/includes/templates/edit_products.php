@@ -52,7 +52,7 @@ $select_options = function ($options) {
                         <label for="price_value" id="price_value_label" class="form-label"><?=h(lang('Amount'))?></label>
                         <div class="input-group">
                             <span id="value_type" class="input-group-text"><?=h(BASE_CURRENCY_CODE)?></span>
-                            <input type="text" id="price_value" name="edit_price_value" inputmode="decimal" aria-describedby="price_value_hint" class="form-control"<?=pg_money_box_mask_html(pg_shop_currency_code())?><?=$owner?>>
+                            <input type="text" id="price_value" name="edit_price_value" inputmode="decimal" class="form-control"<?=pg_money_box_mask_html(pg_shop_currency_code())?> aria-describedby="price_value_hint"<?=$owner?>>
                         </div>
                         <div class="form-text" id="price_value_hint"><?=pg_bulk_price_change_hint_html()?></div>
                     </div>
