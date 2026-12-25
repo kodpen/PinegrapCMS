@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_tell.php');
 
 function test_campaign_to_a_disabled_account_is_dropped()
 {
@@ -68,4 +69,22 @@ function test_survey_of_a_disabled_account_is_not_sent()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
 	pg_assert_same(3, substr_count($source, 'pg_feedback_person_disabled('), 'asked at the send and at the reminder');
+}
+
+function test_reorder_reminder_skips_contacts_of_disabled_accounts()
+{
+	$accounts = function ($user_ids, $addresses) {
+		return array(
+			array('user_id' => 1, 'user_email' => 'margaret@example.com', 'user_disabled_at' => 1700000000),
+			array('user_id' => 2, 'user_email' => 'peter@example.com', 'user_disabled_at' => 0),
+		);
+	};
+
+	pg_assert_same(array(41 => true), pg_customer_rhythm_disabled_contacts(array(
+		array('id' => '41', 'email_address' => 'Margaret@example.com'),
+		array('id' => '42', 'email_address' => 'peter@example.com'),
+		array('id' => '43', 'email_address' => ''),
+		array('id' => '44', 'email_address' => 'guest@example.com'),
+	), $accounts), 'only the contact whose accounts are all disabled');
+	pg_assert_same(array(), pg_customer_rhythm_disabled_contacts(array(array('id' => '43', 'email_address' => '')), $accounts), 'no address, nothing to ask');
 }
