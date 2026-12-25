@@ -45,6 +45,7 @@ class db
 	public static $meanwhile = null;
 	public static $asked = array();
 	public static $answer = array();
+	public static $refused = array();
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -79,6 +80,8 @@ function pg_event_tickets_return_refunded($order_id, $units, $return = null) { r
 function pg_referral_order_refunded($order_id) {}
 function pg_review_order_refunded($order_id) {}
 function pg_delivery_told_order($order_id) {}
+// The folders whose rights no order gives or takes.
+function pg_folders_right_refused_ids($ids, $user) { return array_values(array_intersect($ids, db::$refused)); }
 function prepare_form_data_for_output($value, $type) { return $value; }
 
 // The refund's money.
@@ -180,7 +183,7 @@ real_functions('event_tickets', array('pg_event_tickets_refund_units', 'pg_event
 real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_credit_points_units_back', 'pg_credit_points_units_asked', 'pg_credit_points_order_refunded',
 	'pg_credit_points_units_taken', 'pg_credit_points_units_to_take', 'pg_credit_points_lines_marker', 'pg_credit_points_screen_noted', 'pg_credit_points_lines_counted',
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
-real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
+real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
 	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back',
 	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_rights_orders_sql', 'pg_order_membership_lifetime'));
@@ -212,7 +215,7 @@ function shop(array $order = array())
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$con->$function('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
 	db::$con->$function('CONCAT', function () { return implode('', func_get_args()); });
-	db::$log = db::$locks = db::$asked = db::$answer = array();
+	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = array();
 	db::$busy = '';
 	db::$meanwhile = null;
 
@@ -358,6 +361,11 @@ shop();
 db("UPDATE aclfolder SET aclfolder_rights = 2");
 db("UPDATE contacts SET expiration_date = '0000-00-00'");
 $out['by_staff'] = array('box' => texts(array(12 => 1, 13 => 1))) + refund(array(12 => 1, 13 => 1));
+
+// A folder whose rights are not an order's to take.
+shop();
+db::$refused = array(30);
+$out['closed_folder'] = array('box' => texts(array(12 => 1, 14 => 1))) + refund(array(12 => 1, 14 => 1));
 
 // Two lines on one folder.
 shop();

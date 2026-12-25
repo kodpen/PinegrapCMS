@@ -107,6 +107,8 @@ function test_order_refund_rights_what_others_gave_stays()
 	pg_assert_same(array(30, '', 30), array($run['two_orders']['lessons'], $run['two_orders']['patterns'], $run['two_orders']['member']), 'another order\'s folder and days');
 	pg_assert_same(array(60, 30), array($run['guest']['lessons'], $run['guest']['member']), 'without an account the contact\'s days alone');
 	pg_assert_same(array(60, ''), array($run['by_staff']['lessons'], $run['by_staff']['member']), 'editing rights and a membership without an end');
+	pg_assert_same(array(30, ''), array($run['closed_folder']['lessons'], $run['closed_folder']['patterns']), 'a folder whose rights are not an order\'s to take');
+	pg_assert_same(1, count($run['closed_folder']['box']['texts']), 'nor does the dialog name it');
 	pg_assert_same(array('', 300, -1), $run['earlier']['cards'], 'a card kept by an earlier refund is not taken with this one');
 }
 
