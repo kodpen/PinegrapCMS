@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The order a completed sale writes (shared with the external API).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_required.php');
 
 /* ---------------------------------------------------------------------
    Who may do what
@@ -407,7 +408,7 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
         $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : pg_local_order_unit_gross($list, $line['rate']);
     }
 
-    return $lines;
+    return pg_counter_required_marks($lines, pg_counter_requirements(array_column($lines, 'product_id')));
 }
 
 /**
@@ -855,7 +856,11 @@ function local_sale_add_item($code, $product_id, $quantity)
             WHERE id = '" . $line_id . "' AND order_id = '" . (int) $order_id . "'");
     }
 
-    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id));
+    // Once, as the product comes onto the cart: one more scan of it does not
+    // bring back a required product that was taken off.
+    $required = ($in_cart === 0) ? pg_counter_required_add($product, $line_id) : array();
+
+    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id) + $required);
 }
 
 /**
@@ -933,7 +938,9 @@ function local_sale_set_qty($item_id, $quantity)
 
     if ($quantity <= 0) {
         db("DELETE FROM order_items WHERE id = '" . (int) $item['id'] . "' AND order_id = '" . $order_id . "'");
-        return local_sale_ok(lang(array('string' => '{var:1} removed from the cart.', 'vars' => array(local_sale_product_label($item)))), array('level' => 'info'));
+        $notice = pg_counter_required_removed($order_id, (int) $item['product_id'], (string) ($_SESSION['sessionusername'] ?? ''));
+
+        return local_sale_ok(lang(array('string' => '{var:1} removed from the cart.', 'vars' => array(local_sale_product_label($item)))), array('level' => 'info', 'notice' => $notice));
     }
 
     // A gift card line issues one card per unit and a product form asked per
@@ -977,6 +984,8 @@ function local_sale_clear_cart()
     if ($order_id > 0) {
         db("DELETE FROM order_items WHERE order_id = '" . $order_id . "'");
     }
+
+    unset($_SESSION['ecommerce']['local_sale_required']);
 
     return local_sale_ok(lang('The cart was emptied.'), array('level' => 'info'));
 }
@@ -1709,6 +1718,7 @@ function local_sale_complete($user, $input)
     $cart_id = local_sale_order_id();
     $input['price_account_id'] = local_sale_price_account();
     $input['tax_exempt'] = local_sale_tax_exempt_switched();
+    $left_out = pg_counter_required_left_out($cart_id);
     $res = pg_local_order_complete($user, local_sale_order_id(), local_sale_customer(), $input);
 
     if (!$res['ok']) {
@@ -1724,9 +1734,12 @@ function local_sale_complete($user, $input)
         local_sale_log_tax_exempt($res['result'], (string) ($_SESSION['ecommerce']['local_sale_tax_exempt']['by'] ?? ''));
     }
 
+    pg_counter_required_log($res['result'], $left_out, (string) ($user['username'] ?? ''));
+
     unset($_SESSION['ecommerce']['local_sale_order_id']);
     unset($_SESSION['ecommerce']['local_sale_customer']);
     unset($_SESSION['ecommerce']['local_sale_tax_exempt']);
+    unset($_SESSION['ecommerce']['local_sale_required']);
 
     $_SESSION['ecommerce']['local_sale_finished'] = array('cart_id' => $cart_id, 'result' => $res['result']);
 
@@ -1952,7 +1965,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>'
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_required_text($line)
                 . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
@@ -2547,6 +2560,7 @@ function local_sale_payload($user, $res, $with_customer)
         'level' => (string) $res['level'],
         'field' => (string) $res['field'],
         'line_id' => (int) $res['line_id'],
+        'notice' => (string) ($res['notice'] ?? ''),
         'field_errors' => isset($res['field_errors']) ? $res['field_errors'] : new stdClass(),
         'cart' => array(
             'id' => $order_id,
