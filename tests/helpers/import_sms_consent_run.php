@@ -19,15 +19,21 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-error_reporting(E_ALL);
+// A notice of a newer PHP must not stand before the JSON.
+error_reporting(E_ALL & ~E_DEPRECATED);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('ECOMMERCE', true);
 define('PATH', '/');
 
-$pdo = new PDO('sqlite::memory:');
+// PHP 8.4 has a class of its own for SQLite, and 8.5 deprecates the method
+// PDO had for it.
+$own_class = class_exists('Pdo\\Sqlite');
+$driver = $own_class ? 'Pdo\\Sqlite' : 'PDO';
+$add_function = $own_class ? 'createFunction' : 'sqliteCreateFunction';
+$pdo = new $driver('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', 'time', 0);
-$pdo->sqliteCreateFunction('NUMBER_BARE', function ($text) { return str_replace(pg_sms_number_separators(), '', (string) $text); }, 1);
+$pdo->$add_function('UNIX_TIMESTAMP', 'time', 0);
+$pdo->$add_function('NUMBER_BARE', function ($text) { return str_replace(pg_sms_number_separators(), '', (string) $text); }, 1);
 
 foreach (array(
 	'imports (id INTEGER PRIMARY KEY, kind, status)',
