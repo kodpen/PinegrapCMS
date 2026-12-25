@@ -22334,6 +22334,10 @@ const StyleDesigner = (function () {
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
+            // The sentences of the lists that hold only the newest rows.
+            __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
+            __subscriptions_note: _sdT('Showing the newest {var:1} of {var:2} subscriptions. For an older one, please contact us.', ['50', '180']),
+            __tickets_note: _sdT('Showing the tickets of the newest {var:1} of {var:2} orders. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
             __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
@@ -53431,6 +53435,9 @@ const StyleDesigner = (function () {
             ['full_name',                _sdT('Full name (first + last)')],
             ['__display_name',           _sdT('Name to greet by (full name, else the user name)')],
             ['__store_credit_balance',   _sdT('Store credit balance')],
+            ['__orders_note',            _sdT('How many of the orders are listed (a sentence; empty when all are)')],
+            ['__subscriptions_note',     _sdT('How many of the subscriptions are listed (a sentence; empty when all are)')],
+            ['__tickets_note',           _sdT('How many of the orders with tickets are listed (a sentence; empty when all are)')],
             ['__referral_reward',        _sdT('Referral reward in store credit')],
             ['__referral_smallest',      _sdT('Smallest order that earns the referral reward (empty when none is set)')],
             ['__referral_count',         _sdT('Number of referral rewards earned')],
@@ -57258,6 +57265,11 @@ const StyleDesigner = (function () {
             }
             return _sdPartEl(tag, cls, name, p);
         };
+        // Stands above the list while it holds only the newest rows.
+        var newest = function (kind) {
+            return _sdPartEl('div', 'small text-muted mb-2', _sdT('Newest rows only'),
+                { _bindings: { text: '__' + kind + '_note', eo_visible_if: 'has_more_' + kind } });
+        };
         if (section === 'order_history') {
             var inner = function () {
                 return [
@@ -57272,7 +57284,7 @@ const StyleDesigner = (function () {
             };
             var cls = 'list-group-item d-flex justify-content-between align-items-center';
             var linkWhen = _sdPartWhen('__order_url', 'neq', '#');
-            return [_sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
+            return [newest('orders'), _sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
                 list('account.orders', [
                     // A link while the site has a view order page, else a plain item.
                     _sdPartEl('a', cls + ' list-group-item-action', _sdT('Order'), { href: '#', _bindings: { href: '__order_url', show_if: '__order_url' },
@@ -57336,7 +57348,7 @@ const StyleDesigner = (function () {
                 bound('div', 'd-flex flex-wrap gap-2 mt-2', _sdT('Pause, resume, cancel and card update forms'), '__subscription_actions_html',
                     _sdPartWhen('__subscription_has_actions', 'not_empty'))
             ]);
-            return [_sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
+            return [newest('subscriptions'), _sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
                 { _bindings: { eo_visible_if: 'has_subscriptions' } }, [list('account.subscriptions', [sub])])];
         }
         if (section === 'store_credit') {
@@ -57396,7 +57408,7 @@ const StyleDesigner = (function () {
         // Between two parts of the small line, its own spaces in it.
         var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
         if (section === 'tickets') {
-            return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
+            return [newest('tickets'), _sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
                 list('account.tickets', [
                     row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
                         _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
@@ -59439,6 +59451,9 @@ const StyleDesigner = (function () {
             ['has_store_credit_cards', _sdT('The member has store credit cards')],
             ['has_subscriptions', _sdT('The member has subscriptions')],
             ['has_tickets', _sdT('The member has orders with event tickets')],
+            ['has_more_orders', _sdT('Only the newest orders are listed')],
+            ['has_more_subscriptions', _sdT('Only the newest subscriptions are listed')],
+            ['has_more_tickets', _sdT('Only the tickets of the newest orders are listed')],
             ['has_volunteering', _sdT('The member volunteers in a programme')],
             ['has_requests', _sdT('The member has support requests')],
             ['has_referral', _sdT('The referral programme is on for the member')],
@@ -79364,10 +79379,10 @@ const StyleDesigner = (function () {
         if (source === 'account.upcoming_bookings') return _sdAccountPart('bookings')[1];
         if (source === 'account.past_bookings') return _sdAccountPart('bookings')[3];
         // The subscriptions and the store credit cards likewise.
-        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[0];
+        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
         // The tickets and the support requests too.
-        if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
+        if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
         // The volunteering card's lists as its part draws them.
         if (source === 'account.volunteer_programmes') return _sdAccountPart('volunteering')[0];

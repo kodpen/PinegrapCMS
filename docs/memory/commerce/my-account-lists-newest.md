@@ -1,6 +1,7 @@
 ---
 name: my-account-lists-newest
 description: My Account's order history, subscriptions and tickets list the newest 50 and say so when there are more: the sentences, values, flags, the note of a page saved before, how an older order is reached
+module: my_account_newest
 ---
 
 ## What does My Account say when a list holds only the newest?
