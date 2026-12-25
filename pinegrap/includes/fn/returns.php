@@ -1136,6 +1136,10 @@ function pg_return_check_lines($requested, $lines)
 
         $returnable = isset($lines[$id]['returnable']) ? (int) $lines[$id]['returnable'] : 0;
 
+        if (($count > $returnable) && !empty($lines[$id]['limited'])) {
+            return $refuse(pg_return_sent_refusal($lines[$id]));
+        }
+
         if ($count > $returnable) {
             return $refuse(lang(array(
                 'string' => '{var:1}: at most {var:2} can be returned.',
@@ -1364,7 +1368,9 @@ function pg_return_counter_goods($product, $shipping_on)
  * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
- *               returnable (0 on a gift card line), and its pieces
+ *               returnable (0 on a gift card line; without $staff at most
+ *               what was sent), sent, refunded, limited
+ *               (pg_return_sent_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
@@ -1438,7 +1444,9 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
         );
     }
 
-    return pg_return_pieces_lines($lines);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
+    return pg_return_pieces_lines(pg_return_sent_lines($order_id, $lines, $staff));
 }
 
 /**
@@ -2513,7 +2521,8 @@ function pg_return_label_url($order_id, $return_id)
  * @param string   $today       Y-m-d, or '' for today
  * @return array enabled, deliveries (ship_to_id, label, deadline, shipping
  *               (who pays for sending the goods back, a sentence), lines of
- *               id, name, quantity, returnable and its pieces), returns
+ *               id, name, quantity, returnable, sent, held, refunded and its
+ *               pieces), returns
  *               (pg_return_present()), can_request, has_returns; a line's
  *               gift_card says it is never returnable
  */
@@ -2630,7 +2639,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0));
         }
 
         if ($left > 0) {
@@ -2705,6 +2714,8 @@ function pg_return_form_html($deliveries, $form)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
     $several = (count($deliveries) > 1);
     $sent = (isset($form['sent']) && is_array($form['sent'])) ? $form['sent'] : array();
     $sent_id = isset($sent['ship_to_id']) ? (int) $sent['ship_to_id'] : 0;
@@ -2733,14 +2744,11 @@ function pg_return_form_html($deliveries, $form)
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
-            } elseif (!empty($line['gift_card'])) {
-                // Never returnable (pg_return_returnable()), not in a return.
-                $cell = '<span class="small text-muted">' . h(lang('Gift cards cannot be returned')) . '</span>';
             } else {
-                $cell = '<span class="small text-muted">' . h(lang('Already in a return')) . '</span>';
+                $cell = '<span class="small text-muted">' . h(pg_return_none_text($line)) . '</span>';
             }
 
-            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
+            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
                 . '<td class="text-end">' . (int) $line['quantity'] . '</td>'
                 . '<td class="text-end">' . $cell . '</td></tr>';
         }
