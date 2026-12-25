@@ -148,7 +148,7 @@ function test_optician_shipping_method_names_the_pickup_place()
 
 	$body = pg_test_function_source('_render_system_widget_order_view');
 	pg_assert_same(2, substr_count($body, 'pg_ov_shipping_method_text('), 'the order\'s own address and the recipients\' list');
-	pg_assert_contains('if ($ship_to) $ship_to[', $body, 'an order that ships nothing keeps its empty recipient');
+	pg_assert_contains('if ($has_shipping) $ship_to[', $body, 'an order that ships nothing keeps its empty recipient');
 	pg_assert_same(2, substr_count($body, 'ship_tos.shipping_method_id, shipping_methods.name AS shipping_method'), 'both read the method\'s id');
 }
 

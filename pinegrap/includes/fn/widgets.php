@@ -9916,7 +9916,6 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
          LIMIT 1"
     );
     if (!is_array($ship_to)) $ship_to = array();
-    if ($ship_to) $ship_to['shipping_method'] = pg_ov_shipping_method_text($ship_to);
     $shipping_name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
     $shipping_full_parts = pg_address_lines(array(
         'name' => $shipping_name, 'country_label' => pg_geo_country_label_site($ship_to['country'] ?? ''),
@@ -9924,6 +9923,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipping_full_address = implode(', ', $shipping_full_parts);
     $shipping_address_html = implode('<br>', array_map('h', $shipping_full_parts));
     $has_shipping = !empty($ship_to);
+    if ($has_shipping) $ship_to['shipping_method'] = pg_ov_shipping_method_text($ship_to);
 
     // Legacy ^^__shipping_address^^ token: prefer the real shipping address
     // when a ship_to row exists; fall back to billing for digital orders.
