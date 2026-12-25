@@ -5,13 +5,13 @@ module: custom_form
 ---
 
 ## What is stored?
-- `form_fields.rules TEXT NULL` (step 11.0.135, decision #3669): a JSON object, NULL = no rule. Keys: `min_date` = `"today"` (a day picker only; a fixed date may come later without a migration) and `required_when`: `{"field": <other field's name>, "answers": [...]}` or up to three conditions (`custom-form-rule-conditions.md`).
+- `form_fields.rules TEXT NULL` (step 11.0.135, decision #3669): a JSON object, NULL = no rule. Keys: `min_date` = `"today"` (a day picker only), `not_before` (another date of the form, `custom-form-not-before-field.md`) and `required_when`: `{"field": <other field's name>, "answers": [...]}` or up to three conditions (`custom-form-rule-conditions.md`).
 - The other field is named, never its row id (a re-sync may renumber it), and found at check time without case (`pg_cf_rule_other_field()`). Gone or renamed: the rule asks nothing.
 - `pg_cf_rules_clean($rules, $type)` is the one shape (drops unknown keys, `min_date` off a date, empty answers; a first-shape rule stays in it); `pg_cf_rules_json()` gives the column value or null.
 
 ## Where is it written?
 - The designer keeps it on the field's first control as `props._cf.rules` (`_cfFieldLeadOf()`, the control `_pg_cf_controls()` reads). `_pg_cf_controls()` cleans it with the type (a month/week control counts as not a date), and `pg_cf_sync_page_form()` writes `$set['rules']` (NULL when none, only while the column exists).
-- Designer rows in the Form Field panel: "Not before today" (switch, `<input type="date">` only) and "Require this field if" (condition rows, `custom-form-condition-rows.md`). Helpers `_cfRulesOf()`, `_cfWriteRules()` (an empty `_cf` is removed: PHP round-trip trap).
+- Designer rows in the Form Field panel: "Not before today" (switch, `<input type="date">` only), "Not before this field" and "Require this field if" (condition rows, `custom-form-condition-rows.md`). Helpers `_cfRulesOf()`, `_cfWriteRules()`.
 
 ## Where is it checked?
 - Site submissions: `custom_form.php` selects `rules` (probed with `pg_schema_has()`) and calls `pg_cf_check_rules($liveform, $field, $fields, $action == 'submit')` after the type, pattern and collection checks.

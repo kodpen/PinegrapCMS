@@ -18,7 +18,7 @@ description: Marina template (pinegrap-marina): kinds of berth, rates as words, 
 ## How does it work without new product behaviour?
 - Kinds of berth are fixed data drawn as cards and a page each; rates are a season table (low, high) with the figure through `$money()` in words per night, month or year, never a price engine.
 - Charter boats and events are collections ([[collection-fields]]) with an office field `featured`.
-- A berth request is a request, never a reservation: `_cf.url_param` prefill, dates with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Charter enquiries and event entries alike.
+- A berth request is a request, never a reservation: `_cf.url_param` prefill, dates `min_date`, `not_before`, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Charter enquiries and event entries alike.
 - Not built: availability, prices from boat length, payment, tide or weather feeds.
 
 ## What is the pmn- look?
