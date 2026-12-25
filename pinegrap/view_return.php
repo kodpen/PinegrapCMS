@@ -455,6 +455,7 @@ if (in_array('approved', $actions, true)) {
 
     // What the customer is told when no code is given. Without an address a
     // carrier's name is enough to approve.
+    $came_back = pg_return_came_back($return);
     $send_address = pg_return_send_address();
     $send_address_hidden = !pg_return_needs_address($field_value('carrier_code', $suggested['carrier_code']))
         || (($send_address === '') && (trim($field_value('carrier', $suggested['carrier'])) !== ''));
@@ -476,6 +477,7 @@ if (in_array('approved', $actions, true)) {
                                 ' . $liveform->output_field(array('type' => 'textarea', 'name' => 'note', 'id' => 'note', 'rows' => '3', 'maxlength' => PG_RETURN_NOTE_MAX, 'class' => 'form-control', 'aria-describedby' => 'note_help')) . '
                                 <div id="note_help" class="form-text">' . h(lang('Sent to the customer with the answer. Needed when you reject the request.')) . '</div>
                             </div>
+                            ' . ($came_back ? '<div class="col-12"><div class="form-text mt-0">' . h(lang('The carrier brought the parcel back, so the customer is told that there is nothing to send.')) . '</div></div>' : '
                             <div class="col-12 md:col-6">
                                 <label for="carrier" class="form-label">' . h(lang('Return carrier')) . '</label>
                                 <select class="form-control" id="carrier" name="carrier" data-pg-return-codes="' . h(json_encode((object) $approval_codes)) . '">' . $carrier_options($field_value('carrier', $suggested['carrier']), lang('Not named')) . '</select>
@@ -487,7 +489,7 @@ if (in_array('approved', $actions, true)) {
                             </div>
                             <div class="col-12" aria-live="polite">
                                 <div id="send_address_help" class="form-text mt-0 text-break" data-pg-address="' . (($send_address !== '') ? '1' : '0') . '"' . ($send_address_hidden ? ' hidden' : '') . '>' . h($send_address_text) . '</div>
-                            </div>
+                            </div>') . '
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-5">
                             <button type="submit" name="action" value="approve" class="btn btn-solid theme-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>' . h(lang('Approve the Return')) . '</button>

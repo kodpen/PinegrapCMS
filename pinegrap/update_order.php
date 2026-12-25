@@ -508,7 +508,8 @@ function update_order($request, $locked = false) {
 
         $delivery = $deliveries[$delivered_recipient['id']];
 
-        $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered(
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+        $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered_address(
             $delivered_recipient['id'],
             pg_shipment_day_time($delivery['day'], time()),
             array('notify' => $delivery['notify'], 'first' => !pg_ship_to_part_sent($order['id'], $delivered_recipient['id'])));

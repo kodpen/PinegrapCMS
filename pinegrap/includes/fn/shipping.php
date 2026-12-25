@@ -741,7 +741,8 @@ function pg_shipment_status_set_sql($status, $status_at)
     $status_at = (int) $status_at;
     $left = '';
 
-    if ($status !== 'created') {
+    // A return reported first says nothing of the day it left.
+    if (!in_array($status, array('created', 'returned'), true)) {
         $left = "shipped_at = IF((source = 'carrier') AND (status IN ('', 'created')) AND (shipped_at = created_at),
                     GREATEST(created_at, '" . $status_at . "'), shipped_at), ";
     }
@@ -1683,18 +1684,21 @@ function pg_shipment_recipient_names($ship_to_ids)
 
 /**
  * The mail-merge fields of the given addresses of one order: their parcels,
- * read from the rows the way the order screen shows them, and their names.
+ * read from the rows the way the order screen shows them, and their names. A
+ * parcel that came back is not named beside the one sent in its place.
  *
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
  */
 function pg_shipment_mail_fields($ship_to_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $default = pg_shipping_default_carrier();
     $views = array();
 
     foreach (pg_shipment_methods($ship_to_ids) as $ship_to_id => $method) {
-        foreach (pg_shipment_rows($ship_to_id) as $row) {
+        foreach (pg_shipment_without_returned(pg_shipment_rows($ship_to_id)) as $row) {
             $views[] = pg_shipment_view($row, $method, $default);
         }
     }
@@ -2799,6 +2803,8 @@ function pg_shipment_timeline_steps($addresses)
         return ($ts > 0 && ($current === 0 || $ts < $current)) ? $ts : $current;
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $shipped_real = 0;
     $shipped_estimate = 0;
     $delivered_last = 0;
@@ -2816,6 +2822,8 @@ function pg_shipment_timeline_steps($addresses)
         $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
         $lines = isset($address['lines']) ? (array) $address['lines'] : array();
         $is_returned = pg_shipment_parcels_returned($parcels);
+        $parcels = pg_shipment_without_made_good($parcels);
+        $address['parcels'] = $parcels;
         $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         $shipped_estimate = $earliest($shipped_estimate, $ship_day);
@@ -2924,7 +2932,8 @@ function pg_shipment_address_progress($address)
         'arrived'   => $arrived,
         'last'      => $last,
         'held_back' => $held_back,
-        'waits'     => $held_back || empty($parcels),
+        'waits'     => ($held_back || empty($parcels))
+            && !pg_shipment_estimate_passed((string) ($address['delivery_date'] ?? ''), $parcels),
     );
 }
 

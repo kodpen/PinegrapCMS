@@ -1095,7 +1095,11 @@ if (!$_POST) {
                         }
 
                         require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
-                        $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
+                        require_once(dirname(__FILE__) . '/includes/fn/shipment_returned.php');
+
+                        if (!pg_shipment_made_good($shipment_row, $shipment_rows)) {
+                            $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
+                        }
 
                         $shipment_automatic = pg_shipment_view(array('number' => $shipment['number']), $shipment_method, $shipment_default);
 
@@ -1183,7 +1187,8 @@ if (!$_POST) {
 
                         $shipment_label_cancelled = ($shipment_label['state'] === 'cancelled');
                         $shipment_label_return = (int) $shipment_label['is_return'] ? 1 : 0;
-                        $shipment_label_active[$shipment_label_return] = $shipment_label_active[$shipment_label_return] || !$shipment_label_cancelled;
+                        // One whose parcel came back leaves Create Label too.
+                        $shipment_label_active[$shipment_label_return] = $shipment_label_active[$shipment_label_return] || (!$shipment_label_cancelled && empty($shipment_label['came_back']));
 
                         // A booked pickup is shown on its label; an active
                         // outbound label of a service that books pickups

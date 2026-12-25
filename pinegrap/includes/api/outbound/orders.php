@@ -594,7 +594,8 @@ function mp_order_mark_dates($order_id, $stage) {
 
 		$first = (mysqli_affected_rows(db::$con) > 0);
 
-		pg_shipment_delivered((int)$ship_to_id, $now, array('notify' => false, 'first' => $first));
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+		pg_shipment_delivered_address((int)$ship_to_id, $now, array('notify' => false, 'first' => $first));
 
 	}
 

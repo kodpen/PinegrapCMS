@@ -784,7 +784,9 @@ function pg_sms_order_shipped_fields($ship_to_id, $numbers)
     $first = null;
     $listed = array();
 
-    foreach (pg_shipment_rows($ship_to_id) as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
+    foreach (pg_shipment_without_returned(pg_shipment_rows($ship_to_id)) as $row) {
         if (in_array(strtolower((string) $row['number']), $numbers, true)) {
             $view = pg_shipment_view($row, $method, $default);
             $listed[] = $view['number'];

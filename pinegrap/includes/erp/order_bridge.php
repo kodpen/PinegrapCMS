@@ -810,7 +810,7 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $parcels = (array) db_items("SELECT ship_to_id, number"
-        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        . (pg_shipment_rows_ready() ? ', source, status, status_at, shipped_at, delivered_at' : '') . "
         FROM shipping_tracking_numbers
         WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
         ORDER BY id ASC");
