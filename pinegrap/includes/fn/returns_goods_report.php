@@ -1,0 +1,266 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What returns brought back: the units found fit for sale, the ones that
+ * were not (kept at a stock location closed to sale, or kept nowhere), the
+ * ones nobody has said anything of, and what the unfit ones cost the shop,
+ * apart from the money given back. For the Returns screen and the
+ * Performance card of a product.
+ *
+ * Units are pieces: a set counts by its parts, as only the stock moves of a
+ * set (pg_return_stock_ref()) say which of them were fit. Read are the
+ * returns whose goods are here (pg_return_stock_open()) and the products the
+ * return's own screen asks about.
+ *
+ * Loaded by its callers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+/**
+ * The figures of the goods that came back.
+ *
+ * @param int    $from  goods received from this moment on, 0 for all
+ * @param bool   $costs read what the unfit units cost
+ * @param string $where more conditions over order_returns, order_items and
+ *                      orders, without a leading AND
+ * @return array pg_return_goods_fold()
+ */
+function pg_return_goods_figures($from, $costs, $where = '')
+{
+    if (!pg_return_stock_ready()) {
+        return pg_return_goods_fold(array(), array(), array());
+    }
+
+    $sets = pg_bundles_ready();
+    $came = "FROM order_returns
+        INNER JOIN orders ON orders.id = order_returns.order_id
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        INNER JOIN order_items ON order_items.id = order_return_items.order_item_id";
+    $open = "WHERE (order_returns.status IN ('received', 'refunded', 'closed')) AND (order_returns.received_at > " . max(0, (int) $from - 1) . ")"
+        . (($where !== '') ? ' AND (' . $where . ')' : '');
+    $live = "(products.inventory = '1')" . pg_catalog_bin_live_sql('products') . ($sets ? " AND (products.bundle <> '1')" : '');
+    $costs = $costs && erp_stock_ready();
+    $cost = $costs ? 'COALESCE(erp_product_costs.avg_cost, 0)' : '0';
+    $cost_join = $costs ? " LEFT JOIN erp_product_costs ON erp_product_costs.product_id = products.id" : '';
+
+    // What is asked: never a product whose stock is not tracked, one that is
+    // gone, or a line whose cancel put its goods back.
+    $asked = "(" . $live . (pg_stock_returned_ready('order_items') ? " AND (COALESCE(order_items.stock_returned, 0) = 0)" : '') . ")";
+    $unfit = "(order_return_items.quantity - LEAST(order_return_items.quantity, order_return_items.fit_quantity))";
+    $plain = $came . "
+        LEFT JOIN products ON products.id = order_items.product_id" . $cost_join . ($sets ? "
+        LEFT JOIN order_item_components ON order_item_components.order_item_id = order_items.id" : '') . "
+        " . $open . ($sets ? " AND (order_item_components.id IS NULL)" : '');
+
+    $sums = db_item("SELECT SUM(order_return_items.quantity) AS came,
+            SUM(IF(order_return_items.fit_quantity IS NULL, order_return_items.quantity, 0)) AS unsaid,
+            SUM(IF(order_return_items.fit_quantity IS NULL, 0, " . $unfit . ")) AS unfit,
+            SUM(IF(order_return_items.fit_quantity IS NULL, 0, " . $unfit . " * " . $cost . ")) AS lost,
+            SUM(IF((order_return_items.fit_quantity IS NULL) OR (" . $cost . " > 0), 0, " . $unfit . ")) AS uncosted
+        " . $plain . " AND ((order_return_items.fit_quantity IS NOT NULL) OR " . $asked . ")");
+
+    $parts = !$sets ? array() : (array) db_items("SELECT order_returns.id AS return_id, order_items.id AS item_id, order_item_components.product_id,
+            order_return_items.quantity, order_return_items.fit_quantity, SUM(GREATEST(1, order_item_components.quantity)) AS each_set, MAX(" . $cost . ") AS cost
+        " . $came . "
+        INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
+        INNER JOIN products ON products.id = order_item_components.product_id" . $cost_join . "
+        " . $open . " AND " . $live . (pg_stock_returned_ready('order_item_components')
+            ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR (COALESCE(order_item_components.stock_returned, 0) = 0))" : '') . "
+        GROUP BY order_returns.id, order_items.id, order_item_components.product_id, order_return_items.quantity, order_return_items.fit_quantity");
+
+    // Where the unfit ones are, and which parts of a set were fit, stands in
+    // the stock moves alone. Their reference has no index, so the products
+    // that need it are named first.
+    $moves = array();
+
+    if (pg_stock_has_locations() && $sums && (((int) $sums['unfit'] > 0) || $parts)) {
+        $ids = db_values("SELECT DISTINCT order_items.product_id " . $plain . " AND (order_return_items.fit_quantity < order_return_items.quantity)");
+        $ids = array_unique(array_map('intval', array_merge((array) $ids, array_column($parts, 'product_id'))));
+        $lines = array();
+
+        foreach ((array) db_items("SELECT order_returns.id, order_return_items.order_item_id " . $came . " " . $open . " AND (order_return_items.fit_quantity IS NOT NULL)") as $row) {
+            $lines[(int) $row['id'] . ':' . (int) $row['order_item_id']] = true;
+        }
+
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            foreach ((array) db_items("SELECT product_id, ref, SUM(delta) AS units FROM stock_moves
+                WHERE (product_id IN (" . implode(',', $chunk) . ")) AND (created_at >= " . max(0, (int) $from) . ") AND (reason = 'return')
+                GROUP BY product_id, ref") as $row) {
+                $ref = pg_return_stock_ref_read($row['ref']);
+
+                if (($ref !== null) && isset($lines[$ref['return_id'] . ':' . $ref['item_id']])) {
+                    $moves[] = $ref + array('product_id' => (int) $row['product_id'], 'units' => (int) $row['units']);
+                }
+            }
+        }
+    }
+
+    return pg_return_goods_fold((array) $sums, $parts, $moves);
+}
+
+/**
+ * The figures out of what pg_return_goods_figures() read. Pure.
+ *
+ * @param array $sums  the lines that are no set, summed: came, unsaid,
+ *                     unfit, lost, uncosted
+ * @param array $parts the parts of the sets: return_id, item_id, product_id,
+ *                     quantity and fit_quantity (sets), each_set, cost
+ * @param array $moves return_id, item_id, fit, product_id, units
+ * @return array came, fit, unfit, kept (the unfit ones that went to a
+ *               location closed to sale), unsaid, lost (minor units, at the
+ *               average cost), uncosted (unfit units without a cost), sets (some of
+ *               it came back in sets, counted by their parts)
+ */
+function pg_return_goods_fold(array $sums, array $parts, array $moves)
+{
+    $figures = array('came' => 0, 'fit' => 0, 'unfit' => 0, 'kept' => 0, 'unsaid' => 0, 'lost' => 0, 'uncosted' => 0, 'sets' => ($parts !== array()));
+
+    foreach (array('came', 'unfit', 'unsaid', 'lost', 'uncosted') as $key) {
+        $figures[$key] = (int) round((float) ($sums[$key] ?? 0));
+    }
+
+    $fit = array();
+    $moved = array();
+
+    foreach ($moves as $move) {
+        $line = $move['return_id'] . ':' . $move['item_id'];
+        $moved[$line] = true;
+
+        if ($move['fit']) {
+            $fit[$line][$move['product_id']] = ($fit[$line][$move['product_id']] ?? 0) + (int) $move['units'];
+        } else {
+            $figures['kept'] += (int) $move['units'];
+        }
+    }
+
+    foreach ($parts as $part) {
+        $line = (int) $part['return_id'] . ':' . (int) $part['item_id'];
+        $units = (int) $part['quantity'] * (int) $part['each_set'];
+        $figures['came'] += $units;
+
+        if ($part['fit_quantity'] === null) {
+            $figures['unsaid'] += $units;
+            continue;
+        }
+
+        // A set that went into a stock without locations left no moves: its
+        // complete sets are all that is known.
+        $good = isset($moved[$line]) ? ($fit[$line][(int) $part['product_id']] ?? 0) : (int) $part['fit_quantity'] * (int) $part['each_set'];
+        $bad = $units - max(0, min($units, $good));
+        $figures['unfit'] += $bad;
+        $figures['lost'] += $bad * (int) $part['cost'];
+        $figures['uncosted'] += ((int) $part['cost'] > 0) ? 0 : $bad;
+    }
+
+    $figures['kept'] = max(0, min($figures['unfit'], $figures['kept']));
+    $figures['fit'] = $figures['came'] - $figures['unfit'] - $figures['unsaid'];
+
+    return $figures;
+}
+
+/**
+ * The money given back in the returns whose goods were received from a
+ * moment on, in the base currency.
+ *
+ * @param int $from
+ * @return int minor units
+ */
+function pg_return_goods_refunded($from)
+{
+    return !pg_schema_has('order_returns', 'refund_amount') ? 0 : (int) round((float) db_value("SELECT SUM(" . pg_order_base_sql('order_returns.refund_amount') . ")
+        FROM order_returns
+        INNER JOIN orders ON orders.id = order_returns.order_id
+        WHERE (order_returns.status IN ('received', 'refunded', 'closed')) AND (order_returns.received_at >= " . max(1, (int) $from) . ")"));
+}
+
+/**
+ * Whether this person sees what goods cost: the right to the ERP, which
+ * keeps the costs.
+ *
+ * @param array $user
+ * @return bool
+ */
+function pg_return_goods_costs_shown($user)
+{
+    if (!(defined('ERP_ENABLED') && ERP_ENABLED) || !(((int) $user['role'] < 3) || !empty($user['manage_erp']))) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return erp_stock_ready();
+}
+
+/**
+ * The cells of the figure grid: fit, not fit, not said and, for who sees
+ * costs, what the unfit units cost. Pure but for the texts.
+ *
+ * @param array  $goods  pg_return_goods_fold()
+ * @param bool   $costs
+ * @param string $symbol the store's currency symbol as stored (HTML)
+ * @return string
+ */
+function pg_return_goods_cells(array $goods, $costs, $symbol)
+{
+    $number = function ($units) {
+        return pg_format_number((int) $units, 0);
+    };
+    $gone = $goods['unfit'] - $goods['kept'];
+    $where = array();
+
+    if ($goods['kept'] > 0) {
+        $where[] = lang(array('string' => '{var:1} at a location closed to sale', 'vars' => array($number($goods['kept']))));
+    }
+
+    if ($gone > 0) {
+        $where[] = lang(array('string' => '{var:1} not put into stock', 'vars' => array($number($gone))));
+    }
+
+    return pg_figure_grid_cell(lang('Came back fit for sale'), h($number($goods['fit'])), lang(array('string' => 'of {var:1} units received', 'vars' => array($number($goods['came']))))
+            . ($goods['sets'] ? ', ' . lang('sets counted by their parts') : ''))
+        . pg_figure_grid_cell(lang('Came back not fit'), h($number($goods['unfit'])), implode(', ', $where))
+        . (($goods['unsaid'] > 0) ? pg_figure_grid_cell(lang('Not said yet'), h($number($goods['unsaid'])), lang('Fit or not is said on the return')) : '')
+        . ($costs ? pg_figure_grid_cell(lang('Lost on unfit goods'), pg_format_money($goods['lost'] / 100, $symbol), ($goods['uncosted'] > 0)
+            ? lang(array('string' => 'At average cost; {var:1} without a cost', 'vars' => array($number($goods['uncosted']))))
+            : lang('At average cost')) : '');
+}
+
+/**
+ * The card above the list of returns: what came back in the last twelve
+ * months. '' while nothing did.
+ *
+ * @param array $user
+ * @param int   $now
+ * @return string HTML
+ */
+function pg_return_goods_card($user, $now)
+{
+    $from = (int) strtotime('-12 months', (int) $now);
+    $costs = pg_return_goods_costs_shown($user);
+    $goods = pg_return_goods_figures($from, $costs);
+
+    if ($goods['came'] <= 0) {
+        return '';
+    }
+
+    return '
+            <section class="card my-7" aria-labelledby="pg_return_goods_title">
+                <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-baseline gap-3">
+                    <h2 class="pg-title-section mb-0" id="pg_return_goods_title">' . h(lang('Goods that came back')) . '</h2>
+                    <span class="pg-text-meta">' . h(lang('Received in the last 12 months')) . '</span>
+                </div>
+                <div class="pg-figure-grid">' . pg_return_goods_cells($goods, $costs, BASE_CURRENCY_SYMBOL)
+                    . pg_figure_grid_cell(lang('Money given back'), pg_format_money(pg_return_goods_refunded($from) / 100, BASE_CURRENCY_SYMBOL), lang('To the customers, in the same returns')) . '</div>
+            </section>';
+}

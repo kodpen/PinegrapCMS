@@ -825,12 +825,14 @@ function erp_api_stock_minimums_save($params)
 
     $levels = array();
 
-    foreach ((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
+    foreach (pg_stock_closed_attach((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
             p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
         WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
-        ORDER BY p.id ASC") as $row) {
+        ORDER BY p.id ASC"), 'id') as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }
 

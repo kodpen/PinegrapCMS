@@ -39,6 +39,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_minimums');
@@ -108,6 +109,8 @@ $list = pg_list_table_printed(array(
     'edit' => array('url' => 'erp_stock_minimums.php', 'columns' => $quick_edit),
 ));
 
+$closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+
 $output_show_filter = pg_filter_select('show', array(
     'all' => lang('All'),
     'set' => lang('With a minimum'),
@@ -153,6 +156,7 @@ pg_page_shell([
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Minimum stock'), $can_order ? '<button type="submit" form="erp_order_form" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-cart-plus me-1" aria-hidden="true"></i>' . lang('Purchase order for the selected') . '</button>' : '')
                     : '<p class="text-center fg-secondary py-7 mb-0">' . (($show === 'low') ? lang('No product on sale is at or below its minimum.') : lang('No product that tracks stock matches.')) . '</p>') . '
                 <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'Products that track stock, at most {var:1} at a time; search to narrow the list. Empty is no minimum. The stock is the store\'s own count, the one orders take from.', 'vars' => 500))). '</div>
+                ' . (($closed_note !== '') ? '<div class="form-text px-5 pb-5">' . h($closed_note) . '</div>' : '') . '
             </div>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
