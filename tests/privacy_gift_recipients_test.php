@@ -130,6 +130,9 @@ function test_privacy_gift_the_row_says_where_the_goods_are()
 	pg_assert_true(strpos($html, 'value="1"') !== false, 'for the one sent without a tracked parcel');
 	pg_assert_same(0, substr_count($html, ' checked'), 'not ticked');
 	pg_assert_same(1, substr_count($html, h(lang('Has it arrived? Type its Delivery Date on the order; it can be ticked then.'))), 'the way out of a parcel nobody closes');
+	$mails = lang('Has it arrived? Type its Delivery Date on the order, which sends the buyer the delivery e-mail; it can be ticked then.');
+	pg_assert_same(0, substr_count($html, h($mails)), 'no e-mail is spoken of where none goes');
+	pg_assert_same(1, substr_count(pg_privacy_gift_html(array('buyer_mail' => true) + $gifts, 'tick'), h($mails)), 'where that e-mail is on, the same sentence says so');
 	pg_assert_same(0, substr_count(pg_privacy_gift_html($gifts, 'export'), 'gift_recipients'), 'the export has no boxes');
 }
 

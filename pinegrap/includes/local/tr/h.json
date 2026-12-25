@@ -278,6 +278,7 @@
     "Has custom shipping form answers (1 or empty)": "Özel kargo formu yanıtları var (1 veya boş)",
     "Has documents (yes/no)": "Belgesi var (evet/hayır)",
     "Has gift cards (1 or empty)": "Hediye kartı var (1 veya boş)",
+    "Has it arrived? Type its Delivery Date on the order, which sends the buyer the delivery e-mail; it can be ticked then.": "Teslim edildi mi? Siparişte Teslimat Tarihi'ni yazın; bu, satın alana teslimat e-postasını gönderir. O zaman işaretlenebilir.",
     "Has it arrived? Type its Delivery Date on the order; it can be ticked then.": "Teslim edildi mi? Siparişte Teslimat Tarihi'ni yazın; o zaman işaretlenebilir.",
     "Has left": "Ayrıldı",
     "Has next shifts (yes/no)": "Sıradaki vardiyası var (evet/hayır)",

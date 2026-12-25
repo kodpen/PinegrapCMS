@@ -542,19 +542,33 @@ function pg_privacy_gift_papers(array $rows)
 }
 
 /**
+ * Whether recording the arrival of a parcel on its way e-mails the buyer: an
+ * automatic e-mail for "Order Delivered" is switched on.
+ *
+ * @param array[] $rows  pg_privacy_gift_find()
+ * @return bool  false too when no parcel is on its way
+ */
+function pg_privacy_gift_buyer_mail(array $rows)
+{
+    return in_array('on_way', array_column($rows, 'state'), true) && pg_schema_has('email_campaign_profiles', 'action')
+        && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles WHERE enabled = 1 AND action = 'order_delivered'") > 0);
+}
+
+/**
  * The recipients, which of them are replaced and what stays of them, for an
  * erasure.
  *
  * @param array $scope   see pg_privacy_copied_scope()
  * @param array $found   see pg_privacy_export_find()
  * @param int[] $ticked  pg_privacy_gift_ticked()
- * @return array  rows, chosen, refused, ticked, papers
+ * @return array  rows, chosen, refused, ticked, papers, buyer_mail
+ *                (pg_privacy_gift_buyer_mail())
  */
 function pg_privacy_gifts(array $scope, array $found, array $ticked)
 {
     $rows = pg_privacy_gift_find($scope, $found);
 
-    return array('rows' => $rows, 'ticked' => $ticked, 'papers' => pg_privacy_gift_papers($rows)) + pg_privacy_gift_choose($rows, $ticked);
+    return array('rows' => $rows, 'ticked' => $ticked, 'papers' => pg_privacy_gift_papers($rows), 'buyer_mail' => pg_privacy_gift_buyer_mail($rows)) + pg_privacy_gift_choose($rows, $ticked);
 }
 
 /**
@@ -667,7 +681,9 @@ function pg_privacy_gift_html(array $gifts, $mode, $form = '')
 
         $state = pg_privacy_gift_state_text($row, $mode !== 'export');
         // A parcel the carrier never closes: staff record its arrival.
-        $way = (($mode === 'tick') && ($row['state'] === 'on_way')) ? '<div class="pg-text-meta">' . h(lang('Has it arrived? Type its Delivery Date on the order; it can be ticked then.')) . '</div>' : '';
+        $way = (($mode === 'tick') && ($row['state'] === 'on_way')) ? '<div class="pg-text-meta">' . h(!empty($gifts['buyer_mail'])
+            ? lang('Has it arrived? Type its Delivery Date on the order, which sends the buyer the delivery e-mail; it can be ticked then.')
+            : lang('Has it arrived? Type its Delivery Date on the order; it can be ticked then.')) . '</div>' : '';
 
         if (($mode === 'done') && pg_privacy_gift_clears($row['state'])) {
             $state = isset($chosen[$id]) ? lang('Recipient replaced') : lang('Not ticked: the recipient stays');
