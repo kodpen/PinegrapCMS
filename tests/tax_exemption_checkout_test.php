@@ -333,6 +333,8 @@ function test_exempt_checkout_lines_placed_on_the_page()
 
 	$none = '<button type="submit">Add</button><input name="billing_first_name"><button class="b" type="submit">Go</button><button type="submit">Last</button>';
 	pg_assert_same(str_replace('<button class="b"', '[n]<button class="b"', $none), pg_tax_exempt_box_place($none, '[n]'));
+	$gift = '<input name="billing_first_name"><input name="gift_card_code"><button type="submit" name="submit_apply_gift_card">Apply</button><button type="submit" name="submit_update">Update</button>';
+	pg_assert_same(str_replace('<button type="submit" name="submit_update"', '[n]<button type="submit" name="submit_update"', $gift), pg_tax_exempt_box_place($gift, '[n]'), 'a field keeps its own button');
 	pg_assert_same('<p>empty cart</p>', pg_tax_exempt_box_place('<p>empty cart</p>', '[n]'));
 	pg_assert_same($around, pg_tax_exempt_box_place($around, ''));
 }

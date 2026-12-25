@@ -146,7 +146,7 @@ function pg_tax_exempt_box_in($html)
 /**
  * Puts the lines into a drawn checkout page: after the box and its label, or
  * where the page has none, before the first button after the billing fields
- * that sends the form. A page without billing fields stays as it is. Pure.
+ * that sends the form; the gift card's Apply button belongs to its field. A page without billing fields stays as it is. Pure.
  *
  * @param string $html  the page
  * @param string $lines pg_tax_exempt_box_html()
@@ -172,7 +172,7 @@ function pg_tax_exempt_box_place($html, $lines)
     }
 
     if ((preg_match('/\bname=(["\'])billing_first_name\1/i', $html, $billing, PREG_OFFSET_CAPTURE) === 1)
-        && (preg_match('/<(?:button|input)\b[^>]*\btype=(["\'])submit\1[^>]*>/i', $html, $button, PREG_OFFSET_CAPTURE, $billing[0][1]) === 1)) {
+        && (preg_match('/<(?:button|input)\b(?![^>]*\bname=["\']submit_apply_)[^>]*\btype=(["\'])submit\1[^>]*>/i', $html, $button, PREG_OFFSET_CAPTURE, $billing[0][1]) === 1)) {
         $before = $button[0][1];
 
         return substr($html, 0, $before) . $lines . substr($html, $before);
