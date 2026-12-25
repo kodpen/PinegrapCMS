@@ -11,9 +11,13 @@ module: contact_details_moved
 - The text reminder of a coming booking and a waiting back-in-stock text went to the old phone number.
 - A cart begun before the change brought the old details back: the checkout fills its form from the cart first, then writes the form to the contact, so the receipt and the contact had the old address, name and phone again.
 
+## When does a coming booking take the new name?
+- When its name is the contact's old name to the letter, as the booking form fills it in: both parts, in the order of the site's country (`pg_booking_name_moved()`). One made for somebody else keeps its own; an emptied name is no change.
+- Held, requested and confirmed bookings that have not ended, of the accounts whose contact it is. A message already sent is not sent again.
+
 ## What takes a contact's new details, and where?
 - `pg_contact_details_moved($contact_id, $before)` (`includes/fn/contact_details_moved.php`), called after the write by My Account Profile, Edit Contact, the Contacts list, the `/customers` API and the Workspace.
-- The accounts whose contact it is: unfinished carts take address, name and phone; coming bookings and waiting back-in-stock requests take the phone. An account's own new address reaches them through `pg_email_move_bookings()`.
+- The accounts whose contact it is: unfinished carts take address, name and phone; coming bookings take the name and the phone, waiting back-in-stock requests the phone. An account's own new address reaches them through `pg_email_move_bookings()`.
 - Only a detail that is the old one is replaced. A cart, booking or request made with somebody else's details keeps them; the name of a cart moves only when both its parts are the old ones.
 - A number still kept in another box of the contact, or only taken out, is no change. A back-in-stock request whose new number cannot be texted is sent by e-mail.
 - A cart whose payment has started keeps its details, refused ones too. `pg_order_under_payment()` is not called: its answer can complete the order and make gift cards, which a change of address must not (`test_api_sign_in_gift_cards_…` finds such a path).
@@ -27,7 +31,6 @@ module: contact_details_moved
 - An Accounting account does not follow the contact by itself (decided).
 
 ## What was left?
-- A coming booking keeps the name it was made with.
 - `customer.updated` and `user.updated` are sent for changes made through the API only, as defined.
 - Not walked: course mails, event tickets, push, an import that matches by address, the consent for a text to a new number, Undo in the Workspace.
 
