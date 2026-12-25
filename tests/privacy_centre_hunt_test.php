@@ -20,6 +20,10 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
+if (!defined('HOSTNAME_SETTING')) {
+	define('HOSTNAME_SETTING', 'example.test');
+}
+
 // The request being answered is anonymised by its own erasure: it is not a
 // record "the law keeps" of a person the site knows nothing else about.
 function test_privacy_hunt_erase_lists_leave_out_the_request_answered()

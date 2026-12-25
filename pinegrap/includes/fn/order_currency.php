@@ -163,6 +163,11 @@ function pg_money_figure($amount, $code)
         $amount = round(is_numeric($amount) ? (float) $amount : 0.0, 2);
     }
 
+    // Before PHP 8.0 number_format() writes -0.004 as "-0.00".
+    if (is_numeric($amount) && (round((float) $amount, 2) == 0)) {
+        $amount = 0.0;
+    }
+
     return pg_format_number($amount, pg_money_decimals($amount, $code));
 }
 
