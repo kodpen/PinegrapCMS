@@ -327,6 +327,7 @@ description: Generated from the module field of the memory files: each includes/
 - `drawing_3d`: [[drawing-3d-client]], [[drawing-3d-refusals]]
 - `drawing_3d_layer`: [[image-editor-drawing-3d]]
 - `drawing_3d_page`: [[connections-drawing-3d-page]]
+- `drawing_3d_things`: [[image-editor-drawing-3d-mode]]
 - `duplicate_once`: [[pressed-twice-hunt]]
 - `duration_field`: [[collection-duration]]
 - `ebay`: [[ebay-account-deletion]], [[ebay-categories]], [[ebay-connection]], [[ebay-hunt]], [[ebay-listings]], [[ebay-order-pull-resume]], [[ebay-orders]], [[ebay-stock-price]], [[marketplace-ebay]]
