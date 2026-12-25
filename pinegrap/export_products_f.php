@@ -161,6 +161,12 @@ function pg_products_export_columns()
     $columns[] = array('heading' => 'minimum_quantity', 'column' => 'minimum_quantity', 'kind' => 'raw');
     $columns[] = array('heading' => 'maximum_quantity', 'column' => 'maximum_quantity', 'kind' => 'raw');
 
+    // What the maximum counts, only where the table has the columns.
+    if (pg_customer_quantity_ready()) {
+        $columns[] = array('heading' => 'maximum_quantity_scope', 'column' => 'maximum_quantity_scope', 'kind' => 'raw');
+        $columns[] = array('heading' => 'maximum_quantity_days', 'column' => 'maximum_quantity_days', 'kind' => 'raw');
+    }
+
     // Whether the access a product sells opens when the order is paid, after
     // the others for the same reason; only where the table has the column.
     if (pg_schema_has('products', 'access_when_paid')) {

@@ -55,6 +55,7 @@ function api_product_fields_test_site($changes = array())
 		'shipping'         => true,
 		'labels'           => array(1 => 'Fabric', 2 => '', 3 => 'Care', 4 => ''),
 		'tax_class'        => true,
+		'quantity_ready'   => true,
 		'vat_ready'        => true,
 		'access_ready'     => true,
 		'country'          => 'US',
@@ -117,7 +118,7 @@ function test_api_product_fields_round_trip()
 	$stored = array(
 		'extra_shipping_cost' => '1250', 'primary_weight_points' => '3', 'container_required' => '1', 'preparation_time' => '2',
 		'inventory' => '1', 'backorder' => '1', 'selection_type' => 'quantity', 'default_quantity' => '2', 'minimum_quantity' => '1',
-		'maximum_quantity' => '5', 'reward_points' => '10', 'custom_field_2' => 'kept', 'tax_class' => 'reduced',
+		'maximum_quantity' => '5', 'maximum_quantity_scope' => '1', 'maximum_quantity_days' => '30', 'reward_points' => '10', 'custom_field_2' => 'kept', 'tax_class' => 'reduced',
 		'vat_exemption_code' => 'VATEX-EU-O', 'address_name' => 'Old Name', 'market_prices' => array(3 => 150000)
 	);
 
@@ -130,7 +131,7 @@ function test_api_product_fields_round_trip()
 	pg_assert_same(array(3 => 150000), $answer['market_prices']);
 
 	// Even where every setting the fields need is off.
-	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'vat_ready' => false, 'access_ready' => false));
+	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'quantity_ready' => false, 'vat_ready' => false, 'access_ready' => false));
 
 	pg_assert_false(isset($read['refused']), 'accepted: ' . json_encode($read));
 
@@ -159,6 +160,21 @@ function test_api_product_fields_access_when_paid()
 
 	pg_assert_same(array(), api_product_fields_test_read(array('access_when_paid' => false), array('access_when_paid' => '0'), $before)['columns']);
 	api_product_fields_test_refused('access_when_paid', array('access_when_paid' => true), array('access_when_paid' => '0'), $before);
+}
+
+// What the maximum counts is written once the table has the columns.
+function test_api_product_fields_maximum_quantity_scope()
+{
+	$sent = array('maximum_quantity_scope' => 1, 'maximum_quantity_days' => 30);
+
+	pg_assert_same(array('maximum_quantity_scope' => '1', 'maximum_quantity_days' => '30'), api_product_fields_test_read($sent)['columns']);
+
+	foreach ($sent as $field => $value) {
+		pg_assert_same(503, api_product_fields_test_refused($field, array($field => $value), array(), array('quantity_ready' => false))['status']);
+	}
+
+	$route = api_product_fields_test_route('products.update');
+	pg_assert_same(1, $route['params']['maximum_quantity_scope']['max'], 'one order or the customer');
 }
 
 // A field the screen hides says which setting it needs.

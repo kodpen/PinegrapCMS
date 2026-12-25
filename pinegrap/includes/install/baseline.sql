@@ -5265,6 +5265,8 @@ CREATE TABLE `products` (
   `preorder_limit` int(10) unsigned DEFAULT NULL,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `maximum_quantity_scope` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),

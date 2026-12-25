@@ -372,6 +372,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_product_quantity_scope(); // 11.0.399
 
 }
 
@@ -13365,6 +13366,35 @@ function upgrade_2026_11_0_consent_from_trail() {
 	} else {
 
 		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+	}
+
+}
+
+// 11.0.399 - What a product's maximum quantity counts:
+// products.maximum_quantity_scope, 0 one order as before, 1 the customer's
+// earlier orders too, and products.maximum_quantity_days, the days they are
+// counted over, 0 for all time.
+function upgrade_2026_11_0_product_quantity_scope() {
+
+	$columns = array(
+		'maximum_quantity_scope' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+		'maximum_quantity_days'  => "SMALLINT(5) UNSIGNED NOT NULL DEFAULT 0"
+	);
+
+	if (!install_add_columns_instant('products', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.' . $column)));
+
+			}
+
+			install_add_column('products', $column, $definition);
+
+		}
 
 	}
 
