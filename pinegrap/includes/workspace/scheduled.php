@@ -585,10 +585,10 @@ function ws_scheduled_record_types()
         }
 
         // A form's answers, a product's pictures, options, prices by market,
-        // zones, stock and shelves by location and a bundle's contents are
-        // sets, not one value to wait on.
+        // zones, stock and shelves by location, a bundle's contents and the
+        // values of its Submit Form are sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -5876,8 +5876,21 @@ function ws_scheduled_change($viewer, $row, $action)
         $text = $said['text'];
     }
 
+    // A product taken off sale that goes on being sold: nobody is at the
+    // screen, so the run's line and the log say it. The log and a flow's box
+    // name the bundles; in a channel a tag does, which the plain text gives by
+    // its number.
+    $off_sale = ws_off_sale_facts_after($type, $change['action'], $record, $values, $done);
+    $goes_on = ws_off_sale_said($off_sale);
+
+    if ($goes_on !== '') {
+        $plain = pg_product_off_sale_sentence($off_sale, false);
+        $log .= '. ' . $plain;
+        $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = $said['body'];
+        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '');
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {

@@ -437,6 +437,37 @@ function pg_booking_manage_move($row, $service, $start, $now)
 }
 
 /**
+ * Whether the booking's last move made an e-mail to its guest. None is made
+ * without a campaign profile for a moved booking, for a guest without an
+ * address and for one who gets no commercial mail.
+ *
+ * @param array $row a bookings row, read after the move
+ * @return bool
+ */
+function pg_booking_manage_move_mailed($row)
+{
+    return ((string) ($row['email'] ?? '') !== '') && (bool) db_value(
+        "SELECT id FROM email_campaigns
+        WHERE action = 'booking_rescheduled' AND action_item_id = '" . (int) ($row['id'] ?? 0) . "'
+            AND status <> 'cancelled' AND created_timestamp >= '" . (int) ($row['updated_at'] ?? 0) . "'
+        LIMIT 1");
+}
+
+/**
+ * What the page says after a move (pure). A guest no e-mail goes to is told
+ * that the link they have stays good.
+ *
+ * @param bool $mailed pg_booking_manage_move_mailed()
+ * @return string plain text
+ */
+function pg_booking_manage_moved_text($mailed)
+{
+    return $mailed
+        ? lang('Your booking has been moved. An e-mail with the new time is on its way.')
+        : lang('Your booking has been moved. The link you have opens it as before.');
+}
+
+/**
  * A signed-in member's bookings with the service's and staff member's
  * names, the latest 50.
  *

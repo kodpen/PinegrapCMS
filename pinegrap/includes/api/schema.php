@@ -411,7 +411,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product',
 			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. permanent=true deletes it outright, which cannot be undone. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
 			'details' => 'permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
@@ -428,7 +428,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product, addressed as a POST',
 			'description' => 'The same deletion as DELETE /products/{id}, for clients and servers that cannot send DELETE. It has an address of its own because POST /products/{id} is already the update.',
 			'params'  => array(
@@ -454,6 +454,77 @@ function api_schema() {
 				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => -1000000, 'max' => 1000000, 'required' => true, 'description' => 'For set: the new quantity, from 0; a negative one is stored as 0. For adjust: the change, such as 5 or -5; the stock stops at 0.'),
 				array('name' => 'location', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'On a site that keeps stock per location: the location whose units change (left out or 0: the default location). An adjust stops at 0 there and takes nothing from another location; the product\'s quantity is the sum of its locations. A site without locations refuses any other value with 422 location.'),
 				array('name' => 'shelf',    'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'The shelf address at that location, such as A-03-2, written with the stock change; empty or null removes it, left out leaves it as it is. Pick lists walk the shelves in this order.')
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings',
+			'method'  => 'GET',
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:read',
+			'handler' => 'api_products_sale_settings_get',
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Read a product\'s sale settings',
+			'description' => 'What the product screen settles about a sale beside the price: the recurring payment and its free trial, Email Gift Card, the required product, the affiliate commission, the e-mails and the contact group after the order, Submit Form, Add Comment and the product form.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings_update',
+			'method'  => 'PATCH',
+			'also_accepts' => array('POST'),
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:write',
+			'handler' => 'api_products_sale_settings_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'recurring_schedule_editable_by_customer' => '',
+				'submit_form_update_fields' => '',
+				'email_bcc' => ''
+			),
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Change a product\'s sale settings',
+			'description' => 'Only the settings sent are written: subscription with free trial, gift card, required product, commission, e-mails and contact group after the order, Submit Form, Add Comment, product form. For a new product: create it first, then this. Prices stay in the shop\'s base currency. 422 names the setting the product screen would not save or does not show on this site. Use POST, not PATCH, on IIS.',
+			'details' => 'A value the product already has always passes, so what GET answered can be sent back. An id of 0 or null takes the page, product or group off. When another custom form is chosen, send the field lists of that form with it. gift_card settings need gift cards on, the commission settings the affiliate programme on, in the commerce settings. The tax of a product made a gift card stays as it was; tax is taken when the card is spent, so send taxable false to PATCH /products/{id} too. A product that a bundle holds is refused gift_card and recurring. Private access and the image code are set on the product screen only.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'recurring', 'in' => 'body', 'type' => 'bool', 'description' => 'Recurring Payment: a subscription. Needs payment_period.'),
+				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
+				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
+				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
+				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
+				array('name' => 'gift_card_email_body', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'For plain_text.'),
+				array('name' => 'gift_card_email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The page sent, for html.'),
+				array('name' => 'required_product_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A product the buyer must have in the cart.'),
+				array('name' => 'commissionable', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'commission_rate_limit', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 999.99, 'description' => 'Percent of the price, no amount; 0: no limit.'),
+				array('name' => 'order_receipt_bcc_email_address', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A page e-mailed to the customer after the order.'),
+				array('name' => 'email_bcc', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A blind copy of that page.'),
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins.'),
+				array('name' => 'submit_form', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_custom_form_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The custom form page a purchase writes to.'),
+				array('name' => 'submit_form_create', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_create_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_update_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update_where_field', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Which submitted form: reference_code or a form field id.'),
+				array('name' => 'submit_form_update_where_value', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'submit_form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product')),
+				array('name' => 'add_comment', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'add_comment_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true),
+				array('name' => 'add_comment_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'add_comment_message', 'in' => 'body', 'type' => 'string', 'max_length' => 60000),
+				array('name' => 'add_comment_only_for_submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'product_form', 'in' => 'body', 'type' => 'bool', 'description' => 'Enable Product Form; its questions are drawn on the product screen.'),
+				array('name' => 'form_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'form_label_column_width', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100, 'description' => 'Percent; 0: automatic.'),
+				array('name' => 'form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product'))
 			)
 		),
 
@@ -781,7 +852,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_update',
 			'dry_run' => true,
-			'returns' => 'ProductGroup',
+			'returns' => 'ProductGroupUpdated',
 			'summary' => 'Change a product group',
 			'description' => 'The text a group is found by and the published switch. The tree itself - the parent and the order - is not writable here: it is the shop\'s own navigation, and moving a group from outside moves pages on a live site. Publishing is not one row either: it runs down to the child groups and the products in them, and the answer reports how many records it reached. A product that is also published in an enabled group elsewhere in the catalogue is left alone when unpublishing, exactly as on the group screen. A group in the Recycle Bin: 409 already_recycled.',
 			'params'  => array(
@@ -852,7 +923,7 @@ function api_schema() {
 				array('name' => 'mpn',               'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'notes',             'in' => 'body', 'type' => 'string', 'max_length' => 2000),
-				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool'),
+				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool',   'description' => 'On by default.'),
 				array('name' => 'tax_rate',          'in' => 'body', 'type' => 'decimal', 'nullable' => true, 'min' => 0, 'max' => 100, 'description' => 'Percent; left out follows the tax zone.'),
 				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool'),
 				array('name' => 'free_shipping',     'in' => 'body', 'type' => 'bool'),
@@ -4194,8 +4265,8 @@ function api_schema() {
 			'handler' => 'api_customers_subscriptions',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
-			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name, customer_email and delivery_address are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4325,6 +4396,40 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'customers.subscriptions.addresses',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/addresses',
+			'scope'   => 'customers:addresses',
+			'handler' => 'api_customers_subscriptions_addresses',
+			'returns' => array('list' => 'SubscriptionAddressChoice'),
+			'summary' => 'The addresses a subscription can be delivered to',
+			'description' => 'The entries of the customer\'s address book this subscription can be sent to, for POST /customers/{id}/subscriptions/{subscription_id}/address. An entry it cannot be sent to is left out. Needs a permission of its own, customers:addresses; without it a person finds the numbers on the Subscriptions screen of the panel. Empty when nothing is sent for the subscription: a digital product, a pickup, a cancelled or ended one. 404 for a subscription that is not this customer\'s.',
+			'details' => 'label is the name the customer gave the address. The customers row rule applies, 404 outside it. The address the next renewal goes to is delivery_address of the subscription; what an address does to the amount is said by the move with dry_run.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.address',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/address',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_address',
+			'dry_run' => true,
+			'returns' => 'SubscriptionAddressChange',
+			'summary' => 'Deliver a subscription to another address',
+			'description' => 'The next renewals go to this entry of the customer\'s address book; 0 goes back to the address of the first order. An address with another tax changes the amount: the customer is told by e-mail and pays the new one from new_amount_date on; dry_run says it before. 422 for a number that cannot be chosen for this subscription, whatever the reason; 409 subscription_move_refused when it is cancelled or ended or nothing is sent for it; 404 for a subscription that is not this customer\'s.',
+			'details' => 'The entry is chosen, not copied: one the customer corrects later gives the next renewal its corrected text. Written to the subscription\'s history under this application\'s name, without the address. changed is false when it already goes there. new_amount is null when the amount does not change; new_amount_date is null while the day is not known, as for a paused subscription. amount_stays: a change told before is taken back. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'address_book_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'required' => true, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/addresses, or from the Subscriptions screen of the panel; 0 for the address of the first order.')
+			)
+		),
+
+		array(
 			'id'      => 'customers.create',
 			'method'  => 'POST',
 			'path'    => '/customers',
@@ -4397,8 +4502,8 @@ function api_schema() {
 			'handler' => 'api_subscriptions_list',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'Subscriptions',
-			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions and customer_id (the account\'s contact record, null when none). customer_name, customer_email and card_last4 are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
-			'details' => 'new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name and customer_email are those of the first order; they and card_last4 are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
+			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. customer_name, customer_email, card_last4 and delivery_address are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'details' => 'customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'past_due', 'paused', 'cancelled', 'ended')),
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),

@@ -4441,6 +4441,12 @@ function pg_designer_screen_post($ctx)
         $cf_set['__delete_answers'] = $form_answers;
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
     }
+    foreach (pg_cf_notify_email_refused() as $cf_addresses) {
+        $warnings[] = lang(array(
+            'string' => 'The notification addresses of a form were not saved: {var:1}. Together they take at most 100 characters.',
+            'vars'   => array(strip_tags($cf_addresses)),
+        ));
+    }
     if ($cf_refused = pg_cf_choice_mail_refused()) {
         $warnings[] = lang(array(
             'string' => 'These addresses for the choices of a form were not saved: {var:1}. Each has to be an e-mail address, and the addresses of one choice take at most 100 characters.',

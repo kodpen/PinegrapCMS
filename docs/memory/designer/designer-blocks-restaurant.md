@@ -27,7 +27,7 @@ description: The Restaurant block family (restaurant- prefix): evening hero with
 - Second buttons are `btn border link-body-emphasis pg-restaurant-second`: a `.btn` without a colour variant has no focus ring, so the rule sets `--bs-btn-focus-shadow-rgb`.
 
 ## Translation choices
-- Hero is "Giriş", the slip "Bu akşam", walk-ins "Rezervasyonsuz gelenler", the pass "Pas tezgâhı", pairing "Şarap eşleştirmesi", per guest "kişi başı". Layer names avoid keys translated for another sense ("Plate" = "Plaka", "Courses" = "Kurslar"): Dinner Plate, Course List.
+- Hero is "Giriş", the slip "Bu akşam", walk-ins "Rezervasyonsuz gelenler", the pass "Pas tezgâhı", pairing "Şarap eşleştirmesi", per guest "kişi başı". Layer names avoid keys translated for another sense ("Plate" = "Levha", "Courses" = "Kurslar"): Dinner Plate, Course List.
 
 ## How is it tested?
 - `tests/designer_blocks_restaurant_test.php` (under Node): the shared checks plus the colours above; per block words, headings, entrances; seven courses with their wines; six seats, four stations; markup read from the file; rules: theme variables, no `!important`, child selector or fixed colour.

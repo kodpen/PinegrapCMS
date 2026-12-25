@@ -2802,13 +2802,13 @@ function pg_pb_delete_product($product_id)
  * @param int  $group_id
  * @param bool $delete_products
  * @return array counts: group (0/1), products and kept (bundle components
- *               left in the shop)
+ *               left in the shop, and product_ids, the products deleted
  */
 function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0, 'product_ids' => array());
 
     if (!$group_id) {
         return $result;
@@ -2838,6 +2838,7 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 
             if (pg_pb_delete_product($product['id'])) {
                 $result['products']++;
+                $result['product_ids'][] = (int) $product['id'];
             }
         }
     }
@@ -2909,13 +2910,14 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
  * @param int $group_id
  * @param int $user_id
  * @return array counts: group (0/1), products and kept (bundle components
- *               left in the shop), plus the set's name
+ *               left in the shop), product_ids (the products binned) and
+ *               the set's name
  */
 function pg_pb_bin_variant_set($group_id, $user_id)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0, 'product_ids' => array());
 
     // Read before the group is flagged: the products are found through it,
     // and the root refusal is the group helper's.
@@ -2941,6 +2943,7 @@ function pg_pb_bin_variant_set($group_id, $user_id)
             pg_audit_record('recycle', 'products', (int) $product['id'], $audit_before);
 
             $result['products']++;
+            $result['product_ids'][] = (int) $product['id'];
         }
     }
 
@@ -4175,7 +4178,7 @@ function pg_pb_render_switch($props)
 function pg_pb_render_head($product_id, $recycled, $has_form)
 {
     $product_id = (int) $product_id;
-    $row = db_item("SELECT name, short_description, enabled, price, inventory, inventory_quantity, backorder, image_name, address_name, timestamp
+    $row = db_item("SELECT name, short_description, enabled, price, inventory, inventory_quantity, backorder, image_name, address_name, timestamp" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
         FROM products WHERE id = '" . $product_id . "'");
 
     if (!is_array($row)) {
@@ -4976,13 +4979,24 @@ function pg_pb_bundle_discount_problem($value)
  * another bundle switched on, even with no contents yet, would make a
  * bundle in a bundle; otherwise the contents are checked, and a refused
  * component is named, so a bundle of several products says which one to
- * take out.
+ * take out. Before that, whether or not the card was posted: a product a
+ * bundle holds is not switched to what a bundle cannot sell.
  *
  * @param int $product_id
  * @return string the translated message, HTML
  */
 function pg_pb_bundle_post_problem($product_id)
 {
+    $refusal = pg_bundle_part_refusal($product_id, array(
+        'gift_card'            => empty($_POST['gift_card']) ? '0' : '1',
+        'recurring'            => empty($_POST['recurring']) ? '0' : '1',
+        'grant_private_access' => empty($_POST['grant_private_access']) ? '0' : '1',
+        'selection_type'       => $_POST['selection_type'] ?? ''));
+
+    if ($refusal !== '') {
+        return h($refusal);
+    }
+
     if (!pg_pb_bundle_posted($product_id) || empty($_POST['bundle'])) {
         return '';
     }
@@ -5211,16 +5225,23 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $pg_recycled = ($pg_mode === 'edit') && !empty($context['recycled']);
     $pg_bin_link = '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>';
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
 
     // What a new product starts as. Written as values rather than as markup
     // defaults so that the create screen and the edit screen read from the same
     // place: a switch is on because a value says so, never because of which
     // file drew it.
     if ($pg_mode !== 'edit') {
+        $new_defaults = pg_new_product_defaults(!empty($values['gift_card']));
+
+        if (!$new_defaults['shippable']) {
+            $values += array('shippable' => FALSE);
+        }
+
         $values = array_merge(array(
+            'commissionable' => $new_defaults['commissionable'],
             'enabled'   => TRUE,
-            'taxable'   => pg_new_product_taxable(pg_tax_switched_on(), !empty($values['gift_card'])),
+            'taxable'   => $new_defaults['taxable'],
             'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
             'access_when_paid' => TRUE,
         ), $values);
@@ -5526,11 +5547,6 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     /* ------------------------------------------------------------------ *
      * Form
      * ------------------------------------------------------------------ */
-
-    // Switch defaults follow the store configuration: a shop with tax on should not
-    // need the operator to remember to tick "taxable" on every product.
-    $tax_checked       = (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == TRUE) ? ' checked="checked"' : '';
-    $shippable_checked = (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE) ? ' checked="checked"' : '';
 
     // The code field shows the product's own block when it has one; the site
     // default from config only fills a new product, or a stored product that
@@ -6223,8 +6239,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     // Beside the Taxable box while the Email Gift Card switch is on
     // (product_builder.js); the switch is far below the box, so the change is
-    // told to a screen reader too. Only where both take effect.
-    $output_gift_card_tax_note = ($gift_cards_enabled && pg_tax_switched_on())
+    // told to a screen reader too. Drawn while Tax is off as well: the box
+    // starts ticked then too, and the script reads this to untick it.
+    $output_gift_card_tax_note = $gift_cards_enabled
         ? '<span role="status"><span id="pg_pb_giftcard_tax" class="d-none" data-pg-new="' . (($pg_mode === 'edit') ? '0' : '1') . '">'
             . h(lang('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate')) . '</span></span>'
         : '';
@@ -9526,6 +9543,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             }
 
             $change = $asked['change'];
+    }
+
+    $refusal = pg_bundle_part_refusal($product_id, $change);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'code' => 'bundle', 'message' => $refusal);
     }
 
     $product = array_merge($current, $change);

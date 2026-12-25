@@ -164,7 +164,7 @@ function pg_subscription_renewals_unanswered_line($ids, $driver)
     }, array_slice($ids, 0, 4))) . ((count($ids) > 4) ? ' +' . (count($ids) - 4) : '');
 
     return lang(array(
-        'string' => '{var:2} gives no answer about the renewal payment of subscription {var:1}. It may have been taken; nothing more is charged. Look at the service\'s own screen: without an answer it ends {var:3} days after the charge.',
+        'string' => '{var:2} gives no answer about the renewal payment of subscription {var:1}. It may have been taken; nothing more is charged. Settle it on its page in Subscriptions: without an answer it ends {var:3} days after the charge.',
         'vars'   => array($named, pg_subscription_driver_name($driver), pg_subscription_renewal_hold_days()),
     ));
 }
@@ -439,7 +439,7 @@ function pg_subscription_renewals_unanswered_alert(array $unanswered)
 {
     foreach ($unanswered as $driver => $ids) {
         $line = pg_subscription_renewals_unanswered_line($ids, (string) $driver);
-        pg_ops_alert('renewals_waiting', $line, 'unanswered:' . $driver . ':' . substr(sha1(implode(',', $ids)), 0, 12));
+        pg_ops_alert('renewals_waiting', $line, 'unanswered:' . $driver . ':' . substr(sha1(implode(',', $ids)), 0, 12), (count($ids) === 1) ? (int) $ids[0] : 0);
 
         if (!pg_ops_alerts_enabled()) {
             log_activity($line, 'SYSTEM');

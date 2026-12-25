@@ -295,6 +295,7 @@ function ws_ai_parity_writes()
             'products.update'                    => 'propose_change:product',
             'products.delete'                    => 'propose_change:product',
             'products.prices'                    => 'propose_bulk_change',
+            'products.sale_settings_update'      => 'propose_change:product',
             'products.shelf'                     => 'propose_change:product',
             'inventory.write'                    => 'propose_change:stock',
             'inventory.bulk'                     => 'propose_bulk_change',
@@ -337,6 +338,7 @@ function ws_ai_parity_writes()
             'customers.subscriptions.pause'  => 'owed:a customer\'s subscription paused, resumed or cancelled',
             'customers.subscriptions.resume' => 'owed:a customer\'s subscription paused, resumed or cancelled',
             'customers.subscriptions.cancel' => 'owed:a customer\'s subscription paused, resumed or cancelled',
+            'customers.subscriptions.address' => 'owed:a customer\'s subscription delivered to another address',
         ),
         'offers' => array(
             'gift_cards.create' => 'propose_change:gift_card',

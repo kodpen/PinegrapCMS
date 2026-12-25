@@ -270,6 +270,7 @@
     "Keyboard shortcuts": "Klavye kısayolları",
     "Keyboard shortcuts (?)": "Klavye kısayolları (?)",
     "Keyframe at {time}": "{time} anındaki anahtar kare",
+    "Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.": "{time} anındaki anahtar kare, varış yumuşatması: {ease}. Taşımak için sürükleyin, Delete ile kaldırın.",
     "Keyframe at {time}. Drag to move it, Delete removes it.": "{time} anındaki anahtar kare. Taşımak için sürükleyin, Delete ile kaldırın.",
     "Keyframes": "Anahtar kareler",
     "Keynote": "Ana konuşma",

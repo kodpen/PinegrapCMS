@@ -25,6 +25,7 @@ module: bookings
 ## What does a page opened before a move do?
 - Its forms carry the start they showed (`at`). When the booking has another one by now, neither the cancel nor the move is done: "The booking was changed meanwhile. Please check it and try again."
 - The card of a dead link says it may be incomplete or a newer e-mail carries the link; it no longer names a move.
+- After a customer's own move that made no e-mail the page says "The link you have opens it as before." (`pg_booking_manage_moved_text()`).
 
 Test: `tests/booking_link_lasts_test.php`.
 

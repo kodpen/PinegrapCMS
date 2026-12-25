@@ -77,7 +77,7 @@ function pg_mail_text_links($html)
         }
 
         if ($address !== '') {
-            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02") === '') ? '' : (trim($text) . ' (' . $address . ')');
+            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02\x03") === '') ? '' : (trim($text, " \n\t\x03") . ' (' . $address . ')');
         }
 
         $output .= $text;
@@ -103,8 +103,10 @@ function convert_html_to_text($html)
     // mark holds its place until the empty lines are closed up below, and one
     // that is in the text already is taken out first. A tag name is matched
     // whole here and below: <i> is not <img> or <iframe>, <em> is not <embed>.
-    $content = str_replace("\x02", '', $content);
+    $content = str_replace(array("\x02", "\x03"), '', $content);
     $content = preg_replace('/<\/?h[1-6](?:\s[^>]*)?>/i', "\x02", $content);
+    // A block's edges are marked too, and become line ends below.
+    $content = preg_replace('/<\/?div(?:\s[^>]*)?>/i', "\x03", $content);
     $content = preg_replace('/<p[^>]*>/i', "\n\n", $content);
     $content = preg_replace('/<br[^>]*>/i', "\n", $content);
     $content = preg_replace('/<i(?:\s[^>]*)?>(.+?)<\/i>/i', '_\\1_', $content);
@@ -137,6 +139,12 @@ function convert_html_to_text($html)
     $content = preg_replace('/&bull;/i', '*', $content);
     // remove any remaining tags
     $content = strip_tags($content);
+    // A block starts a line of its own. At a line's start or end its edge
+    // writes nothing, so blocks inside each other, and one alone in a table
+    // cell, add no empty line.
+    $content = preg_replace('/ *\x03[ \x03]*(?=\n|$)/D', '', $content);
+    $content = preg_replace('/(^|[\n\t\x02]) *\x03[ \x03]*/', '$1', $content);
+    $content = preg_replace('/ *\x03[ \x03]*/', "\n", $content);
     // Every other entity, &lt; and &amp; among them, is decoded to its
     // character after the tags are gone and in one pass, so what somebody
     // typed ("<Şişli>", "&copy;") stays as text; one PHP does not know is
