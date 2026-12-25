@@ -38,13 +38,13 @@ module: memory_limit, lang_files
 
 ## Which test warns early?
 - `tests/request_memory_limit_test.php`: the bare load of a visitor's page and a panel screen (100 MB each, under 128M), the general job with nothing due (100, `workspace/workspace-part-job.md`; a tick with work loads the whole Workspace, under the raise) and a Site API call (172). The last may only not grow.
-- A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
+- It judges by `memory_get_peak_usage(false)`, what is used; the stepped figure of `(true)`, printed beside it, moves by 2 MB for a few lines of code. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2.
 - `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 
 ## Where is a new file loaded?
-- A new file that one screen, one driver or one job needs is loaded where it is needed, never by `functions.php` or `bootstrap.php`.
+- Where the one screen, driver or job that needs it is, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
 
 ## What is left?
-- Loading by entry point (what only the panel, the API, the job or a switched-off module needs leaves the visitor's load) is a plan of its own. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
+- Loading by entry point: `plans/load-by-entry-point.md`. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
 
 Related: docs/memory/platform/install-memory-limit.md, docs/memory/core/functions-php-split-rules.md, docs/memory/core/lang-compiled-cache.md
