@@ -42,6 +42,54 @@ function test_privacy_left_unread_bank_statement()
 	pg_assert_contains('erp_bank_statement.php?id=2', $out['html1'], 'with a link to each');
 }
 
+// The same statement taken in again after an erasure adds no line twice:
+// a line is known by its words, and neither the chosen lines nor the rows
+// that still wait for their columns lose them.
+function test_privacy_left_bank_statement_taken_in_again()
+{
+	if (!defined('PG_ERP_ENTRY')) {
+		define('PG_ERP_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+
+	$words = 'EFT DEFNE ORNEK CANTA';
+	$file = array(array('2026-12-01', $words, 5000), array('2026-12-01', $words, 5000), array('2026-12-02', 'Havale Örnek Defne', -700));
+	$hashes = function (array $rows) {
+		$seen = array();
+
+		return array_map(function ($row) use (&$seen) {
+			return erp_bank_line_hash(2, $row[0], $row[2], $row[1], erp_bank_line_occurrence($seen, 2, $row[0], $row[2], $row[1]));
+		}, $rows);
+	};
+	$lines = array();
+
+	foreach ($file as $index => $row) {
+		$lines[] = array('id' => $index + 1, 'statement_id' => 9, 'cash_account_id' => 2, 'doc_date' => $row[0], 'amount' => $row[2], 'description' => $row[1], 'status' => 'recorded', 'cash_id' => 11 + $index);
+	}
+
+	$out = privacy_copied_texts_test_run(array(
+		'scope' => array('account_ids' => array(5)),
+		'titles' => array('Defne Örnek'),
+		'tables' => array(
+			'erp_bank_statement_lines' => $lines,
+			'erp_bank_statements' => array(array('id' => 10, 'status' => 'mapping', 'raw_rows' => json_encode($file, JSON_UNESCAPED_UNICODE))),
+			'erp_cash_transactions' => array(array('id' => 11, 'cash_account_id' => 2, 'doc_date' => '2026-12-01', 'direction' => 'in', 'amount' => 5000, 'account_id' => 5, 'doc_type' => 'collection', 'doc_id' => 11, 'description' => $words)),
+		),
+	));
+
+	$kept = array();
+
+	foreach ($file as $index => $row) {
+		$kept[] = array($row[0], $out['now']['erp_bank_statement_lines'][$index + 1], $row[2]);
+	}
+
+	pg_assert_same('Bank statement line', $out['now']['erp_cash_transactions'][11], 'the erasure ran: the payment lost the words');
+	pg_assert_same($hashes($file), $hashes($kept), 'the lines taken in are known again');
+	pg_assert_same($hashes($file), $hashes(erp_bank_statement_rows($out['now']['erp_bank_statements'][10], 'auto')), 'and so are those built from the waiting rows');
+	pg_assert_same(3, count(array_unique($hashes($file))), 'each line by itself');
+}
+
 // A pack is on the list for a document, a payment or a balance of the
 // person's account in it.
 function test_privacy_left_accountant_packs()
