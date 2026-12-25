@@ -7630,6 +7630,7 @@
     "The others still have to answer.": "Diğerlerinin yanıtı bekleniyor.",
     "The others wait behind the comment's \"View more replies\" control.": "Diğerleri yorumun \"Daha fazla yanıtı gör\" düğmesinin arkasında bekler.",
     "The outcome handler {var:1} of queued e-mail {var:2} failed: {var:3}": "Kuyruktaki {var:2} numaralı e-postanın sonuç işleyicisi {var:1} başarısız oldu: {var:3}",
+    "The outcome of the last attempt was not recorded.": "Son denemenin sonucu kaydedilmedi.",
     "The outcomes chosen are not a list of boxes and outcomes.": "Seçilen sonuçlar bir kutu ve sonuç listesi değil.",
     "The outside services the site works with: what is connected, what stopped, and the one place of each one's settings.": "Sitenin çalıştığı dış hizmetler: neyin bağlı olduğu, neyin durduğu ve ayarlarının tek yeri.",
     "The overdue invoice {{record_title}} is still not collected after seven days.": "Vadesi geçen {{record_title}} faturası yedi gün sonra hâlâ tahsil edilmedi.",

@@ -1107,10 +1107,21 @@ function pg_accounting_sync_dispatch($budget)
             break;
         }
 
-        // The claim: a row another pass took is left to it.
+        // The claims alone have used up the attempts: the answer to the last
+        // one was never written. Failed without a call.
+        if ((int) $row['attempts'] >= api_webhook_max_attempts()) {
+            db_q("UPDATE accounting_sync SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
+                array(((string) $row['last_error'] !== '') ? (string) $row['last_error'] : lang('The outcome of the last attempt was not recorded.'),
+                    $now, (int) $row['id'], (int) $row['next_try_at']));
+            continue;
+        }
+
+        // The claim: a row another pass took is left to it. The attempt is
+        // counted here, before the call, so the limit holds when the answer
+        // cannot be written.
         $claim = $now + PG_ACCOUNTING_SYNC_CLAIM;
-        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
-            array($claim, (int) $row['id'], (int) $row['next_try_at']));
+        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 'waiting' AND next_try_at = ? AND attempts = ?",
+            array($claim, (int) $row['id'], (int) $row['next_try_at'], (int) $row['attempts']));
 
         if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
@@ -1120,7 +1131,9 @@ function pg_accounting_sync_dispatch($budget)
 
         // The answer is written while the claim holds. A row an ERP
         // cancellation put back during the call stays due, keeping the record
-        // the service made, which its driver then voids.
+        // the service made, which its driver then voids. An answer that is
+        // no attempt (not ready, 429, 401) gives back the one claimed.
+        $attempt['values'] += array('attempts' => (int) $row['attempts']);
         $written = db_q(pg_accounting_sync_claimed_update_sql($attempt['values']),
             array_merge(array_values($attempt['values']), array((int) $row['id'], $claim)));
 
