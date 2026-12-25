@@ -8370,6 +8370,9 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         }
     }
 
+    // No picture whose file was deleted, asked once for the rows shown.
+    $rows = pg_shop_rows_pictures($rows, 'item_id', 'image_name');
+
     $path       = defined('PATH') ? PATH : '/';
     $host       = (defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME') ? HOSTNAME : '');
     $base       = $path . encode_url_path((string)$detail_name) . '/';
@@ -8386,6 +8389,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         $rows[$i]['url'] = $url . $back_query;
         // Shown under the title, so without the back-link query.
         $rows[$i]['full_url'] = $host . $url;
+        $rows[$i]['image'] = pg_product_picture_url($r['image_name'] ?? '', $path);
         if ($r['type'] === 'product group') {
             $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
         } else {
@@ -8395,7 +8399,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
             $is_discounted = isset($discounted[$id]);
             $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
         }
-        unset($rows[$i]['item_id'], $rows[$i]['item_price']);
+        unset($rows[$i]['item_id'], $rows[$i]['item_price'], $rows[$i]['image_name']);
     }
     return $rows;
 }
@@ -8550,7 +8554,8 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 'full_url'   => '',
                 'excerpt'    => '',
                 'type'       => $is_group ? 'product group' : 'product',
-                'image'      => pg_product_picture_url($item['image_name'], $path),
+                'image'      => '',
+                'image_name' => (string)($item['image_name'] ?? ''),
                 'price'      => '',
                 'item_id'    => (int)$item['id'],
                 'item_price' => $priced ? (int)$item['price'] : null,
@@ -10187,6 +10192,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The page a line's product opens on, as the cart links it.
     $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
+        // No picture whose file was deleted, asked once for the order.
+        $item_rows = pg_shop_rows_pictures($item_rows, 'product_id');
         foreach ($item_rows as $r) {
             $qty        = (int)$r['quantity'];
             $unit_cents = (int)$r['price'];

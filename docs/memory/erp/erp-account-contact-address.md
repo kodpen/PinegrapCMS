@@ -33,4 +33,4 @@ module: erp_account_address
 
 Tests: `tests/erp_account_address_test.php`.
 
-Related: docs/memory/erp/erp-account-contact-link.md, docs/memory/erp/erp-invoice-mail.md, docs/memory/erp/erp-overdue-reminders.md
+Related: docs/memory/erp/erp-account-postal-address.md, docs/memory/erp/erp-account-contact-link.md, docs/memory/erp/erp-invoice-mail.md, docs/memory/erp/erp-overdue-reminders.md

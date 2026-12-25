@@ -764,16 +764,17 @@ function api_sms_campaign_owner_filter($owner) {
 
 }
 
-// One SMS campaign. outbox is what the SMS queue still holds of a queued
-// campaign's messages (sent rows are swept after 7 days, failed ones after
-// 30), null before it is queued; queued and refused are the lasting counts.
+// One SMS campaign. outbox is what the SMS queue still holds of a campaign's
+// messages (sent rows are swept after 7 days, failed ones after 30), null
+// before it is queued; queued and refused are the lasting counts.
 // unreadable is filled for the answer of a write only (api_sms_campaign_answer()):
 // a list would read the contacts of every group for each of its rows.
 function api_sms_campaign_present($row, $groups, $outbox) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 
-	$queued = ((string)$row['status'] === 'queued');
+	// The figures the campaign's screen shows, also of one that was stopped.
+	$counts = pg_sms_campaign_has_result($row) ? pg_sms_campaign_result_counts($row['queued_count'], $outbox) : null;
 	$held = pg_campaign_held_reason('sms', $row['id'], $row['status']);
 
 	return array(
@@ -792,10 +793,11 @@ function api_sms_campaign_present($row, $groups, $outbox) {
 		'queued'            => (int)$row['queued_count'],
 		'refused'           => (int)$row['refused_count'],
 		'unreadable'        => isset($row['unreadable']) ? (int)$row['unreadable'] : null,
-		'outbox'            => $queued ? array(
-			'sent'    => isset($outbox['sent']) ? (int)$outbox['sent'] : 0,
-			'waiting' => (isset($outbox['queued']) ? (int)$outbox['queued'] : 0) + (isset($outbox['sending']) ? (int)$outbox['sending'] : 0),
-			'failed'  => (isset($outbox['failed']) ? (int)$outbox['failed'] : 0) + (isset($outbox['uncertain']) ? (int)$outbox['uncertain'] : 0)
+		'outbox'            => ($counts !== null) ? array(
+			'sent'    => $counts['sent'],
+			'waiting' => $counts['waiting'],
+			'failed'  => $counts['failed'],
+			'expired' => $counts['expired']
 		) : null,
 		'contact_group_ids'          => isset($groups['included']) ? $groups['included'] : array(),
 		'excluded_contact_group_ids' => isset($groups['excluded']) ? $groups['excluded'] : array(),
@@ -835,7 +837,8 @@ function api_sms_campaign_outbox_schema() {
 	return array(
 		'sent'    => 'integer',
 		'waiting' => 'integer',
-		'failed'  => 'integer'
+		'failed'  => 'integer',
+		'expired' => 'integer'
 	);
 
 }
@@ -886,7 +889,7 @@ function api_sms_campaigns_present($rows) {
 
 		$ids[] = (int)$row['id'];
 
-		if ((string)$row['status'] === 'queued') {
+		if (pg_sms_campaign_has_result($row)) {
 
 			$queued_ids[] = (int)$row['id'];
 
@@ -921,14 +924,14 @@ function api_sms_campaigns_present($rows) {
 
 		}
 
-		foreach (api_rows("SELECT SUBSTRING_INDEX(reference, ':', 2) AS campaign, status, COUNT(*) AS number
+		foreach (api_rows("SELECT SUBSTRING_INDEX(reference, ':', 2) AS campaign, " . pg_sms_campaign_outbox_state_sql(time()) . " AS state, COUNT(*) AS number
 			FROM sms_outbox
 			WHERE " . implode(' OR ', $likes) . "
-			GROUP BY campaign, status") as $count) {
+			GROUP BY campaign, state") as $count) {
 
 			$campaign_id = api_sms_campaign_reference_id($count['campaign'] . ':');
 
-			$outbox[$campaign_id][(string)$count['status']] = (int)$count['number'];
+			$outbox[$campaign_id][(string)$count['state']] = (int)$count['number'];
 
 		}
 
@@ -1037,7 +1040,27 @@ function api_campaigns_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'campaign', array('contact_group_ids' => $checked['included'], 'excluded_contact_group_ids' => $checked['excluded']));
+	// Counted only for a rehearsal, which writes nothing: the real call picks
+	// the recipients below, and refuses when there are none.
+	if (api_dry_run_requested()) {
+
+		$total = pg_email_campaign_recipient_count($owner, $checked);
+
+		if ($total === 0) {
+
+			api_fail_validation(pg_email_campaign_nobody_to_send_to(), 'contact_group_ids');
+
+		}
+
+		$picked_later = array_intersect(array_map('intval', array_merge($checked['included'], $checked['excluded'])), pg_audience_dynamic_group_ids());
+
+		api_dry_run_stop('created', 'campaign', array(
+			'contact_group_ids'          => $checked['included'],
+			'excluded_contact_group_ids' => $checked['excluded'],
+			'recipients'                 => ($total === null) ? null : array('total' => $total, 'estimate' => (bool)$picked_later)
+		));
+
+	}
 
 	$made = pg_email_campaign_text_create($owner, $checked);
 

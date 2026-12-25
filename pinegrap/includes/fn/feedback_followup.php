@@ -397,7 +397,7 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
         });
 
         if (is_array($viewer) && !empty($viewer['member']) && $input) {
-            $opened = ws_followup_task_open($viewer, $input);
+            $opened = ws_followup_task_open($viewer, $input, false, false, true);
             $task_id = $opened['ok'] ? (int) $opened['task_id'] : 0;
         }
 

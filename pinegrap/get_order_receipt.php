@@ -1584,6 +1584,10 @@ function get_order_receipt_content($properties) {
             $start_date = true;
         }
 
+        // The products' pictures, read once for all recipients: none whose file
+        // was deleted.
+        $line_pictures = pg_shop_order_pictures($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             // The layout templates always read these, and 'name' is also read while it is being
@@ -1779,6 +1783,8 @@ function get_order_receipt_content($properties) {
                 }
 
                 $item['image_url'] = '';
+
+                $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                 if ($item['image_name'] != '') {
                     $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);

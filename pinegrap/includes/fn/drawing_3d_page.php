@@ -27,6 +27,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 define('PG_DRAWING_3D_PAGE_AGE', 600);
 
 /**
+ * Whether a person may see the row and its page, ask anew and turn the
+ * switch: whoever connections.php lets in, a manager or above. The Workspace
+ * is not asked, as the Artifact Canvas has 3D without it. Pure.
+ *
+ * @param array $user the row validate_user() returned
+ * @return bool
+ */
+function pg_drawing_3d_page_may_open($user)
+{
+    return isset($user['role']) && ((int) $user['role'] <= 2);
+}
+
+/**
  * What the page and the list's row say. Pure but for lang().
  *
  * @param array $state pg_drawing_3d_state()
@@ -76,12 +89,15 @@ function pg_drawing_3d_page_view(array $state, array $site, $now)
  * The day's numbers, a row each, as Pinegrap AI's counter shows its own
  * (pg_ai_quota_view()): a day that has ended counts 0. A number the address
  * said is used up reads full, whatever was counted when it was last asked.
- * Pure but for lang().
+ * The site's own share stands beside the licence's where the address told
+ * one. Pure but for lang().
  *
  * @param array $state pg_drawing_3d_state()
  * @param int   $now
- * @return array rows (label, used, most, percent, tone) and resets_at (0 when
- *               not known)
+ * @return array rows (label, used, most, percent, tone, by: whose number is
+ *               used up, pg_drawing_3d_used_by(), and site: null or used,
+ *               most and tone of the site's share) and resets_at (0 when not
+ *               known)
  */
 function pg_drawing_3d_page_today(array $state, $now)
 {
@@ -94,13 +110,17 @@ function pg_drawing_3d_page_today(array $state, $now)
         }
 
         $count = $state['daily'][$group];
-        $view = pg_ai_quota_view(array('enabled' => true, 'limit' => $count['most'], 'used' => $count['used'], 'resets_at' => $state['resets_at']), $now);
+        $by = pg_drawing_3d_used_by($state, $group, $now);
+        $read = function ($used, $most, $full) use ($state, $now) {
+            $view = pg_ai_quota_view(array('enabled' => true, 'limit' => $most, 'used' => $used, 'resets_at' => $state['resets_at']), $now);
 
-        if (($state['used_until'][$group] > $now) && ($count['most'] > 0)) {
-            $view = array('used' => max($view['used'], $count['most']), 'percent' => 100, 'tone' => 'danger') + $view;
-        }
+            return ($full && ($most > 0)) ? array('used' => max($view['used'], $most), 'percent' => 100, 'tone' => 'danger') + $view : $view;
+        };
+        $view = $read($count['used'], $count['most'], $by === 'licence');
+        $site = isset($count['site_most']) ? $read($count['site_used'], $count['site_most'], $by === 'site') : null;
 
-        $today['rows'][$group] = array('label' => $label, 'used' => $view['used'], 'most' => $count['most'], 'percent' => $view['percent'], 'tone' => $view['tone']);
+        $today['rows'][$group] = array('label' => $label, 'used' => $view['used'], 'most' => $count['most'], 'percent' => $view['percent'], 'tone' => $view['tone'], 'by' => $by,
+            'site' => ($site === null) ? null : array('used' => $site['used'], 'most' => $count['site_most'], 'tone' => $site['tone']));
         $today['resets_at'] = $view['resets_at'];
     }
 
@@ -163,9 +183,14 @@ function pg_drawing_3d_page_status_html(array $facts)
         $meta[] = lang('Last answer') . ': ' . strip_tags(get_relative_time(array('timestamp' => $asked)));
 
         // Asked since, and nobody answered: what stands above is older.
-        if ($facts['state']['tried'] > $asked) {
+        if (($facts['state']['tried'] > $asked) && ($facts['state']['refused'] === '')) {
             $meta[] = lang('the last try got no answer');
         }
+    }
+
+    // An answer all the same: the address would not take the question.
+    if ($facts['state']['refused'] !== '') {
+        $meta[] = lang(array('string' => 'the last try was refused: {var:1}', 'vars' => array($facts['state']['refused'])));
     }
 
     return $html . '
@@ -195,6 +220,19 @@ function pg_drawing_3d_page_today_html(array $facts)
 
     foreach ($today['rows'] as $row) {
         $count = lang(array('string' => '{var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['used']), pg_ai_quota_number($row['most']))));
+        $below = '';
+
+        if ($row['site'] !== null) {
+            $share = h(lang(array('string' => 'This site\'s share: {var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['site']['used']), pg_ai_quota_number($row['site']['most'])))));
+            $below .= '
+					<span class="pg-text-meta pg-tabular d-block mt-2">' . (($row['site']['tone'] === 'success') ? $share : '<strong class="fg-' . $row['site']['tone'] . '">' . $share . '</strong>') . '</span>';
+        }
+
+        if ($row['by'] !== '') {
+            $below .= '
+					<span class="pg-text-meta d-block mt-1">' . h(pg_drawing_3d_used_text($row['by'])) . '</span>';
+        }
+
         $rows .= '
 				<div class="pg-card-inner-row d-block">
 					<div class="d-flex align-items-baseline justify-content-between gap-3">
@@ -204,7 +242,7 @@ function pg_drawing_3d_page_today_html(array $facts)
 					<div class="progress rounded-pill overflow-hidden mt-2" style="height:3px" role="progressbar" aria-label="' . h($row['label']) . '" aria-valuetext="' . h($count) . '"
 						aria-valuenow="' . (int) $row['percent'] . '" aria-valuemin="0" aria-valuemax="100">
 						<div class="progress-bar ' . $fills[$row['tone']] . '" style="width:' . (int) $row['percent'] . '%"></div>
-					</div>
+					</div>' . $below . '
 				</div>';
     }
 
@@ -262,17 +300,73 @@ function pg_drawing_3d_switch($on, $user_id)
 }
 
 /**
+ * The places a drawing is made at, each a link of "Where it is used". The
+ * assistants and the API stand there once they can draw and the person may
+ * open where the link leads; the Artifact Canvas always. Pure but for lang().
+ *
+ * @param string[] $tools      names of the tools the assistants are given
+ * @param array[]  $routes     the API's routes (method, path)
+ * @param string   $agents_url the assistants' settings, '' for who may not
+ *                             open them
+ * @param string   $api_url    Application Access, '' for who may not open it
+ * @return array key => url, icon, tone, name, line
+ */
+function pg_drawing_3d_page_places(array $tools, array $routes, $agents_url, $api_url)
+{
+    $places = array(
+        'canvas' => array('view_folders.php', 'easel2', 'rose', lang('Artifact Canvas'), lang('A drawing is a layer of the design; opened from a picture in the File Manager.')),
+    );
+
+    if (($agents_url !== '') && in_array('draw_3d', $tools, true)) {
+        $places['assistants'] = array($agents_url, 'robot', 'violet', lang('Workspace assistants'), lang('Asked for a design, an assistant can have a drawing made for it.'));
+    }
+
+    foreach (($api_url !== '') ? $routes : array() as $route) {
+        if (($route['method'] === 'POST') && ($route['path'] === '/files/drawings/3d-drafts')) {
+            $places['api'] = array($api_url, 'plug', 'gray', lang('API'), lang('An application connected to the site can ask for a drawing.'));
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * pg_drawing_3d_page_places() for a person, from the list the assistants'
+ * tools are held against (assistant_windows.php) and the one the API's
+ * router answers from.
+ *
+ * @param array $user    the row validate_user() returned
+ * @param bool  $may_api the person may open Application Access
+ * @return array
+ */
+function pg_drawing_3d_page_places_for($user, $may_api)
+{
+    $category = pg_ai_connection_category();
+
+    // Closed to everybody while the Workspace is off.
+    $may_agents = pg_settings_may_open($category, $user);
+    $tools = array();
+
+    if ($may_agents && function_exists('ws_assistant_abilities')) {
+        $tools = call_user_func_array('array_merge', array_values(ws_assistant_abilities()));
+    }
+
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('schema');
+
+    return pg_drawing_3d_page_places($tools, api_schema(), $may_agents ? pg_settings_link($category, 'pgset-ws-ai') : '', $may_api ? 'api_settings.php' : '');
+}
+
+/**
  * The page's cards, in the shape connections_service_page() draws: "Status"
  * from the kept state, "Today", and "Where it is used" with the switch above
  * the places a drawing is made at.
  *
- * @param array  $page
- * @param bool   $may_manage the person may turn the switch
- * @param string $agents_url the assistants' settings
- * @param string $api_url    Application Access, '' for who may not open it
+ * @param array $page
+ * @param array $places pg_drawing_3d_page_places()
  * @return array
  */
-function pg_drawing_3d_page(array $page, $may_manage, $agents_url, $api_url)
+function pg_drawing_3d_page(array $page, array $places)
 {
     $facts = pg_drawing_3d_page_facts();
     $asks = !in_array($facts['view']['is'], array('demo', 'no_key', 'off'), true);
@@ -285,31 +379,22 @@ function pg_drawing_3d_page(array $page, $may_manage, $agents_url, $api_url)
 
     if (!$facts['site']['demo']) {
         $page['uses'] .= '
-				<form method="post" action="connections.php" class="disable_shortcut pg-set-switch-row px-5' . ($may_manage ? '' : ' is-locked') . '">
+				<form method="post" action="connections.php" class="disable_shortcut pg-set-switch-row px-5">
 					' . get_token_field() . '
 					<input type="hidden" name="connections_action" value="drawing_3d_switch">
 					<input type="hidden" name="connections_return" value="drawing_3d">
 					<span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><i class="bi bi-box"></i></span>
 					<span class="pg-set-fold-text">
 						<label class="connections-row-name" for="drawing3d_on">' . h(lang('Offer 3D drawings on this site')) . '</label>
-						<span class="pg-text-meta d-block" id="drawing3d_on_line">' . h($may_manage
-                            ? lang('Off: nobody on this site can have one made; the drawings already made stay.')
-                            : lang('Only an administrator can change this.')) . '</span>
+						<span class="pg-text-meta d-block" id="drawing3d_on_line">' . h(lang('Off: nobody on this site can have one made; the drawings already made stay.')) . '</span>
 					</span>
 					<input type="checkbox" class="pg-switch" role="switch" id="drawing3d_on" name="on" value="1" aria-describedby="drawing3d_on_line" onchange="this.form.submit()"'
-                        . ($facts['site']['on'] ? ' checked' : '') . ($may_manage ? '' : ' disabled') . '>
+                        . ($facts['site']['on'] ? ' checked' : '') . '>
 				</form>';
     }
 
-    $places = array(
-        array('view_folders.php', 'easel2', 'rose', lang('Artifact Canvas'), lang('A drawing is a layer of the design; opened from a picture in the File Manager.')),
-        array($agents_url, 'robot', 'violet', lang('Workspace assistants'), lang('Asked for a design, an assistant can have a drawing made for it.')),
-        array($api_url, 'plug', 'gray', lang('API'), lang('An application connected to the site can ask for a drawing.')),
-    );
-
     foreach ($places as $place) {
-        if ($place[0] !== '') {
-            $page['uses'] .= '
+        $page['uses'] .= '
 				<a class="pg-card-inner-row connections-row" href="' . h($place[0]) . '">
 					<span class="pg-icon-tile pg-icon-tile-lg pg-tone-' . $place[2] . '" aria-hidden="true"><i class="bi bi-' . $place[1] . '"></i></span>
 					<span class="connections-row-main">
@@ -318,7 +403,6 @@ function pg_drawing_3d_page(array $page, $may_manage, $agents_url, $api_url)
 					</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
 				</a>';
-        }
     }
 
     return $page;

@@ -14,7 +14,7 @@ module: order_view
 - `pg_order_view_district($district, $city)` (`includes/fn/order_view.php`) returns the trimmed district, or '' when it equals the city after `pg_list_search_fold()` (I, İ, ı, i one letter, lower case) with every space removed. All four places print only what it returns. Stored data, the connectors' mapping and the district sent to carrier drivers are unchanged. Tests: `tests/order_address_district_test.php`.
 
 ## How are tracking numbers printed?
-- `pg_shipment_rows()` + `pg_shipment_view()` as on the order screen (row carrier first), then `pg_print_order_tracking_text()`: every number, one a line, carrier name in brackets when known, no link. Before, only numbers with a link were listed, and those were `pg-print-none`.
+- `pg_shipment_rows()` + `pg_shipment_view()` as on the order screen (row carrier first), then `pg_print_order_tracking_text()`: every number, one a line, carrier name in brackets when known, no link, and the day a delivered parcel arrived (`pg_shipment_delivered_day()`): the Delivery Date row above is the planned one. Before, only numbers with a link were listed, and those were `pg-print-none`.
 - Ship date, delivery date and parcels print only for a complete order (`$status != 'incomplete'`).
 
 ## What prints as before?

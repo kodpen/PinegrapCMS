@@ -2407,7 +2407,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // picture and og:type=product, like its legacy twin,
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
-                            $pg_og_sw_product_image_name = (string) ($_pg_sw_product['image_name'] ?? '');
+                            $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
                     }
@@ -5893,8 +5893,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $page_meta_description = $row['meta_description'];
             }
             
-            // store image name for open graph code later
-            $image_name = $row['image_name'];
+            // store image name for open graph code later, none whose file was deleted
+            $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
         }
     }
 
@@ -5929,7 +5929,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
-            $pg_og_sw_product_image_name = $pg_sw_item['image_name'];
+            $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
         if ($pg_sw_item['type'] == 'product') {
@@ -6207,7 +6207,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     } else if ($page_type == 'order form') {
 
         // Get image name for product group.
-        $order_form_image_name = db("SELECT image_name FROM product_groups WHERE id = '" . e($order_form_product_group_id) . "'");
+        $order_form_image_name = pg_shop_picture(db("SELECT image_name FROM product_groups WHERE id = '" . e($order_form_product_group_id) . "'"));
 
         if ($order_form_image_name != '') {
             $og_image = pg_og_image_from_file_name($order_form_image_name);

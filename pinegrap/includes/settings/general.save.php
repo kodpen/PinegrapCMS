@@ -142,6 +142,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // A form drawn before the box existed posts none, and the number stays.
+    if (isset($_POST['organization_phone'])) {
+        pg_config_text_save('organization_phone', pg_settings_field_value('organization_phone', post_value('organization_phone')));
+    }
+
     // A new name, address or e-mail address: what the software stored with
     // the old ones takes the new, and the save says where they still stand.
     $company_said = pg_company_renamed($company_before);

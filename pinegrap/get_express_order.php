@@ -4293,6 +4293,10 @@ function get_express_order_content($properties) {
             // so that we can determine if out of stock message should be shown for an order item
             $inventory_quantities = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 // 'name' is read while it is being built below, and a recipient
@@ -4554,6 +4558,8 @@ function get_express_order_content($properties) {
                     }
 
                     $item['image_url'] = '';
+
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);

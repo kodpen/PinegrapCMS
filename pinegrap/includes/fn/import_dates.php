@@ -110,14 +110,19 @@ function pg_import_dates_marks($tables, $readers, $marks)
  * @param callable|null $read_row (handle, separator, number of headings, 0
  *                                for their own row) => the next row of a CSV
  *                                file, for a screen that reads its rows itself
+ * @param string        $encoding the character set picked for a CSV file
+ * @param array|null    $read     set to what a CSV file was read as
+ *                                (pg_csv_read_state()) once the first table
+ *                                is asked for; null for a workbook
  * @return Generator of iterables of rows, by the sheet's name ('' for a CSV)
  */
-function pg_import_dates_tables($path, $name, $read_row = null)
+function pg_import_dates_tables($path, $name, $read_row = null, $encoding = '', &$read = null)
 {
+    $read = null;
     $kind = pg_sheet_import_content_kind($path, $name);
 
     if ($kind === '') {
-        $handle = pg_csv_open($path, $error);
+        $handle = pg_csv_open($path, $error, $encoding, $read);
 
         if ($handle) {
             $separator = pg_csv_read_separator($handle);
@@ -201,7 +206,8 @@ function pg_import_dates_told($tables, $readers, $marks)
 
 /**
  * Answers the script's question about the posted file in JSON and ends the
- * request: 'marks' are the lines to show. The token is checked here, as a
+ * request: 'marks' are the lines to show, 'set' the sentence about the file's
+ * character set (pg_csv_set_told()). The token is checked here, as a
  * refusal must be JSON as well.
  *
  * @param callable      $readers  headings => column index => reader of its cells
@@ -231,7 +237,7 @@ function pg_import_dates_answer($readers, $marks = array('/'), $read_row = null,
         exit();
     }
 
-    $tables = pg_import_dates_tables($upload['tmp_name'], (string) $upload['name'], $read_row);
+    $tables = pg_import_dates_tables($upload['tmp_name'], (string) $upload['name'], $read_row, pg_csv_set_posted(), $read);
 
     if ($tell === null) {
         $answer = array('status' => 'success', 'marks' => pg_import_dates_marks($tables, $readers, $marks));
@@ -240,7 +246,7 @@ function pg_import_dates_answer($readers, $marks = array('/'), $read_row = null,
         $answer = array('status' => 'success', 'marks' => $told['marks'], 'told' => $tell($told['tables']));
     }
 
-    echo json_encode($answer);
+    echo json_encode($answer + array('set' => pg_csv_set_told($read)));
     exit();
 }
 
@@ -263,7 +269,9 @@ function pg_import_dates_line($lines = null)
 }
 
 /**
- * The script that shows the line, printed after the form.
+ * The script that shows the line, printed after the form. On a form with
+ * pg_csv_set_field() it sends the set picked, asks again when that changes,
+ * and says beside it what the file was read as.
  *
  * @param string $url    the screen, which answers read_dates=1 with
  *                       pg_import_dates_answer()
@@ -287,6 +295,8 @@ function pg_import_dates_script($url, $picker = '', $told = '')
                     var picker = document.getElementById("' . escape_javascript($picker) . '");
                     var line = document.getElementById("import_dates");
                     var parts = line.querySelectorAll("[data-import-dates-mark]");
+                    var set = document.getElementById("csv_set");
+                    var setTold = document.getElementById("csv_set_told");
                     var asked = 0;
                     // marks: the lines to show, null for all of them.
                     var draw = function (marks) {
@@ -298,17 +308,20 @@ function pg_import_dates_script($url, $picker = '', $told = '')
                     var ask = function () {
                         var turn = ++asked;
                         var file = (box.files && box.files.length) ? box.files[0] : null;
-                        draw([]);' . (($tell === '') ? '' : $tell . '"";') . '
+                        draw([]);
+                        if (setTold) { setTold.textContent = ""; }' . (($tell === '') ? '' : $tell . '"";') . '
                         if (!file || (picker && (picker.value === ""))) { return; }
                         var data = new FormData();
                         data.append("token", box.form.elements.token.value);
                         data.append("read_dates", "1");
                         if (picker) { data.append(picker.name, picker.value); }
+                        if (set) { data.append(set.name, set.value); }
                         data.append("file", file, file.name);
                         fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" }).then(function (response) {
                             return response.json();
                         }).then(function (answer) {
-                            if (turn === asked) { draw(Array.isArray(answer.marks) ? answer.marks : null); }' . (($tell === '') ? '' : '
+                            if (turn === asked) { draw(Array.isArray(answer.marks) ? answer.marks : null); }
+                            if ((turn === asked) && setTold) { setTold.textContent = answer.set || ""; }' . (($tell === '') ? '' : '
                             if (turn !== asked) { return; }' . $tell . 'answer.told || "";') . '
                         }).catch(function () {
                             if (turn === asked) { draw(null); }
@@ -316,6 +329,7 @@ function pg_import_dates_script($url, $picker = '', $told = '')
                     };
                     box.addEventListener("change", ask);
                     if (picker) { picker.addEventListener("change", ask); }
+                    if (set) { set.addEventListener("change", ask); }
                     // A file the browser put back on return to the page.
                     window.addEventListener("pageshow", ask);
                 })();

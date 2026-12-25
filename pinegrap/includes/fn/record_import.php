@@ -617,7 +617,10 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
  *
  * $options: 'key' => 'reference_code' or a form_fields.id
  * (pg_record_import_key_options()), 'empty_cells' => an empty cell empties
- * its field, 'add_new' => a line that names no record adds one.
+ * its field, 'add_new' => a line that names no record adds one, 'encoding' =>
+ * the character set picked for the file. The write reads the plan made here,
+ * so its texts are the previewed ones; 'set' of the state says what the file
+ * was read as.
  *
  * A restore file of this module is known by its content: its records are put
  * back exactly as they were, empty answers too, whatever the options say.
@@ -658,6 +661,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'empty_cells' => !empty($options['empty_cells']),
         'key'     => (string) ($options['key'] ?? ''),
         'restore' => pg_record_import_known($page_id, $path),
+        'set'     => pg_csv_read_state(),
         'counts'  => array('change' => 0, 'new' => 0, 'same' => 0, 'left' => 0),
         'fields'  => array(),
         'offset'  => 0,
@@ -715,7 +719,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
  * @param array    $form    pg_record_import_form_refusal()
  * @param string   $path
  * @param array    $options pg_record_import_preview()
- * @param array    $state   its headings are filled in
+ * @param array    $state   its headings and set are filled in
  * @param callable $add     (kind, entry) => whether the plan took it
  * @return string '' or why there is no preview
  */
@@ -731,10 +735,10 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         return lang('Choose what names a record in the file.');
     }
 
-    $handle = pg_csv_open($path, $open_error);
+    $handle = pg_csv_open($path, $open_error, (string) ($options['encoding'] ?? ''), $state['set']);
 
     if (!$handle) {
-        return pg_csv_open_message($open_error);
+        return pg_csv_open_message($open_error, $state['set']);
     }
 
     $separator = pg_csv_read_separator($handle);

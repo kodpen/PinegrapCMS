@@ -2275,6 +2275,7 @@ Work through the queue:
           quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
           1%), gives_tickets, access_when_paid (the membership days and folder
           access it sells open when the order is paid, on for a new product),
+          proof_required (an order of it waits for an approved proof),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and

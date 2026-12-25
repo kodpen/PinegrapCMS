@@ -5,7 +5,7 @@ module: drawing_3d_layer
 ---
 
 ## What is a 3D drawing on a canvas?
-- A picture layer (or the frame a crop makes of one) with the field `drawing3d` { `scene`, `kind` draft or final, `id`, `name` {language: name}, `items`, `free`, `beside`, `want` }. Its pixels are a free photo's: a data: picture until Save makes it a `files` row.
+- A picture layer (or the frame a crop makes of one) with the field `drawing3d` { `scene`, `kind` draft or final, `id`, `name` {language: name}, `size` [w, h], `names` {thing: {language: name}} where several can be written on, `items`, `free`, `beside`, `want` }. Its pixels are a free photo's: a data: picture until Save makes it a `files` row.
 - `scene` is the recipe's JSON text, not an object: documents are read as arrays in many places, where an empty `{}` becomes `[]`, which the address refuses. Read it with `JSON.parse()` / `json_decode()` without `true`. `pg_drawing_3d_field()` builds the field, for browser and server.
 - Limits: a recipe 60,000 bytes, all fields of a document 300 KB (`M.drawing3dFits()`; ask it before adding one). A copy past it is an ordinary picture.
 
@@ -19,6 +19,7 @@ module: drawing_3d_layer
 ## How does a later step draw?
 - `editor.drawing3dDraw(layerId, { scene, change, key })`, texts: a draft in that layer, one undo step; what stood there is faded under a spinner until then. A later call for the layer makes an earlier one count for nothing, but does not stop it at the address.
 - The layer's box stays as it was, also when the recipe's `size` changed.
+- Words and pictures on its things follow in the same undo step: `image-editor-drawing-3d-words.md`.
 - Actions: `drawing3d_order` (30 a minute a person), `drawing3d_read`, `drawing3d_picture`; answers from `pg_drawing_3d_told()` with the sentence for a person.
 
 ## What keeps the recipe, what drops it?
@@ -29,8 +30,8 @@ module: drawing_3d_layer
 - `pg_drawing_3d_settle($doc, $keep, $seconds)` over every scene, one file a recipe. With a session open it takes only what is ready at once. Called by `ws_canvas_drawings_settle()` before the server draws an agent's canvas and when a channel's canvas is saved into Files; a talk's piece does not call it yet.
 
 ## What shows?
-- The panel's part "3D drawing" on top: "Draft", "Drawing in full size…", "Full size"; a refusal's sentence with "Details"; "Draw again" after a failure or when nobody could draw. The layers row: a box icon and the first thing's name in the panel's language.
+- The panel's part "3D drawing" on top: "Draft", "Drawing in full size…", "Full size"; a refusal's sentence with "Details"; "Draw again" after a failure or when nobody could draw; "Write on it" for each place. The layers row: a box icon and the first thing's name in the panel's language.
 - While `pg_drawing_3d_offered()` says no: nothing, a picture like any other; the field is kept.
 - Tests: `tests/drawing_3d_layer_test.php`.
 
-Related: docs/memory/platform/drawing-3d-client.md, docs/memory/ui/image-editor-canvas-save.md, docs/memory/workspace/agent-canvas-picture.md
+Related: docs/memory/ui/image-editor-drawing-3d-words.md, docs/memory/platform/drawing-3d-client.md, docs/memory/ui/image-editor-canvas-save.md, docs/memory/workspace/agent-canvas-picture.md
