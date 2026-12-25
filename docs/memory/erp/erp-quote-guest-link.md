@@ -24,7 +24,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 
 ## What does the page show on each line?
 - Description, quantity, unit price, discount, VAT % and line total (with taxes) from `erp_quote_line_amounts()`. A second tax has its own total (`erp_quote_tax_split()`).
-- Under 820 px (#20678) each line is stacked, its figures named by `data-label` (`pg-cart-quote-stack`).
+- Under 820 px each line is stacked, its figures named by `data-label` (`pg-cart-quote-stack`).
 - The bell tells of an acceptance: erp-repeat-and-signature-notices.md.
 
 ## What protects the page?
