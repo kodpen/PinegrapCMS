@@ -970,7 +970,8 @@ function test_legal_documents_kvkk_signup_wiring()
 		pg_assert_contains("\$" . $opts . "['kvkk_consent'] = pg_legal_kvkk_consent_given(\$_POST['legal_kvkk'] ?? null, \$kvkk['consent']);", $read($file), $file);
 	}
 
-	pg_assert_same(2, substr_count($read('includes/fn/auth.php'), "array('contract:kvkk' => true),"), 'register and activate record it');
+	pg_assert_same(1, substr_count($read('includes/fn/auth.php'), "\$answers['contract:kvkk'] = true;"), 'register records it');
+	pg_assert_same(1, substr_count($read('includes/fn/auth.php'), "array('contract:kvkk' => true),"), 'activate records it');
 	pg_assert_true(pg_consent_log_purpose_valid('contract', 'kvkk'), 'a purpose the log takes');
 
 	$changes = pg_consent_log_changes(array(), array('contract:kvkk' => true));

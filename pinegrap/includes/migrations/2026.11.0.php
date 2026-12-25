@@ -375,6 +375,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_email_confirmations();    // 11.0.389
 
 }
 
@@ -13496,5 +13497,34 @@ function upgrade_2026_11_0_index_of_shown_fields() {
 	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
 
 	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// 11.0.389 - A request that waits until its e-mail address is confirmed
+// (email_confirmations; includes/fn/email_confirmation.php), at most 24
+// hours: a sign-up on a site that does not say whether an address has an
+// account. kind says what waits, user_id the account that asks, 0 for a
+// sign-up. email is the address folded as the sign-in compares it, so its
+// letters are compared exactly. data is what the form asked, as JSON, without
+// a password. token_hash and refuse_hash are the SHA-256 of the tokens in the
+// e-mail's two links, NULL once spent.
+function upgrade_2026_11_0_email_confirmations() {
+
+	install_create_table('email_confirmations', "CREATE TABLE email_confirmations (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		kind         VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		email        VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+		data         TEXT NULL,
+		token_hash   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		refuse_hash  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		expires_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_request (kind, email, user_id),
+		UNIQUE KEY uniq_token (token_hash),
+		UNIQUE KEY uniq_refuse (refuse_hash),
+		KEY idx_expires (expires_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 }

@@ -1,0 +1,246 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the setting "Do not say whether an address has an account" covers on
+ * the sign-up, the membership's sign-up and the storefront API's: every door
+ * answers an address with an account and one without alike, nothing is opened
+ * before the link's page was sent, and a site with the setting off keeps its
+ * sign-up (includes/fn/email_confirmation.php, includes/fn/link_request.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+
+function _sign_up_same_run(array $in)
+{
+	return json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/sign_up_doors_run.php') . ' ' . escapeshellarg(json_encode($in))), true);
+}
+
+function _sign_up_same_form(array $change = array())
+{
+	return $change + array('first_name' => 'Ada', 'last_name' => 'Byron', 'username' => 'ada', 'email' => 'Ada@example.org');
+}
+
+function test_sign_up_same_answer_for_both_kinds_of_address()
+{
+	$new = _sign_up_same_run(array('form' => _sign_up_same_form()));
+	$known = _sign_up_same_run(array('form' => _sign_up_same_form(), 'accounts' => array('ada@example.org')));
+
+	pg_assert_same($new['answer'], $known['answer'], 'the same answer');
+	pg_assert_same($new['form'], $known['form'], 'the same page');
+	pg_assert_same(true, $new['answer']['sent']);
+	pg_assert_contains(h(lang('Check your e-mail to finish.')), json_encode($new['form'], JSON_UNESCAPED_UNICODE));
+	pg_assert_same(array(array(), array()), array($new['before'], $known['before']), 'nothing is written before the answer');
+
+	pg_assert_same('turn ada@example.org', $new['after'][0], 'one address in two letter cases takes one turn');
+	pg_assert_same('row email_confirmations ada@example.org', substr($new['after'][1], 0, 39), 'the address is kept as it is compared');
+	pg_assert_same('mail Ada@example.org Your account at My Shop secret links 2', $new['after'][2], 'the links');
+	pg_assert_same(3, count($new['after']), 'no account, contact, session or other mail');
+	pg_assert_same(array('turn ada@example.org', 'mail Ada@example.org Your account at My Shop links 0'), $known['after'], 'the address is told');
+}
+
+function test_sign_up_same_answer_inside_the_hour()
+{
+	foreach (array(array(), array('ada@example.org')) as $accounts) {
+		$again = _sign_up_same_run(array('form' => _sign_up_same_form(), 'accounts' => $accounts, 'held' => true));
+
+		pg_assert_same(true, $again['answer']['sent'], 'the same answer');
+		pg_assert_same(array(), $again['after'], 'nothing is changed or sent');
+	}
+}
+
+function test_sign_up_same_field_errors()
+{
+	foreach (array(array('first_name' => ''), array('username' => 'taken'), array('username' => 'ada@example.org'), array('email_verify' => 'x@example.org')) as $change) {
+		$new = _sign_up_same_run(array('form' => _sign_up_same_form($change), 'accounts' => array('taken')));
+		$known = _sign_up_same_run(array('form' => _sign_up_same_form($change), 'accounts' => array('taken', 'ada@example.org')));
+
+		pg_assert_true(count($new['errors']) > 0, json_encode($change));
+		pg_assert_same($new['errors'], $known['errors'], json_encode($change));
+		pg_assert_same(array(), array_merge($new['after'], $known['after']), 'no mail');
+	}
+}
+
+function test_sign_up_same_no_password_is_kept()
+{
+	$run = _sign_up_same_run(array('form' => _sign_up_same_form(array('password' => 'Secret-1234', 'password_verify' => 'Secret-1234', 'password_hint' => 'my hint'))));
+
+	pg_assert_same(true, $run['answer']['sent'], 'a layout that still asks for one is taken');
+	pg_assert_false(strpos(json_encode($run), 'Secret-1234') !== false, 'not in the session, the request or the mail');
+	pg_assert_false(strpos(json_encode($run), 'my hint') !== false, 'nor its hint');
+
+	$error = _sign_up_same_run(array('form' => _sign_up_same_form(array('first_name' => '', 'password' => 'Secret-1234'))));
+	pg_assert_false(strpos(json_encode($error), 'Secret-1234') !== false, 'nor on a form that comes back');
+}
+
+function test_sign_up_setting_off_keeps_the_sign_up()
+{
+	$form = _sign_up_same_form(array('password' => 'Secret-1234', 'password_verify' => 'Secret-1234'));
+
+	foreach (array('off' => array('on' => false), 'on before the upgrade' => array('table' => false)) as $case => $site) {
+		$new = _sign_up_same_run($site + array('form' => $form));
+		$known = _sign_up_same_run($site + array('form' => $form, 'accounts' => array('ada@example.org')));
+
+		pg_assert_same(array('account Ada@example.org'), $new['before'], $case . ': the account opens at once');
+		pg_assert_same('email', $known['answer']['taken'], $case);
+		pg_assert_same(array(), array_merge($new['after'], $known['after'], $known['before']), $case . ': nothing else');
+		pg_assert_true(isset(_sign_up_same_run($site + array('form' => _sign_up_same_form()))['errors']['password']), $case . ': the password is asked for');
+	}
+}
+
+// For everybody: a username that is an address is an account's way in.
+function test_sign_up_username_is_no_address()
+{
+	foreach (array(true, false) as $on) {
+		foreach (array('sign_up' => 'email', 'membership' => 'email_address') as $door => $field) {
+			foreach (array(array(), array('jane@example.org')) as $accounts) {
+				$form = array('first_name' => 'Ada', 'last_name' => 'Byron', 'member_id' => '7', 'username' => 'jane@example.org', $field => 'ada@example.org', 'password' => 'Secret-1234', 'password_verify' => 'Secret-1234');
+				$run = _sign_up_same_run(array('on' => $on, 'door' => $door, 'form' => $form, 'accounts' => $accounts));
+
+				pg_assert_same('A username cannot be an e-mail address. Please enter a different username.', $run['errors']['username'] ?? '', $door);
+				pg_assert_same(array(), array_merge($run['before'], $run['after']), $door . ': nothing is written');
+			}
+		}
+	}
+}
+
+function test_membership_sign_up_same_answer_for_both_kinds_of_address()
+{
+	$form = array('first_name' => 'Ada', 'last_name' => 'Byron', 'member_id' => '7', 'username' => 'ada', 'email_address' => 'ada@example.org');
+	$contact = array('id' => 5, 'email_address' => 'file@example.org');
+	$runs = array();
+
+	foreach (array('new' => array(), 'known' => array('ada@example.org')) as $kind => $accounts) {
+		foreach (array('match' => $contact, 'no match' => null) as $match => $found) {
+			$runs[$kind . ', ' . $match] = _sign_up_same_run(array('door' => 'membership', 'form' => $form, 'accounts' => $accounts, 'contact' => $found));
+		}
+	}
+
+	foreach ($runs as $case => $run) {
+		pg_assert_same($runs['new, match']['answer'], $run['answer'], $case . ': the answer');
+		pg_assert_same($runs['new, match']['form'], $run['form'], $case . ': the page');
+		pg_assert_same(array(), $run['before'], $case . ': nothing before the answer');
+	}
+
+	foreach (array('known, match', 'known, no match') as $case) {
+		pg_assert_same(array('turn ada@example.org', 'mail ada@example.org Your account at My Shop links 0'), $runs[$case]['after'], $case . ': the typed address is told');
+	}
+
+	$off = _sign_up_same_run(array('on' => false, 'door' => 'membership', 'form' => $form, 'accounts' => array('ada@example.org'), 'contact' => $contact));
+	pg_assert_true(isset($off['errors']['email_address']), 'off: the error as before');
+	pg_assert_same(array(), $off['after'], 'off: no mail');
+}
+
+// A yes is asked on the day the box was ticked and given on the day the
+// address was proven; a no counts from its own day.
+function test_sign_up_consents_have_both_days()
+{
+	$rows = _sign_up_same_run(array('door' => 'consents', 'answers' => array('email:marketing' => true, 'sms:marketing' => false, 'contract:kvkk' => true)));
+	$said = array_map(function ($row) {
+		return $row['channel'] . ':' . $row['purpose'] . ' ' . $row['status'] . ' ' . ($row['created_at'] ?? 'now') . ' ' . (($row['announce'] ?? true) ? 'announced' : 'quiet');
+	}, $rows);
+
+	pg_assert_same(array(
+		'email:marketing pending 500 quiet', 'email:marketing granted now announced',
+		'sms:marketing refused 500 announced',
+		'contract:kvkk pending 500 quiet', 'contract:kvkk granted now announced',
+	), $said);
+	pg_assert_same('', $rows[0]['ip'], 'the first request\'s address is not kept');
+	pg_assert_same(9, $rows[0]['user_id'], 'the person');
+	pg_assert_same(array(), _sign_up_same_run(array('door' => 'consents', 'answers' => array('email:marketing' => true), 'rows' => array(array('id' => 1, 'created_at' => 5, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted')))), 'given before: nothing new');
+}
+
+function test_link_request_state()
+{
+	$row = array('token_hash' => hash('sha256', 'yes'), 'refuse_hash' => hash('sha256', 'no'), 'expires_at' => 1000);
+
+	pg_assert_same('confirm', pg_link_request_state($row, 'yes', 999));
+	pg_assert_same('refuse', pg_link_request_state($row, 'no', 999));
+	pg_assert_same('invalid', pg_link_request_state($row, 'yes', 1000), 'too old');
+	pg_assert_same('invalid', pg_link_request_state($row, 'other', 999), 'replaced');
+	pg_assert_same('invalid', pg_link_request_state(array('token_hash' => null, 'refuse_hash' => null) + $row, 'yes', 999), 'used');
+	pg_assert_same('invalid', pg_link_request_state($row, '', 999), 'no token');
+	pg_assert_same('invalid', pg_link_request_state(null, 'yes', 999), 'no request');
+}
+
+// Opening a link changes nothing: the page acts on a POST with its token.
+function test_sign_up_link_page_acts_on_a_post()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/confirm_sign_up.php');
+
+	pg_assert_contains("if (\$pg_su_post) {\n    validate_token_field();", $source);
+	pg_assert_contains("if (\$pg_su_post && (\$pg_su_state === 'confirm')) {", $source);
+	pg_assert_contains("if (\$pg_su_post && (\$pg_su_state === 'refuse')) {", $source);
+	pg_assert_same(1, substr_count($source, 'pg_sign_up_confirm('));
+	pg_assert_same(1, substr_count($source, 'pg_sign_up_refuse('));
+	pg_assert_contains('t', waf_credential_params('confirm_sign_up.php'), 'the firewall log masks the token');
+
+	$confirm = pg_test_function_source('pg_sign_up_confirm');
+	pg_assert_true(strpos($confirm, 'pg_link_request_claim(') < strpos($confirm, 'pg_member_register_write('), 'the token is spent before the account opens');
+	pg_assert_true(strpos($confirm, 'pg_link_request_address_known(') < strpos($confirm, 'pg_link_request_claim('), 'an address that got an account since opens none');
+}
+
+// Every try counts while the setting is on, by visitor and by address.
+function test_sign_up_every_try_counts()
+{
+	$entrance = pg_test_read_source(PG_FUNCTIONS_DIR . '/registration_entrance.php');
+
+	pg_assert_contains('$every_try = pg_email_confirmation_on();', $entrance);
+	pg_assert_contains("\$typed_throttled = \$every_try && pg_visitor_typed_address_throttled(", $entrance, 'by the address, before the visitor\'s own');
+	pg_assert_contains("if (pg_visitor_write_throttled('account', \$every_try) || \$typed_throttled) {", $entrance, 'one refusal');
+
+	$api = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_customer.php');
+	$sign_up = substr($api, (int) strpos($api, 'function api_storefront_customer_sign_up('));
+
+	pg_assert_true(strpos($sign_up, "api_storefront_sign_up_counted();\n\t\tapi_storefront_sign_up_address_guard(") < strpos($sign_up, 'pg_member_register('), 'the API counts before it asks');
+	pg_assert_true(strpos($sign_up, "api_ok(array('accepted' => true), 202);") < strpos($sign_up, 'api_storefront_taken('), 'one answer');
+}
+
+function test_storefront_sign_up_document_names_the_second_answer()
+{
+	if (!defined('PG_API_ENTRY')) {
+		define('PG_API_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+
+	foreach (api_storefront_routes() as $route) {
+		if ($route['id'] === 'storefront.customer.sign_up') {
+			pg_assert_same(array('accepted' => 'boolean'), $route['also_succeeds']['202']['returns']);
+			pg_assert_contains('202 with accepted: true for every address', $route['description']);
+
+			return;
+		}
+	}
+
+	pg_assert_true(false, 'the route is there');
+}
+
+// The register button of a layout without password boxes is the sign-up
+// form's, never the sign-in form's above it.
+function test_sign_up_layout_without_password_boxes()
+{
+	$html = '<form id="login-form"><input type="password" name="password" id="p"><button type="submit">In</button></form>'
+		. '<form id="register-form"><input name="email"><div><label for="q">P</label><input type="password" name="password" id="q"></div><button type="submit">Up</button><input type="hidden" name="register" value="true"></form>';
+	$drawn = pg_link_request_form_html($html, 'register');
+
+	pg_assert_same('<form id="login-form"><input type="password" name="password" id="p"><button type="submit">In</button></form>'
+		. '<form id="register-form"><input name="email"><button type="submit">Up</button><input type="hidden" name="register" value="true"></form>', $drawn);
+
+	$consent = pg_legal_kvkk_signup_html($drawn, array(), '', 'I agree');
+	pg_assert_true(strpos($consent, 'I agree') > strpos($consent, 'id="register-form"'), 'the consent box stands on the sign-up form');
+
+	$membership = pg_legal_kvkk_signup_html('<form><button type="submit">In</button></form><form><input name="member_id"><button type="submit">Up</button></form>', array(), '', 'I agree');
+	pg_assert_true(strpos($membership, 'I agree') > strpos($membership, 'name="member_id"'), 'and on a membership\'s');
+}

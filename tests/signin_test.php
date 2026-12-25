@@ -580,7 +580,7 @@ function test_signin_new_account_tells_registration_address()
 		'the notice goes after the new account is signed in');
 
 	$fn = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	$start = strpos($fn, 'function pg_member_register(');
+	$start = strpos($fn, 'function pg_member_register_write(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
 	pg_assert_true(strpos($body, 'pg_member_registration_notice();') !== false, 'the form sign-up sends the same notice');

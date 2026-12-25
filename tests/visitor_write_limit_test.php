@@ -152,7 +152,7 @@ function test_visitor_write_limit_comment_place()
 function test_visitor_write_limit_account_place()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/registration_entrance.php');
-	$gate = strpos($source, "pg_visitor_write_throttled('account', false)");
+	$gate = strpos($source, "pg_visitor_write_throttled('account', \$every_try)");
 	$count = strpos($source, "pg_visitor_write_throttled('account');");
 	$spam = strpos($source, 'pg_visitor_write_spam_check($register_form);');
 	$register = strpos($source, 'pg_member_register($register_form');

@@ -1149,6 +1149,7 @@ function pg_privacy_erase_tables()
         // The person is no longer named on a Data table's site access.
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'membership_activations'       => array('find' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
+        'email_confirmations'          => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
         // addresses or by their contact; the next nightly pass works it out
@@ -1453,6 +1454,7 @@ function pg_privacy_erase_labels()
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'membership_activations'       => lang('Requests to activate a membership'),
+        'email_confirmations'          => lang('Sign-ups waiting for confirmation'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),

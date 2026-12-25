@@ -61,6 +61,8 @@ function test_address_exact_every_lookup_asks_the_function()
 		'includes/fn/application_reviewers.php' => 1,
 		// A list staff read: where the company's old address is still in use.
 		'includes/fn/company_address_left.php'  => 1,
+		// The table's own column, folded as the sign-in compares it.
+		'includes/fn/email_confirmation.php'    => 1,
 		// The rows of one request; pg_support_request_item_visible() then
 		// compares each exactly.
 		'includes/fn/support_requests.php'      => 1,

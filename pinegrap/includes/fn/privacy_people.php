@@ -239,6 +239,7 @@ function pg_privacy_address_owners()
         'forms'                 => array('contact' => 'contact_id'),
         'watchers'              => array('user' => 'user_id'),
         'stock_notify'          => array('user' => 'user_id'),
+        'email_confirmations'   => array('user' => 'user_id'),
         'consent_log'           => array('contact' => 'contact_id', 'user' => 'user_id'),
         'email_recipients'      => array('contact' => 'contact_id'),
         'feedback_responses'    => array('contact' => 'contact_id'),

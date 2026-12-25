@@ -8974,6 +8974,7 @@ function get_tables() {
 		'email_a_friend_pages',
 		'email_campaign_profiles',
 		'email_campaigns',
+		'email_confirmations',
 		'email_recipients',
 		'erp_account_prices',
 		'erp_account_transactions',

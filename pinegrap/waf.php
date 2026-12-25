@@ -2992,6 +2992,7 @@ function waf_sensitive_scripts()
         'workspace_share.php', 'launch_summary.php', 'support_request.php',
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
+        'confirm_sign_up.php',
     );
 }
 
@@ -3938,6 +3939,7 @@ function waf_credential_params($script)
         'booking_manage.php'        => array('t'),
         'cart_quote.php'            => array('t'),
         'confirm_membership.php'    => array('t'),
+        'confirm_sign_up.php'       => array('t'),
         'erp_accountant_download.php' => array('t'),
         'erp_invoice.php'           => array('t'),
         'erp_quote.php'             => array('t'),
