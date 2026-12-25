@@ -669,7 +669,7 @@ function ws_can_read_channel($rights, $channel)
         return true;
     }
 
-    return ws_audit_open($channel['id'], $rights);
+    return ($rights['role'] < 3) && ws_audit_open($channel['id'], $rights);
 }
 
 /**

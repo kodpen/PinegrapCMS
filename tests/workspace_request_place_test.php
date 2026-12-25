@@ -226,7 +226,7 @@ function ws_notes_ready() { return true; }
 function ws_note_channel_of($note) { return (int) $note['owner_channel_id']; }
 function ws_note_locked_by_owner($note) { return !empty($note['locked']); }
 function ws_can_post_channel($viewer, $channel) { return ws_can_read_channel($viewer, $channel); }
-function ws_audit_open($id, $viewer) { return ($viewer['role'] < 3) && in_array((int) $id, $GLOBALS['audit'] ?? array(), true); }
+function ws_audit_open($id) { return in_array((int) $id, $GLOBALS['audit'] ?? array(), true); }
 function ws_task_live_sql() { return 'deleted_at = 0'; }
 function ws_lead_task_departments($id) { return array(); }
 function ws_task_event_payload($task, $people) { return array(); }
