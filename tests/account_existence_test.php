@@ -31,7 +31,7 @@ function _account_existence_run(array $facts, $expression)
 {
 	$folder = sys_get_temp_dir() . '/pg_account_existence_' . getmypid();
 	@mkdir($folder . '/includes/fn', 0700, true);
-	file_put_contents($folder . '/includes/fn/mail_sending_rows.php', '<?php');
+	file_put_contents($folder . '/includes/fn/mail_sending_rows.php', "<?php\n");
 	$script = $folder . '/run.php';
 	file_put_contents($script, '<?php
 		define("PG_FUNCTIONS_DIR", ' . var_export($folder, true) . ');
