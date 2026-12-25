@@ -72,7 +72,7 @@ function time() { return db::$now; }
 
 function db_q($sql, array $params = array())
 {
-	$statement = db::$con->prepare(str_replace(array(' FOR UPDATE', 'START TRANSACTION'), array('', 'BEGIN'), $sql));
+	$statement = db::$con->prepare(str_replace(array(' FOR UPDATE', 'START TRANSACTION', 'UNIX_TIMESTAMP()', 'GREATEST('), array('', 'BEGIN', (string) db::$now, 'MAX('), $sql));
 	$statement->execute($params);
 	db::$changed = $statement->rowCount();
 
@@ -116,8 +116,6 @@ function shop($saved, $status = 'paid', array $row = array())
 {
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	db::$con->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return db::$now; }, 0);
-	db::$con->sqliteCreateFunction('GREATEST', 'max', 2);
 	db::$now = 3000;
 	db::$base = 'TRY';
 	db::$text = pg_base_move_encode(moves());
