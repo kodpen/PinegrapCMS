@@ -1685,7 +1685,9 @@ function pg_log_actor($user, $ip)
 /**
  * Whether a user may clear a log for good (the clear action of the
  * Performance Log, the Firewall Log and the 404 log): administrators, or every
- * user who can open the screen when mass deletion is on.
+ * user who can open the screen when mass deletion is on. The Site Log has a
+ * rule of its own: it is cleared only while mass deletion is on, by an
+ * administrator too (view_log.php).
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.
@@ -2985,37 +2987,64 @@ function select_user_role($selected_user_role, $parent_user_role)
     }
     return $output;
 }
-// output options for drop-down selection for selecting a contact group
-function select_contact_group($contact_group_id = '', $user = '')
+/**
+ * The contact groups by name, each with whether a pick list offers it: the
+ * groups the user may use (pg_contact_form_groups()), every group with no
+ * user or above the user role. The rights are one read for the whole list.
+ *
+ * A form that draws several lists of the groups reads them once with this and
+ * hands them to select_contact_group().
+ *
+ * @param array|string $user The signed-in user (validate_user()), empty to
+ *                           offer every group
+ * @return array[] id, name and offered (bool)
+ */
+function pg_contact_group_choices($user = '')
+{
+    $open = null;
+
+    if ($user && ($user['role'] >= 3)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+        $open = array_flip(array_map('intval', array_column(pg_contact_form_groups($user), 'id')));
+    }
+
+    $choices = array();
+    $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $row['offered'] = ($open === null) || isset($open[(int) $row['id']]);
+        $choices[] = $row;
+    }
+
+    return $choices;
+}
+/**
+ * The options of a contact group pick list: the groups the user has access to
+ * and the group chosen now.
+ *
+ * @param int|string   $contact_group_id The group chosen now
+ * @param array|string $user             The signed-in user, empty to offer
+ *                                       every group
+ * @param array|null   $choices          pg_contact_group_choices() of the same
+ *                                       user, when the form draws several lists
+ * @return string
+ */
+function select_contact_group($contact_group_id = '', $user = '', $choices = null)
 {
     $output = '';
-    // get contact groups
-    $query = "SELECT
 
-           id,
+    if ($choices === null) {
+        $choices = pg_contact_group_choices($user);
+    }
 
-           name
+    foreach ($choices as $choice) {
+        $selected = ($choice['id'] == $contact_group_id) ? ' selected="selected"' : '';
 
-        FROM contact_groups
-
-        ORDER BY name";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $id = $row['id'];
-        $name = $row['name'];
-        if ($id == $contact_group_id) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        // if access does not need to be validated
-        // or contact group is the current selected contact group
-        // or user has access to this contact group,
-        // prepare to output contact group option
-        if (!$user || $selected || (validate_contact_group_access($user, $id) == true)) {
-            $output .= '<option value="' . $id . '"' . $selected . '>' . h($name) . '</option>';
+        if ($selected || $choice['offered']) {
+            $output .= '<option value="' . $choice['id'] . '"' . $selected . '>' . h($choice['name']) . '</option>';
         }
     }
+
     return $output;
 }
 // Prepare options for a pick list of offers.
@@ -3299,6 +3328,12 @@ function pg_currency_name_and_code($name, $code)
 
     return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
 }
+// The classes of a member's badge: a theme colours a badge by the class made
+// from its label. '' for no badge.
+function pg_user_badge_class($label)
+{
+    return ((string) $label === '') ? '' : 'software_badge ' . get_class_name((string) $label);
+}
 function get_login_region_content($login_region_id)
 {
     // if the user is not logged in then prepare header, possibly body with form, and footer
@@ -3442,7 +3477,7 @@ function get_login_region_content($login_region_id)
             if ($badge_label == '') {
                 $badge_label = BADGE_LABEL;
             }
-            $output_badge = ' <span class="software_badge ' . h(get_class_name($badge_label)) . '">' . h($badge_label) . '</span>';
+            $output_badge = ' <span class="' . h(pg_user_badge_class($badge_label)) . '">' . h($badge_label) . '</span>';
         }
         $login_region_body = h($_SESSION['sessionusername']) . $output_badge;
     }

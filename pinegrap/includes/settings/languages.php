@@ -41,7 +41,7 @@ $translation_languages = $translation_settings_ready ? pg_tr_languages(false, tr
 $translation_engine_options = pg_tr_engine_options();
 $translation_source = ($translation_source_language !== '') ? $translation_source_language : pg_tr_source_language();
 
-// ── Site Languages ──
+// ── Site languages ──
 
 // The source language: every language the list knows, the panel language
 // first when nothing is set.
@@ -396,7 +396,7 @@ $languages_parts['languages'] = array('html' => '
     <div id="pgset-languages" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Site Languages') . '
+                ' . lang('Site languages') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . ($translation_settings_ready ? $output_translation_languages : $output_translation_not_ready) . '
@@ -407,7 +407,7 @@ $languages_parts['languages'] = array('html' => '
     ? pg_languages_fold_languages(isset($translation_known[$translation_source]) ? lang($translation_known[$translation_source][0]) : pg_tr_language_label($translation_source), $translation_fold_targets)
     : pg_languages_fold_not_ready());
 
-// ── Automatic Language Redirect ──
+// ── Automatic language redirect ──
 
 if (!empty($language_redirect_ready)) {
 
@@ -536,7 +536,7 @@ $languages_parts['language-redirect'] = array('html' => '
     <div id="pgset-language-redirect" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Automatic Language Redirect') . '
+                ' . lang('Automatic language redirect') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . (!empty($language_redirect_ready) ? $output_language_redirect : '
@@ -550,7 +550,7 @@ $languages_parts['language-redirect'] = array('html' => '
     ? pg_languages_fold_redirect(!empty($language_redirect), $language_redirect_mode, $language_redirect_scope, $language_redirect_targets, $language_redirect_home_designed)
     : pg_languages_fold_not_ready());
 
-// ── Translation Engines ──
+// ── Translation engines ──
 
 // The Google Cloud Translation key is typed on its page of Connections; this
 // card shows the connection and leads there.
@@ -626,7 +626,7 @@ $languages_parts['translation-engines'] = array('html' => '
     <div id="pgset-translation-engines" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Translation Engines') . '
+                ' . lang('Translation engines') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . ($translation_settings_ready ? $output_translation_engines_card : $output_translation_not_ready) . '

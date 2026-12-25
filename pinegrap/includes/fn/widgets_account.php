@@ -2904,8 +2904,9 @@ function pg_sw_lift_header_menus(&$tree)
 // open the configured staff page), has_panel_access (has work in the
 // control panel). Tokens: ^^__site_name^^, ^^__user_name^^,
 // ^^__user_first_name^^, ^^__user_initials^^, ^^__user_email^^,
-// ^^__user_avatar_url^^ (their picture, else the picture of their
-// initials), ^^__user_badge^^, and the links ^^__login_url^^,
+// ^^__user_username^^, ^^__user_avatar_url^^ (their picture, else the
+// picture of their initials), ^^__user_badge^^, ^^__user_badge_class^^
+// (the classic region's classes of the badge), and the links ^^__login_url^^,
 // ^^__register_url^^, ^^__my_account_url^^, ^^__profile_url^^,
 // ^^__logout_url^^, ^^__staff_url^^, ^^__panel_url^^. A link with nowhere
 // to go leaves with its node.
@@ -2942,11 +2943,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
     $values = array(
         '__site_name'       => h(_pg_member_site_name()),
         '__user_name'       => '',
+        '__user_username'   => '',
         '__user_first_name' => '',
         '__user_initials'   => '',
         '__user_email'      => '',
         '__user_avatar_url' => '',
         '__user_badge'      => '',
+        '__user_badge_class' => '',
     );
     $links = array(
         '__login_url'      => '',
@@ -3005,11 +3008,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
         }
 
         $values['__user_name']       = h($full !== '' ? $full : $username);
+        $values['__user_username']   = h($username);
         $values['__user_first_name'] = h($first !== '' ? $first : ($full !== '' ? $full : $username));
         $values['__user_initials']   = h(function_exists('pg_initials') ? pg_initials($first, $last, $username) : mb_strtoupper(mb_substr($username, 0, 2)));
         $values['__user_email']      = h(isset($row['user_email']) ? (string)$row['user_email'] : '');
         $values['__user_avatar_url'] = h($avatar);
         $values['__user_badge']      = h($badge);
+        $values['__user_badge_class'] = h(pg_user_badge_class($badge));
         $flags['has_badge']          = ($badge !== '');
 
         $links['__my_account_url'] = _pg_acct_page_url(isset($cfg['account_page_id']) ? $cfg['account_page_id'] : 0, 'my account');

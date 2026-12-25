@@ -23,8 +23,8 @@ description: Speed census (2026-12-25) of the panel's content and forms screens 
 | Page properties (classic page) | 105 | 237 | 27 | 56 | 107 | F | - |
 | Users | 56 | 537 | 34 | 68 | 50 | G | 20801 (`waf.php`) |
 | Courses | 50 | 522 | 35 | 94 | 50 | H | - |
-| One menu's items | 39 | 360 | 39 | 71 | 43 | I | 20789 |
-| Edit Menu Item | 43 | 260 | 19 | 47 | 43 | I | 20835 |
+| One menu's items | 39 | 360 | 39 | 71 | 46 | done | 21015 |
+| Edit Menu Item | 43 | 260 | 19 | 47 | 53 | done | 21015 |
 | Edit Submitted Form, User | 107 | 348 | 33 | 70 | 105 | B, J | - |
 | Edit User | 145 | 314 | 48 | 91 | 149 | K | 20839, 20853 |
 | Pages, User | 63 | 285 | 29 | 58 | 58 | B | - |

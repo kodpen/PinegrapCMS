@@ -112,7 +112,7 @@ function test_store_credit_refund_takes_the_payment_lock()
 function test_no_return_lock_after_the_payment_lock()
 {
 	$screen = return_refund_lock_source('view_order.php');
-	$start = strpos($screen, "get_field_value('submit_payment_refund') == 'refund'");
+	$start = strpos($screen, "get_field_value('submit_payment_refund'), array('refund', 'record'), true)) {");
 	$end = ($start === false) ? false : strpos($screen, "get_field_value('submit_mark_paid') == 'paid'", $start);
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the order screen refund is found');

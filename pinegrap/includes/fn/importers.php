@@ -598,17 +598,19 @@ function pg_import_mapping_clean($rows, $posted)
 /**
  * Whether a form field of $type may take a mapping row whose writer fills
  * only $types (all when empty). An information field holds no value and
- * never does. Pure.
+ * never does; nor does a rows field ($kind), whose text is the codes of
+ * rows kept as records of another form. Pure.
  *
  * @param string   $type
  * @param string[] $types
+ * @param string   $kind  the field's collection kind
  * @return bool
  */
-function pg_import_field_fits($type, $types)
+function pg_import_field_fits($type, $types, $kind = '')
 {
     $type = (string) $type;
 
-    if (($type === '') || ($type === 'information')) {
+    if (($type === '') || ($type === 'information') || ($kind === 'rows')) {
         return false;
     }
 

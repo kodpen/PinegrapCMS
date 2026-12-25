@@ -178,8 +178,8 @@ $import_choices = function ($type) {
             }
         }
     } elseif ($type === 'form_field') {
-        foreach ((array) db_items("SELECT id, page_id, label, name, type FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
-            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type']);
+        foreach ((array) db_items("SELECT id, page_id, label, name, type" . (pg_coll_ready() ? ', collection_kind' : '') . " FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
+            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type'], 'kind' => (string) ($row['collection_kind'] ?? ''));
         }
     } elseif ($type === 'folder') {
         $rows = array();
@@ -233,7 +233,7 @@ $import_mapping_rows = function ($kind, $file = '') use ($import_choices) {
         if ($type === 'form_field') {
             $types = (array) ($row['field_types'] ?? array());
             $row['choices'] = array_filter($row['choices'], function ($choice) use ($types) {
-                return pg_import_field_fits($choice['type'] ?? '', $types);
+                return pg_import_field_fits($choice['type'] ?? '', $types, $choice['kind'] ?? '');
             });
         }
 

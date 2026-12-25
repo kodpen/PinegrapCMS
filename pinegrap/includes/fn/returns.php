@@ -2882,7 +2882,8 @@ function pg_return_needs_address($code)
 
 /**
  * The words that name the address after the sentence on how the goods go
- * back, with the space before them, as plain text. Pure.
+ * back, with the space before them and a full stop after it (none added to
+ * one the address ends with), as plain text: a sentence may follow. Pure.
  *
  * @param string $code
  * @param string $send_address pg_return_send_address()
@@ -2894,7 +2895,7 @@ function pg_return_address_text($code, $send_address)
         return '';
     }
 
-    return ' ' . lang(array('string' => 'Send it to: {var:1}', 'vars' => array((string) $send_address)));
+    return ' ' . rtrim(lang(array('string' => 'Send it to: {var:1}', 'vars' => array(trim((string) $send_address)))), '.') . '.';
 }
 
 /**
@@ -3907,14 +3908,17 @@ function pg_return_audit_create_fields($row)
  *                        stock, with received: what is said of the goods'
  *                        stock (pg_return_stock_check()), left out: nothing;
  *                        log_user, the name the activity log line carries
- *                        ('' is the signed-in person, as on the panel)
+ *                        ('' is the signed-in person, as on the panel);
+ *                        notify, false: the customer is not mailed the
+ *                        decision (left out, they are)
  * @param int    $user_id the person making the move
  * The stock of received goods is written in the transaction of the move
  * (includes/fn/returns_stock.php): both stand or neither does. Goods that go
  * back to the customer leave the stock the same way.
  *
  * @return array ok, error, code (note_required, busy, changed, stock; ''
- *               when ok), return (the row as it is now), mailed, stock (what
+ *               when ok), return (the row as it is now), mailed (null when
+ *               the option notify is false), stock (what
  *               moved: done, texts); a refusal of the stock also carries
  *               field and item (pg_return_stock_check())
  */
@@ -3924,8 +3928,10 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
     $to = pg_return_status($to);
     $log_user = isset($options['log_user']) ? (string) $options['log_user'] : '';
     $said = (isset($options['stock']) && is_array($options['stock']) && ($to === 'received')) ? $options['stock'] : array();
+    $notify = !empty($options['notify'] ?? true);
     unset($options['log_user']);
     unset($options['stock']);
+    unset($options['notify']);
 
     if (($to === 'rejected') && (pg_return_text(isset($options['note']) ? $options['note'] : '', PG_RETURN_NOTE_MAX) === '')) {
         return array('ok' => false, 'error' => lang('Tell the customer why the return is rejected.'), 'code' => 'note_required', 'return' => null, 'mailed' => false);
@@ -4023,10 +4029,10 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
     }
 
     // The move stands whatever happens to the mail.
-    $mailed = false;
+    $mailed = $notify ? false : null;
     $mail_error = '';
 
-    if (in_array($to, array('approved', 'rejected'), true)) {
+    if ($notify && in_array($to, array('approved', 'rejected'), true)) {
         // Cleared first: the sender can refuse before email() runs, which
         // would leave the reason of an earlier e-mail in this request.
         pg_mail_last_error('');
@@ -4126,8 +4132,8 @@ function pg_return_not_sent($return_id, $options = array())
  *
  * @param int   $return_id
  * @param array $options note (to the customer; left out, an approved return
- *                       keeps the one it has), status_was, log_user (as
- *                       pg_return_staff_move() takes them)
+ *                       keeps the one it has), status_was, log_user,
+ *                       notify (as pg_return_staff_move() takes them)
  * @param int   $user_id the person who says so
  * @return array ok, error, code (not_installed, not_found, order_cancelled,
  *               busy, changed; '' when ok), return (the row as it is now),
@@ -4220,7 +4226,7 @@ function pg_return_waive_goods($return_id, $options = array(), $user_id = 0)
         isset($options['log_user']) ? (string) $options['log_user'] : '');
 
     pg_mail_last_error('');
-    $mailed = pg_return_send_decision_mail($return['id'], !$approves);
+    $mailed = !empty($options['notify'] ?? true) ? pg_return_send_decision_mail($return['id'], !$approves) : null;
 
     return array('ok' => true, 'error' => '', 'code' => '', 'return' => $return, 'mailed' => $mailed, 'mail_error' => $mailed ? '' : trim(pg_mail_last_error()));
 }
@@ -6179,7 +6185,8 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *                       is compared), money_elsewhere (the confirmation that
  *                       money of this refund already pays another invoice:
  *                       true, or the amount the screen asked about,
- *                       pg_refund_elsewhere_asks())
+ *                       pg_refund_elsewhere_asks()), notify (false: the
+ *                       customer is not mailed; left out, they are)
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
@@ -6190,7 +6197,8 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *               confirmed: 'elsewhere' holds pg_refund_elsewhere()); '' when
  *               ok),
  *               amount, amount_text (the amount in the order's currency,
- *               when ok), method, mailed, erp (pg_return_refund_plan()'s),
+ *               when ok), method, mailed (null when notify was false),
+ *               erp (pg_return_refund_plan()'s),
  *               unclear (the driver's answer did not say; ok is false),
  *               credit (what the store credit card holds, minor units)
  */
@@ -6627,10 +6635,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             : lang(array('string' => 'Return request {var:1} of order {var:2} was recorded as refunded another way: {var:3}.', 'vars' => $vars)), $log_user);
     }
 
-    $mailed = false;
+    $notify = !empty($options['notify'] ?? true);
+    $mailed = $notify ? false : null;
     $mail_error = '';
 
-    if ($amount > 0) {
+    if ($notify && ($amount > 0)) {
         pg_mail_last_error('');
         $mailed = pg_return_send_refund_mail($return['id'], $amount, $method, $credit);
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
@@ -6850,11 +6859,15 @@ function pg_return_refund_backfill_values($audit_after, $refund_rows, $return_id
 }
 
 /**
- * The body of the mail that tells a customer their money was given back.
+ * The body of the mail that tells a customer their money was given back. The
+ * amount is named only when it went to the buyer, through their payment or as
+ * their store credit: one recorded by hand may have gone to somebody else, so
+ * the mail says that the return was settled.
  *
  * @param array $data customer, order_number, lines (name, quantity), amount
  *                    (plain text), by_payment (the money went back the way it
- *                    was paid), without_goods (nothing was sent back),
+ *                    was paid), credit (what the store credit card holds,
+ *                    plain text), without_goods (nothing was sent back),
  *                    from_name
  * @return string HTML
  */
@@ -6872,13 +6885,21 @@ function pg_return_refund_mail_body($data)
     };
 
     $vars = array(isset($data['order_number']) ? (string) $data['order_number'] : '', isset($data['amount']) ? (string) $data['amount'] : '');
-    $intro = !empty($data['without_goods'])
-        ? lang(array('string' => 'We refunded {var:2} for these items from order #{var:1}. You do not need to send anything back.', 'vars' => $vars))
-        : lang(array('string' => 'We received the items you returned from order #{var:1} and refunded {var:2}.', 'vars' => $vars));
+    $to_buyer = !empty($data['by_payment']) || ((string) ($data['credit'] ?? '') !== '');
+
+    if (!$to_buyer) {
+        $intro = !empty($data['without_goods'])
+            ? lang(array('string' => 'Your return of these items from order #{var:1} is settled. You do not need to send anything back.', 'vars' => array($vars[0])))
+            : lang(array('string' => 'We received the items returned from order #{var:1}. The return is settled.', 'vars' => array($vars[0])));
+    } else {
+        $intro = !empty($data['without_goods'])
+            ? lang(array('string' => 'We refunded {var:2} for these items from order #{var:1}. You do not need to send anything back.', 'vars' => $vars))
+            : lang(array('string' => 'We received the items you returned from order #{var:1} and refunded {var:2}.', 'vars' => $vars));
+    }
 
     return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
         . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
-        . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('Your refund was made')) . '</h2>'
+        . '<h2 style="margin:0 0 16px;font-size:18px;">' . h($to_buyer ? lang('Your refund was made') : lang('Your return was settled')) . '</h2>'
         . $paragraph(h(lang('Hello')) . (($customer !== '') ? ' ' . h($customer) : '') . ',')
         . $paragraph(h($intro))
         . (($items !== '') ? '<ul style="margin:0 0 12px;padding-left:20px;">' . $items . '</ul>' : '')
@@ -6886,6 +6907,7 @@ function pg_return_refund_mail_body($data)
         . ((isset($data['credit']) && ((string) $data['credit'] !== '')) ? $paragraph(h(lang(array(
             'string' => 'The refund was added to your account as store credit of {var:1}. It is used at checkout when you are signed in.',
             'vars'   => array((string) $data['credit']))))) : '')
+        . (!$to_buyer ? $paragraph(h(lang('Please contact us if you have any questions.'))) : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h(isset($data['from_name']) ? (string) $data['from_name'] : '') . '</p>'
         . '</div></body></html>';
 }
@@ -6912,7 +6934,9 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
     // language, not theirs.
     $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit) {
         return array(
-            'subject' => lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($context['order_number']))),
+            'subject' => in_array($method, array('driver', 'credit'), true)
+                ? lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($context['order_number'])))
+                : lang(array('string' => 'Your return for order #{var:1} is settled', 'vars' => array($context['order_number']))),
             'body'    => pg_return_refund_mail_body(array(
                 'customer'     => $context['customer'],
                 'order_number' => $context['order_number'],

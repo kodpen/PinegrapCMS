@@ -219,3 +219,15 @@ function test_experiment_start_asks_the_approval()
 
 	pg_assert_contains('pg_proto_approval_hold_message(', $body);
 }
+
+// Publish the winner, end and delete ask in the panel's own dialog
+// (data-confirm-content on the button), never in the browser's.
+function test_experiment_screens_ask_in_the_panel_dialog()
+{
+	foreach (array('page_experiments.php', 'experiments.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(0, preg_match('/\bconfirm\(/', $source), $file . ' calls no browser confirm()');
+		pg_assert_contains('data-confirm-content="\' . h($ask[\'question\']) . \'"', $source, $file . ': Publish the winner carries its question');
+	}
+}
