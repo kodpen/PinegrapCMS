@@ -6656,23 +6656,26 @@ function pg_sw_form_list_jsonld($page_id)
 // The RSS title and description of one record, from the form's fields whose
 // RSS element is "title" (every one, in field order, joined by a space, as
 // the page title does) and "description" (the first). Rich-text values are
-// flattened: neither tag takes markup.
+// flattened: neither tag takes markup. $figures names the fields
+// (pg_sw_feed_figure_tokens()) written with the marks of the page's language;
+// without it a number stays as stored, as structured data reads it.
 // Returns array('title' => string, 'description' => string).
-function pg_sw_submitted_form_rss_text($form_id)
+function pg_sw_submitted_form_rss_text($form_id, $figures = array())
 {
     return pg_sw_rss_text_of_rows(db_items(
-        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    ));
+    ), $figures);
 }
 
 // pg_sw_submitted_form_rss_text() of the values read, those of the fields
-// everybody may read (pg_form_list_view_search_fields()). Pure.
-function pg_sw_rss_text_of_rows($rows)
+// everybody may read (pg_form_list_view_search_fields()), a number of the
+// fields $figures names as a figure.
+function pg_sw_rss_text_of_rows($rows, $figures = array())
 {
     $out = array('title' => '', 'description' => '');
     foreach (pg_form_list_view_search_fields((array)$rows, false) as $row) {
@@ -6680,6 +6683,10 @@ function pg_sw_rss_text_of_rows($rows)
         if ($row['type'] == 'html' && $text != '') $text = trim(convert_html_to_text($text));
         $text = trim($text);
         if ($text === '') continue;
+        if ($figures) {
+            $name = trim((string)$row['field_name']);
+            if (in_array(($name !== '') ? mb_strtolower($name, 'UTF-8') : 'field_' . (int)$row['field_id'], $figures, true)) $text = pg_sw_fill_figure($text);
+        }
         if ($row['rss_field'] == 'title') {
             $out['title'] .= ($out['title'] !== '' ? ' ' : '') . $text;
         } elseif ($out['description'] === '') {
@@ -7499,10 +7506,13 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     $first_names = $detail_pretty ? pg_record_first_address_names(array_column((array)$records, 'id')) : array();
     $item_name   = trim((string)$page_title) !== '' ? (string)$page_title : (string)$page_name;
 
+    // The numbers the list itself writes with the marks of the page's language.
+    $figures = pg_sw_feed_figure_tokens(isset($feed['widget']['id']) ? $feed['widget']['id'] : 0);
+
     $items = '';
     foreach ((array)$records as $record) {
         $form_id = (int)$record['id'];
-        $text    = pg_sw_submitted_form_rss_text($form_id);
+        $text    = pg_sw_submitted_form_rss_text($form_id, $figures);
         $permalink = ($detail_page_name !== '')
             ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $detail_pretty, $base_path)
             : '';

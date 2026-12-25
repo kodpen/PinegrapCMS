@@ -94,6 +94,16 @@ const StyleDesigner = (function () {
         });
     }
 
+    // A stored number with the marks of the pages' language, its decimals as
+    // stored; any other text as it is. Twin of pg_sw_fill_figure().
+    function _sdFigure(text) {
+        var f = (typeof software_money_format !== 'undefined' && software_money_format)
+            ? software_money_format : { decimal: '.', thousands: ',' };
+        var m = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(text == null ? '' : text).trim());
+        if (!m) return text;
+        return m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, function () { return f.thousands; }) + (m[3] ? f.decimal + m[3] : '');
+    }
+
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
     // unit of a weight or a size, and the canvas sample of one, given in both
     // units, as pg_sw_entity_measure() prints it.
@@ -15458,7 +15468,7 @@ const StyleDesigner = (function () {
         var b = node.props._bindings || {};
         if (_sdIsSentence(node)) return;
         if (b.text) {
-            var v = _displayValueForBinding('text', b.text, node);
+            var v = _sdBoundText(node);
             if (_sdIsHtmlPreviewToken(b.text) || _SD_OP_MARKUP_ROWS[b.text]) el.insertAdjacentHTML('beforeend', String(v || ''));
             else el.appendChild(doc.createTextNode(String(v || '')));
             return;
@@ -18171,7 +18181,7 @@ const StyleDesigner = (function () {
             var _semText = node.props.text || '';
             var _semIsHtml = false;
             if (node.props._bindings && node.props._bindings.text) {
-                _semText = _displayValueForBinding('text', node.props._bindings.text, node);
+                _semText = _sdBoundText(node);
                 _semIsHtml = _sdIsHtmlPreviewToken(node.props._bindings.text) || !!_SD_OP_MARKUP_ROWS[node.props._bindings.text];
             } else if (_semText && _semText.indexOf && _semText.indexOf('^^') !== -1) {
                 // Literal ^^token^^ embedded in `text` (e.g. order view's
@@ -19361,7 +19371,7 @@ const StyleDesigner = (function () {
         // Apply text binding: lorem-ipsum preview takes precedence over the literal text prop.
         var _vtText = node.props.text || '';
         if (node.props._bindings && node.props._bindings.text) {
-            _vtText = _displayValueForBinding('text', node.props._bindings.text, node);
+            _vtText = _sdBoundText(node);
         }
         s.textContent = _vtText;
         // Don't let wrapper click-select the parent button on a mousedown inside the virtual.
@@ -22557,7 +22567,10 @@ const StyleDesigner = (function () {
         if (prop === 'src' || prop === 'poster') return _sdImgPlaceholderForToken(fieldName);
         if (prop === 'href') return '#';
         // A field of a referenced record ('__ref', SW_REF_TOKEN).
-        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') return _sdT('Example');
+        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') {
+            var _refNumber = (prop === 'text') ? _sdNumberFieldOf(fieldName, node) : null;
+            return _refNumber ? _sdFormFieldSample(_refNumber) : _sdT('Example');
+        }
         if (prop === 'text' || prop === 'alt') {
             // Adaptive link caption — preview the DETAIL wording, since the
             // canvas always shows a sample product row and products always
@@ -22824,6 +22837,15 @@ const StyleDesigner = (function () {
         return text;
     }
 
+    // The canvas value of the text a node is bound to, a stored number with
+    // the marks of the pages' language where its format asks for them. The
+    // other formats show on the page and in Preview.
+    function _sdBoundText(node) {
+        var shown = _displayValueForBinding('text', node.props._bindings.text, node);
+        var formats = node.props._bindFormats;
+        return (formats && _sdHasFigure(formats.text)) ? _sdFigure(shown) : shown;
+    }
+
     function _propsWithBindings(node) {
         if (!node || !node.props) return node ? node.props : {};
         var hasBindings = !!node.props._bindings;
@@ -22839,7 +22861,7 @@ const StyleDesigner = (function () {
             var richText = node.type === 'content' && _SD_RICH_TEXT_CONTENT[node.props.contentType];
             for (var prop in b) {
                 if (!b[prop]) continue;
-                var shown = _displayValueForBinding(prop, b[prop], node);
+                var shown = (prop === 'text') ? _sdBoundText(node) : _displayValueForBinding(prop, b[prop], node);
                 if (richText && prop === 'text' && _sdCommentsTextToken(b[prop])) shown = esc(shown);
                 out[prop] = (richText && prop === 'text') ? _sdBindTextSlot(node.props.text, shown) : shown;
             }
@@ -51923,6 +51945,30 @@ const StyleDesigner = (function () {
         return null;
     }
 
+    // The Number field whose value the text of `node` shows, bound as
+    // `token`: a field of the widget's form, or the field it shows of the
+    // record a reference points at; null for any other value. The other
+    // form's fields are asked for once, and drawn again when they arrive.
+    function _sdNumberFieldOf(token, node) {
+        var ff = null;
+        if (token === SW_REF_TOKEN) {
+            var spec = _swRefSpec(node && node.props && node.props._bindParams ? node.props._bindParams.text : null);
+            var pid  = (typeof spec.page_id === 'number') ? spec.page_id : 0;
+            if (!pid || !spec.show) return null;
+            var fields = _formFieldsCache[pid];
+            if (!fields && !_sdLabelFieldsAsked[pid]) {
+                _sdLabelFieldsAsked[pid] = true;
+                _fetchFormFields(pid, function () { renderCanvas(); });
+            }
+            for (var i = 0; Array.isArray(fields) && i < fields.length && !ff; i++) {
+                if (_swFormFieldToken(fields[i]).toLowerCase() === spec.show) ff = fields[i];
+            }
+        } else {
+            ff = _sdFormFieldOf(token, node);
+        }
+        return (ff && ff.type === 'text box' && ff.collection_kind === 'number') ? ff : null;
+    }
+
     // A record's answer to form field `ff` on the canvas, of the field's
     // kind: a date, a time, an e-mail address, one of its own choices, a
     // file name, a few sentences for long text, its information text; a
@@ -51955,6 +52001,12 @@ const StyleDesigner = (function () {
         if (type === 'information') {
             var info = String(ff.information || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
             return info || label || _sdT('Information');
+        }
+        if (type === 'text box' && ff.collection_kind === 'number') {
+            var num = String(ff.default_value || '').trim();
+            if (/^-?\d+(\.\d+)?$/.test(num)) return num;
+            return /(^|[^a-z])(year(?!s)|yıl|yil)/i.test(label + ' ' + String(ff.name || ''))
+                ? String(new Date().getFullYear()) : '12500.50';
         }
         if (ff.rss_field === 'title') return _sdT('How we restored a 1920s bookshelf');
         if (ff.rss_field === 'description' || type === 'text area') {
@@ -52008,6 +52060,7 @@ const StyleDesigner = (function () {
         ['lower',      _sdT('lower-case letters')],
         ['capitalize', _sdT('First letter capital')],
         ['number',     _sdT('A number, with decimals'), 1],
+        ['figure',     _sdT('By the page language')],
         ['truncate',   _sdT('Shortened to a number of characters'), 1],
         ['yesno',      _sdT('Yes or No')],
         ['nl2br',      _sdT('Line breaks kept')]
@@ -52062,6 +52115,12 @@ const StyleDesigner = (function () {
         return words[0] !== '' && words.every(function (w) { return !!_sdParseFilter(w); });
     }
 
+    // Whether a format is a filter chain that writes the stored number with
+    // the marks of the page's language.
+    function _sdHasFigure(value) {
+        return _sdIsFilterChain(value) && String(value).trim().split(/ +/).indexOf('figure') !== -1;
+    }
+
     // The kind of the widget a node is in, as _swNameKind() reads its
     // settings: a widget saved without one and the old form-list aliases
     // (submitted_forms_list, form_list, blog_list) are form lists, as
@@ -52108,8 +52167,21 @@ const StyleDesigner = (function () {
         // format left from a date field) is shown as it is and kept until
         // another choice.
         var written = (current !== '' && !parsed);
+        // A Number field chooses first how its figure is written; for any
+        // other value that choice is listed only where it is already set.
+        var isNumber = !!_sdNumberFieldOf(token, node);
+        var filters  = _SD_TEXT_FILTERS;
+        if (isNumber) {
+            var figure = filters.filter(function (f) { return f[0] === 'figure'; });
+            filters = [['', _sdT('As stored')]].concat(figure, filters.filter(function (f) { return f[0] !== '' && f[0] !== 'figure'; }));
+            hint = '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                       esc(_sdT('The canvas shows this choice too; any other format shows on the page and in Preview. The decimals stay as stored. Keep a year or a lot number as stored. A condition compares the value before its format.')) +
+                   '</div>';
+        } else if (!parsed || parsed.name !== 'figure') {
+            filters = filters.filter(function (f) { return f[0] !== 'figure'; });
+        }
         var opts = '';
-        _SD_TEXT_FILTERS.forEach(function (f) {
+        filters.forEach(function (f) {
             var on = !written && (parsed ? parsed.name : '') === f[0];
             opts += '<option value="' + esc(f[0]) + '"' + (on ? ' selected' : '') + '>' + esc(f[1]) + '</option>';
         });
@@ -52122,7 +52194,7 @@ const StyleDesigner = (function () {
         var arg = '<input type="number" class="form-control form-control-sm mt-1 sd-sw-bindfilter-arg"' +
                     (r ? ' min="' + r.min + '" max="' + r.max + '" value="' + parsed.arg + '" aria-label="' + esc(label) + '"'
                        : ' style="display:none"') + '>';
-        return row(esc(_sdT('Format')),
+        return row(esc(isNumber ? _sdT('Number format') : _sdT('Format')),
             '<select class="form-control form-control-sm sd-sw-bindfilter">' + opts + '</select>' + arg + hint);
     }
 
