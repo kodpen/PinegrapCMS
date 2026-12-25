@@ -71,3 +71,70 @@ function pg_counter_sale_phone($customer)
 
     return $phone;
 }
+
+/**
+ * Whether the payment of counter sales is recorded: the ERP is on and an
+ * order names its invoice. Without it a counter sale counts as paid.
+ *
+ * @return bool
+ */
+function pg_counter_sale_payment_recorded()
+{
+    return defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('orders', 'type') && pg_schema_has('orders', 'erp_invoice_id');
+}
+
+/**
+ * What the receipts against a counter sale's invoice came to, in minor units,
+ * as SQL over the current orders row: the receipts its order screen lists,
+ * the rounding of cash to a coin counted with them, one cancelled since left
+ * out. MySQL and SQLite both read it.
+ *
+ * @return string
+ */
+function pg_counter_sale_received_sql()
+{
+    return "(SELECT COALESCE(SUM(settled.amount), 0) FROM erp_settlements AS settled"
+        . " INNER JOIN erp_account_transactions AS entry ON entry.id = settled.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
+        . " WHERE settled.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
+        . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))";
+}
+
+/**
+ * What each counter sale among the given orders received; the other orders,
+ * and every one while no payment is recorded, are left out.
+ *
+ * @param int[] $order_ids
+ * @return array order id => minor units
+ */
+function pg_counter_sale_received(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$ids || !pg_counter_sale_payment_recorded()) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_counter_sale_received_sql() . " AS received
+        FROM orders WHERE orders.id IN (" . implode(', ', $ids) . ") AND orders.type = 'local'"), 'received', 'id'));
+}
+
+/**
+ * The payment pill of a counter sale that is not paid in full, as its order
+ * screen words it (pg_order_view_counter_payment()). Pure but for lang().
+ *
+ * @param int    $received minor units, pg_counter_sale_received()
+ * @param int    $total    minor units
+ * @param string $status   orders.status
+ * @return array|null [translated text, tone], null when nothing is owed
+ */
+function pg_counter_sale_payment_pill($received, $total, $status)
+{
+    $payment = pg_order_view_counter_payment(array(
+        'erp' => true,
+        'receipts' => ((int) $received > 0) ? array(array('amount' => (int) $received)) : array(),
+        'total' => (int) $total,
+        'cancelled' => ((string) $status === 'cancelled'),
+    ));
+
+    return is_array($payment['pill']) ? array(lang($payment['pill'][0]), $payment['pill'][1]) : null;
+}
