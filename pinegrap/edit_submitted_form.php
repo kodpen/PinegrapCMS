@@ -1472,9 +1472,15 @@ if (!$_POST) {
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
 
             if ($refused_changes) {
-                log_activity(
-                    pg_submitted_form_refused_line($refused_changes, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
-                    $_SESSION['sessionusername']);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+                $save_warnings[] = pg_form_refused_sentence();
+                $refused_to_log = pg_form_refused_to_log((int) $_POST['form_item_view_page_id'], $refused_changes);
+
+                if ($refused_to_log) {
+                    log_activity(
+                        pg_submitted_form_refused_line($refused_to_log, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
+                        $_SESSION['sessionusername']);
+                }
             }
 
             // Saved complete by someone who may edit the form's records: its
@@ -1533,6 +1539,13 @@ if (!$_POST) {
                     "SELECT custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage, forms.quiz_score
                     FROM forms INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
                     WHERE forms.id = '" . e($id) . "'"));
+            }
+
+            // A visitor whose form names no page to go to (a script's post, for
+            // one) reads the answer on the record's page: the panel's list
+            // would refuse them.
+            if (!$submitted_forms_manager && (($_POST['send_to'] ?? '') == '')) {
+                $_POST['send_to'] = PATH . encode_url_path(get_page_name((int) $_POST['form_item_view_page_id'])) . '?r=' . urlencode($reference_code);
             }
 
             // if there is a send to, then forward user to send to

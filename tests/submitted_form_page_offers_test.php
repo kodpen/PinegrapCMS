@@ -212,11 +212,22 @@ function test_page_offers_decides_the_answers_the_rules_read()
 	pg_assert_same(array('1' => 'Yes', '3' => 'a.pdf'), $held, 'the others are left to the stored answers, files too');
 }
 
+function test_page_offers_does_not_hold_staff_who_may_edit_the_records()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$asked = strpos($source, '$page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts(');
+	$guard = strpos($source, 'if ($page_layouts !== null) {', (int) $asked);
+	$loop = strpos($source, 'pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)');
+
+	pg_assert_true($asked !== false, 'no layout is read for them');
+	pg_assert_true(($guard !== false) && ($guard < $loop), 'and without one no field is held');
+	pg_assert_same(1, substr_count($source, '$not_offered[] ='), 'the only place a field is held');
+	pg_assert_same(1, substr_count($source, '$refused_changes[] ='), 'and named');
+}
+
 function test_page_offers_is_asked_by_the_save()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-
-	pg_assert_contains('$submitted_forms_manager ? null : pg_submitted_form_page_layouts(', $source, 'a forms manager is held to nothing');
 
 	$offers = strpos($source, 'pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)');
 	pg_assert_true(($offers !== false) && ($offers < strpos($source, 'eval(prepare_for_eval($hook_code))')), 'before the hook code, whose changes are written');

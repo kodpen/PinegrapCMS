@@ -19,11 +19,20 @@ module: record_page_own_form
 - What to do on a site: write the field's id in the form, or name the field in the page's layout (`^^name^^`).
 
 ## What does the Site Log say of a refused field?
-- One line a save, with the page and the fields' labels and never a value, when the sent answer differs from the stored one (`pg_submitted_form_sends_change()`, `pg_submitted_form_refused_line()`). A field sent back unchanged writes nothing, and the save goes on.
+- One line with the page and the fields' labels, never a value, when the sent answer differs from the stored one (`pg_submitted_form_sends_change()`, `pg_submitted_form_refused_line()`). A field sent back unchanged writes nothing, and the save goes on.
+- A page and field is named once a day: `pg_form_refused_to_log()` keeps the day's `page:field` keys in the `form_refused_today` row of `config_text` (2,500 at most, started anew each day).
+
+## What is the visitor told of a refused field?
+- One sentence, "Some answers could not be changed.", with no field and no reason, on every save that refuses a changed answer, also when the log line was written before (`pg_form_refused_sentence()`).
+- It is one of the save's warnings, and `get_page.php` puts it at the top of the next page when that page does not print it (another page of the site, the payment page): `pg_form_refused_said()`, after the page cache took its copy. Said once.
+- A visitor's form without `send_to` leads back to the record's page, as the panel's list refuses a visitor.
+
+## Are staff held by what the page offers?
+- No: whoever may edit the form's records saves every field, also from the record page.
 
 ## Is a required rows field asked where the page does not offer it?
 - No: `pg_coll_rows_screen_check()` leaves out the fields in `$not_offered`, as the other required fields are.
 
-Tests: `tests/submitted_form_page_offers_test.php`; `tests/design_template_edit_form_test.php` reads every shipped template, backup and the install baseline.
+Tests: `tests/submitted_form_page_offers_test.php`; `tests/form_refused_answers_test.php`; `tests/design_template_edit_form_test.php` reads every shipped template, backup and the install baseline.
 
 Related: docs/memory/core/form-item-view-offered-fields.md
