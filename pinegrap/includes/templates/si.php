@@ -95,7 +95,7 @@ if (!defined('PG_INIT_LOADED')) {
                                 <dt><?=lang('MySQL Version')?></dt>
                                 <dd> <?=h(db("SELECT VERSION()"))?> </dd>
                                 <dt><?=lang('System')?></dt>
-                                <dd> <?=h(php_uname())?> </dd>
+                                <dd> <?=h(function_exists('php_uname') ? php_uname() : PHP_OS)?> </dd>
                                 <dt><?=lang('Operating System')?></dt>
                                 <dd> 
                                     <?php if (defined('PHP_OS_FAMILY')): ?> 

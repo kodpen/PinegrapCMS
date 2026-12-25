@@ -2584,7 +2584,7 @@ function pg_office_replace_file($new, $path)
     clearstatcache(true, $path);
 
     if ($done && ($mode !== false)) {
-        @chmod($path, $mode & 0777);
+        function_exists('chmod') && @chmod($path, $mode & 0777);
     }
 
     return $done;

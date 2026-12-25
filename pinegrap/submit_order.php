@@ -1981,7 +1981,7 @@ function submit_order($type) {
                             case 'payflow pro com object':
                             case 'pfpro extension':
                                 // set the Pay Flow Pro certificate path so that PHP can find the certificate file (f73e89fd.0)
-                                putenv('PFPRO_CERT_PATH=./certs/');
+                                function_exists('putenv') && putenv('PFPRO_CERT_PATH=./certs/');
                                 
                                 // set payment gateway host
                                 if (ECOMMERCE_PAYMENT_GATEWAY_MODE == 'test') {

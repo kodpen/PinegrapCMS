@@ -1398,11 +1398,11 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(ws_ai_call_timeout() + 60);
+        pg_time_limit(ws_ai_call_timeout() + 60);
     }
 
     $started = time();
@@ -7080,7 +7080,7 @@ function ws_ai_settings_test($liveform, $refuse = null)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $state = ws_ai_license_check(true);

@@ -497,7 +497,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            @set_time_limit(300);
+            pg_time_limit(300);
 
             if ($table) {
                 // Rows added: each file column into the table column chosen.

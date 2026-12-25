@@ -435,7 +435,7 @@ function pg_waf_ban_notice_send()
         return 0;
     }
 
-    $claim = $path . '.' . getmypid() . '.sending';
+    $claim = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.sending';
 
     if (!@rename($path, $claim)) {
         return 0;

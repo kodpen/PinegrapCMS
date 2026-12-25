@@ -220,7 +220,7 @@ function pg_explorer_handle_office_copy($type, $request, $user)
     }
 
     // A large workbook takes a few seconds to write again.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $name = get_unique_name(array('name' => prepare_file_name(pg_office_xls_copy_name($office_file['name'])), 'type' => 'file'));
     $path = FILE_DIRECTORY_PATH . '/' . $name;
@@ -302,7 +302,7 @@ function pg_explorer_handle_rotate($type, $request, $user)
     }
 
     // A large photo takes a couple of seconds to re-encode.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     // Encoded at a high quality rather than the optimize ladder: the
     // operator asked for the picture the other way up, not for a
@@ -363,8 +363,8 @@ function pg_explorer_handle_optimize($type, $request, $user)
 
     // Recompressing many images takes a while; the same allowance
     // the files screen gives itself.
-    @ini_set('max_execution_time', '600');
-    @ini_set('memory_limit', '-1');
+    @pg_ini_set('max_execution_time', '600');
+    @pg_ini_set('memory_limit', '-1');
 
     require_once(PG_FUNCTIONS_DIR . '/optimize_image.php');
 
@@ -486,7 +486,7 @@ function pg_explorer_handle_webp($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
-    @ini_set('max_execution_time', '600');
+    @pg_ini_set('max_execution_time', '600');
 
     $settings = pg_image_delivery();
     $offered = pg_image_delivery_formats();

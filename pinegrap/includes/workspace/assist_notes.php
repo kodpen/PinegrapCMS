@@ -507,7 +507,7 @@ function ws_assist_notes_ask_later($job)
         }
 
         if (function_exists('ignore_user_abort')) {
-            @ignore_user_abort(true);
+            pg_ignore_user_abort(true);
         }
 
         ws_assist_notes_ask($job_id);

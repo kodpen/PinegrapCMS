@@ -802,10 +802,10 @@ function ws_talk_pieces_poll_run($user_id)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
     ws_talk_pieces_server_run($user_id, microtime(true) + 6);
 }
 

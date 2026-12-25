@@ -430,7 +430,7 @@ function test_workspace_notes_io_vault_has_time_and_stores_attachments()
 	$start = strpos($endpoint, "if (!empty(\$_GET['all']))");
 	$all = substr($endpoint, $start, strpos($endpoint, 'ws_note_export_vault(', $start) - $start);
 
-	pg_assert_contains('@set_time_limit(600);', $all, 'the time limit is raised before the vault is built');
+	pg_assert_contains('pg_time_limit(600);', $all, 'the time limit is raised before the vault is built');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 	$begin = strpos($source, 'function ws_note_export_vault(');

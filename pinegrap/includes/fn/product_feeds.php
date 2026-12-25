@@ -2140,7 +2140,7 @@ function pg_product_feed_refresh($only = null)
     // ("Save and build now", the job opened from the panel); a build cut off
     // there writes no status and keeps the old file.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(600);
+        pg_time_limit(600);
     }
 
     pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());

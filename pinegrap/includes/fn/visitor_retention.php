@@ -1151,7 +1151,7 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
     // the panel; neither should stop halfway through a statement because the
     // browser went away.
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $budget_seconds = max(1, (int) $budget_seconds);
@@ -2612,7 +2612,7 @@ function pg_visitor_move_run($budget_seconds = 15, $chunk = 2000)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $deadline = $started + max(1, (int) $budget_seconds);
@@ -3659,13 +3659,13 @@ function pg_visitor_shrink_run($requested = false)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     // The statement can run for minutes; on Windows PHP's time limit counts
     // the time spent waiting for it.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     $last = pg_visitor_shrink_last();

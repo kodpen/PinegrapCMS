@@ -1146,7 +1146,7 @@ function ws_bulk_work_undo($viewer, $change)
     $taken = array();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     foreach (array_reverse(ws_bulk_work_undo_of($change), true) as $key => $one) {

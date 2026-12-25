@@ -6056,7 +6056,7 @@ function pg_write_config_file($content, $path = null) {
         // created with the default umask.
         $mode = @fileperms($path);
         if ($mode !== false) {
-            @chmod($temp, $mode & 0777);
+            function_exists('chmod') && @chmod($temp, $mode & 0777);
         }
         if (@rename($temp, $path)) {
             pg_opcache_forget($path);

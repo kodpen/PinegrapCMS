@@ -919,7 +919,7 @@ function pg_sales_watch_norm_data($now)
     }
 
     // Written whole and renamed into place, so a reader never sees half.
-    $temp = $path . '.' . getmypid() . '.tmp';
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (@file_put_contents($temp, (string) json_encode($data)) !== false) {
         if (!@rename($temp, $path)) {
