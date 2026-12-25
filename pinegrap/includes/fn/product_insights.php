@@ -652,6 +652,7 @@ function pg_product_insights_goods($product_id, $window, $costs)
 function pg_product_insights_cart_where($product_id, $has_type)
 {
     return "order_items.product_id = '" . (int) $product_id . "' AND orders.status = 'incomplete'"
+        . " AND " . pg_cart_started_sql()
         . ($has_type ? " AND orders.type <> 'local'" : '');
 }
 

@@ -451,6 +451,19 @@ function pg_booking_manage_moved_text($mailed)
 }
 
 /**
+ * What the page says after a cancel (pure but for lang()).
+ *
+ * @param bool $mailed pg_booking_message_mailed()
+ * @return string plain text
+ */
+function pg_booking_manage_cancelled_text($mailed)
+{
+    return $mailed
+        ? lang('Your booking has been cancelled. An e-mail about it is on its way.')
+        : lang('Your booking has been cancelled.');
+}
+
+/**
  * A signed-in member's bookings with the service's and staff member's
  * names, the latest 50.
  *

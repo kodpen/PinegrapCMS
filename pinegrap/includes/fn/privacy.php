@@ -170,14 +170,15 @@ function pg_consent_log_sources()
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'unsubscribe',  // the link in an e-mail
-        'panel',        // recorded by staff (a paper form, a phone call)
+        'panel',        // set by staff on the contact (consent_staff.php)
         'import',       // brought in with a contact list
-        'api',          // an application through the external API
+        'api',          // set by an application on the customer (consent_staff.php)
         'iys',          // pulled back from İYS
         'form',         // a custom form: a double opt-in group or a field bound to the e-mail opt-in
         'complaint',    // a spam complaint reported back for a message (includes/fn/mail_bounces.php)
         'message',      // a stop word in a customer's SMS (includes/fn/sms_inbox.php)
         'notify',       // the site's "Notify me" block (site_push.php)
+        'erasure',      // an erasure of personal data the person asked for (consent_staff.php)
     );
 }
 
@@ -281,7 +282,8 @@ function pg_consent_log_ready()
  * them, empty when unknown, for an event that did not come from this request
  * (an import, an İYS pull).
  *
- * @param array $event  see pg_consent_log_row()
+ * @param array $event  see pg_consent_log_row(), and announce: false on a bulk
+ *                      path, which sends no customer.consent_changed
  * @return int  the new row's id, 0 when nothing was written
  */
 function pg_consent_log_record(array $event)
@@ -307,7 +309,7 @@ function pg_consent_log_record(array $event)
 
     $id = (int) mysqli_insert_id(db::$con);
 
-    if (function_exists('pg_announce_consent_changed')) {
+    if (($event['announce'] ?? true) && function_exists('pg_announce_consent_changed')) {
         pg_announce_consent_changed($id, $row);
     }
 
@@ -980,6 +982,16 @@ function pg_privacy_erase_tables()
             'account_state'      => '',
             'account_postcode'   => '',
         )),
+        // The copy of the name and tax number. The amount, the till, the date
+        // and the account stay: they are the books.
+        'erp_cash_transactions' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
+        'erp_cheques' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
         // the person too loses only their address
@@ -1398,6 +1410,8 @@ function pg_privacy_erase_labels()
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_cash_transactions'        => lang('Receipts and payments'),
+        'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
@@ -2879,6 +2893,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
+
+        // Asking to be erased is a no to marketing. Written once the engine
+        // is through the consent log, or it would work on these rows too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_erasure($scope, $marks);
         pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
@@ -3050,8 +3069,7 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
  * and no name. A person with several addresses has the tokens of the rest
- * under others: an import asks for every address erased
- * (pg_marketing_erased_tokens()). With records of a shared address left out also how many
+ * under others. With records of a shared address left out also how many
  * (left) and the marks of those addresses: pg_privacy_address_kept() reads
  * them. Pure.
  *

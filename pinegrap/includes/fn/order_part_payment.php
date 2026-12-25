@@ -212,16 +212,21 @@ function pg_order_part_payment_receipt_url(array $order, $part, $can_record = nu
 /**
  * The question Payment Received asks of an order that is partly paid, or
  * paid on delivery: that one names the amount to collect, as the carrier's
- * list does, and no bank transfer. Plain text.
+ * list does, and no bank transfer. A booking's deposit paid on arrival has
+ * its own. Plain text.
  *
  * @param array      $order  the orders row (its currency)
  * @param array|null $part   pg_order_part_payment()
  * @param bool|null  $cod_on pg_cod_event_on(), read when null
- * @return string '' when the order is neither
+ * @return string '' for a bank transfer
  */
 function pg_order_part_payment_question(array $order, $part, $cod_on = null)
 {
     if ($part === null) {
+        if (pg_order_paid_on_arrival($order)) {
+            return lang('Record that the deposit of this booking has been paid?');
+        }
+
         if (!pg_order_row_is_cod($order, $cod_on)) {
             return '';
         }
