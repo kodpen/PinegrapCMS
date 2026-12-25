@@ -219,6 +219,11 @@ if (!$_POST) {
             $output_description = erp_receipt_link_html((int) $row['doc_id'], (string) $row['description'], 'pg-link-body-emphasis');
         }
 
+        // The printed sheet is handed over, so a reason stays on the screen.
+        // The documents are read once, for the whole statement.
+        $outsider_facts = $outsider_facts ?? erp_outsider_movement_facts($statement['rows']);
+        $output_description = erp_statement_print_words($output_description, (string) $row['description'], erp_outsider_movement_text($row, $outsider_facts));
+
         $output_statement_rows .= '
             <tr>
                 <td class="align-middle text-nowrap" data-sort="' . h(str_replace('-', '', (string) $row['doc_date'])) . '">' . h(prepare_form_data_for_output($row['doc_date'], 'date')) . '</td>
