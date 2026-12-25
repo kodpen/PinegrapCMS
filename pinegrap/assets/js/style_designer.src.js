@@ -17778,6 +17778,12 @@ const StyleDesigner = (function () {
         'product.attributes': [
             { __attr_name: _sdT('Size'), __attr_value: 'M' }
         ],
+        'product.lines': [
+            { __product_line_name: _sdT('Sample Product Name') }
+        ],
+        'product.keywords': [
+            { __keyword_text: _sdT('Relaxed fit') }
+        ],
         'catalog.crumbs': [
             { __crumb_label: _sdT('Example group'), __crumb_url: '#', __crumb_kind: 'link' },
             { __crumb_label: _sdT('Example product'), __crumb_url: '', __crumb_kind: 'active' }
@@ -20277,13 +20283,13 @@ const StyleDesigner = (function () {
     // True when the token's preview is markup rather than plain text — the
     // semantic-node branch of buildNodeEl has to insert it as HTML, otherwise
     // the designer sees escaped tags.
-    // The order preview's list values the site prints as markup (a struck
-    // price, a product's description, a form's answers): their samples are
+    // The list values the site prints as markup (a struck price, a product's
+    // description, a form's answers): their samples are
     // the editor's own markup (_SD_LIST_ROW_PREVIEWS, SD_LIST_SAMPLE_ROWS),
     // drawn as such rather than as their tags.
     var _SD_OP_MARKUP_ROWS = {
         __ship_to_cost_html: 1, __ship_to_form_html: 1, __line_title_html: 1, __line_price_html: 1,
-        __line_amount_html: 1, __line_stock_html: 1, __line_forms_html: 1
+        __line_amount_html: 1, __line_stock_html: 1, __line_forms_html: 1, __product_line_price_html: 1
     };
 
     function _sdIsHtmlPreviewToken(tok) {
@@ -33238,6 +33244,8 @@ const StyleDesigner = (function () {
                 { label: _sdT('Products bought together'), type: 'loop_area', icon: 'bi-bag', extra: { listSource: 'product.related' } },
                 { label: _sdT('Contents of the bundle'), type: 'loop_area', icon: 'bi-box-seam', extra: { listSource: 'product.bundle_items' } },
                 { label: _sdT('Quantity prices'), type: 'loop_area', icon: 'bi-tags', extra: { listSource: 'product.quantity_prices' } },
+                { label: _sdT('Product lines'), type: 'loop_area', icon: 'bi-list-ul', extra: { listSource: 'product.lines' } },
+                { label: _sdT('Keywords of the product'), type: 'loop_area', icon: 'bi-hash', extra: { listSource: 'product.keywords' } },
                 { label: _sdT('Crumbs of the catalog path'), type: 'loop_area', icon: 'bi-signpost-split', extra: { listSource: 'catalog.crumbs' } },
                 { label: _sdT('Active attribute filters'), type: 'loop_area', icon: 'bi-funnel', extra: { listSource: 'catalog.active_filters' } },
                 { label: _sdT('Month grid'), type: 'loop_area', icon: 'bi-calendar3', extra: { listSource: 'calendar.weeks' } },
@@ -46482,6 +46490,8 @@ const StyleDesigner = (function () {
             'product.related':    _sdT('One row for every product ordered together with this one, else for the products of its groups, at most 12. With this list on the page the automatic "Frequently bought together" block is not added.'),
             'product.bundle_items': _sdT('One row for every product the bundle holds, in its order; nothing for a product that is not a bundle. Bind the row\'s elements to "Product name", "Quantity in the bundle" or "Product address" in Bind Data.'),
             'product.quantity_prices': _sdT('One row for every quantity price of the product, such as "10 or more: each for 9.00", read from the running offers that hold for the visitor; nothing when there is none. Bind the row\'s elements to "Quantity and price" in Bind Data.'),
+            'product.lines':      _sdT('One row for every product of the group the page shows, or one for the product shown: its name, its price, and a note when it is out of stock or on pre-order.'),
+            'product.keywords':   _sdT('One row for every keyword of the product, with the address that searches for it on the catalog page; the address is empty when the site has no catalog page.'),
             'catalog.crumbs':     _sdT('One row for every crumb of the path to what the page shows: the catalog, its groups, then the group or product itself. A condition on "Kind of crumb" draws a link, words, or where the visitor is.'),
             'catalog.active_filters': _sdT('One row for every attribute filter the visitor applied, such as "Colour: Red". Bind a link to "Address without the filter": it opens the listing without that filter. With this list on the page the automatic chip row above the products is not added.'),
             'calendar.weekdays':  _sdT('One row for every day of the week, in the widget\'s week order: the heads of a month grid. Bind the row\'s elements to "Day name" or "Short day name" in Bind Data.'),
@@ -52385,7 +52395,7 @@ const StyleDesigner = (function () {
     var SW_ATTR_MARKUP = [
         '__description', '__details', '__out_of_stock_message', '__price_formatted', '__price_block_html',
         '__price_range', '__active_cat_description', '__active_cat_code',
-        '__code', '__product_line', '__product_lines_html', '__product_choice_options', '__recipient_options_inner_html', '__keywords_html', '__variant_picker',
+        '__code', '__product_line', '__product_line_price_html', '__product_lines_html', '__product_choice_options', '__recipient_options_inner_html', '__keywords_html', '__variant_picker',
         '__group_tree_html', '__group_tree_inner_html', '__attribute_filters_html', '__attribute_filters_inner_html',
         '__filters_button', '__filters_offcanvas', '__filters_offcanvas_inner_html', '__clear_filters_button',
         '__comment_message_html', '__comment_seller_reply_html',
@@ -55096,6 +55106,7 @@ const StyleDesigner = (function () {
         if (kind === 'data_view') return _sdDataViewOpens(node, _sdSystemWidgetCfgOf(node)) ? _sdDataViewOpenRow() : '';
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
         if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
+        if (_sdCatalogDetailOpens(kind, section)) return _sdCatalogDetailOpenRow();
         if (_sdShippingMethodOpens(kind, section)) return _sdShippingMethodOpenRow();
         if (_sdShippingAddressOpens(kind, section)) return _sdShippingAddressOpenRow();
         if (_sdOrderFormOpens(kind, section)) return _sdOrderFormOpenRow();
@@ -55914,6 +55925,73 @@ const StyleDesigner = (function () {
         box.innerHTML = html + '<div class="small text-body-secondary fst-italic mt-1">'
             + esc(_sdT('The site fills this in for the product shown.')) + '</div>';
         return box;
+    }
+
+    // The elements that take such a section's place when it is opened
+    // (pg_civ_part()): the product lines and the keywords, each a list.
+    /* @pg-site-output */
+    function _sdCatalogDetailPart(section) {
+        var list = function (source, kids) { return createNode('loop_area', { source: source }, kids); };
+        var when = function (token) { return _sdPartWhen(token, 'not_empty'); };
+        if (section === 'product_lines') {
+            return [_sdPartEl('ul', '', _sdT('Product lines'), {}, [
+                list('product.lines', [
+                    _sdPartEl('li', '', _sdT('Product line'), {}, [
+                        _sdPartEl('span', '', _sdT('Name'), { _bindings: { text: '__product_line_name' } }),
+                        _sdPartSentence('span', '', _sdT('Price'), '({var:1})', '__product_line_price_html'),
+                        _sdPartSentence('span', '', _sdT('Out of stock message'), '- {var:1}', '__product_line_stock', when('__product_line_stock')),
+                        _sdPartSentence('span', '', _sdT('Pre-order note'), '- {var:1}', '__product_line_preorder', when('__product_line_preorder'))
+                    ])
+                ])
+            ])];
+        }
+        if (section === 'keywords') {
+            return [list('product.keywords', [
+                _sdPartEl('a', '', _sdT('Keyword'), { href: '#', text: _sdT('Keyword'),
+                    _bindings: { href: '__keyword_url', text: '__keyword_text', show_if: '__keyword_url' },
+                    _bindParams: { show_if: { op: 'not_empty' } } }),
+                // Without a catalog page to search, the word alone.
+                _sdPartEl('span', '', _sdT('Keyword'), {
+                    _bindings: { text: '__keyword_text', show_if: '__keyword_url' },
+                    _bindParams: { show_if: { op: 'empty' } } })
+            ])];
+        }
+        return [];
+    }
+
+    // Whether a catalog detail section opens into elements.
+    function _sdCatalogDetailOpens(kind, section) {
+        return kind === 'catalog_item_view' && _sdCatalogDetailPart(section).length > 0;
+    }
+
+    function _sdCatalogDetailOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each product line or keyword. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The catalog detail section `node`, in place, as its part. The box stays
+    // what the site made of it (pg_cart_fill_section_box()): a tag that cannot
+    // hold a section is a div, a text of its own is not shown, and an empty
+    // section takes the box along. Returns the node, or null when it does not
+    // open.
+    function _sdCatalogDetailSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var section = (p._bindings || {}).section;
+        if (!_sdCatalogDetailOpens(_getSystemWidgetRegionType(node), section)) return null;
+        delete p._bindings.section;
+        delete p._bindings.text;
+        if (!Object.keys(p._bindings).length) delete p._bindings;
+        delete p.text;
+        delete p._sentence;
+        if (/^(p|h[1-6]|span|a|button|label|ul|ol|dl|table)$/i.test(p.tag || '')) p.tag = 'div';
+        if (!/(^|\s)pg-hide-if-empty(\s|$)/.test(p.cssClass || '')) p.cssClass = ((p.cssClass || '') + ' pg-hide-if-empty').trim();
+        node.children = _sdCatalogDetailPart(section);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
     }
 
     // ── Booking widget parts ───────────────────────────────────────────────
@@ -69360,7 +69438,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode) || _sdOrderFormSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdCatalogDetailSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode) || _sdOrderFormSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -77833,6 +77911,26 @@ const StyleDesigner = (function () {
                 ['__qty_break_label',    _sdT('Quantity and price')]
             ]
         },
+        'product.lines': {
+            label: _sdT('Product lines'),
+            arg: '', argRequired: false,
+            kinds: ['catalog_item_view'],
+            rows: [
+                ['__product_line_name',       _sdT('Product name (shown in the store)')],
+                ['__product_line_price_html', _sdT('Price (HTML)')],
+                ['__product_line_stock',      _sdT('Out of stock message')],
+                ['__product_line_preorder',   _sdT('Pre-order note')]
+            ]
+        },
+        'product.keywords': {
+            label: _sdT('Keywords of the product'),
+            arg: '', argRequired: false,
+            kinds: ['catalog_item_view'],
+            rows: [
+                ['__keyword_text', _sdT('Keyword')],
+                ['__keyword_url',  _sdT('Address of its search')]
+            ]
+        },
         // The crumbs of the catalog path (pg_sw_list_crumb_sources()): the
         // page's, so a list of them stands anywhere in either widget.
         'catalog.crumbs': {
@@ -78724,6 +78822,12 @@ const StyleDesigner = (function () {
         __qty_break_quantity: '10',
         __qty_break_price: '9.00',
         __qty_break_label: _sdT('10 or more: each for 9.00'),
+        __product_line_name: _sdT('Sample Product Name'),
+        __product_line_price_html: '$45.00',
+        __product_line_stock: '',
+        __product_line_preorder: '',
+        __keyword_text: _sdT('Linen'),
+        __keyword_url: '#',
         __crumb_label:   _sdT('Main Catalog'),
         __crumb_url:     '#',
         __crumb_kind:    'link',
@@ -79546,6 +79650,13 @@ const StyleDesigner = (function () {
                     ])
                 ])
             ]);
+        }
+        // The lines and the keywords as the page's parts draw them, the
+        // keywords in a box that goes with an empty list.
+        if (source === 'product.lines') return _sdCatalogDetailPart('product_lines')[0];
+        if (source === 'product.keywords') {
+            return createNode('semantic', { tag: 'div', cssClass: (bs ? 'd-flex flex-wrap gap-2 ' : '') + 'pg-hide-if-empty', customName: _sdT('Keywords of the product') },
+                _sdCatalogDetailPart('keywords'));
         }
         if (source === 'product.attributes') {
             return sem('dl', 'row mb-0', _sdT('Attributes'), {}, [createNode('loop_area', { source: source }, [
@@ -107699,6 +107810,10 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each product inside the bundle, with how many come in it.') },
             'l:product.quantity_prices': { v: 'l-qty-prices', k: 'quantity prices price breaks tiered volume wholesale offer list repeat loop',
                                     d: _sdT('Repeats its row for each quantity price of the product, such as 10 or more at a lower price each.') },
+            'l:product.lines': { v: 'l-bundle', k: 'product lines group variants prices list repeat loop',
+                                    d: _sdT('Repeats its row for each product of the group shown, with its name and price.') },
+            'l:product.keywords': { v: 'l-filters', k: 'product keywords tags search words list repeat loop',
+                                    d: _sdT('Repeats its row for each keyword of the product, with a link that searches for it.') },
             'l:catalog.crumbs': { v: 'l-crumbs', k: 'breadcrumb crumbs catalog path list repeat loop',
                                     d: _sdT('Repeats its row for each step of the path from the catalog home to this category or product.') },
             'l:catalog.active_filters': { v: 'l-filters', k: 'active filters chips catalog attributes list repeat loop',
