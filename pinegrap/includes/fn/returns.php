@@ -5635,17 +5635,48 @@ function pg_return_refund_payment_left($total, $refunded, $waiting)
 }
 
 /**
+ * Whether an order had an invoice that was cancelled in the ERP since. Pure.
+ *
+ * @param int $order_id
+ * @return string SQL
+ */
+function pg_return_counter_invoice_cancelled_sql($order_id)
+{
+    return "SELECT COUNT(*) FROM erp_invoices WHERE (order_id = '" . (int) $order_id . "') AND (direction = 'sales') AND (doc_type = 'invoice') AND (status = 'cancelled')";
+}
+
+/**
+ * Whether the receipts tied to a counter sale say what it took: its invoice
+ * was cancelled in the ERP. A sale that never had one, and one paid in full
+ * at the till, whose receipt may never have been written, count as paid.
+ *
+ * @param array $order orders row
+ * @return bool
+ */
+function pg_return_counter_invoice_cancelled(array $order)
+{
+    if (((int) ($order['erp_invoice_id'] ?? 0) > 0) || ((int) ($order['paid_at'] ?? 0) > 0) || !pg_order_cancel_received_ready()) {
+        return false;
+    }
+
+    return (int) db_value(pg_return_counter_invoice_cancelled_sql((int) $order['id'])) > 0;
+}
+
+/**
  * What a counter sale took, when the books tell it: the receipts settled on
- * its ERP invoice. A sale marked Collect later has none yet, and one paid in
- * part only that part, so no more than it can be given back.
+ * its ERP invoice, or tied to the order once that invoice was cancelled. A
+ * sale marked Collect later has none yet, and one paid in part only that
+ * part, so no more than it can be given back.
  *
  * @param array $order orders row
  * @return int|null minor units; null when nothing records it (no counter
- *                  sale, the ERP off, no invoice): the sale counts as paid
+ *                  sale, the ERP off, never an invoice): the sale counts as
+ *                  paid
  */
 function pg_return_counter_received(array $order)
 {
-    if (((string) ($order['type'] ?? '') !== 'local') || !defined('ERP_ENABLED') || !ERP_ENABLED || ((int) ($order['erp_invoice_id'] ?? 0) <= 0)) {
+    if (((string) ($order['type'] ?? '') !== 'local') || !defined('ERP_ENABLED') || !ERP_ENABLED
+        || (((int) ($order['erp_invoice_id'] ?? 0) <= 0) && !pg_return_counter_invoice_cancelled($order))) {
         return null;
     }
 
@@ -5657,6 +5688,7 @@ function pg_return_counter_received(array $order)
  * currency. A remainder the shop closed is no money: it is told apart. Money
  * a return left on the invoice that was put on another one since came for
  * this order all the same, so it is counted, up to what the returns took off.
+ * A counter sale without its invoice has the receipts tied to the order.
  *
  * @param array $order orders row
  * @return array received, closed (the remainder), returned (its return
@@ -5666,6 +5698,11 @@ function pg_return_received(array $order)
 {
     $order_id = (int) $order['id'];
     $invoice_id = (int) ($order['erp_invoice_id'] ?? 0);
+
+    if (($invoice_id <= 0) && ((string) ($order['type'] ?? '') === 'local')) {
+        return array('received' => (int) pg_order_cancel_received($order), 'closed' => 0, 'returned' => 0);
+    }
+
     $settled = pg_order_erp_received($order_id);
 
     if (($invoice_id <= 0) || ($settled === 0 && !pg_order_erp_received_ready())) {
@@ -5726,7 +5763,7 @@ function pg_return_part_received(array $order)
 {
     $counter = pg_return_counter_received($order) !== null;
 
-    if (!defined('ERP_ENABLED') || !ERP_ENABLED || ((int) ($order['erp_invoice_id'] ?? 0) <= 0) || ((int) $order['total'] <= 0)
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED || (!$counter && ((int) ($order['erp_invoice_id'] ?? 0) <= 0)) || ((int) $order['total'] <= 0)
         || (!$counter && (((string) $order['payment_method'] !== 'Offline Payment') || ((int) ($order['erp_on_account'] ?? 0) === 1)))) {
         return null;
     }
@@ -5805,6 +5842,11 @@ function pg_return_refund_waiting_text($plan = array())
         return ((int) ($plan['erp']['invoice_id'] ?? 0) > 0)
             ? lang(array('string' => 'This order stands on the customer\'s account and is not paid yet, so there is no money to give back: enter 0. The return invoice for {var:1} then takes the goods off the account.', 'vars' => array((string) $plan['erp']['invoice_number'])))
             : lang('This order stands on the customer\'s account and is not paid yet, so there is no money to give back. Issue its invoice first, then enter 0 here: the return invoice takes the goods off the account.');
+    }
+
+    // Its invoice was cancelled: there is none to record a receipt on.
+    if (!empty($plan['counter']) && isset($plan['part']['invoice_id']) && ((int) $plan['part']['invoice_id'] <= 0)) {
+        return lang('No payment is recorded for this counter sale, so there is no money to give back: enter 0.');
     }
 
     if (!empty($plan['counter'])) {
