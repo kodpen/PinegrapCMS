@@ -1783,7 +1783,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups and opt-in rows, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4260,6 +4260,7 @@ function api_schema() {
 			'handler' => 'api_customers_get',
 			'returns' => 'Customer',
 			'summary' => 'One customer',
+			'description' => 'The address book record. tax_exemptions lists its tax exemption certificates: country and state (null: everywhere, or the whole country), the number, the last day (null for no end) and valid, false once that day has passed on the store\'s own clock.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4546,6 +4547,7 @@ function api_schema() {
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
+				array('name' => 'tax_exemptions', 'in' => 'body', 'type' => 'list', 'of' => array('country' => 'string?', 'state' => 'string?', 'certificate_number' => 'string', 'valid_until' => 'date?', 'note' => 'string?'), 'max_items' => 100, 'description' => 'The certificates of the contact card\'s Tax exemption part. country and state are the store\'s codes (GET /store/countries): without a state the whole country, without a country everywhere. certificate_number is required. valid_until is the last day it counts, YYYY-MM-DD, null for no end.'),
 				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Whether the person agreed to campaign e-mail. Left out, the customer is not subscribed and is marked as not asked (opt_in_unasked), which is no refusal. Send true only for a person who agreed, false only for one who refused. What is sent is also recorded as the choice for the e-mail of the group in contact_group_id. As on the contact screens, the other customers with the same e-mail address take the same status.'),
 				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
 			)
@@ -4578,6 +4580,7 @@ function api_schema() {
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
+				array('name' => 'tax_exemptions', 'in' => 'body', 'type' => 'list', 'of' => array('country' => 'string?', 'state' => 'string?', 'certificate_number' => 'string', 'valid_until' => 'date?', 'note' => 'string?'), 'max_items' => 100, 'description' => 'The certificates of the contact card\'s Tax exemption part. country and state are the store\'s codes (GET /store/countries): without a state the whole country, without a country everywhere. certificate_number is required. valid_until is the last day it counts, YYYY-MM-DD, null for no end. The list sent replaces the stored one, an empty list takes every certificate off, and left out they stay as they are: read them first and send all.'),
 				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; this endpoint does not subscribe anyone to a contact group. As on the contact screens, the other customers with the same e-mail address take the same status.')
 			)
 		),

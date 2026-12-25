@@ -2747,6 +2747,7 @@ function pg_privacy_erase_audit_fields()
             'description'        => '',
             'member_id'          => '',
             'affiliate_name'     => '',
+            'tax_exemptions'     => '',
             'tax_number'         => '',
             'tax_office'         => '',
             'image'              => '',

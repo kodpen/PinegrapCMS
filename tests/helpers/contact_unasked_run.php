@@ -89,6 +89,8 @@ function api_current_app() { return array('name' => 'App', 'api_key' => 'k', 'ow
 function api_customer_create_group_or_fail($owner, $sent) { return ((int) $sent > 0) ? db_item("SELECT id, 'List' AS name, email_subscription FROM contact_groups WHERE id = " . (int) $sent) : null; }
 function api_customer_select() { return "SELECT * FROM contacts"; }
 function api_customer_present($row) { return $row; }
+function api_customer_exemptions_sent($params) { return null; }
+function api_customer_rows_exemptions(array $rows) { return $rows; }
 function api_dry_run_stop($verb, $object, $detail) { }
 function api_ok($data, $status = 200) { global $pg_unasked_answer; $pg_unasked_answer = $data; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }

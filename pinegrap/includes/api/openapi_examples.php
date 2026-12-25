@@ -266,6 +266,8 @@ function api_openapi_example_said()
 
     $change = array(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => array('price' => 1999), 'reason' => 'New price list'));
 
+    $certificate = array(array('country' => 'US', 'state' => 'TX', 'certificate_number' => 'TX-12-3456', 'valid_until' => '2027-12-31'));
+
     // A box that starts the flow by hand.
     $taxes = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
     $boxes = array(array('id' => 'start', 'kind' => 'manual', 'label' => 'Start'));
@@ -284,8 +286,8 @@ function api_openapi_example_said()
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
         'campaigns.profiles.update'     => array('schedule_period' => 'after'),
         'contact_groups.members_update' => array('remove' => null),
-        'customers.create'              => array('lead_source' => null),
-        'customers.update'              => array('lead_source' => null),
+        'customers.create'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
+        'customers.update'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
         'files.create'                  => array('source_url' => null),
         'files.drawings.create'         => array('layers' => null, 'file' => null),
         'offers.create'                 => array('conditions' => array(array('type' => 'subtotal', 'amount' => 1999)), 'actions' => array(array('type' => 'discount_order', 'percentage' => 10))),
