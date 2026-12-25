@@ -734,6 +734,7 @@
     "Delivery note {var:1} has been invoiced.": "{var:1} numaralı irsaliye faturalandı.",
     "Delivery note {var:1} sent as an e-Delivery Note.": "{var:1} numaralı irsaliye e-İrsaliye olarak gönderildi.",
     "Delivery notes and the invoices they turn into.": "İrsaliyeler ve dönüştükleri faturalar.",
+    "Delivery notes with a kept PDF or a note; they stay": "Saklanan PDF'i ya da notu olan irsaliyeler; bunlar kalır",
     "Delivery problem": "Teslimat sorunu",
     "Delivery problem settings": "Teslimat sorunu ayarları",
     "Delivery problems": "Teslimat sorunları",
