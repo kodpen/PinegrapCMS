@@ -12,7 +12,7 @@ module: returns
 - A return closed with 0 on an order nobody had paid read "the money went back from the order screen", and the customer read "Money refunded". Staff read "No money was given back: the payment of this order had not arrived.", the customer "Return closed" (`order-return-on-account.md`).
 
 ## What was left as an issue?
-- #20688: on an order paid in part (a deposit) the return offers nothing, and after Payment Received the whole price of the goods.
+- #20688: on an order paid in part (a deposit) the return offers nothing, and after Payment Received the whole price of the goods. Cancelling such an order names no amount owed back either.
 - #20697: a return of an order whose payment is not recorded has a "Refund due by" date and an overdue bell. A cash on delivery order nobody marked as paid looks the same and is owed its refund, so the date was not simply taken away.
 - #20693: the checkout's default terms and the Store template say 14 days whatever period the shop set.
 
@@ -28,7 +28,7 @@ module: returns
 - It has no exchange record (`clothing-shop-exchanges-hunt.md`).
 
 ## What was not walked?
-- A guarantee claim by somebody without an account, the hotel's three deliveries and invoices, inches and centimetres, a screen reader, reward points over a hundred days, a real card refund, a cancelled order with a deposit.
+- A guarantee claim by somebody without an account, the hotel's three deliveries and invoices, inches and centimetres, a screen reader, reward points over a hundred days, a real card refund.
 
 Tests: `tests/units_to_send_test.php`, `tests/order_list_quick_test.php`, `tests/produce_wholesaler_test.php`.
 
