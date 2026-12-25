@@ -1048,6 +1048,9 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // Order view: a proof's note and answer with their line breaks.
+        '__proof_note_html',
+        '__proof_answer_note_html',
         // My account: a volunteer's buttons and forms, with the form token
         // (widgets_volunteering.php).
         '__volunteer_shift_actions_html',
@@ -9850,6 +9853,9 @@ function pg_ov_layout_flags_named($tree_json)
 //     Signed-in owner only; asking needs pg_customer_returns_on(). A
 //     layout that places neither token gets both after the widget.
 //
+//   Proofs of the order's lines (includes/fn/order_proofs_buyer.php): the list
+//     order.proofs; visibility flag: has_proofs. Signed-in owner only.
+//
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
 //     __new_account_email      the account the order opened, on the receipt only
 //     __new_account_set_password_url  its set password link, for the customer
@@ -10676,6 +10682,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_offer_rows = (strpos($tree_json, 'has_applied_offers') !== false || strpos($tree_json, 'order.offers') !== false)
         ? pg_sw_list_offer_rows(pg_sw_list_order_applied_offers((int)$order['id'])) : array();
 
+    // The proofs of the order's lines (includes/fn/order_proofs_buyer.php),
+    // read only for a design that shows them, for the signed-in owner alone.
+    $_ov_proof_rows = array('order.proofs' => array());
+    if ($is_owner && empty($sw_ctx['email']) && (strpos($tree_json, 'has_proofs') !== false || strpos($tree_json, 'order.proofs') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+        $_ov_proof_rows = pg_sw_list_order_proof_rows(pg_order_proof_buyer_rows($order_id, !$shop_off));
+    }
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10697,6 +10711,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // Totals row flags (parallel to express_order)
         'has_discount'             => (int)$order['discount']  > 0,
         'has_applied_offers'       => $_ov_offer_rows !== array(),
+        'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10858,7 +10873,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows
             + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 

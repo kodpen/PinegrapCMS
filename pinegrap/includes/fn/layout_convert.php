@@ -2652,6 +2652,12 @@ function pg_layout_convert($type, $code, $ctx = array())
     foreach ((array)($map['cfg_bound'] ?? array()) as $action => $set) {
         if (_pg_lc_bound(array('children' => $nodes), 'action', $action)) $out['cfg'] = (array)$set + $out['cfg'];
     }
+    // The classic page writes the order's proofs after its layout, which holds
+    // no mark of them: the tree gets their card. Returns come by themselves
+    // (pg_sw_default_tail_parts()).
+    if ($type === 'view order') {
+        $nodes[] = pg_sw_part_el('div', 'container pb-4', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), pg_sw_part_order_proofs());
+    }
     $out['ok'] = true;
     $out['tree'] = pg_di_root($nodes);
     return $out;

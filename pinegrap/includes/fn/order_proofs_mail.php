@@ -7,6 +7,7 @@
  *
  *   pg_order_proof_mail_sent()      to the buyer: a version was sent
  *   pg_order_proof_mail_approved()  to the buyer: staff approved it for them
+ *   pg_order_proof_mail_reminder()  to the buyer: a version waits for them
  *   pg_order_proof_mail_answer()    to the shop: the buyer answered
  *
  * Whoever writes the version or the answer calls the mail after it; a mail
@@ -212,6 +213,36 @@ function pg_order_proof_mail_sent($proof_id)
             'heading' => $first ? lang('Your proof is ready') : lang('A new version of your proof is ready'),
             'lines' => array(
                 lang(array('string' => 'This is how we are going to make {var:1} from order #{var:2}.', 'vars' => $vars)),
+                lang('Look at the proof, then approve it or tell us what to change. We start once you approve.'),
+            ),
+            'quote_label' => lang('Note from the shop'),
+            'quote' => (string) $context['proof']['note'],
+            'button' => pg_order_proof_open_label('sent'),
+        );
+    });
+}
+
+/**
+ * Reminds the buyer of a version they have not answered. For the general job,
+ * which counts the reminder first (pg_order_proof_reminders_run()).
+ *
+ * @param int $proof_id
+ * @return bool sent or queued; false for an answered version too
+ */
+function pg_order_proof_mail_reminder($proof_id)
+{
+    $context = pg_order_proof_mail_context($proof_id);
+
+    if (($context === null) || ((string) $context['proof']['status'] !== 'sent')) {
+        return false;
+    }
+
+    return pg_order_proof_mail_buyer($context, function ($product) use ($context) {
+        return array(
+            'subject' => lang(array('string' => 'Your proof waits for your answer: order #{var:1}', 'vars' => array($context['number']))),
+            'heading' => lang('Your proof waits for your answer'),
+            'lines' => array(
+                lang(array('string' => 'On {var:1} we sent you the proof of {var:2} from order #{var:3}.', 'vars' => array(pg_order_proof_date($context['proof']['sent_at']), $product, $context['number']))),
                 lang('Look at the proof, then approve it or tell us what to change. We start once you approve.'),
             ),
             'quote_label' => lang('Note from the shop'),
