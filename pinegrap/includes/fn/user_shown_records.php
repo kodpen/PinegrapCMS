@@ -192,10 +192,10 @@ function pg_user_shown_records_open(array $views)
 }
 
 /**
- * The way to a person's records: the Submitted Forms list searched for their
- * user name, else for their contact's name, when it then holds every one of
- * them and nobody else's. The search finds a part of a name and other columns
- * too, so the list's own query is asked first.
+ * The way to a person's records: the Submitted Forms list filtered by their
+ * user name, else by their contact's name, when it then holds every one of
+ * them and nobody else's. Such a filter finds a part of a name too (ali in
+ * alice), so the list's own query is asked first.
  *
  * @param array  $person user_username, contact_name
  * @param array  $viewer
@@ -207,8 +207,11 @@ function pg_user_shown_records_open(array $views)
  */
 function pg_user_shown_records_link(array $person, array $viewer, array $first, $count, $own, $shown)
 {
-    foreach (array_unique(array_filter(array((string) $person['user_username'], (string) $person['contact_name']), 'strlen')) as $search) {
-        $url = pg_user_shown_records_url($search, $first['forms'], $first['oldest'], time());
+    // Field filters the staff member left on the list would narrow it further.
+    $left = preg_grep('/^form_field_/', array_keys((array) ($_SESSION['software']['forms']['view_submitted_forms'] ?? array())));
+
+    foreach (array_filter(array('username' => (string) $person['user_username'], 'contact_name' => (string) $person['contact_name']), 'strlen') as $box => $value) {
+        $url = pg_user_shown_records_url(array($box => $value) + array_fill_keys($left, ''), $first['forms'], $first['oldest'], time());
         $list = pg_user_shown_records_list($url, $viewer);
         $row = pg_user_shown_records_read('SELECT SUM(CASE WHEN ' . $own . ' THEN 0 ELSE 1 END) AS others, SUM(CASE WHEN ' . $own . ' AND ' . $shown . ' THEN 1 ELSE 0 END) AS shown '
             . $list['from'] . ' ' . $list['where'], $list['params']);
@@ -222,27 +225,30 @@ function pg_user_shown_records_link(array $person, array $viewer, array $first, 
 }
 
 /**
- * The address of the Submitted Forms list searched for a text, over every
- * date since a moment and with its other filters cleared; kept to the form
- * when the records are of one. Pure.
+ * The address of the Submitted Forms list with its advanced filters open on
+ * the complete records of some forms since a moment, every other filter
+ * cleared. The advanced filters, as their boxes show what narrows the list and
+ * let it be cleared; the plain search text (query) stands nowhere on the
+ * screen and stays for the session. Pure.
  *
- * @param string $search
- * @param int[]  $form_ids
- * @param int    $oldest Unix time
- * @param int    $now
+ * @param array $boxes    filter boxes to fill: name => text
+ * @param int[] $form_ids
+ * @param int   $oldest   Unix time
+ * @param int   $now
  * @return string a URL relative to the panel's directory
  */
-function pg_user_shown_records_url($search, array $form_ids, $oldest, $now)
+function pg_user_shown_records_url(array $boxes, array $form_ids, $oldest, $now)
 {
-    $parts = explode('?', pg_privacy_unsure_forms_url(array('username' => $search, 'oldest' => $oldest), $now), 2);
-    parse_str($parts[1], $filters);
+    $parts = explode('?', pg_privacy_unsure_forms_url(array('username' => '', 'oldest' => $oldest), $now), 2);
+    parse_str($parts[1], $cleared);
 
-    $filters['date_type'] = 'submitted';
-    $filters['form_page'] = '';
-
-    if (count($form_ids) === 1) {
-        $filters['custom_form'] = (string) reset($form_ids);
-    }
+    $filters = $boxes + array(
+        'advanced_filters' => 'true',
+        'custom_forms'     => array_map('strval', array_values($form_ids)),
+        'date_type'        => 'submitted',
+        'form_page'        => '',
+        'status'           => 'complete',
+    ) + $cleared + array_fill_keys(array('reference_code', 'tracking_code', 'affiliate_code', 'http_referer', 'ip_address', 'contact_name', 'username', 'form_editor', 'member_id'), '');
 
     return $parts[0] . '?' . http_build_query($filters, '', '&');
 }
@@ -259,7 +265,7 @@ function pg_user_shown_records_url($search, array $form_ids, $oldest, $now)
 function pg_user_shown_records_list($url, array $viewer)
 {
     parse_str((string) parse_url($url, PHP_URL_QUERY), $filters);
-    $filters['advanced_filters'] = false;
+    $filters['advanced_filters'] = true;
 
     $before = $_SESSION['software'] ?? null;
     $_SESSION['software']['forms']['view_submitted_forms'] = $filters;

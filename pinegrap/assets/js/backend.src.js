@@ -12087,10 +12087,11 @@ function pgConfirmFocusAction(variant) {
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
                     // The message is the body's first text, before the link
-                    // and the switch.
+                    // and the switch, with the space that parts it from the
+                    // link.
                     var text = modalEl.querySelector('.pg-confirm-body').firstChild;
                     if (text && (text.nodeType === 3)) {
-                        text.nodeValue = (this.checked && check.message) ? String(check.message) : message;
+                        text.nodeValue = ((this.checked && check.message) ? String(check.message) : message) + (linkHtml !== '' ? ' ' : '');
                     }
                 });
             }

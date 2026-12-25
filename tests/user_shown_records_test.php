@@ -79,14 +79,13 @@ function test_user_shown_records_need_a_view_open_to_everyone()
 function test_user_shown_records_address_clears_the_other_filters()
 {
 	$now = mktime(12, 0, 0, 12, 25, 2026);
-	parse_str((string) parse_url(pg_user_shown_records_url('zoë & co', array(296), mktime(1, 0, 0, 3, 9, 2024), $now), PHP_URL_QUERY), $filters);
+	parse_str((string) parse_url(pg_user_shown_records_url(array('username' => 'zoë & co', 'form_field_12' => ''), array(296, 313), mktime(1, 0, 0, 3, 9, 2024), $now), PHP_URL_QUERY), $filters);
 
-	pg_assert_same('zoë & co', $filters['query']);
-	pg_assert_same(array('296', 'submitted', '', '0', 'any', 'any', '0', 'false'), array($filters['custom_form'], $filters['date_type'], $filters['form_page'], $filters['unread'], $filters['payment'], $filters['answered'], $filters['recent'], $filters['advanced_filters']));
+	pg_assert_same(array('zoë & co', '', ''), array($filters['username'], $filters['contact_name'], $filters['form_field_12']));
+	pg_assert_same('', $filters['query'], 'nothing narrows the list that its screen does not show');
+	pg_assert_same(array('true', array('296', '313'), 'complete', 'submitted', ''), array($filters['advanced_filters'], $filters['custom_forms'], $filters['status'], $filters['date_type'], $filters['form_page']));
+	pg_assert_same(array('0', 'any', 'any', '0', '', ''), array($filters['unread'], $filters['payment'], $filters['answered'], $filters['recent'], $filters['member_id'], $filters['form_editor']));
 	pg_assert_same('2024-03-09 2026-12-25', $filters['start_year'] . '-' . $filters['start_month'] . '-' . $filters['start_day'] . ' ' . $filters['stop_year'] . '-' . $filters['stop_month'] . '-' . $filters['stop_day']);
-
-	parse_str((string) parse_url(pg_user_shown_records_url('a', array(296, 313), $now, $now), PHP_URL_QUERY), $filters);
-	pg_assert_same('[All]', $filters['custom_form'], 'records of several forms');
 }
 
 function test_user_shown_records_are_wired()
