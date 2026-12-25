@@ -15,7 +15,7 @@ description: What an ERP Exchange Rate box takes (one number, one decimal separa
 - The Site API's ERP routes declare `exchange_rate` as `decimal`; the router refuses what is not `is_numeric()`, so `1,5,0` never reaches them.
 
 ## With which decimal separator is a recorded rate shown?
-- Read on the screen (the line under Exchange Rate on New invoice, quote and purchase order, the hint in the Rate box of Opening balances): `erp_fx_rate_text()`, the panel language's separator. With a point, 133.33333333 read as another number in Turkish (#20964, #20989).
+- Read on the screen (the line under Exchange Rate on New invoice, quote and purchase order and Record a Receipt / Payment, the hint in the Rate box of Opening balances): `erp_fx_rate_text()`, the panel language's separator. With a point, 133.33333333 read as another number in Turkish (#20964, #20989).
 - As the value of the box: `erp_fx_rate_out()`, always a point.
 
 ## Why not erp_typed_number_ok()?
