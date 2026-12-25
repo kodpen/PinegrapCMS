@@ -1447,10 +1447,42 @@ function ws_task_time_channel($viewer, $user, $channel)
         'can_invoice'    => $can_invoice,
         // The home currency, which the draft and its rate are in.
         'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
+        'tax'            => $can_invoice ? ws_task_time_channel_tax($channel) : null,
         'today'          => ws_task_time_last_day(),
         // The first day the draft form opens with.
         'from'           => ws_task_time_form_from(date('Y-m-01'), $sums['unbilled_from'] ?? null),
     );
+}
+
+/**
+ * The tax the draft form opens with for a channel's current account: the
+ * rate the invoice editor and the checkout would charge it, under the name
+ * the store gives its tax.
+ *
+ * @param array $channel ws_task_time_can_invoice() was asked
+ * @return array label, rate
+ */
+function ws_task_time_channel_tax($channel)
+{
+    if (!function_exists('erp_account_zone_rate')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
+    list(, $account_id) = ws_channel_customer_of($channel);
+
+    return ws_task_time_invoice_tax(erp_account_zone_rate((int) $account_id), erp_tax_label('percent'));
+}
+
+/**
+ * The draft form's tax box: its caption and the rate as it is typed. Pure.
+ *
+ * @param float  $rate
+ * @param string $label
+ * @return array label, rate
+ */
+function ws_task_time_invoice_tax($rate, $label)
+{
+    return array('label' => (string) $label, 'rate' => erp_quantity_text((float) $rate));
 }
 
 /**
@@ -2271,7 +2303,6 @@ function ws_task_time_js_strings()
         'tt_from'            => lang('First day'),
         'tt_to'              => lang('Last day'),
         'tt_rate'            => ws_js_template('Hourly rate ({var:1})', 1),
-        'tt_tax'             => lang('VAT rate (%)'),
         'tt_invoiced'        => ws_js_template('Invoice draft #{var:1} was created: {var:2} time entries.', 2),
         'tt_open_draft'      => lang('Open the draft'),
         'tt_my_time'         => lang('My time'),
