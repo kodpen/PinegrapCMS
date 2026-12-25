@@ -22,7 +22,7 @@ These must agree in PHP (`_render_system_widget_catalog_listing()`, `includes/fn
 ## Which groups are in scope?
 - Normal browsing: only DIRECT members (folder-list UX).
 - Search or any active filter: the whole subtree.
-- Price range and filter options: ALWAYS the whole subtree.
+- Price range and filter options: ALWAYS the whole subtree; under a filter a card's range is that of the matching products (`catalog-filter-group-cards.md`).
 
 ## How is the subtree computed?
 - Shared helper `_pg_catalog_group_subtree_ids($root_ids)` → `root => [self + all descendant groups]`; cycles and depth are guarded.

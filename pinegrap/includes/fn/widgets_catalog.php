@@ -101,6 +101,58 @@ function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
         ORDER BY product_groups.sort_order ASC, product_groups.name ASC";
 }
 
+/**
+ * The query of the products in the trees under the listing's group cards, one
+ * row per group a product sits in. With the listing's filter conditions it
+ * reads the products that meet them, which is what the product list shows in
+ * those groups; without a filter it feeds the cards' price ranges alone and
+ * leaves out the donations, so the type is read only with a filter. The table
+ * is named `products`, as the conditions expect. Pure.
+ *
+ * @param array  $subtree    card's group id => ids of its tree (_pg_catalog_group_subtree_ids())
+ * @param string $filter_sql the product list's filters, ' AND …', or ''
+ * @return string SQL
+ */
+function pg_catalog_card_products_sql($subtree, $filter_sql = '')
+{
+    $group_ids = array();
+    foreach ((array)$subtree as $ids) {
+        foreach ((array)$ids as $id) $group_ids[(int)$id] = true;
+    }
+
+    return "SELECT xref.product_group AS gid, products.id AS pid, products.price AS price"
+        . (($filter_sql !== '') ? ', products.selection_type AS selection_type' : '') . "
+        FROM products_groups_xref xref
+        INNER JOIN products ON products.id = xref.product
+        WHERE xref.product_group IN (" . ($group_ids ? implode(',', array_keys($group_ids)) : '0') . ")
+          AND products.enabled = 1
+          " . (($filter_sql !== '') ? $filter_sql : "AND products.selection_type != 'donation'");
+}
+
+/**
+ * The cards whose tree holds at least one of the products read. Pure.
+ *
+ * @param array $subtree card's group id => ids of its tree
+ * @param array $rows    rows of pg_catalog_card_products_sql()
+ * @return int[]
+ */
+function pg_catalog_groups_with_match($subtree, $rows)
+{
+    $matched = array();
+    foreach ((array)$rows as $row) $matched[(int)$row['gid']] = true;
+
+    $kept = array();
+    foreach ((array)$subtree as $root => $ids) {
+        foreach ((array)$ids as $id) {
+            if (isset($matched[(int)$id])) {
+                $kept[] = (int)$root;
+                break;
+            }
+        }
+    }
+    return $kept;
+}
+
 // ============================================================================
 // Recursive helper: build a nested <ul>/<li> tree of product_groups starting
 // at $parent_id. Used by both the new `group_tree` binding section and the
@@ -2308,6 +2360,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
         $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
     }
+    // The text searched is kept apart: from here on $extra_conditions holds
+    // the filters alone, which the group cards ask too.
+    $_pg_search_where = $extra_conditions;
+    $extra_conditions = '';
     // While a text is typed the products that carry it in their name stand
     // first (pg_shop_search_ids()), unless the visitor chose a sort;
     // going back to "Default order" in the sort box is choosing none.
@@ -2345,8 +2401,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
     }
 
-    // Backwards-compat alias so the rest of the function keeps using $search_where
-    $search_where = $extra_conditions;
+    $search_where = $_pg_search_where . $extra_conditions;
     // The Preview's case "Empty": the listing as it is with no product.
     $search_where .= pg_preview_as_empty_where();
 
@@ -3322,15 +3377,24 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
+        // The products under every card, read once for all of them: which
+        // cards a filter keeps, and their price ranges. Subtree expansion is
+        // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
+        // for why it walks the table in PHP instead of a recursive SQL CTE.
+        $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
+        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
+        $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
+        if ($children && $extra_conditions !== '') {
+            // A filter is on (price, stock, attributes): a card stays when a
+            // product somewhere under it meets all of them, so it never leads
+            // to a list that is empty under the same filter.
+            $_pg_kept = array_flip(pg_catalog_groups_with_match($_pg_subtree, $_pg_pp_rows));
+            $children = array_values(array_filter($children, function ($cg) use ($_pg_kept) {
+                return isset($_pg_kept[(int)$cg['id']]);
+            }));
+        }
         if ($children && count($children) > 0) {
             $has_children = 1;
-            // Batch min/max price per child group from products_groups_xref
-            // → products. One query covers every child so we don't issue a
-            // sub-query per row. Result is a map keyed by group_id.
-            $_pg_grp_ids = array();
-            foreach ($children as $_cg) { $_pg_grp_ids[] = (int)$_cg['id']; }
-            $_pg_grp_ids = array_values(array_filter($_pg_grp_ids, function ($i) { return $i > 0; }));
-
             // Price range per child group.
             //
             // Three things a naive `MIN(price)/MAX(price) over direct xrefs`
@@ -3343,35 +3407,13 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             //      "₺269.96 - ₺299.95" where a raw-price query reads "₺299.95".
             //   3. Donations— excluded from ranges; a "pay what you want" row
             //      would otherwise drag every range down to its floor.
-            //
-            // Subtree expansion is shared with the RSS/JSON-LD feed — see
-            // _pg_catalog_group_subtree_ids() for why it walks the table in
-            // PHP instead of using a recursive SQL CTE.
+            // While a filter is on, the range is that of the matching products.
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
-            if ($_pg_grp_ids) {
-                $_pg_subtree = _pg_catalog_group_subtree_ids($_pg_grp_ids);
-                $_pg_all_ids = array();
-                foreach ($_pg_subtree as $_ids) {
-                    foreach ($_ids as $_i) $_pg_all_ids[$_i] = true;
-                }
-
-                // One query for every group in every subtree.
+            if ($_pg_subtree) {
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
-                $_pg_all_id_list = implode(',', array_keys($_pg_all_ids));
-                if ($_pg_all_id_list !== '') {
-                    $_pg_pp_rows = db_items(
-                        "SELECT pgx.product_group AS gid, p.id AS pid, p.price AS price
-                         FROM products_groups_xref pgx
-                         INNER JOIN products p ON p.id = pgx.product
-                         WHERE pgx.product_group IN ($_pg_all_id_list)
-                           AND p.enabled = 1
-                           AND p.selection_type != 'donation'"
-                    );
-                    if (is_array($_pg_pp_rows)) {
-                        foreach ($_pg_pp_rows as $_pg_pp) {
-                            $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
-                        }
-                    }
+                foreach ($_pg_pp_rows as $_pg_pp) {
+                    if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
+                    $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
                 }
 
                 // Fold each subtree into one range, applying offer discounts.

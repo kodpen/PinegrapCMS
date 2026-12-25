@@ -20,7 +20,13 @@ module: widgets_catalog
 
 ## What is not narrowed?
 - The category tree (`group_tree`), the breadcrumb and the group the visitor stands in: they are the way around the shop.
-- The classic Catalog page and the storefront API have no such filter beside group cards.
+- The classic Catalog page has no such filter beside group cards, and the API has no route that lists group cards under one.
+
+## Does the filter follow the visitor into a card?
+- No: the card's address is the group's plain one, so the click opens the group unfiltered. The filter form in that group narrows it again.
+
+## What does it cost?
+- One query for all cards, the one that reads their price ranges anyway: 18 to 52 ms on MariaDB 10.11 and 9 to 38 ms on MySQL 8.0 with 10,000 products in 500 groups.
 
 ## What did it look like before?
 - `?pmin=1&pmax=2` listed every child group with its full range (299.95) and never said "No products found." (#20316).
