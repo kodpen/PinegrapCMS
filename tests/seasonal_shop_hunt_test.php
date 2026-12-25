@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a shop that is closed for half the year: the sales watch once
- * what was bought is off sale.
+ * what was bought is off sale, the stock plan in the last days of a season.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -51,4 +51,44 @@ function test_seasonal_shop_sales_watch_sentence()
 	pg_assert_contains('Site: 0 orders in 12 hours, about 7 expected. ', $text);
 	pg_assert_contains('told only once', $text);
 	pg_assert_true(strlen($text) <= PG_OPS_ALERT_DETAIL_MAX);
+}
+
+// A day's sales for each of $count days from $from on.
+function seasonal_shop_test_days(array $days, $from, $count, $sold)
+{
+	for ($i = 0; $i < $count; $i++) {
+		$days[erp_stock_plan_shift_day($from, $i)] = array('sold' => $sold, 'stock' => 50);
+	}
+
+	return $days;
+}
+
+// Last year's weeks after the last day of the season sold next to nothing:
+// the plan lowers what it orders, as it did a week before when a few of those
+// weeks' days were still open.
+function test_seasonal_shop_stock_plan_season_ends()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php';
+
+	$today = '2027-09-29';
+	$from = '2026-01-01';
+	$year_ago = erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_YEAR_DAYS);
+	$before = erp_stock_plan_shift_day($year_ago, -ERP_STOCK_PLAN_SPEED_DAYS);
+
+	$summer = seasonal_shop_test_days(array(), $before, ERP_STOCK_PLAN_SPEED_DAYS, 10);
+
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season(seasonal_shop_test_days($summer, $year_ago, 5, 4), $today, $from), '20 units ahead');
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season(seasonal_shop_test_days($summer, $year_ago, 1, 4), $today, $from), '4 units ahead');
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season($summer, $today, $from), 'nothing ahead');
+
+	// Weeks without a piece in stock do not say that nobody asked.
+	$empty = $summer;
+	for ($i = 0; $i < ERP_STOCK_PLAN_SPEED_DAYS; $i++) {
+		$empty[erp_stock_plan_shift_day($year_ago, $i)] = array('sold' => 0, 'stock' => 0);
+	}
+	pg_assert_same(1.0, erp_stock_plan_season($empty, $today, $from), 'sold out');
+
+	// A product that sells a piece now and then has no season.
+	pg_assert_same(1.0, erp_stock_plan_season(seasonal_shop_test_days(array(), $before, 19, 1), $today, $from));
+	pg_assert_same(1.0, erp_stock_plan_season(array(), $today, $from));
 }
