@@ -1049,3 +1049,74 @@ function test_order_list_counts_read_each_order_once()
 	pg_assert_same(false, strpos($sql, 'p.order_id = orders.id'), 'no parcel by the outer order');
 	pg_assert_same(false, strpos(pg_order_to_ship_menu_sql('2026-11-22', true, true, true), 'p.order_id = orders.id'), 'nor in the menu\'s count');
 }
+
+// The list's filter, the line's own question and the menu's count and oldest
+// date are one rule: the same orders as the former question, joined by AND.
+function test_order_list_to_ship_by_line_is_the_same_rule()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0], _order_list_goods_seeded(600)) as $set => $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		// A line whose order is gone is no order to ship.
+		$db->exec('INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (999999, 9999990, 1, 0, 0)');
+		$ids = function ($sql) use ($db) {
+			return array_map('intval', $db->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+		};
+
+		foreach (array(true, false) as $status_ready) {
+			foreach (array(true, false) as $refunds_known) {
+				$quick = function ($code) use ($status_ready, $refunds_known) {
+					return pg_order_list_quick_sql($code, '2026-11-22', true, $status_ready, false, false, false, $refunds_known, false);
+				};
+				$case = 'set ' . $set . ($status_ready ? '' : ', no parcel status') . ($refunds_known ? '' : ', no refunds');
+				$kept = $ids("SELECT orders.id FROM orders WHERE orders.status IN ('complete', 'exported') AND NOT " . $quick('awaiting_payment')
+					. ' AND ' . _order_list_goods_former_sql('unshipped', $status_ready, $refunds_known) . ' ORDER BY orders.id');
+
+				pg_assert_same($kept, $ids('SELECT orders.id FROM orders WHERE ' . $quick('to_ship') . ' ORDER BY orders.id'), $case . ': the list');
+				pg_assert_same($kept, $ids('SELECT DISTINCT orders.id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $quick('to_ship_line') . ' ORDER BY orders.id'), $case . ': by its lines');
+
+				$menu = $db->query(pg_order_to_ship_menu_sql('2026-11-22', true, $status_ready, $refunds_known))->fetch(PDO::FETCH_ASSOC);
+				pg_assert_same(count($kept), (int) $menu['n'], $case . ': the menu\'s number');
+				pg_assert_same($kept ? 1000 + min($kept) : 0, (int) $menu['oldest'], $case . ': the oldest');
+
+				if ($set === 2) {
+					pg_assert_true((count($kept) > 5) && (count($kept) < 560), $case . ': the seeded orders hold both answers');
+				}
+			}
+		}
+	}
+}
+
+// Over a million orders the count took 16 seconds on MySQL: it asked the
+// refunds and the pre-orders of every line before its parcels.
+function test_order_to_ship_asks_the_dear_questions_last()
+{
+	$menu = pg_order_to_ship_menu_sql('2026-11-22', true, true, true);
+
+	pg_assert_contains('FROM order_items AS a', $menu, 'it starts at the lines');
+	pg_assert_contains('LEFT JOIN orders ON', $menu, 'which the server may not turn round');
+
+	$inside = 'a.quantity > a.shipped_quantity AND CASE WHEN (a.order_id, a.ship_to_id) IN (';
+	$at = function ($sql, $part) {
+		$found = strpos($sql, $part);
+		pg_assert_true($found !== false, $part . ' is asked');
+
+		return (int) $found;
+	};
+
+	foreach (array('to_ship', 'to_ship_line') as $code) {
+		$sql = pg_order_list_quick_sql($code, '2026-11-22', true, true, false, false, false, true, true);
+
+		pg_assert_contains($inside, $sql, $code . ': the parcels inside a CASE, whose order the server keeps');
+		pg_assert_true($at($sql, $inside) < $at($sql, 'FROM order_refunds'), $code . ': the refunds after the parcels');
+		pg_assert_true($at($sql, 'FROM order_refunds') < $at($sql, 'LEFT JOIN products'), $code . ': the pre-orders last');
+	}
+
+	$line = pg_order_list_quick_sql('to_ship_line', '2026-11-22', true, true, false, false, false, true, true);
+	pg_assert_true($at($line, "CASE WHEN (orders.status IN ('complete', 'exported'))") < $at($line, 'FROM order_refunds'), 'a line of an open cart is not asked for its refunds');
+}
