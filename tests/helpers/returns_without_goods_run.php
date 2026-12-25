@@ -43,6 +43,7 @@ class db
 	public static $mails = array();
 	public static $events = array();
 	public static $keeps = true;
+	public static $followed = array();
 	public static $answer = array();
 	public static $locks = array();
 	public static $busy = false;
@@ -129,14 +130,17 @@ function pg_order_refunded_add_expr($amount) { return 'refunded_amount + ' . (in
 function pg_order_touch_sql() { return 'id = id'; }
 function pg_credit_refund_possible($user_id) { return true; }
 function pg_credit_refund_issue() { return array('card_id' => 31, 'credit' => 2259); }
-function pg_credit_points_lines_refunded($order_id, $lines, $return) {}
-function pg_referral_order_refunded($order_id) {}
+function pg_credit_points_lines_refunded($order_id, $lines, $return) { db::$followed['points'] = $lines; }
+function pg_referral_order_refunded($order_id) { db::$followed['referral'] = (int) $order_id; }
 function pg_order_folder_access_lines_refunded($order_id, $lines) {}
 function pg_order_membership_take_back($order_id, $lines) {}
-function pg_event_tickets_return_refunded($order_id, $lines, $return) {}
+function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$followed['tickets'] = $lines; }
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
-function pg_order_auto_receipt_back($order_id) {}
+function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $order_id; }
+function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
+function pg_booking_deposit_order_refunded($order_id) { return false; }
+function pg_log_lang($text) { return lang($text); }
 
 function pg_product_form_pieces($type, $quantity, $highest) { return ($type === 'One Form per Quantity') ? (int) $quantity : 1; }
 
@@ -296,10 +300,17 @@ $out['too_soon'] = told(pg_return_refund(1, $money, 3));
 foreach (array('manual', 'credit', 'driver') as $method) {
 	shop();
 	pg_return_waive_goods(1, array(), 3);
-	db::$mails = db::$events = array();
+	db::$mails = db::$events = db::$followed = array();
 	db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
-	$out['refund'][$method] = told(pg_return_refund(1, array('method' => $method) + $money, 3));
+	$out['refund'][$method] = told(pg_return_refund(1, array('method' => $method) + $money, 3)) + array('followed' => db::$followed);
 }
+
+// All of the order's money.
+shop();
+pg_return_waive_goods(1, array(), 3);
+db::$followed = array();
+pg_return_refund(1, array('amount' => 5000, 'method' => 'manual'), 3);
+$out['whole'] = db::$followed;
 
 $out['closed_after'] = told(pg_return_staff_move(1, 'closed', array('status_was' => 'refunded'), 3));
 
