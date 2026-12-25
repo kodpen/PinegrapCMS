@@ -354,7 +354,7 @@ if ($audit_retention_ready) {
 // ── Deleting many at once ──
 $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', lang('Deleting many at once'),
     $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
-        lang('Contacts and Submitted Forms offer a button that deletes every item their filters match, and everyone who can open the site log or the performance log may clear it. Off, items are deleted one at a time and only administrators clear the logs.'))))
+        lang('On, Contacts and Submitted Forms have a button that deletes everything their filters match, and everyone who can open the Site, Performance, Firewall or 404 Log can empty it. Off, contacts and forms are deleted one by one or by selecting them. The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.'))))
     + pg_security_fold_deletion($mass_deletion_checked !== '');
 
 // ── Encryption key ──

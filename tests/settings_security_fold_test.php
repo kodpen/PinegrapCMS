@@ -107,6 +107,7 @@ function test_settings_security_fold_lines()
 
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_security_fold_deletion(false)['pill'], 'mass deletion off');
 	pg_assert_same(lang('Everything a filter matches can be deleted'), pg_security_fold_deletion(true)['line'], 'mass deletion on');
+	pg_assert_same(lang('Only selected items in lists'), pg_security_fold_deletion(false)['line'], 'mass deletion off: Delete Selected stays');
 
 	pg_assert_true(pg_security_fold_encryption(false, true)['attention'], 'no key: the row asks for attention');
 	pg_assert_false(pg_security_fold_encryption(true, true)['attention'], 'a key');
@@ -167,6 +168,27 @@ function test_settings_security_fold_cards_and_fields()
 	pg_assert_contains("lang('Set up in Connections')", $pane, 'Set up in Connections');
 	pg_assert_contains("lang('Not set up')", $pane, 'a provider not set up says so');
 	pg_assert_contains("pg_settings_link('contact', 'pgset-chat-site')", settings_security_fold_test_card('pgset-captcha'), 'the chat\'s own puzzle is linked');
+}
+
+// The help names each screen that reads the switch, and what each does without it.
+function test_settings_security_fold_deletion_help_names_its_readers()
+{
+	$card = settings_security_fold_test_card('pgset-deletion');
+
+	pg_assert_contains('everyone who can open the Site, Performance, Firewall or 404 Log can empty it', $card, 'on: the four logs');
+	pg_assert_contains('contacts and forms are deleted one by one or by selecting them', $card, 'off: the two lists');
+	pg_assert_contains('The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.', $card, 'off: the logs');
+
+	foreach (array('view_performance_log.php', 'view_waf_log.php', 'view_not_found_log.php') as $file) {
+		pg_assert_contains('pg_log_clear_allowed(MASS_DELETION,', settings_security_fold_test_source($file), $file . ' asks the switch or an administrator');
+	}
+
+	pg_assert_contains("isset(\$_POST['delete_all_site_logs']) && (MASS_DELETION === true)", settings_security_fold_test_source('view_log.php'), 'the Site Log asks the switch alone');
+
+	foreach (array('view_contacts.php' => 'Delete Contacts', 'view_submitted_forms.php' => 'Delete Forms') as $file => $action) {
+		pg_assert_contains("(MASS_DELETION == true) && ((\$_GET['submit_data'] ?? '') == '" . $action . "')", settings_security_fold_test_source($file), $file . ' deletes what the filters match');
+		pg_assert_contains('value="Delete Selected"', settings_security_fold_test_source($file), $file . ' deletes the ticked rows');
+	}
 }
 
 // The hint is stored and never shown to its owner again: the switch says who

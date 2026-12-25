@@ -19,6 +19,9 @@ module: security_settings_fold
 - Sign-in attempts and the form limits are shown, not edited, as value rows in Firewall and HTTPS › Limits (`settings-firewall-limits.md`).
 - The form limits' help names no allowed list: `custom_form.php` counts allowed addresses too, so no link was added there.
 - Registration and membership: the expiration warning, after "Accounts not disclosed" while "Do not say whether an address has an account" is on; that switch is drawn once every door follows it (`core/account-existence-doors.md`).
+- Deleting many at once: "Everything a filter matches can be deleted" or "Only selected items in lists" (#20895). Six screens read the switch, no API call and no assistant tool; the assistants' own is `ws_ai_bulk_delete`.
+  - On: "Delete All Contacts", "Delete All Forms", and clearing the Site, Performance, Firewall and 404 logs for everyone who opens them (managers and above).
+  - Off: Delete Selected and one record's own Delete stay on both lists; administrators alone clear the last three logs, nobody the Site Log (`log-screens-one-clear.md`).
 - Sign-in: "Shown: Google, Apple" or "No sign-in button shown", then "waiting for setup: …"; a provider waiting opens the row. Two-step verification and Encryption key open their row when there is no key.
 
 ## What stayed, and which links lead here?

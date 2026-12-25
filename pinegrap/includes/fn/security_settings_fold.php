@@ -278,7 +278,7 @@ function pg_security_fold_audit($years)
 function pg_security_fold_deletion($on)
 {
     return array(
-        'line'      => $on ? lang('Everything a filter matches can be deleted') : lang('One at a time'),
+        'line'      => $on ? lang('Everything a filter matches can be deleted') : lang('Only selected items in lists'),
         'pill'      => pg_security_fold_switch_pill($on),
         'attention' => false,
     );
