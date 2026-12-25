@@ -1820,7 +1820,11 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
                 $work = pg_privacy_erase_work(array('done' => (array) ($st['left'][(int) $id] ?? array())));
                 $one = pg_privacy_rule_one($key, $id, $cutoff, $now, true, $work) + array('failed' => $work->failed);
-                unset($st['left'][(int) $id]);
+
+                // Held back since: what is counted stays known.
+                if ($one['skip'] === '') {
+                    unset($st['left'][(int) $id]);
+                }
 
                 // The first hundred are kept: beyond them a row counts again.
                 if ($work->failed && (count($st['left']) < 100)) {
