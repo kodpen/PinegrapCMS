@@ -16297,10 +16297,10 @@ window.pgCodeEditorReady = function (markup, done) {
             // Read the pane back rather than trust the form: a save normalises
             // what it was given -- a list becomes comma separated, a limit of
             // zero becomes one -- and the operator should see what was stored.
-            // A warning is read at the top of the pane, as before, with the
-            // confirmation under it.
+            // A warning is read at the top of the pane, with the confirmation
+            // under it; the folded row the save came from stays open below.
             if (caution) {
-                load(pane).always(function () {
+                load(pane, { scroll: 0, folds: place.folds, drawer: '', drawerScroll: 0 }).always(function () {
                     notice(said, false, caution);
                 });
                 return;

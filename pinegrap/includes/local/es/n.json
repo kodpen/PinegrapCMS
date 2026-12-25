@@ -3585,6 +3585,8 @@
     "Not done: {var:1} is no longer on the canvas.": "No hecho: {var:1} ya no está en el lienzo.",
     "Not done: {var:1} is outside the layers chosen.": "No hecho: {var:1} está fuera de las capas elegidas.",
     "Not downloaded yet": "Aún no descargado",
+    "Not downloaded, and a setting needs it": "Sin descargar, y un ajuste la necesita",
+    "Not downloaded; no setting needs it yet": "Sin descargar; ningún ajuste la necesita aún",
     "Not drawn": "No dibujado",
     "Not drawn yet": "Aún no dibujado",
     "Not drawn: no panel tab was open.": "No dibujado: no había ninguna pestaña del panel abierta.",
