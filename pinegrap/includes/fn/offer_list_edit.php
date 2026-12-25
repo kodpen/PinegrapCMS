@@ -187,7 +187,8 @@ function pg_offer_list_filter($offer)
 
 /**
  * The conditions and results of an offer as chips (the Flow cell). Text,
- * edited only in the editor.
+ * edited only in the editor. A chip that names products wraps instead of
+ * running past the card on a phone.
  *
  * @param array $offer pg_offer_list_entry()
  * @return string HTML
@@ -198,7 +199,7 @@ function pg_offer_list_flow_html($offer)
 
     if ($offer['condition_chips']) {
         foreach ($offer['condition_chips'] as $chip) {
-            $html .= '<span class="badge rounded-pill bg-subtle-primary fg-emphasis-primary border border-subtle-primary fw-normal"><i class="bi bi-funnel" aria-hidden="true"></i> ' . h($chip) . '</span>';
+            $html .= '<span class="badge rounded-pill bg-subtle-primary fg-emphasis-primary border border-subtle-primary fw-normal text-wrap text-break text-start"><i class="bi bi-funnel" aria-hidden="true"></i> ' . h($chip) . '</span>';
         }
     } else {
         $html .= '<span class="badge rounded-pill bg-1 fg-secondary border fw-normal">' . h(lang('Every order')) . '</span>';
@@ -208,7 +209,7 @@ function pg_offer_list_flow_html($offer)
 
     if ($offer['action_chips']) {
         foreach ($offer['action_chips'] as $chip) {
-            $html .= '<span class="badge rounded-pill bg-subtle-success fg-emphasis-success border border-subtle-success fw-normal"><i class="bi ' . h($chip['icon']) . '" aria-hidden="true"></i> ' . h($chip['text']) . '</span>';
+            $html .= '<span class="badge rounded-pill bg-subtle-success fg-emphasis-success border border-subtle-success fw-normal text-wrap text-break text-start"><i class="bi ' . h($chip['icon']) . '" aria-hidden="true"></i> ' . h($chip['text']) . '</span>';
         }
     } else {
         $html .= '<span class="badge rounded-pill bg-subtle-danger fg-emphasis-danger border border-subtle-danger fw-normal"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ' . h(lang('No result')) . '</span>';
