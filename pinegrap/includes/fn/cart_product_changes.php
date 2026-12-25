@@ -502,7 +502,18 @@ function pg_cart_price_change_notices($order_id)
         return $rule;
     }
 
-    // The amounts are in the cart's own money.
+    return array_merge($rule, pg_cart_price_change_sentences($order_id, $changes));
+}
+
+/**
+ * One sentence a product for prices that moved. HTML.
+ *
+ * @param int   $order_id the cart, whose own money the amounts are in
+ * @param array $changes  name, from, to (minor units)
+ * @return string[]
+ */
+function pg_cart_price_change_sentences($order_id, $changes)
+{
     $display = pg_order_display_begin($order_id);
     $notices = array();
 
@@ -517,5 +528,5 @@ function pg_cart_price_change_notices($order_id)
 
     pg_order_display_end($display);
 
-    return array_merge($rule, array_values($notices));
+    return array_values($notices);
 }
