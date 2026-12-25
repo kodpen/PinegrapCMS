@@ -10,6 +10,8 @@ description: Panel money boxes with the currency input mask: panel-language sepa
 - Screens: gift card add/edit, product screen (price, compare-at price, extra shipping cost), zone add/edit, shipping method add/edit (rates and the variable base rates), currency add/edit (exchange rate, five decimals through the `$decimals` argument: `currency-exchange-rate-box.md`).
 - `backend.src.js` (top, before the binding masks on document ready) extends the `currency` alias: Inputmask's numeric alias turns the separator that is not the decimal point into the decimal point as it is typed (`opts.substitutes`), so a typed thousands separator became the decimal point (`12.500` on a Turkish panel was 12,50). The extension drops the substitute for the group separator; the numpad decimal key still types the decimal point.
 
+- A shop price's box uses `pg_money_box_mask()`: more decimals can be typed, so that the save refuses a third by name (`commerce/typed-price-one-reading.md`).
+
 ## How is a masked field filled?
 - With `pg_format_input_amount($minor_units / 100)`: the panel's decimal separator, no grouping (`1234,56` in Turkish). The mask splits a starting value on its own decimal separator and drops every other non-digit, so a machine `1234.56` on a Turkish panel would show 123.456,00. A value posted back after a validation error (`1.234,56`) is read the same way.
 - `product_builder.js` copies the price into the variant matrix's number boxes through `matrixPrice()` (machine `1234.56`; a number box refuses `1.234,56`).

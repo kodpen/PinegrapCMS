@@ -5,10 +5,10 @@ description: Product import price cells (price, extra shipping, compare-at): one
 
 ## Which reader takes a price cell?
 - `pg_products_import_price_cents()` for `price`, `extra_shipping_cost` and `compare_at_price`, in minor units, or `null` when refused; `pg_products_import_price_read()` adds why (`product-import-row-refusals.md`).
-- A bare number as a spreadsheet stores it (`^\d+(\.\d+)?` with an optional exponent: `1499.99`, `1799.988` from `=B2*1,2`, Excel's 17-digit `1799.9879999999998`, `1E+3`; a .xlsx `<v>` or .ods value) is read as that number and rounded: `round((float) $v * 100)`.
-- Anything else is typed text: a currency symbol or code before or after (`₺15,00`, `15,00 TL`), spaces or apostrophes grouping digits, a decimal comma. The figure follows the product screen's rule, `pg_pb_price_figure()` (the figure behind `pg_pb_price_to_cents()`): the last separator with 1-2 digits after it is the decimal point (`12,50` 1250, `1.234,56` 123456, `1,234` 123400, `1.234 TL` 123400).
+- A bare number as a spreadsheet stores it (`^\d+(\.\d+)?` with an optional exponent: `1499.99`, `1799.988` from `=B2*1,2`, Excel's 17-digit `1799.9879999999998`, `1E+3`; a .xlsx `<v>` or .ods value) is read as that number. `pg_products_import_row_prices()` leaves the row out for a third decimal other than 0 (#20619, [[typed-price-one-reading]]).
+- Anything else is typed text: a currency symbol or code before or after (`₺15,00`, `15,00 TL`), spaces or apostrophes grouping digits, a decimal comma. The figure follows the product screen's rule, `pg_pb_price_figure()` (the figure behind `pg_pb_price_to_cents()`): `12,50` is 1250, `1.234,56` 123456; `1,234` and `1.234 TL` are the site's decimal mark to tell.
 - A CSV file whose prices show a decimal comma and no decimal point (`pg_products_import_comma_prices()`, read once before the rows; #20072) groups its thousands with a dot: `1.234` beside `59,90` is 1234. Before, it was stored as 1.23 without a word.
-- In every other file a bare figure with only a dot is a decimal point even with three digits (`1.234` is 1.23): a stored number looks so, and it was the old rule. Dot-grouped thousands need a decimal comma (`1.234,00`) or a symbol or code.
+- In every other file a bare figure with only a dot is a decimal point even with three digits (`1.234` is refused): a stored number looks so, and it was the old rule. Dot-grouped thousands need a decimal comma (`1.234,00`) or a symbol or code.
 - `null`: words or other characters (`12/50`), a minus sign, no digit (not an amount); more than 15 digits or above the INT top 2147483647 (too large). The top is checked on the float before the int cast: on 32-bit PHP the cast wraps `25.000.000,00` to a negative figure.
 
 ## Where do the readers live?

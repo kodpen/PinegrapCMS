@@ -172,7 +172,7 @@ function test_one_reading_of_a_pasted_price()
 	$got = json_decode((string) shell_exec('node ' . escapeshellarg($file) . ' 2>&1'), true);
 	unlink($file);
 
-	pg_assert_same(array('0.085', '0.085', '1.085', '12345.67', '12345.67', '1085', 'abc'), $got['.'] ?? null, 'a decimal point');
-	pg_assert_same(array('0,085', '0,085', '1085', '12345,67', '12345,67', '1085', 'abc'), $got[','] ?? null, 'a decimal comma');
+	pg_assert_same(array('0.085', '0.085', '1.085', '12345.67', '12345.67', '1085', ''), $got['.'] ?? null, 'a decimal point');
+	pg_assert_same(array('0,085', '0,085', '1085', '12345,67', '12345,67', '1085', ''), $got[','] ?? null, 'a decimal comma');
 	pg_assert_same(array(array('12.00', '12.50', '', '', '', ''), ''), array($got['filled'] ?? null, $got['yen'] ?? null), 'left with two decimals, a yen with none');
 }

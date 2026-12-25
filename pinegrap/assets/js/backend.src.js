@@ -1139,11 +1139,12 @@ $(function () {
     };
 
     // A pasted figure, written with the box's own marks: read as the server
-    // reads it, or 12.345,67 pasted on an English panel would be 12.35.
+    // reads it, or 12.345,67 pasted on an English panel would be 12.35. ''
+    // when the text holds none.
     var pasted = function (text, opts) {
         var number = window.pgTypedAmount ? window.pgTypedAmount(text, { decimal: opts.radixPoint }) : null;
 
-        return (number === null) ? text : String(number).replace('.', opts.radixPoint);
+        return (number === null) ? '' : String(number).replace('.', opts.radixPoint);
     };
 
     var settle = function (box) {
@@ -1166,6 +1167,30 @@ $(function () {
         }
     };
 
+    // The mask types a pasted text into the figure that stands in the box,
+    // selected or not. The pasted figure takes its place.
+    window.addEventListener('paste', function (event) {
+        var box = event.target;
+        var mask = box && box.inputmask;
+        var data = event.clipboardData;
+
+        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+            return;
+        }
+
+        var value = pasted(data.getData('text/plain'), mask.opts);
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (value !== '') {
+            box.value = value;
+            mask.pgSeparator = null;
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }, true);
+
     // An iPhone leaves the focus in the box when a button is tapped, and
     // Return sends the form from it, so leaving the box is not enough.
     window.addEventListener('focusout', function (event) {
@@ -1187,9 +1212,6 @@ $(function () {
     Inputmask.extendAliases({
         currency: {
             pgDecimals: '',
-            onBeforePaste: function (text, opts) {
-                return pasted(text, opts);
-            },
             preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
                 if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
                     // The buffer runs from the last digit to the first.
