@@ -128,7 +128,7 @@ function ws_ai_drafts_as_changes($drafts, $asker_id)
 function ws_ai_note_talk_post($row, $rows, $options, $said = '')
 {
     $asker = ws_ai_viewer((int) $row['requested_by']);
-    $note = $asker ? ws_note_for($asker, (int) $row['note_id'], 'view') : null;
+    $note = ws_note((int) $row['note_id']);
 
     // A note locked after it asked is not named (note_lock.php).
     if (!$note || ws_note_locked_by_owner($note) || !ws_ai_request_proposes($row, $asker)) {

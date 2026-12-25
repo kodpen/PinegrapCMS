@@ -3024,7 +3024,8 @@ function ws_ai_finish_fail($row, $reason)
     $channel = ws_digest_ai_is_request($row) ? null : $channel;
     // Nothing is written where the person who asked can no longer read it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
-    $channel = ws_request_place($row)['ok'] ? $channel : null;
+    $open = ws_request_place($row)['ok'];
+    $channel = $open ? $channel : null;
     $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
@@ -3054,7 +3055,7 @@ function ws_ai_finish_fail($row, $reason)
         pg_design_ai_work_halted($row);
     }
 
-    if ($closed) {
+    if ($closed && $open) {
         ws_ai_note_failed($row, $reason, array('app_id' => (int) ($app['id'] ?? 0)));
     }
 

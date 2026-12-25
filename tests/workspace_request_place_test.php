@@ -129,7 +129,6 @@ function test_workspace_request_place_every_reader_asks_it()
 		array('agent_wait.php', 'ws_agent_waited_present', 'ws_request_place('),
 		array('agent_wait.php', 'ws_agent_waited_messages', 'ws_request_item_open('),
 		array('agent_queue.php', 'ws_agent_brief', 'ws_request_item_open('),
-		array('assistant_task_note.php', 'ws_ai_note_talk_post', 'ws_note_for('),
 		array('delegation.php', 'ws_task_delegation_told', 'ws_request_place('),
 	) as $reader) {
 		pg_assert_contains($reader[2], $body($reader[0], $reader[1]), $reader[1]);
@@ -244,7 +243,7 @@ function ws_ai_owner() { return ws_ai_viewer(2); }
 function ws_ai_loop_channel_allowed($channel) { return true; }
 function ws_assistant_writer($owner, $asker, $channel) { return $owner; }
 function ws_talk_answer_send($writer, $channel, $row, $text, $options) { $GLOBALS['log'][] = 'line: ' . $text; return array('ok' => true, 'message_id' => 900); }
-function ws_ai_note_failed($row, $reason, $options) {}
+function ws_ai_note_failed($row, $reason, $options) { $GLOBALS['log'][] = 'note ' . $row['note_id']; }
 function ws_assist_request_failed($row, $reason) { $GLOBALS['log'][] = 'job'; }
 function ws_mcp_ask_drop_pending($row) {}
 function ws_step_agent_request_closed($id) { $GLOBALS['log'][] = 'step ' . $id; }
@@ -499,6 +498,11 @@ $out['ended'] = array(ws_request_places_end_closed(array(ws_ai_request_row($row[
 $log = array();
 ws_ai_finish_fail($kept, 'It broke.');
 $out['open place'] = $log;
+$note = asked(array('note_id' => 20, 'agent' => 'ai'));
+$log = array(); ws_ai_finish_fail($note, 'It broke.'); $out['open note'] = in_array('note 20', $log, true);
+$note = asked(array('note_id' => 20, 'agent' => 'ai'));
+db("DELETE FROM ws_note_shares");
+$log = array(); stopped($note); $out['closed note'] = array(in_array('note 20', $log, true), ws_ai_request_row($note['id'])['status']);
 echo json_encode($out);
 PHP
 	);
@@ -523,6 +527,8 @@ PHP
 	pg_assert_same(array('409 closed The channel could not be found.', 'running'), $run['dry'], 'a dry run ends nothing');
 	pg_assert_same(array(1, 'queued'), $run['ended'], 'only the closed one of a list ends');
 	pg_assert_contains('line: <@user:2> It broke.', implode(', ', $run['open place']), 'an open place is told as before');
+	pg_assert_true($run['open note'], 'so is the talk of whoever asked in a note');
+	pg_assert_same(array(false, 'failed'), $run['closed note'], 'a closed note is named nowhere');
 }
 
 // A person who reads a list of requests somebody else asked.
