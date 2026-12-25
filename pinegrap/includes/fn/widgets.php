@@ -2846,7 +2846,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         ));
     }
 
-    if ($result_count === 0) return $index_rows ? '' : $stitch($empty_html, '');
+    if ($index_rows && $result_count === 0) return '';
+    if ($result_count === 0) return $stitch($empty_html, '');
     // A count strip: the head state above is registered, no row is read.
     if ($loop_empty) return $stitch('', '');
 
