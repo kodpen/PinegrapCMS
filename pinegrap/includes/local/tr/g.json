@@ -667,6 +667,7 @@
     "Goes on the site {var:1}": "{var:1} yayına alınır",
     "Goes on the site {var:1}; comes off it again {var:2}.": "{var:1} yayına alınır; {var:2} yeniden yayından kaldırılır.",
     "Goes on the site {var}.": "{var} yayına alınır.",
+    "Goes out as soon as the order is placed.": "Sipariş verilir verilmez gider.",
     "Goes out {var:1}": "Gönderilir: {var:1}",
     "Goes out {var:1}: its e-mail is made with the first one": "Gönderilir: {var:1} (e-postası ilkinde oluşturulur)",
     "Goes past the end and comes back.": "Sonu geçip geri döner.",
