@@ -2911,6 +2911,7 @@
     "Order {var:1} is no longer waiting to be shipped on {var:2}, so no label is asked for.": "{var:1} numaralı sipariş {var:2} üzerinde artık gönderilmeyi beklemiyor, bu yüzden etiket istenmedi.",
     "Order {var:1} is on its way.": "{var:1} numaralı siparişiniz yolda.",
     "Order {var:1} waits for its payment again.": "{var:1} numaralı sipariş yeniden ödemesini bekliyor.",
+    "Order {var:1} was closed short: {var:2} unit missing.": "{var:1} numaralı sipariş eksik kapatıldı: {var:2} adet eksik.",
     "Order {var:1} was closed short: {var:2} units missing.": "{var:1} numaralı sipariş eksik kapatıldı: {var:2} adet eksik.",
     "Order {var:1} was imported from {var:2}.": "{var:1} numaralı sipariş {var:2} üzerinden içe aktarıldı.",
     "Order {var:1} was marked invoiced on {var:2} with invoice number {var:3}": "{var:1} numaralı sipariş {var:2} üzerinde {var:3} fatura numarasıyla faturalandı olarak bildirildi",

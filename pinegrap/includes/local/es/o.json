@@ -2839,6 +2839,7 @@
     "Order {var:1} is no longer waiting to be shipped on {var:2}, so no label is asked for.": "El pedido {var:1} ya no está pendiente de envío en {var:2}, así que no se pide etiqueta.",
     "Order {var:1} is on its way.": "El pedido {var:1} está en camino.",
     "Order {var:1} waits for its payment again.": "El pedido {var:1} vuelve a esperar su pago.",
+    "Order {var:1} was closed short: {var:2} unit missing.": "El pedido {var:1} se cerró incompleto: falta {var:2} unidad.",
     "Order {var:1} was closed short: {var:2} units missing.": "El pedido {var:1} se cerró incompleto: faltan {var:2} unidades.",
     "Order {var:1} was imported from {var:2}.": "El pedido {var:1} se importó desde {var:2}.",
     "Order {var:1} was marked invoiced on {var:2} with invoice number {var:3}": "El pedido {var:1} se marcó como facturado en {var:2} con el número de factura {var:3}",
