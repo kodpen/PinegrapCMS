@@ -142,7 +142,8 @@ function erp_quote($quote_id)
 
     $quote = db_item("SELECT q.*, a.title AS account_title, a.is_person AS account_is_person, a.email AS account_email, " . $invoice_email . " AS invoice_email,
             i.status AS invoice_status, i.full_number AS invoice_number,
-            i.currency AS invoice_currency, i.grand_total AS invoice_grand_total
+            i.currency AS invoice_currency, i.grand_total AS invoice_grand_total,
+            i.withholding_total AS invoice_withholding_total
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
@@ -224,7 +225,9 @@ function erp_quote_signer_default($quote)
  * How much more the quote comes to than the invoice made from it: lines taken
  * off the draft, because only a part of the work is finished, are on no
  * document and the quote makes no second one. Nothing for a quote without a
- * live invoice, or for one in another currency. Pure.
+ * live invoice, or for one in another currency. Both are read before the VAT
+ * withheld comes off: the buyer pays that part to the tax office, and it is
+ * billed all the same. Pure.
  *
  * @param array $quote  From erp_quote()
  * @return int  Minor units of the quote's currency, 0 for none
@@ -235,7 +238,10 @@ function erp_quote_left_unbilled($quote)
         return 0;
     }
 
-    return max(0, (int) $quote['grand_total'] - (int) ($quote['invoice_grand_total'] ?? 0));
+    $quoted = (int) $quote['grand_total'] + (int) ($quote['withholding_total'] ?? 0);
+    $billed = (int) ($quote['invoice_grand_total'] ?? 0) + (int) ($quote['invoice_withholding_total'] ?? 0);
+
+    return max(0, $quoted - $billed);
 }
 
 /**
@@ -890,11 +896,9 @@ function erp_quote_mail_text($quote, $today)
  */
 function erp_quote_mail_defaults($quote)
 {
-    $to = trim((string) ($quote['invoice_email'] ?? ''));
-
-    return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote, $to) {
+    return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote) {
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
+            'to' => erp_account_mail_address($quote),
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
             'message' => erp_quote_mail_text($quote, date('Y-m-d')),
         );

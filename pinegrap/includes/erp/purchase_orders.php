@@ -704,15 +704,13 @@ function erp_purchase_order_file_name($order)
  */
 function erp_purchase_order_mail_defaults($order)
 {
-    $to = trim((string) ($order['invoice_email'] ?? ''));
-
-    return erp_outsider_lang(erp_account_language($order['account_id'] ?? 0), function () use ($order, $to) {
+    return erp_outsider_lang(erp_account_language($order['account_id'] ?? 0), function () use ($order) {
         $expected = ((string) $order['expected_date'] > '0000-00-00')
             ? lang(array('string' => 'We would like to receive it by {var:1}.', 'vars' => erp_document_date($order['expected_date'])))
             : '';
 
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($order['account_email'] ?? '')),
+            'to' => erp_account_mail_address($order),
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Purchase order') . ' ' . (string) $order['full_number'],
             'message' => trim(lang('Please find our purchase order attached and confirm it by replying to this e-mail.') . ' ' . $expected),
         );
