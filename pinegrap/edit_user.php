@@ -524,11 +524,15 @@ if (!$_POST) {
     $left_behind = pg_user_left_behind($id);
     $still_has = pg_user_still_has($id, $allow_delete ? $user : null);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
+    // Where each count leads, and the tasks among them this editor cannot see.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_held.php');
+    $held = pg_user_held_ways($id, $left_behind, $user);
 
     if ($allow_delete) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
-        $left_text = trim(pg_user_left_behind_text($left_behind) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
-        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has);
+        $left_text = trim(pg_user_left_behind_text($left_behind, $held['hidden']) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has,
+            pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'delete', $held['hidden']), $held['ways']));
     }
 
     // Save asks the same before it disables the account, when there is
@@ -537,20 +541,24 @@ if (!$_POST) {
     $output_disable_question_script = '';
 
     if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
-        $disable_question = pg_user_disable_question($left_behind, $still_has);
+        $disable_question = pg_user_disable_question($left_behind, $still_has, $held['hidden']);
 
         if ($disable_question !== '') {
+            $disable_links = pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'disable', $held['hidden']), $held['ways']);
             $output_disable_question_script = '
                 <script>
                     (function () {
                         var box = document.getElementById("account_enabled");
                         var save = document.getElementById("create_button");
                         var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var links = ' . json_encode($disable_links, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
                         var ask = function () {
                             if (box.checked) {
                                 save.removeAttribute("data-confirm-content");
+                                save.removeAttribute("data-confirm-links");
                             } else {
                                 save.setAttribute("data-confirm-content", question);
+                                save.setAttribute("data-confirm-links", links);
                             }
                         };
 

@@ -832,6 +832,7 @@
     "{var:1} (this table)": "{var:1} (bu tablo)",
     "{var:1} (title)": "{var:1} (başlık)",
     "{var:1} (was {var:2})": "{var:1} (önceki: {var:2})",
+    "{var:1} ({var:2} of them in channels you are not in)": "{var:1} ({var:2} tanesi üyesi olmadığınız kanallarda)",
     "{var:1} ({var:2}% busy)": "{var:1} (%{var:2} dolu)",
     "{var:1} ({var:2})": "{var:1} ({var:2})",
     "{var:1} ({var:2}) was added in the Workspace: {var:3}": "{var:1} ({var:2}) Çalışma Alanı'nda eklendi: {var:3}",
