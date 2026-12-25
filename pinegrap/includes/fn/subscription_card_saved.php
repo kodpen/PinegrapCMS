@@ -54,7 +54,7 @@ function pg_subscription_first_renewal($row, $item, array $notices, $now, $base 
 
     if (((string) ($item['selection_type'] ?? '') !== 'donation') && pg_subscription_price_comparable($row, $base)) {
         // The job runs once a day, so its next run is at most a day away.
-        $plan = pg_subscription_price_notice_plan($row, $item, $item['product_price'] ?? 0,
+        $plan = pg_subscription_price_notice_plan($row, $item, $item['today']['price'] ?? $item['product_price'] ?? 0,
             isset($notices[0]['amount']) ? $notices[0]['amount'] : null, (int) $now + 86400, $base, $notices);
 
         if ($plan !== null) {
@@ -182,11 +182,18 @@ function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
 
     $renewals = array();
 
+    // A checkout is the signed-in customer's own.
+    $contact_id = (!$written && defined('USER_CONTACT_ID')) ? (int) USER_CONTACT_ID : 0;
+
     foreach ($lines as $line) {
         $row = $rows[(int) $line['order_item_id']] ?? null;
 
         if (!is_array($row)) {
             continue;
+        }
+
+        if (!$written && pg_subscription_price_comparable($row)) {
+            $line['product_price'] = pg_subscription_customer_price($order_id, $contact_id, $line['product_id'], $line['product_price']);
         }
 
         $line['today'] = $written ? pg_subscription_price_today($row) : array(

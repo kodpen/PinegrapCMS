@@ -1907,6 +1907,7 @@
     "No e-mail is sent.": "E-posta gönderilmez.",
     "No e-mail or text message was sent to the customer. Please tell them yourself.": "Müşteriye e-posta veya SMS gönderilmedi. Lütfen müşteriye kendiniz haber verin.",
     "No e-mail sent yet": "Henüz e-posta gönderilmedi",
+    "No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.": "Müşterilere fiyat değişikliğini bildiren bir e-posta gitmiyor: \"Abonelik Fiyatı Değişti\" eylemli açık bir kampanya profili yok.",
     "No e-mail waiting": "Bekleyen e-posta yok",
     "No e-mail was sent: switch on an e-mail campaign profile for confirmed bookings first.": "E-posta gönderilmedi: önce onaylanan randevular için bir e-posta kampanya profilini açın.",
     "No e-mail yet": "Henüz e-posta yok",
