@@ -18,7 +18,7 @@ module: importers
 - Body (HTML) → description, Tags → keywords, Type → one category, Published `true` with Status empty or active → enabled. A SKU-less variant takes `<handle>-<n>`.
 
 ## How are customers written?
-- Key `shopify:customer:<id>` (the leading apostrophe dropped), else by address, else by line. The default address is the business address (the older `Address1`… columns are read too), `Phone` the mobile, `Note` the description.
+- Key `shopify:customer:<id>` (the leading apostrophe dropped), else by address, else by line. The default address is the business address (the older `Address1`… columns are read too), `Phone` (the person's own, not `Default Address Phone`) the mobile, `Note` the description.
 - An address a contact holds already is skipped and named; nothing is overwritten but a no to marketing e-mail (`import-skipped-rows.md`). Values are cut to the `contacts` column lengths (`SHOW COLUMNS`, as `import_contacts.php`).
 - `opt_in` is "Accepts Email Marketing" (or the older "Accepts Marketing"); a consent log line records it granted or refused, source `import`, no IP. A file with neither column asked nobody: `opt_in` is null, the contact starts not subscribed with the mark `opt_in_unasked` and no line is written (#19902; before, a plain 0 and a `refused` line).
 - Each tag is a contact group found by name or made (not removed by undo); the joins are announced once a group at the end of each run slice (`core/contact-import-group-joins.md`).
