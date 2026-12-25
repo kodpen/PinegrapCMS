@@ -2646,6 +2646,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		}
 
+		// Its tables are in place and its files are not: it is finished, not discarded, as long as
+		// what it needs is still there.
+		$install_restore_closed = (($install_unfinished_restore['phase'] === 'swapped') && (pg_restore_holds_site() == true));
+
+		$install_restore_lost = ($install_restore_closed == true) ? pg_restore_lost_files($install_unfinished_restore, array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH)) : array();
+
 		$output_restore_unfinished = '
 		<div class="alert theme-warning d-flex gap-3 align-items-start">
 			<i class="bi bi-hourglass-split"></i>
@@ -2653,7 +2659,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				<b>' . lang('An unfinished restore') . '</b>
 				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
 				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline) . '</div>
-				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
+				' . (($install_restore_closed == false) ? '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>'
+					: pg_install_ui_restore_closed($install_restore_lost, ((isset($_GET['restore_discard'])) && ($_GET['restore_discard'] === 'ask')))) . '
 			</div>
 		</div>';
 
@@ -7101,6 +7108,22 @@ function output_install_restore_discard() {
 	}
 
 	$state = pg_restore_state_read();
+
+	// Between the tables and the files, discarding deletes the site before the restore for good:
+	// refused while the restore can be finished, and asked first when it cannot.
+	if (($state !== null) && ($state['phase'] === 'swapped') && (pg_restore_holds_site() == true)) {
+
+		$lost = pg_restore_lost_files($state, array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH));
+
+		if ((count($lost) == 0) || (!isset($_POST['restore_discard_confirm'])) || ($_POST['restore_discard_confirm'] !== $state['id'])) {
+
+			header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/' . ((count($lost) > 0) ? '?restore_discard=ask' : ''));
+
+			exit();
+
+		}
+
+	}
 
 	if ($state !== null) {
 

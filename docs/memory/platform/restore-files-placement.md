@@ -16,7 +16,7 @@ module: backup_restore
 
 ## What does a visitor see in between?
 - 503 from `pg_db_guard_check()` (`includes/db_guard.php`, called by `init.php` and `router.php`), pictures too. On a sandbox with 487 tables and 407 files: 3.1 s on MariaDB 10.11, 0.7 s on MySQL 8.0. (confirmed 1, 2026-12-25)
-- A restore that stops there leaves the site closed and says so. "Try again", or choosing the same backup, goes on. "Discard" drops the old side and the record; the site stays closed until a backup is restored.
+- A restore that stops there leaves the site closed and says so. "Try again", or choosing the same backup, goes on. It can be discarded only when a file of the backup is nowhere any more (`pg_restore_lost_files()`); the button asks first, the old side goes for good, `data/backups` is not touched, and the site stays closed until a backup is restored.
 
 ## How much room does it need?
 - All of the backup's files plus 16 MB beside the site's own, on each disk that takes them (an archive: its content plus 64 MB in `data/`). Too little stops before the load, with both figures and two ways out: make room, or restore on an empty installation.

@@ -1807,6 +1807,7 @@
     "No conversions counted yet.": "Henüz sayılmış dönüşüm yok.",
     "No cookie, no identifier and nothing about a visitor is kept; signed-in members and visitors who refused statistics are never counted.": "Çerez, tanımlayıcı ya da ziyaretçiye dair hiçbir şey tutulmaz; oturum açmış üyeler ve istatistiği reddeden ziyaretçiler hiç sayılmaz.",
     "No coordinator yet.": "Henüz koordinatör yok.",
+    "No copy of that site was made before the restore. Backups in data/backups are not touched.": "Geri yüklemeden önce o sitenin kopyası alınmadı. data/backups klasöründeki yedeklere dokunulmaz.",
     "No cost": "Maliyet yok",
     "No count yet. Start one and scan the shelf.": "Henüz sayım yok. Bir sayım başlatıp rafı okutun.",
     "No counted order yet, so no rhythm.": "Henüz sayılan sipariş yok, bu yüzden ritim yok.",

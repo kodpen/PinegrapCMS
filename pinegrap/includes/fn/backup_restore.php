@@ -422,7 +422,7 @@ function pg_restore_place_folder($source, $stage, $target)
 
         // One that went missing while it waited comes from the backup again.
         foreach (($source !== $stage) ? (array) pg_restore_folder_names($source) : array() as $name) {
-            if (!in_array($name, $answer['failed'], true) && !file_exists($target . '/' . $name) && !pg_file_copy_new($source . '/' . $name, $target . '/' . $name)) {
+            if (!in_array($name, $answer['failed'], true) && !file_exists($target . '/' . $name) && !pg_restore_copy_whole($source . '/' . $name, $target . '/' . $name)) {
                 $answer['failed'][] = $name;
             }
         }
@@ -431,6 +431,94 @@ function pg_restore_place_folder($source, $stage, $target)
     $answer['copied'] = count((array) pg_restore_folder_names($target));
 
     return $answer;
+}
+
+
+/**
+ * Copies a file and compares the sizes. A copy that is not whole is deleted.
+ *
+ * @param string $from
+ * @param string $to
+ * @return bool
+ */
+function pg_restore_copy_whole($from, $to)
+{
+    $copied = @copy($from, $to);
+
+    clearstatcache(true, $to);
+
+    if ($copied && (@filesize($to) === @filesize($from))) {
+        return true;
+    }
+
+    @unlink($to);
+
+    return false;
+}
+
+
+/**
+ * The files of the backup that are nowhere any more: not in the site's
+ * folder, not waiting next to it and not in the backup folder. Only then can
+ * a restore that stopped between the tables and the files not be finished
+ * from what is there, and only then may it be discarded.
+ *
+ * @param array $state
+ * @param array $targets folder => the site's folder
+ * @return array folder/name; the bare folder when an archive is gone too and
+ *               its names are not known
+ */
+function pg_restore_lost_files(array $state, array $targets)
+{
+    $lost = array();
+    $names = array('files' => array(), 'layouts' => array());
+
+    if (!empty($state['archive'])) {
+
+        $contents = pg_restore_archive_read(pg_restore_source_path($state['folder']));
+
+        foreach ($contents['entries'] as $entry) {
+            if (preg_match('/^(files|layouts)\/(.+)$/s', $entry['name'], $match) === 1) {
+                $names[$match[1]][] = $match[2];
+            }
+        }
+    }
+
+    foreach ($targets as $folder => $target) {
+
+        if (!empty($state['placed'][$folder]) || !isset($state['staged'][$folder])) {
+            continue;
+        }
+
+        $source = pg_restore_content_path($state) . '/' . $folder;
+        $stage = pg_restore_stage_path($state['id'], $folder, $target);
+        $begun = is_dir($stage . '.moving');
+
+        // Until the move has begun the site's folder holds its own files.
+        $places = $begun ? array($target, $stage . '.moving') : array($stage);
+
+        if ($source !== $stage) {
+            $places[] = $source;
+        }
+
+        $there = array();
+
+        foreach ($places as $place) {
+            $there += array_flip((array) pg_restore_folder_names($place));
+        }
+
+        foreach ($names[$folder] as $name) {
+            if (!isset($there[$name])) {
+                $lost[] = $folder . '/' . $name;
+            }
+        }
+
+        if (!$names[$folder] && (count($there) < (int) $state['staged'][$folder])) {
+            $lost[] = $folder;
+        }
+    }
+
+    return $lost;
 }
 
 
@@ -1923,8 +2011,7 @@ function pg_restore_copy_step(array &$state, array $targets, $heartbeat = null, 
             $next_beat = $now + 1;
         }
 
-        if (!@copy($from, $to) || ((float) @filesize($to) !== $bytes)) {
-            @unlink($to);
+        if (!pg_restore_copy_whole($from, $to)) {
             $answer['statement'] = $state['folder'] . '/' . $name;
             $answer['error'] = is_readable($from) ? lang('The file could not be written. Check that the disk is not full.') : lang('The file could not be opened.');
             return $answer;

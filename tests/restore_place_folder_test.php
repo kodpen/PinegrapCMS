@@ -278,3 +278,61 @@ function test_restore_place_folder_used_by_the_installation()
 
 	pg_assert_same(1, substr_count($source, 'pg_restore_place_folder('), 'one place');
 }
+
+// Discard deletes the site before the restore: not while the restore can
+// still be finished from what is there.
+function test_restore_discard_only_when_files_are_lost()
+{
+	$state = restore_copy_step_fixture();
+	$targets = restore_copy_step_targets($state);
+	pg_restore_copy_step($state, $targets, null, 1073741824.0);
+	$state['phase'] = 'swapped';
+	$backup = PG_FUNCTIONS_DIR . '/data/backups/' . $state['folder'];
+	$stage = pg_restore_work_path($state['id']) . '/files';
+
+	pg_assert_same(array(), pg_restore_lost_files($state, $targets), 'all of it waits');
+	unlink($stage . '/123');
+	pg_assert_same(array(), pg_restore_lost_files($state, $targets), 'the backup folder still has it');
+	unlink($backup . '/files/123');
+	pg_assert_same(array('files'), pg_restore_lost_files($state, $targets), 'gone from both');
+	$state['placed'] = array('files' => true);
+	pg_assert_same(array(), pg_restore_lost_files($state, $targets), 'a folder already in place');
+
+	restore_copy_step_clean($state);
+
+	$discard = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	$discard = substr($discard, (int) strpos($discard, 'function output_install_restore_discard()'));
+	pg_assert_true(strpos($discard, '(count($lost) == 0)') < strpos($discard, 'pg_restore_discard();'), 'the server refuses it too');
+	pg_assert_true(strpos($discard, "\$_POST['restore_discard_confirm'] !== \$state['id']") < strpos($discard, 'pg_restore_discard();'), 'and wants the answer to its question');
+}
+
+// The button asks first, and says what goes and what stays.
+function test_restore_discard_asks_first()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/install/run.php');
+
+	pg_assert_false(strpos(pg_install_ui_restore_closed(array(), true), '<button'), 'no Discard while it can be finished');
+	pg_assert_false(strpos(pg_install_ui_restore_closed(array('files/a.jpg'), false), 'restore_discard_confirm'), 'the first press only asks');
+
+	pg_restore_state_write(array('id' => '0123456789abcdef', 'folder' => 'x', 'phase' => 'swapped', 'offset' => 0));
+	$question = pg_install_ui_restore_closed(array('files/a.jpg'), true);
+	@unlink(pg_restore_state_path());
+
+	foreach (array('files/a.jpg', '0123456789abcdef', h(lang('The tables and files of the site before the restore are deleted. This cannot be undone.')), h(lang('No copy of that site was made before the restore. Backups in data/backups are not touched.')), h(lang('The site stays closed to visitors until a backup is restored.'))) as $part) {
+		pg_assert_contains($part, $question, $part);
+	}
+}
+
+// What Discard deletes never reaches the backups.
+function test_restore_discard_leaves_the_backups()
+{
+	$state = restore_copy_step_fixture();
+	pg_restore_copy_step($state, restore_copy_step_targets($state), null, 1073741824.0);
+	$dump = PG_FUNCTIONS_DIR . '/data/backups/' . $state['folder'] . '/sql.sql';
+
+	pg_restore_state_clear();
+	pg_assert_false(is_dir(pg_restore_work_path($state['id'])), 'the working folder goes');
+	pg_assert_true(is_file($dump), 'the backup stays');
+
+	restore_copy_step_clean($state);
+}
