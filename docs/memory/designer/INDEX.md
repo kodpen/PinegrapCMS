@@ -250,6 +250,7 @@
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
+- custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
@@ -1231,6 +1232,7 @@
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
+- form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left [decision: decisions-made-product-374.md]
 - form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
@@ -1662,6 +1664,7 @@
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)
+- site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost [decision: here]
 - site-search-skipped-pages.md: Visual-editor pages site search never lists as items (bare product, record, error, checkout and order pages): pg_search_index_skipped_widget_types() (#9053)
 - site-search-translated.md: What the site search reads on a page served in another language (pages, products and groups, form records, a list's own search box), the words and ı/i, the order, the fences, and what it leaves out [decision: decisions-made-product-50.md]
 - site-search-turkish-i.md: Advanced site search finds "kahvaltı" for KAHVALTI and kahvalti: each word with i, I, ı or İ is searched in its i/ı readings (#4352); the simple LIKE search in the source language does not fold yet [decision: decisions-made-product-10.md]

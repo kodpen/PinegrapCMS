@@ -23849,7 +23849,11 @@
                 }
 
                 if (change.hidden) {
-                    card.appendChild(el('div', 'ws-draft-meta', t('change_hidden', change.count)));
+                    // A change of many counts its records, said above already
+                    // but for one decided row by row.
+                    if (!change.bulk || change.bulk.work) {
+                        card.appendChild(el('div', 'ws-draft-meta', change.bulk ? t('bulk_records', change.bulk.total) : t('change_hidden', change.count)));
+                    }
                 } else {
                     var list = el('dl', 'ws-change-fields');
 

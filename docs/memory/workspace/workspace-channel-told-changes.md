@@ -17,7 +17,7 @@ description: What a channel is told of a change, field by field (value, label al
 
 ## What is said elsewhere?
 - The kind, its number and, for a change, which fields changed; no value. An e-mail answer (`mail_reply`): that one was drafted or sent (`ws_change_decision_answer()`).
-- An e-mail conversation has no number in any text (`ws_change_decision_numbered()`); the lists of decisions and `/workspace/changes` give its id by the same rule. A refusal on a card (`error`) is read by the whole channel too.
+- An e-mail conversation has no number in any text (`ws_change_decision_numbered()`); the lists of decisions and `/workspace/changes` give its id by the same rule. A refusal on a card (`error`) is read by who reads the card's values; the others read "It could not be applied."
 
 ## Which settings read "changed"?
 - `ws_change_decision_unsaid()`: a user's E-mail; a product's two BCC addresses; a new form's E-mail to notify; a shipping method's Carrier tax number; every field of a verified shipping address; a submitted form's answers. The recipient an order is marked shipped for is not told at all (`ws_change_decision_left_out()`).

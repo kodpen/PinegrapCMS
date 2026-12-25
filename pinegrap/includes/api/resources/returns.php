@@ -304,11 +304,13 @@ function api_returns_list($params) {
 
 	$windows = api_return_windows_of_orders($rows);
 
+	$payments = api_order_return_payments($rows);
+
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_order_return_present($row, $reasons, isset($windows[(int)$row['order_id']]) ? $windows[(int)$row['order_id']] : array());
+		$out[] = api_order_return_present($row, $reasons, isset($windows[(int)$row['order_id']]) ? $windows[(int)$row['order_id']] : array(), $payments);
 
 	}
 
@@ -361,7 +363,7 @@ function api_returns_get($params) {
 
 	$row = api_return_load_or_fail($params['id']);
 
-	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row))));
+	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
 }
 
@@ -896,6 +898,6 @@ function api_returns_update($params) {
 
 	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
 
-	api_ok(api_order_return_present($after, null, api_order_return_windows(array($after))));
+	api_ok(api_order_return_present($after, null, api_order_return_windows(array($after)), api_order_return_payments(array($after))));
 
 }

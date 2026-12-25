@@ -4864,7 +4864,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // reaches, a few of them before and after, and how far it has got.
         if ($action === 'bulk') {
             $right = $types[$type]['right'];
-            $sees = ($right === '') || !empty($viewer[$right]);
+            $sees = ws_change_sees_many($viewer, $type, $right, $row);
             $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
             $pending = ($row['status'] === 'pending');
             $bulk = ws_bulk_present($row);
@@ -4917,7 +4917,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'total'    => $bulk['total'],
                     'delete'   => is_array($spec) && (($spec['action'] ?? '') === 'delete'),
                     'create'   => is_array($spec) && (($spec['action'] ?? '') === 'create'),
-                    'progress' => $bulk['progress'],
+                    'progress' => ($sees || !is_array($bulk['progress'])) ? $bulk['progress'] : array('errors' => array()) + $bulk['progress'],
                     'mine'     => $asker,
                     // The rows "Compare" shows its asker (ws_talk_change_table()).
                     'rows'     => ($sees && $asker && !$sets) ? $bulk['rows'] : array(),
@@ -4925,7 +4925,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'undone'   => $bulk['undone'],
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
-                'error'        => (string) $row['error'],
+                'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
                 'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
                 'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
                 'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
@@ -5105,7 +5105,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         // A customer's name is one of the values the reader may not see, and
         // so is the name of a record only some people open.
-        if (!$sees && (ws_change_decision_private($type) || ws_change_in_folder($type) || ($right === ''))) {
+        if (!$sees && ws_change_name_held($type, $right)) {
             $label = '';
         }
 
@@ -5225,7 +5225,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
             'status'       => (string) $row['status'],
-            'error'        => (string) $row['error'],
+            'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
             'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
             'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',

@@ -411,6 +411,8 @@ function pg_install_owed_step($key, array $owed)
         case 'new_site_mark':
             pg_install_players_wait_write();
             pg_booking_settings_start();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+            pg_install_seed_fields_printed_write();
             if (pg_install_mark_new_site(time()) == true) {
                 $answer['line'] = array(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'), 'ok');
             }

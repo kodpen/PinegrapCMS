@@ -111,7 +111,7 @@ function generate_form_reference_code() { return 'ABC123'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
 function pg_record_revisions_forget($id) { }
 function pg_application_entry_record($page_id, $form_id) { }
-function pg_volunteer_application_record($page_id, $form_id, $contact_id) { }
+function pg_volunteer_application_record($page_id, $form_id, $contact_id, $programmes = null) { }
 function pg_cf_quiz_rescore($form_id) { }
 function pg_tr_records_saved($page_id, $user_id) { }
 function pg_coll_field_kinds($page_id) { return array(); }
