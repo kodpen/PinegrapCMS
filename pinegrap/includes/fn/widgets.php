@@ -495,7 +495,7 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if (!$form_wins && isset($standard[$name]) && array_key_exists($name, $row)) {
             $is_standard = true;
             $type        = $standard[$name]['type'];
-            $data        = (string)$row[$name];
+            $data        = (string)pg_form_standard_shown($name, (string)$row[$name]);
         } elseif (isset($custom[$name])) {
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];

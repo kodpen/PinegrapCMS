@@ -124,3 +124,27 @@ function test_town_hall_fee_order_keeps_the_sender_language()
 	$insert = substr($source, (int) strpos($source, 'function pg_form_payment_order_insert('), 1400);
 	pg_assert_contains("pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time())", $insert);
 }
+
+/**
+ * A paid fee prints in the words of the page, and a filter that holds either
+ * the query's "Paid" or the printed word finds the paid records.
+ */
+function test_town_hall_paid_fee_prints_in_the_page_words()
+{
+	$paid = lang('Paid');
+	$sql = 'CASE WHEN (forms.paid_at > 0) THEN "Paid" ELSE "" END';
+
+	pg_assert_same($paid, pg_form_standard_shown('paid', 'Paid'));
+	pg_assert_same('', pg_form_standard_shown('paid', ''));
+	pg_assert_same('Paid', pg_form_standard_shown('newest_comment', 'Paid'), 'a text somebody wrote stays');
+
+	pg_assert_same('Paid', pg_form_paid_filter_value($sql, 'Paid'));
+	pg_assert_same('Paid', pg_form_paid_filter_value($sql, ' ' . mb_strtoupper($paid, 'UTF-8') . ' '));
+	pg_assert_same('', pg_form_paid_filter_value($sql, ''));
+	pg_assert_same($paid, pg_form_paid_filter_value('forms.tracking_code', $paid), 'another field is compared as typed');
+
+	// Each writer of a view or a mail goes through the one function.
+	foreach (array('includes/fn/widgets.php', 'includes/fn/content.php', 'get_form_list_view.php') as $file) {
+		pg_assert_contains('pg_form_standard_shown(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
