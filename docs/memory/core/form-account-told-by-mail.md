@@ -5,4 +5,24 @@ module: form_account
 ---
 
 ## How does the sender of a form learn about the account it opened, or the one they already have?
-- By e-mail to the typed address alone; the page answers every address alike, in its words, its redirect and its status (#20602).
+- By e-mail to the typed address alone. The form's message, redirect and status are the same for a new and a known address (#20628). Before, a new visitor who read a form message never got the set password link, and a member who sent the form signed out was not told why the folder stayed shut.
+- Both are account mails, not advertising: they go also to a contact who refused newsletters, in the language of the visitor's page (`pg_site_lang(…, true)`), from the site's name and address.
+
+## When does a new account get an e-mail of its own?
+- `pg_form_account_tell_new()`: the form's copy did not carry the link (a page without it, the copy switched off, a fee still owed) and the visitor stays on the form's page (a message, or a quiz not passed). It is the "New Account" e-mail of kiosk mode (`pg_form_account_link_mail()`).
+- Never a second one with the link: a copy that carried it, or a next page, means none. The session's note keeps `own_mail`, and a copy sent after the payment then says "The link to set your password is in the e-mail we sent you."
+- `own_mail` is not `link_mailed`: that one is kiosk mode's, and the pages read it to leave the link out.
+- A next page that does not draw the link brings no e-mail: put "Set your password" on that page, or use the form's message.
+
+## When is a known address told "Sign in and send the form again"?
+- `pg_form_account_tell_known()`: the visitor is signed out, no fee is owed, and `pg_form_account_left_out()` finds something the account does not have: the private folder (or a later end of its access), or a membership. In kiosk mode too.
+- Not for a disabled account, a folder in the Recycle Bin, or a member on a form that grants a membership (it refuses them signed in).
+- The e-mail names nothing the visitor typed; its link is the sign-in page with the form's page as `send_to`.
+
+## How often?
+- Once an hour for one account: `pg_form_account_known_turn()` holds by the account's id, so another spelling of the address, browser or IP shares it. `waf_rate_hold()` keeps the full hour, `waf_rate_record()` lets one of two simultaneous forms through. No table, no e-mail. A form that gives nothing does not use the turn up.
+
+## Why are they sent after the answer?
+- `pg_form_account_after_answer()`: how long the answer takes must not tell which e-mail went. Without `fastcgi_finish_request()` (not PHP-FPM) the visitor still waits for the sending; the mail queue keeps that short.
+
+Tests: `tests/form_account_test.php`, `tests/helpers/form_account_known_run.php`. Related: docs/memory/core/form-account-shared-device.md, docs/memory/core/auto-registration-set-password-link.md

@@ -507,7 +507,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // and this is the email for the submitter (i.e. not the email for the watcher)
                 // then name the account and give the link to set its password.
                 if ($to_email_address == $submitter_email_address) {
-                    $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true);
+                    $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true, pg_cf_new_account_link_mailed($form_id));
                 }
 
             // else the format of the e-mail should be HTML, so prepare that

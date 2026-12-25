@@ -4,7 +4,9 @@
  *
  * The account a form's or the checkout's auto-registration opens on a device
  * several people use: the session a form opened, whose entry the next form
- * is, and how kiosk mode hands the new account over by e-mail alone.
+ * is, and how kiosk mode hands the new account over by e-mail alone. Also the
+ * two e-mails that tell a form's sender what the page does not: the new
+ * account's link, and that a known address gets what the form gives signed in.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -197,24 +199,272 @@ function pg_form_account_kiosk_mail(array $entry)
     $entry['link_mailed'] = pg_form_account_link_mailed($url);
 
     if (!$entry['link_mailed'] && ($url !== '')) {
-        // Whoever sent the request reads it: their page's language, else the site's.
-        list($subject, $body) = pg_site_lang(function () use ($entry, $url) {
-            return array(lang('New Account'), ltrim(pg_cf_new_account_plain_text($entry['email_address'], $url, true)));
-        }, true);
-
-        $entry['link_mailed'] = (bool) email(array(
-            'to' => $entry['email_address'],
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject' => $subject,
-            'format' => 'plain_text',
-            'body' => $body,
-            // Kept out of the failure log and the delivery-failed notice.
-            'secret' => true,
-            'queue' => true));
+        $entry['link_mailed'] = pg_form_account_link_mail($entry['email_address'], $url);
     }
 
     return $entry;
+}
+
+/**
+ * The short "New Account" e-mail: the address and its set password link.
+ *
+ * @param string $email_address
+ * @param string $set_password_url pg_set_password_link()
+ * @return bool sent or queued
+ */
+function pg_form_account_link_mail($email_address, $set_password_url)
+{
+    // Whoever sent the request reads it: their page's language, else the site's.
+    list($subject, $body) = pg_site_lang(function () use ($email_address, $set_password_url) {
+        return array(lang('New Account'), ltrim(pg_cf_new_account_plain_text($email_address, $set_password_url, true)));
+    }, true);
+
+    return (bool) email(array(
+        'to' => $email_address,
+        'from_name' => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject' => $subject,
+        'format' => 'plain_text',
+        'body' => $body,
+        // Kept out of the failure log and the delivery-failed notice.
+        'secret' => true,
+        'queue' => true));
+}
+
+/**
+ * Runs something once the visitor has the answer, so how long the answer
+ * takes tells nothing about it. Without fastcgi_finish_request() it still
+ * runs last, but the visitor waits for it. A failure is logged: the form is
+ * stored already.
+ *
+ * @param callable $work
+ * @return void
+ */
+function pg_form_account_after_answer(callable $work)
+{
+    register_shutdown_function(function () use ($work) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+
+        // A host can disable it, and PHP 8 then has no such function.
+        if (function_exists('ignore_user_abort')) {
+            pg_ignore_user_abort(true);
+        }
+
+        try {
+            $work();
+        } catch (Throwable $error) {
+            pg_error_write(pg_error_entry(
+                'error',
+                get_class($error),
+                'E-mail about a form\'s account: ' . $error->getMessage(),
+                $error->getFile(),
+                $error->getLine(),
+                pg_error_trace_short($error->getTrace())));
+        }
+    });
+}
+
+/**
+ * Whether the set password link of an account a form opened needs an e-mail
+ * of its own outside kiosk mode: the sender's copy did not carry it and no
+ * page follows that could. Pure.
+ *
+ * @param mixed $entry       the session's note of the account
+ * @param bool  $link_mailed pg_form_account_link_mailed()
+ * @param bool  $stays       the visitor stays on the form's page and reads a
+ *                           message or a notice
+ * @return bool
+ */
+function pg_form_account_own_mail_due($entry, $link_mailed, $stays)
+{
+    return is_array($entry) && empty($entry['kiosk']) && empty($entry['own_mail']) && !$link_mailed && $stays;
+}
+
+/**
+ * Sends the set password link in an e-mail of its own when nothing else
+ * brings it. The note keeps that it did (own_mail), so a copy of the form
+ * that waits for a payment leaves the link out.
+ *
+ * @param array $entry the session's note of the account: email_address, user_id
+ * @param bool  $stays pg_form_account_own_mail_due()
+ * @return array the note
+ */
+function pg_form_account_tell_new(array $entry, $stays)
+{
+    $url = pg_set_password_link((int) $entry['user_id']);
+
+    if (($url === '') || !pg_form_account_own_mail_due($entry, pg_form_account_link_mailed($url), $stays)) {
+        return $entry;
+    }
+
+    $email_address = (string) $entry['email_address'];
+
+    pg_form_account_after_answer(function () use ($email_address, $url) {
+        pg_form_account_link_mail($email_address, $url);
+    });
+
+    $entry['own_mail'] = true;
+
+    return $entry;
+}
+
+/**
+ * Tells a visitor who sent a form signed out, with the address of an
+ * account, to sign in and send it again. Everything about it, the look at the
+ * account included, happens after the answer.
+ *
+ * @param int    $user_id       the account of that address
+ * @param string $email_address as typed
+ * @param array  $form          page_id, private, private_folder_id,
+ *                              private_days, membership (bool)
+ * @return void
+ */
+function pg_form_account_tell_known($user_id, $email_address, array $form)
+{
+    pg_form_account_after_answer(function () use ($user_id, $email_address, $form) {
+        pg_form_account_known_mail($user_id, $email_address, $form);
+    });
+}
+
+/**
+ * Whether a private folder a form grants would give an account more than it
+ * has: access, or a later end of it, as pg_form_give_private() writes it.
+ * Pure.
+ *
+ * @param bool       $access pg_folder_private_access()
+ * @param array|null $row    the account's own aclfolder row: rights,
+ *                           expiration_date
+ * @param mixed      $days   the form's private_days, 0 for no end
+ * @param string     $today  Y-m-d
+ * @return bool
+ */
+function pg_form_account_private_left_out($access, $row, $days, $today)
+{
+    if (!$access) {
+        return true;
+    }
+
+    if (!is_array($row) || ((int) ($row['rights'] ?? 0) !== 1) || ((string) $row['expiration_date'] === '0000-00-00')) {
+        return false;
+    }
+
+    return ((int) $days <= 0) || (pg_cf_private_expiry_date($today, $days) > (string) $row['expiration_date']);
+}
+
+/**
+ * Whether a form gives something its sender's account does not have. Nothing
+ * for a disabled account, or for a member on a form that grants a membership:
+ * such a form refuses them signed in.
+ *
+ * @param int   $user_id
+ * @param array $form pg_form_account_tell_known()'s
+ * @return bool
+ */
+function pg_form_account_left_out($user_id, array $form)
+{
+    $user_id = (int) $user_id;
+    $folder_id = !empty($form['private']) ? (int) $form['private_folder_id'] : 0;
+
+    if (empty($form['membership']) && ($folder_id <= 0)) {
+        return false;
+    }
+
+    $user = db_item(
+        "SELECT user.user_role AS role, contacts.member_id
+        FROM user
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE (user.user_id = '" . $user_id . "')" . pg_user_enabled_sql('user'));
+
+    if (!is_array($user) || !isset($user['role'])) {
+        return false;
+    }
+
+    if (!empty($form['membership'])) {
+        return (string) $user['member_id'] === '';
+    }
+
+    if (pg_folder_binned($folder_id)) {
+        return false;
+    }
+
+    $access = pg_folder_private_access($folder_id, $user_id, (int) $user['role']);
+    $row = ((int) $user['role'] < 3) ? null : db_item(
+        "SELECT aclfolder_rights AS rights, expiration_date
+        FROM aclfolder
+        WHERE (aclfolder_user = '" . $user_id . "') AND (aclfolder_folder = '" . $folder_id . "')");
+
+    return pg_form_account_private_left_out($access['access'], $row ? $row : null, $form['private_days'], date('Y-m-d'));
+}
+
+/**
+ * Takes the account's one "send it again" e-mail of the hour. Counted by the
+ * account, so another spelling of the address or another visitor shares it.
+ * The hold is a full hour from the e-mail; the counter lets one of two forms
+ * sent at once through, and nothing when it cannot count.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_form_account_known_turn($user_id)
+{
+    $subject = 'user:' . (int) $user_id;
+
+    if ((int) waf_rate_hold_state($subject, 'form_known_hold', 3600)['hits'] > 0) {
+        return false;
+    }
+
+    if (waf_rate_record($subject, 'form_known', 3600) !== 1) {
+        return false;
+    }
+
+    waf_rate_hold($subject, 'form_known_hold');
+
+    return true;
+}
+
+/**
+ * The e-mail of pg_form_account_tell_known(), when it is due. It holds
+ * nothing the visitor typed: anybody may send a form with this address.
+ *
+ * @param int    $user_id
+ * @param string $email_address
+ * @param array  $form
+ * @return bool sent or queued
+ */
+function pg_form_account_known_mail($user_id, $email_address, array $form)
+{
+    if (!pg_form_account_left_out($user_id, $form) || !pg_form_account_known_turn($user_id)) {
+        return false;
+    }
+
+    $page_id = (int) $form['page_id'];
+    $back = _pg_sw_page_base() . encode_url_path(get_page_name($page_id));
+    $url = URL_SCHEME . HOSTNAME_SETTING . pg_sw_sign_in_url($back,
+        pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/index.php', $back)), 'login', pg_sw_page_is_visual($page_id), $page_id);
+
+    list($subject, $body) = pg_site_lang(function () use ($url) {
+        return array(
+            lang('Sign in and send the form again'),
+            lang('A form was sent on our site with this e-mail address, which already has an account.') . "\n\n" .
+            lang('To open what the form gives, sign in and send the form again.') . "\n\n" .
+            lang(array('string' => 'Sign in: {var:1}', 'vars' => array($url))) . "\n\n" .
+            lang('If you did not send the form, you can ignore this e-mail.'));
+    }, true);
+
+    return (bool) email(array(
+        'to' => trim((string) $email_address),
+        'from_name' => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject' => $subject,
+        'format' => 'plain_text',
+        'body' => $body,
+        'queue' => true));
 }
 
 /**

@@ -324,3 +324,104 @@ function test_form_account_own_session_is_known_by_its_binding()
 	pg_assert_contains($known, _form_account_source('includes/fn/mfa.php'), 'the second step keeps this browser');
 	pg_assert_contains($known, _form_account_source('includes/push.php'), 'notifications end with the session');
 }
+
+// Outside kiosk mode the link goes in an e-mail of its own only when neither
+// the sender's copy nor the next page brings it.
+function test_form_account_link_gets_its_own_mail_when_nothing_else_brings_it()
+{
+	$entry = array('email_address' => 'n@example.com', 'user_id' => 7, 'kiosk' => false);
+
+	pg_assert_true(pg_form_account_own_mail_due($entry, false, true), 'a message, a copy without the link');
+	pg_assert_false(pg_form_account_own_mail_due($entry, true, true), 'the copy carried it');
+	pg_assert_false(pg_form_account_own_mail_due($entry, false, false), 'a page follows');
+	pg_assert_false(pg_form_account_own_mail_due(array('own_mail' => true) + $entry, false, true), 'sent already');
+	pg_assert_false(pg_form_account_own_mail_due(array('kiosk' => true) + $entry, false, true), 'a kiosk has its own');
+	pg_assert_false(pg_form_account_own_mail_due(null, false, true), 'no account opened');
+}
+
+// A copy that goes later (a fee was owed) does not bring the link a second time.
+function test_form_account_later_copy_leaves_the_mailed_link_out()
+{
+	$_SESSION = array('software' => array('custom_form_auto_registration' => array(921 => array('email_address' => 'n@example.com', 'user_id' => 7, 'kiosk' => false, 'own_mail' => true))));
+
+	pg_cf_new_account_mailing(true);
+	pg_assert_same('', pg_cf_new_account_link(921), 'the copy');
+	pg_assert_true(pg_cf_new_account_link_mailed(921), 'which says where the link is');
+	pg_cf_new_account_mailing(false);
+	pg_assert_false(pg_cf_new_account_link_mailed(921), 'a page draws the link itself');
+	pg_assert_contains('is in the e-mail we sent you.', pg_cf_new_account_plain_text('n@example.com', '', true, true));
+	pg_assert_contains('Forgot password', pg_cf_new_account_plain_text('n@example.com', '', true), 'without such an e-mail');
+	$_SESSION = array();
+}
+
+function test_form_account_private_folder_left_out_of_a_known_account()
+{
+	$row = array('rights' => 1, 'expiration_date' => '2027-01-10');
+
+	pg_assert_true(pg_form_account_private_left_out(false, null, 0, '2026-12-25'), 'no access');
+	pg_assert_false(pg_form_account_private_left_out(true, null, 30, '2026-12-25'), 'opened by a folder above');
+	pg_assert_true(pg_form_account_private_left_out(true, $row, 30, '2026-12-25'), 'a later end');
+	pg_assert_false(pg_form_account_private_left_out(true, $row, 5, '2026-12-25'), 'an earlier end');
+	pg_assert_true(pg_form_account_private_left_out(true, $row, 0, '2026-12-25'), 'no end any more');
+	pg_assert_false(pg_form_account_private_left_out(true, array('rights' => '1', 'expiration_date' => '0000-00-00'), 30, '2026-12-25'), 'open without an end');
+	pg_assert_false(pg_form_account_private_left_out(true, array('rights' => '2', 'expiration_date' => '2027-01-10'), 0, '2026-12-25'), 'may edit the folder');
+}
+
+function _form_account_known(array $case)
+{
+	return json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_account_known_run.php') . ' ' . escapeshellarg(base64_encode((string) json_encode($case)))), true);
+}
+
+// "Sign in and send the form again" goes once an hour to one account, and
+// only when the form gives something the account does not have.
+function test_form_account_known_address_is_told_once_an_hour()
+{
+	$folder = array('private' => 1, 'private_folder_id' => 4, 'private_days' => 0, 'membership' => false);
+	$run = _form_account_known(array('forms' => array($folder, $folder)));
+
+	pg_assert_same(1, count($run['mails']), 'twice within the hour');
+	pg_assert_same('k@example.com', $run['mails'][0]['to'], 'the typed address');
+	pg_assert_contains('https://shop.example.com/sign-in?send_to=%2Fnewsletter', $run['mails'][0]['body']);
+
+	pg_assert_same(2, count(_form_account_known(array('forms' => array($folder, $folder), 'pass' => 3600))['mails']), 'an hour later');
+	pg_assert_same(1, count(_form_account_known(array('forms' => array($folder, $folder), 'pass' => 3599))['mails']), 'a second before, over the full hour');
+	pg_assert_same(1, count(_form_account_known(array('forms' => array(array('private' => 0) + $folder, $folder)))['mails']), 'a form that gives nothing counts for nothing');
+}
+
+function test_form_account_known_address_is_told_only_what_was_left_out()
+{
+	$folder = array('private' => 1, 'private_folder_id' => 4, 'private_days' => 0, 'membership' => false);
+	$member = array('private' => 0, 'membership' => true) + $folder;
+
+	foreach (array(
+		'no folder and no membership'      => array(0, array('private' => 0) + $folder, array()),
+		'no folder chosen'                 => array(0, array('private_folder_id' => 0) + $folder, array()),
+		'has the folder'                   => array(0, $folder, array('access' => true)),
+		'a folder in the Recycle Bin'      => array(0, $folder, array('binned' => true)),
+		'a disabled account'               => array(0, $folder, array('enabled' => false)),
+		'a membership'                     => array(1, $member, array()),
+		'a membership to a member'         => array(0, $member, array('member' => 'M1')),
+		'a member, whom the form refuses'  => array(0, array('membership' => true) + $folder, array('member' => 'M1')),
+	) as $what => $case) {
+		pg_assert_same($case[0], count(_form_account_known(array('forms' => array($case[1])) + $case[2])['mails']), $what);
+	}
+}
+
+// Both e-mails leave after the answer, so its time tells nobody which it was.
+function test_form_account_mails_leave_after_the_answer()
+{
+	$form = _form_account_source('custom_form.php');
+	$known = strpos($form, 'pg_form_account_tell_known(');
+	$new = strpos($form, 'pg_form_account_tell_new(');
+
+	pg_assert_true(($known !== false) && ($new !== false), 'custom_form.php sends both');
+	pg_assert_true($new < strpos($form, 'pg_form_payment_start('), 'before a payment page ends the request');
+	pg_assert_true($known < strpos($form, 'pg_form_payment_start('));
+
+	$source = _form_account_source('includes/fn/form_account.php');
+
+	foreach (array('pg_form_account_tell_known', 'pg_form_account_tell_new') as $name) {
+		preg_match('/^function ' . $name . '\(.*?^\}$/ms', $source, $match);
+		pg_assert_contains('pg_form_account_after_answer(', $match[0] ?? '', $name);
+	}
+}
