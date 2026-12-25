@@ -5,6 +5,7 @@ description: Survey of the Site Settings categories (owner 2026-11-21: tidy ever
 
 ## What is this?
 - Owner (2026-11-21): find and fix the settings screens' contradictions, gather settings spread over several places, make old screens modern. Architect (2026-11-21, message 11313): one category a plan, each asking the architect only for the parts it truly lacks.
+- Owner (2026-12-25, agent channel): a second round that gathers scattered settings. Its other two parts are written at the same time in `settings-tidy-census-since-november.md` and `settings-tidy-census-modules.md`; this file keeps the lines the first round left open.
 - Read on development 1c77838b32; paths under `pinegrap/`. What was fixed is in each category's `ui/settings-<category>.md`; only the open lines stay here, and the plan that takes a line deletes it. The categories' order: `settings-tidy-census-order.md`.
 
 ## Which contradictions are still open?
