@@ -139,6 +139,52 @@ function test_order_ship_mark_request()
 	pg_assert_true($typed['shipped']);
 }
 
+// 36 of 60 boxes typed beside a line, the rest not in the shop yet: the mark
+// sends what was typed. It wrote 60, and the delivery note followed.
+function test_order_ship_mark_keeps_a_typed_quantity()
+{
+	$recipient = array('id' => '2', 'delivery_date' => '0000-00-00');
+	$items = array(
+		array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'),
+		array('id' => '10', 'quantity' => '19', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'),
+	);
+	$sent = function ($items, $post) use ($recipient) {
+		$typed = pg_order_opened_shipped_request($post, $items);
+		pg_assert_same('', $typed['error']);
+
+		return array_column(pg_order_ship_mark_request($recipient, $items, '2026-12-25', array(), $typed['items'])['items'], 'shipped_quantity', 'id');
+	};
+	$post = function ($first, $was) {
+		return array(
+			'order_item_id_9_shipped_quantity' => $first, 'order_item_id_9_shipped_quantity_was' => $was,
+			'order_item_id_10_shipped_quantity' => '', 'order_item_id_10_shipped_quantity_was' => '');
+	};
+
+	pg_assert_same(array(9 => 36, 10 => 19), $sent($items, $post('36', '')), 'a line nobody touched is sent in full');
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('', '')));
+	pg_assert_same(array(9 => 0, 10 => 19), $sent($items, $post('0', '')), 'a line that stays here');
+
+	// The rest goes later: the 36 of the first part stand in the box untouched.
+	$items[0] = array('shipped_quantity' => '36', 'show_shipped_quantity' => '1') + $items[0];
+
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('36', '36')));
+	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('', '36')), 'an emptied box says nothing');
+}
+
+// A quantity Save refuses is refused by the mark too, on its own box.
+function test_order_ship_mark_refuses_a_quantity_out_of_range()
+{
+	$items = array(array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '0', 'show_shipped_quantity' => '0'));
+
+	foreach (array('61', '2,5', 'x') as $quantity) {
+		$typed = pg_order_opened_shipped_request(array(
+			'order_item_id_9_shipped_quantity' => $quantity, 'order_item_id_9_shipped_quantity_was' => ''), $items);
+
+		pg_assert_same('order_item_id_9_shipped_quantity', $typed['field'], $quantity);
+		pg_assert_true($typed['error'] !== '');
+	}
+}
+
 // The screens: the card's button and its post branch through update_order(),
 // the hidden default button, and the bulk question read from the one status.
 // Two people marking one shipment in the same second each found it unmarked,
@@ -175,6 +221,7 @@ function test_order_ship_mark_screens()
 	pg_assert_contains("update_order(array('order' => array('id' => \$order_id, 'recipients' => array(\$ship_mark_request))))", $order);
 	pg_assert_contains('<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>', $order);
 	pg_assert_contains('pg_order_opened_tracking_request($_POST, $ship_to_id,', $order);
+	pg_assert_contains("pg_order_opened_shipped_request(\$_POST, \$ship_mark['items'])", $order);
 
 	// The mark is offered by the address's own told parcels, so marking one
 	// address (or a label bought for it) leaves the others offered.
