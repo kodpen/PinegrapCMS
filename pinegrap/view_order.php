@@ -2580,10 +2580,10 @@ if (!$_POST) {
                 WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_items.quantity > 0)
                     AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
             : 0;
-        // The "Put the stock back" switch: only when the cancel would put
-        // units back; on unless a parcel of the order left, the default
-        // of a cancel with no box (pg_order_cancel_stock_switch()).
-        $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
+        // The stock switches: the units that have not left, on, as a cancel
+        // with no box does; the sent ones, off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+        $cancel_stock_switches = pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local);
 
         // The cancelled order's "Mark refund as processed" gives what is owed
         // as store credit, on the same terms as there. A voided payment
@@ -2645,20 +2645,20 @@ if (!$_POST) {
             ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'
             : '';
 
-        // The switch row as the look's form drawer draws one (title, its
+        // Each switch row as the look's form drawer draws one (title, its
         // line, the switch at the end); the hidden field tells the handler
         // the box asked, so an unchecked switch is read as off.
         $output_cancel_stock = '';
-        if ($cancel_stock_switch !== null) {
-            $output_cancel_stock =
-                '<input type="hidden" name="put_stock_back_shown" value="1">
+        foreach ($cancel_stock_switches as $cancel_stock_switch) {
+            $output_cancel_stock .=
+                '<input type="hidden" name="' . $cancel_stock_switch['name'] . '_shown" value="1">
                 <div class="pg-card-inner mt-3"><div class="pg-card-inner-row">
-                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi ' . ($cancel_stock_switch['on'] ? 'bi-box-seam' : 'bi-truck') . '"></i></span>
                     <div class="flex-grow-1 min-w-0">
-                        <label class="pg-list-row-title d-block" for="put_stock_back">' . h(lang('Put the stock back')) . '</label>
-                        <div class="pg-text-meta" id="put_stock_back_line">' . h(lang($cancel_stock_switch['line'])) . (($cancel_stock_switch['counter'] !== null) ? ' ' . h(lang($cancel_stock_switch['counter'])) : '') . '</div>
+                        <label class="pg-list-row-title d-block" for="' . $cancel_stock_switch['name'] . '">' . h(lang($cancel_stock_switch['label'])) . '</label>
+                        <div class="pg-text-meta" id="' . $cancel_stock_switch['name'] . '_line">' . h(implode(' ', array_map('lang', $cancel_stock_switch['lines']))) . '</div>
                     </div>
-                    <input type="checkbox" class="pg-switch" id="put_stock_back" name="put_stock_back" value="1" aria-describedby="put_stock_back_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
+                    <input type="checkbox" class="pg-switch" id="' . $cancel_stock_switch['name'] . '" name="' . $cancel_stock_switch['name'] . '" value="1" aria-describedby="' . $cancel_stock_switch['name'] . '_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
                 </div></div>';
         }
 
@@ -3314,9 +3314,10 @@ if (!$_POST) {
 
         $order_id = $id;
 
-        // The box's "Put the stock back" switch; with no switch drawn (no
-        // units to put back) the cancel's default.
+        // The box's stock switches; for one not drawn (no such units) the
+        // cancel's default.
         $cancel_put_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_stock_back_shown'), $liveform->get_field_value('put_stock_back'));
+        $cancel_put_sent_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_sent_stock_back_shown'), $liveform->get_field_value('put_sent_stock_back'));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 
@@ -3337,7 +3338,9 @@ if (!$_POST) {
             // The yes to the question below; false: ask before anything is written.
             pg_refund_elsewhere_posted($_POST) ?? false,
             // "Also cancel the booking", null when no switch was drawn.
-            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
+            // "Put the sent units back too".
+            array('sent_stock_back' => ($cancel_put_sent_stock_back === true))
         );
 
         // Part of the payment pays another invoice by now: nothing was

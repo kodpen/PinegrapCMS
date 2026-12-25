@@ -1,7 +1,7 @@
 ---
 name: order-cancel-stock
 description: A cancel's stock put-back and a restore's take again: the units not sent by default, the sent ones when asked, the callers, the box's two switches, the list's confirms, Restore, the API, Paraşüt
-module: stock_sales, order_view
+module: order_cancel_stock, stock_sales, order_view
 ---
 
 ## When does a cancel put the stock back?

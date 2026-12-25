@@ -68,6 +68,34 @@ function pg_return_stock_ref_read($ref)
    --------------------------------------------------------------------------- */
 
 /**
+ * Whether an order's cancel put back the units a return names: it gave some
+ * of the row back and holds fewer than the return names. The cancel of an
+ * order sent in part leaves the sent units out, and those come back by their
+ * return. Pure.
+ *
+ * @param mixed $returned the row's stock_returned
+ * @param mixed $taken    the row's stock_taken: what is still out
+ * @param int   $units    units of the product the return names
+ * @return bool
+ */
+function pg_return_stock_cancelled($returned, $taken, $units)
+{
+    return ((int) $returned > 0) && ((int) $taken < (int) $units);
+}
+
+/**
+ * pg_return_stock_cancelled() in SQL, false for a row no cancel gave back.
+ *
+ * @param string $row   order_items or order_item_components, as the query names it
+ * @param string $units the units the return names, an SQL expression
+ * @return string
+ */
+function pg_return_stock_cancelled_sql($row, $units)
+{
+    return "((COALESCE(" . $row . ".stock_returned, 0) > 0) AND (COALESCE(" . $row . ".stock_taken, 0) < (" . $units . ")))";
+}
+
+/**
  * The lines of a return with what can be said of their stock and where their
  * units stand now.
  *
@@ -89,13 +117,13 @@ function pg_return_stock_lines(array $return)
     $contents = array();
     $product_ids = array();
 
-    foreach (db_items("SELECT id, product_id, product_name, " . (pg_stock_returned_ready('order_items') ? 'stock_returned' : 'NULL AS stock_returned') . " FROM order_items WHERE id IN (" . $in . ")") as $row) {
+    foreach (db_items("SELECT id, product_id, product_name, " . (pg_stock_returned_ready('order_items') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_items WHERE id IN (" . $in . ")") as $row) {
         $orders[(int) $row['id']] = $row;
         $product_ids[] = (int) $row['product_id'];
     }
 
     if (pg_bundles_ready()) {
-        foreach (db_items("SELECT order_item_id, product_id, quantity, " . (pg_stock_returned_ready('order_item_components') ? 'stock_returned' : 'NULL AS stock_returned') . " FROM order_item_components WHERE order_item_id IN (" . $in . ") ORDER BY id") as $row) {
+        foreach (db_items("SELECT order_item_id, product_id, quantity, " . (pg_stock_returned_ready('order_item_components') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_item_components WHERE order_item_id IN (" . $in . ") ORDER BY id") as $row) {
             $contents[(int) $row['order_item_id']][] = $row;
             $product_ids[] = (int) $row['product_id'];
         }
@@ -148,9 +176,10 @@ function pg_return_stock_lines(array $return)
  *
  * @param array $items      order_item_id, quantity, name, fit_quantity,
  *                          fit_location_id
- * @param array $orders     order line id => product_id, stock_returned
+ * @param array $orders     order line id => product_id, stock_returned, stock_taken
  * @param array $contents   order line id => the parts of a set as sold:
- *                          product_id, quantity (in one set), stock_returned
+ *                          product_id, quantity (in one set), stock_returned,
+ *                          stock_taken
  * @param array $products   id => name, short_description, inventory, bundle,
  *                          recycled
  * @param array $moves      the return's stock moves, oldest first
@@ -168,11 +197,11 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
 
     foreach ($items as $item) {
         $id = (int) $item['order_item_id'];
-        $order = isset($orders[$id]) ? $orders[$id] : array('product_id' => 0, 'stock_returned' => null);
+        $order = isset($orders[$id]) ? $orders[$id] : array('product_id' => 0, 'stock_returned' => null, 'stock_taken' => null);
         $quantity = (int) $item['quantity'];
         $said = isset($item['fit_quantity']) ? (int) $item['fit_quantity'] : null;
         $set = isset($contents[$id]);
-        $sold = $set ? $contents[$id] : array(array('product_id' => $order['product_id'], 'quantity' => 1, 'stock_returned' => $order['stock_returned']));
+        $sold = $set ? $contents[$id] : array(array('product_id' => $order['product_id'], 'quantity' => 1, 'stock_returned' => $order['stock_returned'], 'stock_taken' => $order['stock_taken'] ?? null));
         $parts = array();
         $cancelled = false;
         $asks = false;
@@ -180,7 +209,7 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
         foreach ($sold as $part) {
             $product_id = (int) $part['product_id'];
             $product = isset($products[$product_id]) ? $products[$product_id] : null;
-            $cancelled = $cancelled || ((int) $part['stock_returned'] > 0);
+            $cancelled = $cancelled || pg_return_stock_cancelled($part['stock_returned'], $part['stock_taken'] ?? null, max(1, (int) $part['quantity']) * $quantity);
 
             if (isset($parts[$product_id])) {
                 $parts[$product_id]['each'] += max(1, (int) $part['quantity']);
