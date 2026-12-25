@@ -514,7 +514,7 @@ function ws_mail_invitation_when($invitation, $year = '')
     $fill = ws_personal_plan_mail_fill(array('invitation' => json_encode($invitation)));
     $days = ws_mail_invitation_day($fill['start'], $year) . (($fill['end'] !== $fill['start']) ? ' – ' . ws_mail_invitation_day($fill['end'], $year) : '');
 
-    return ($fill['all_day'] || ($fill['end'] !== $fill['start'])) ? $days : $days . ' · ' . $fill['start_time'] . '–' . $fill['end_time'];
+    return ($fill['all_day'] || ($fill['end'] !== $fill['start'])) ? $days : $days . ' · ' . pg_form_output_time($fill['start_time']) . '–' . pg_form_output_time($fill['end_time']);
 }
 
 /**

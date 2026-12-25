@@ -1515,7 +1515,7 @@ function pg_account_security_section()
         // on the row as a tooltip rather than in another column.
         $device_title = trim((string) $r['user_agent']);
         $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
-            . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
+            . lang('First seen') . ': ' . date('Y-m-d ' . pg_time_format_code(), (int) $r['created_at']);
 
         $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
         $passkey_html = '';

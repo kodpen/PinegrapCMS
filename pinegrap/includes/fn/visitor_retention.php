@@ -4083,7 +4083,7 @@ function pg_visitor_shrink_reason_text($reason, $last)
 
         case 'hour':
         case '':
-            return lang(array('string' => 'The general job gives it back to the disk on its own at {var:1}, the quietest hour of the day by the page views of the last two weeks: it rebuilds the table while the site keeps running.', 'vars' => array(sprintf('%02d:00', (int) $last['quiet_hour']))));
+            return lang(array('string' => 'The general job gives it back to the disk on its own at {var:1}, the quietest hour of the day by the page views of the last two weeks: it rebuilds the table while the site keeps running.', 'vars' => array(pg_form_output_time(sprintf('%02d:00', (int) $last['quiet_hour'])))));
 
         case 'in_use':
             return lang('The table was in use (a long query or a backup was running), so it was left as it is. The general job tries again at the quietest hour of the day.');

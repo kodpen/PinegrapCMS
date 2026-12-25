@@ -366,7 +366,7 @@ function pg_waf_ban_notice_email_html(array $entry, array $samples, $log_url)
 
         foreach ($samples as $sample) {
             $html .= '
-            <li style="margin: 0 0 4px 0;">' . h(date('Y-m-d H:i', $sample['when'])) . ' &middot; '
+            <li style="margin: 0 0 4px 0;">' . h(date('Y-m-d ' . pg_time_format_code(), $sample['when'])) . ' &middot; '
                 . h($sample['method']) . ' <span style="font-family: monospace; word-break: break-all;">' . h($sample['url']) . '</span>'
                 . (($sample['hits'] > 1) ? ' &times;' . (int) $sample['hits'] : '')
                 . ' (' . h($sample['rule']) . ')</li>';

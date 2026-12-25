@@ -446,7 +446,7 @@ function pg_dashboard_v2_ai_digest_data($facts)
     }
 
     $writer = (($digest['writer'] ?? '') === 'ai') ? 'ai' : 'claude';
-    $hour = sprintf('%02d:00', (int) ($digest['hour'] ?? 0));
+    $hour = pg_form_output_time(sprintf('%02d:00', (int) ($digest['hour'] ?? 0)));
     $today = $facts['today'] ?? null;
     $shown = null;
     $data = array(

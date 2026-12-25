@@ -19818,6 +19818,11 @@ const StyleDesigner = (function () {
         '__comment_label': _sdT('Comment'),
         '__comment_excerpt': _sdT('Comment text')
     };
+    // The sample event's day and hours as a page writes them: the server hands
+    // them over in the site's order and clock (pg_sw_event_date_samples()).
+    if (typeof software_date_samples !== 'undefined' && software_date_samples) {
+        Object.assign(_SD_SHORT_LABEL_TOKENS, software_date_samples.event);
+    }
 
     // ── HTML-emit token previews ──────────────────────────────────────────
     // A handful of order-view tokens are substituted server-side with a whole
@@ -22300,7 +22305,7 @@ const StyleDesigner = (function () {
         return {
             __month_name: _sdT('September'), __year: '2026', __view: 'monthly',
             __empty_message: _sdT('There are no events to show.'),
-            __event_date: '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
+            __event_date: _SD_SHORT_LABEL_TOKENS.__event_date || '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
             __event_excerpt: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_description: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_notes: _sdT('Please arrive ten minutes early.'),

@@ -725,7 +725,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     // recipient may be tried again: without the job only another Send now
     // retries them, so the text names that instead of an automatic retry.
     $delivery_problem = pg_email_campaign_delivery_problem($id);
-    $next_attempt_text = ($delivery_problem['next_attempt_at'] > time()) ? date('H:i', $delivery_problem['next_attempt_at']) : '';
+    $next_attempt_text = ($delivery_problem['next_attempt_at'] > time()) ? pg_short_time_text($delivery_problem['next_attempt_at'], 'time') : '';
 
     $summary = pg_email_campaign_send_summary($number_of_email_recipients, $number_of_delivered_email_recipients, $number_of_failed_email_recipients, $number_of_waiting_email_recipients, $number_of_suppressed_email_recipients, email_campaign_job_enabled(), $next_attempt_text);
 

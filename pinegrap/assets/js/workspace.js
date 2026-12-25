@@ -7973,7 +7973,7 @@
         }
 
         if (card.clock && card.clock.time) {
-            agentCardRow(facts, t('pc_local_time'), card.clock.time + (card.clock.other ? ' · ' + card.clock.zone : ''));
+            agentCardRow(facts, t('pc_local_time'), window.PGWsDates.clock(card.clock.time) + (card.clock.other ? ' · ' + card.clock.zone : ''));
         }
 
         if (card.seen) {
@@ -16854,7 +16854,7 @@
                 main.appendChild(open);
                 row.appendChild(main);
 
-                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + item.time));
+                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + window.PGWsDates.clock(item.time)));
                 row.addEventListener('click', function (event) {
                     if (event.target.closest('a, button')) {
                         return;
@@ -17166,7 +17166,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : item.time);
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -17185,7 +17185,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : item.time + '–' + item.until, item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time) + '–' + window.PGWsDates.clock(item.until), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -22939,7 +22939,7 @@
             // takes their place.
             if (state.since) {
                 var since = el('span', 'ws-claude-since');
-                var at = /\d{1,2}:\d{2}\s*$/.exec(state.since);
+                var at = /\d{1,2}:\d{2}( [AP]M)?\s*$/.exec(state.since);
                 var time = at ? at[0].trim() : state.since;
                 var word = at ? state.since.slice(0, at.index) : '';
 
@@ -37486,7 +37486,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -38049,7 +38049,7 @@
         // An event's hour on a day; none on the later days of one that began
         // before, where event.time is only the day's midnight.
         function eventTime(event) {
-            return event.continues ? '' : (event.time || '');
+            return event.continues ? '' : window.PGWsDates.clock(event.time);
         }
 
         // The days an event covers, '' for one day.
@@ -40285,7 +40285,7 @@
             var node = el('article', 'ws-tl-item ws-tl-' + item.kind + (item.claude ? ' ws-tl-by-claude' : ''));
             node.setAttribute('data-ws-message', item.id);
 
-            node.appendChild(el('div', 'ws-tl-time', item.time));
+            node.appendChild(el('div', 'ws-tl-time', window.PGWsDates.clock(item.time)));
 
             var line = el('div', 'ws-tl-line');
             var dot = el('span', 'ws-tl-dot');

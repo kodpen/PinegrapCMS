@@ -153,7 +153,7 @@ $meta = ws_note_export_print_meta(
     ws_person_name((int) $note['user_id']),
     ws_person_name((int) $note['updated_by']),
     (($app_id > 0) && function_exists('ws_app_sender')) ? ws_app_sender($app_id) : null,
-    date('d.m.Y H:i', (int) $note['updated_at'])
+    date('d.m.Y ' . pg_time_format_code(), (int) $note['updated_at'])
 );
 
 $body_html = ws_render_body((string) $note['body'], $refs, null, false, null, null, true);

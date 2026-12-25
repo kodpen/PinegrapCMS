@@ -6349,7 +6349,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $cancel = ($field('publish_cancel') === '1');
         } else {
             $publish = $settings['auto_publish'] ? 'now' : 'manual';
-            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y g:i A', time() + 3600);
+            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y ' . pg_time_format_code(), time() + 3600);
             $cancel = true;
         }
 

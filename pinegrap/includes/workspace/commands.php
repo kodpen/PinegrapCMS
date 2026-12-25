@@ -4630,7 +4630,7 @@ function ws_command_event_span($data)
         return ws_day_words($data['start']) . (($data['end'] !== $data['start']) ? ' – ' . ws_day_words($data['end']) : '');
     }
 
-    return ws_day_words($data['start']) . ' ' . $data['start_time'] . '–' . $data['end_time']
+    return ws_day_words($data['start']) . ' ' . pg_form_output_time($data['start_time']) . '–' . pg_form_output_time($data['end_time'])
         . (($data['end'] !== $data['start']) ? ' (' . ws_day_words($data['end']) . ')' : '');
 }
 

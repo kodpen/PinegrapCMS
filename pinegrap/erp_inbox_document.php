@@ -361,7 +361,7 @@ $rate = (array) ($document['exchange_rate'] ?? array());
 $status_items = array(
     lang('Document Number') => h($row['gib_number']),
     lang('ETTN') => '<span class="small text-break">' . h($row['gib_uuid']) . '</span>',
-    lang('Date') => h(prepare_form_data_for_output($row['issue_date'], 'date')) . ((($document['issue_time'] ?? '') !== '') ? ' <span class="fg-secondary">' . h(substr($document['issue_time'], 0, 5)) . '</span>' : ''),
+    lang('Date') => h(prepare_form_data_for_output($row['issue_date'], 'date')) . ((($document['issue_time'] ?? '') !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($document['issue_time'])) . '</span>' : ''),
     lang('Due Date') => ((($document['due_date'] ?? '') !== '') ? h(prepare_form_data_for_output($document['due_date'], 'date')) : '—'),
     lang('Type') => h(erp_edoc_inbox_type_label(($document['type_code'] ?? '') !== '' ? $document['type_code'] : $row['invoice_type']))
         . ' <span class="fg-secondary">' . h(($document['profile'] ?? '') !== '' ? $document['profile'] : $row['profile']) . '</span>',
