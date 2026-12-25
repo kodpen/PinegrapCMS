@@ -469,6 +469,9 @@ if ($order_submitted == false) {
         }
     }
 
+    // The recipients whose shipping changes with a quantity.
+    $pg_shipping_due = array();
+
     // loop through all order items in order
     foreach ($order_items as $key => $order_item) {
         // An item's donation amount and quantity are one string each; one posted as an
@@ -547,11 +550,16 @@ if ($order_submitted == false) {
                 $result = db_q($query, array((string) $posted_quantity, (string) $order_item['id'])) or output_error('Query failed.');
 
                 // The units the line no longer holds and its recipient's shipping.
-                pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
+                $pg_shipping_due[] = pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
 
                 $order_items[$key]['quantity'] = $posted_quantity;
             }
         }
+    }
+
+    if ($pg_shipping_due) {
+        require_once(dirname(__FILE__) . '/shipping.php');
+        pg_shipping_costs_update($pg_shipping_due);
     }
 
     // if a special offer code field existed

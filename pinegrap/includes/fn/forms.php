@@ -3580,13 +3580,13 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     }
 
     $country_zones = array();
-    $result = db_q("SELECT " . $countries_xref . "." . $column . " AS zone_id
+    $rows = db_q_rows("SELECT " . $countries_xref . "." . $column . " AS zone_id
         FROM " . $countries_xref . "
         INNER JOIN countries ON countries.id = " . $countries_xref . ".country_id
         WHERE countries.code = ?
-        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code)) or output_error(lang('Query failed.'));
+        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         $country_zones[(int) $row['zone_id']] = array();
     }
 
@@ -3594,20 +3594,19 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         return array();
     }
 
-    $result = db_q("SELECT id FROM countries WHERE code = ?", array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT id FROM countries WHERE code = ?", array((string) $country_code));
 
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? (int) $row['id'] : 0;
+    // No row when the country code is not in the database.
+    $country_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
     // The states of that country each zone lists: a zone with none of them
     // covers the whole country.
-    $result = db_q("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
+    $rows = db_q_rows("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
         FROM " . $states_xref . "
         INNER JOIN states ON states.id = " . $states_xref . ".state_id
-        WHERE states.country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+        WHERE states.country_id = ?", array($country_id));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         if (isset($country_zones[(int) $row['zone_id']])) {
             $country_zones[(int) $row['zone_id']][] = (int) $row['state_id'];
         }
@@ -3616,17 +3615,17 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     $state_id = 0;
 
     if ((string) $state_code !== '') {
-        $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+        $rows = db_q_rows("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id));
+        $state_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
         // An address saved before the country had a list, or sent by an
         // application, may hold the state's name.
         if ($state_id === 0) {
-            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
-
-            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
-                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            foreach (db_q_rows("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) as $row) {
+                if (pg_state_is($row, $state_code)) {
+                    $state_id = (int) $row['id'];
+                    break;
+                }
             }
         }
     }
@@ -3652,14 +3651,12 @@ function get_tax_rate_for_address($country_code, $state_code)
         return false;
     }
 
-    $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-    $result = db_q($query, array((string) $zone_ids[0])) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT tax_rate FROM tax_zones WHERE id = ?", array((string) $zone_ids[0]));
 
     // A zone set to 0.000 is still a zone: a shop that keeps its rates on
     // the articles sets the zone to zero, and treating that as "outside
     // every zone" would stop tax on every product with a rate of its own.
-    return $row['tax_rate'] ?? null;
+    return $rows[0]['tax_rate'] ?? null;
 }
 function generate_order_reference_code()
 {

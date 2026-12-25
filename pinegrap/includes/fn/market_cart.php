@@ -993,7 +993,7 @@ function pg_market_cart_display_begin()
 function pg_market_cart_drawn($draw)
 {
     $display = pg_market_cart_display_begin();
-    $output = (string) call_user_func($draw);
+    $output = (string) pg_db_keeping($draw);
     pg_order_display_end($display);
 
     return $output;
