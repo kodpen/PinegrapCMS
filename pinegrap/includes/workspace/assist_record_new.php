@@ -233,7 +233,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
             $card['rows'][$n]['pill'] = $shown['pill'];
         }
 
-        if ($shown['line'] !== '') {
+        if (($shown['line'] !== '') && empty($row['closed'])) {
             $card['rows'][$n]['line'] = (((string) $row['line'] !== '') ? $row['line'] . ' · ' : '') . $shown['line'];
         }
     }
