@@ -112,6 +112,7 @@
     "Mail queue worked: {var:1} sent, {var:2} not sent.": "Se procesó la cola de correo: {var:1} enviados, {var:2} no enviados.",
     "Mail service": "Servicio de correo",
     "Mail to it is stopped": "El correo a esta dirección está detenido",
+    "Mail to this conversation's customer bounced or was refused, so it is not sent there.": "El correo al cliente de esta conversación rebotó o fue rechazado, por lo que no se envía a esa dirección.",
     "Mail to {var:1} bounced or was refused, so it is not sent there.": "El correo a {var:1} rebotó o fue rechazado, por lo que no se envía a esa dirección.",
     "Mail waiting to be sent": "Correo pendiente de envío",
     "MailChimp": "MailChimp",

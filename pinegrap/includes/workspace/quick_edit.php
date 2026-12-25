@@ -520,7 +520,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
                     : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
 
-                $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', true, $own);
+                $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', ws_change_decision_named($viewer, $row['type'], $check['record'], $channel), $own);
 
                 if ($says !== '') {
                     $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
@@ -1045,7 +1045,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         // Records the workspace tags as their tags; calendars by name.
         $lines[] = (((string) $field[0] === 'ids') && isset($types[(string) $field[1]])) ? $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']) : $shown;
         $logged[] = $shown;
-        $says = ws_change_decision_says($type, (string) $item['name'], 'create', true, $own);
+        $says = ws_change_decision_says($type, (string) $item['name'], 'create', ws_change_decision_named($viewer, $type, $values, $channel), $own);
 
         if ($says !== '') {
             $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], null) : end($lines);

@@ -7582,6 +7582,8 @@
     "An e-mail address or a phone number is needed to reach the customer.": "Une adresse e-mail ou un numéro de téléphone est nécessaire pour joindre le client.",
     "An e-mail address, telephone number or postal address for accessibility questions.": "Une adresse e-mail, un numéro de téléphone ou une adresse postale pour les questions d’accessibilité.",
     "An e-mail and a text message to the customer are on their way.": "Un e-mail et un SMS au client sont en route.",
+    "An e-mail answer was drafted on Claude's proposal. {var:1}": "Un brouillon de réponse par e-mail a été rédigé sur proposition de Claude. {var:1}",
+    "An e-mail answer was sent on Claude's proposal. {var:1}": "Une réponse par e-mail a été envoyée sur proposition de Claude. {var:1}",
     "An e-mail bounces": "Un e-mail est rejeté",
     "An e-mail campaign finished sending, or an SMS campaign was queued": "Une campagne d’e-mails a fini son envoi, ou une campagne SMS a été mise en file",
     "An e-mail campaign profile was turned into a flow": "Un profil de campagne e-mail a été transformé en scénario",
