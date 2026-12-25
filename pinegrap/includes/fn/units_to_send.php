@@ -115,7 +115,6 @@ function pg_shipment_pill_word(array $parcel)
 function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
 {
     $placed = (int) ($order['order_date'] ?? 0);
-    $advance = ($placed >= (int) $now - PG_PREORDER_ORDER_DAYS * 86400);
     $since = (int) $now - (int) $waiting_days * 86400;
     $out = array();
 
@@ -124,8 +123,9 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
         $sent = min($ordered, max(0, (int) ($line['shipped_quantity'] ?? 0)));
         $typed = !empty($line['show_shipped_quantity']) || ($sent > 0);
         $known = true;
-        $day = $advance ? (string) ($line['preorder_date'] ?? '') : '';
-        $old = ($placed < $since) && ($day < date('Y-m-d', $since));
+        $day = (string) ($line['preorder_date'] ?? '');
+        $old = ($placed < $since)
+            && (($day === '') || ($day < date('Y-m-d', $since)) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
 
         if ((string) ($order['type'] ?? '') === 'local') {
             $sent = $ordered;
