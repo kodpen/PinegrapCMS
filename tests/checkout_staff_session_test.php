@@ -133,3 +133,14 @@ function test_checkout_staff_session_browser_is_staffs()
 		pg_assert_false(strpos($source, "empty(\$_SESSION['software']['ghost'])"), $file . ': not the ghost session alone');
 	}
 }
+
+function test_checkout_staff_session_log_line_names_the_operator()
+{
+	pg_assert_same('Order completed (1001)', pg_log_operator_line('Order completed (1001)', array()), 'the customer on their own');
+	pg_assert_contains('carl', pg_log_operator_line('Order completed (1001)', array('carl')), 'the operator');
+	pg_assert_same(0, strpos(pg_log_operator_line('Order completed (1001)', array('dora', 'carl')), 'Order completed (1001)'), 'the line comes first');
+	pg_assert_contains('dora, carl', pg_log_operator_line('Order completed (1001)', array('dora', 'carl')), 'one after another');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	pg_assert_contains('pg_log_operator_line((string) $description, pg_log_operators())', $source, 'the site log asks');
+}

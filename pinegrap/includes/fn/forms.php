@@ -1574,12 +1574,63 @@ function get_affiliate_welcome_screen()
     }
     return $output;
 }
+/**
+ * The user names of the staff behind a "Log in as this user" session, the
+ * first one first; array() for anybody else.
+ *
+ * @return string[]
+ */
+function pg_log_operators()
+{
+    static $names = array();
+
+    $ids = !empty($_SESSION['software']['logged_in_as_different_user'])
+        ? array_values(array_filter(array_map('intval', (array) ($_SESSION['software']['login_as_operators'] ?? array())))) : array();
+
+    if (!$ids) {
+        return array();
+    }
+
+    $key = implode(',', $ids);
+
+    if (!isset($names[$key])) {
+        $rows = db_items("SELECT user_id, user_username FROM user WHERE user_id IN (" . $key . ")");
+        $found = array_column(is_array($rows) ? $rows : array(), 'user_username', 'user_id');
+        $names[$key] = array();
+
+        foreach ($ids as $id) {
+            // An account deleted since is still told by its number.
+            $names[$key][] = (string) ($found[$id] ?? ('#' . $id));
+        }
+    }
+
+    return $names[$key];
+}
+
+/**
+ * A site log line of staff who act as a customer: the row's user is the
+ * customer's account, so the line names who was behind it. Pure.
+ *
+ * @param string   $description
+ * @param string[] $operators pg_log_operators()
+ * @return string
+ */
+function pg_log_operator_line($description, array $operators)
+{
+    if (!$operators) {
+        return $description;
+    }
+
+    return $description . ' ' . lang(array('string' => '(done by {var:1}, logged in as this user)', 'vars' => array(implode(', ', $operators))));
+}
+
 function log_activity($description, $user = '')
 {
     // If a username was not passed, and a user is logged in,
     // then use that user's username.
     if (($user == '') && defined('USER_USERNAME')) {
         $user = USER_USERNAME;
+        $description = pg_log_operator_line((string) $description, pg_log_operators());
     }
     // The address the session rows carry (includes/authentication.php): the
     // visitor behind a trusted proxy as the firewall resolves it, else the
