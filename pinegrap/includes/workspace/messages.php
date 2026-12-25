@@ -57,6 +57,12 @@ define('WS_DECISIONS_PAGE', 300);
  */
 function ws_message($message_id)
 {
+    $ahead = ws_row_ahead('message', $message_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
     return is_array($row) ? $row : null;
