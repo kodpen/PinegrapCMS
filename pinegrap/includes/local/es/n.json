@@ -2120,6 +2120,7 @@
     "No guides yet. Contribute the first one.": "Aún no hay guías. Aporte la primera.",
     "No header": "Sin cabecera",
     "No heading": "Sin encabezado",
+    "No heading of the file fills a field of the form, so nothing can be imported. The first line must name the columns: a heading is the name of a field, or its label as the form shows it.": "Ningún encabezado del archivo rellena un campo del formulario, así que no se puede importar nada. La primera línea debe nombrar las columnas: un encabezado es el nombre de un campo o su etiqueta tal como la muestra el formulario.",
     "No headings were found": "No se encontraron encabezados",
     "No health plan requests yet.": "Aún no hay solicitudes de plan de salud.",
     "No health plans on sale online right now: send a sign-up request instead.": "Ahora mismo no hay planes de salud a la venta en línea: envíe una solicitud de inscripción.",

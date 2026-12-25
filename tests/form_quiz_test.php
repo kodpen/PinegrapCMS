@@ -341,7 +341,7 @@ function test_form_quiz_a_record_added_in_the_panel_is_scored()
 function test_form_quiz_an_imported_record_is_scored()
 {
 	$import = _test_quiz_source('import_submitted_forms.php');
-	$loop = strpos($import, 'while ($row = pg_submitted_form_import_row($handle, $separator)) {');
+	$loop = strpos($import, 'while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {');
 	$score = strpos($import, "if (\$is_quiz && (\$complete === '1')) {\n                    pg_cf_quiz_rescore(\$submitted_form_id);");
 
 	pg_assert_true($score !== false, 'a row imported complete is scored, an incomplete one is not');

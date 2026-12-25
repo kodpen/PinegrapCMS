@@ -17,7 +17,7 @@ module: ecommerce, forms
 - `pg_import_row_is_blank()` (`includes/fn/forms.php`) passes over a row with no value (a blank line is `array(null)`, a row of commas empty strings) before the `INSERT INTO forms`, uncounted. Before, each became an empty submitted form with its own reference code and counted as imported. `'0'` is a value.
 
 ## Which headings does Import Submitted Forms take?
-- The field's name, or the field's label when no field has that name: `ui/submitted-form-import-export.md`. The screen says before the import which headings fill no field.
+- The field's name, or the field's label when no field has that name: `ui/submitted-form-import-headings.md`. The screen says before the import which headings fill no field.
 
 ## Where are unknown headings and separators told?
 - `csv-import-feedback.md`: headings that fill nothing, product rows dropped while "Update Existing Products" is off, file cells that name no file, and `;` files.

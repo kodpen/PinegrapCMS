@@ -211,6 +211,7 @@
     "Read at most {var:1} days at a time.": "Lire au plus {var:1} jours à la fois.",
     "Read by a consultant, not only by a program": "Lu par un consultant, pas seulement par un programme",
     "Read by the host in their own words": "Lu par l’animateur, avec ses propres mots",
+    "Read by the label of the field: {var:1}": "Lu par le libellé du champ : {var:1}",
     "Read each question to the end before you choose an answer": "Lisez chaque question jusqu’au bout avant de choisir une réponse",
     "Read from Meta every six hours, last {var:1}.": "Lu chez Meta toutes les six heures, dernière lecture {var:1}.",
     "Read from Meta every six hours; not read yet.": "Lu chez Meta toutes les six heures ; pas encore lu.",

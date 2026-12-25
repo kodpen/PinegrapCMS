@@ -2120,6 +2120,7 @@
     "No guides yet. Contribute the first one.": "Noch keine Leitfäden. Steuern Sie den ersten bei.",
     "No header": "Keine Kopfzeile",
     "No heading": "Keine Überschrift",
+    "No heading of the file fills a field of the form, so nothing can be imported. The first line must name the columns: a heading is the name of a field, or its label as the form shows it.": "Keine Überschrift der Datei füllt ein Feld des Formulars, deshalb kann nichts importiert werden. Die erste Zeile muss die Spalten nennen: Eine Überschrift ist der Name eines Feldes oder seine Beschriftung, wie das Formular sie zeigt.",
     "No headings were found": "Keine Überschriften gefunden",
     "No health plan requests yet.": "Noch keine Anfragen zu Gesundheitsplänen.",
     "No health plans on sale online right now: send a sign-up request instead.": "Derzeit sind online keine Gesundheitspläne erhältlich: Senden Sie stattdessen eine Anmeldeanfrage.",

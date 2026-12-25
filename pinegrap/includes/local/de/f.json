@@ -1766,6 +1766,7 @@
     "For example, if you have a membership product which has a monthly recurring payment, you might want to expire a persons membership if his/her payment fails (e.g. credit card declined). Also, you might want to send an e-mail to the member with a link to order new membership.": "Wenn Sie zum Beispiel ein Mitgliedschaftsprodukt mit monatlich wiederkehrender Zahlung haben, möchten Sie vielleicht die Mitgliedschaft einer Person beenden, wenn ihre Zahlung fehlschlägt (z. B. Kreditkarte abgelehnt). Außerdem möchten Sie dem Mitglied vielleicht eine E-Mail mit einem Link zur Bestellung einer neuen Mitgliedschaft senden.",
     "For example, the spring campaign.": "Zum Beispiel die Frühjahrskampagne.",
     "For example, this search lists the open tasks of one notebook that are due this week:": "Zum Beispiel listet diese Suche die offenen Aufgaben eines Notizbuchs, die diese Woche fällig sind:",
+    "For example: \"{var:1}\" or \"{var:2}\".": "Zum Beispiel: „{var:1}“ oder „{var:2}“.",
     "For example: Brand colours": "Zum Beispiel: Markenfarben",
     "For example: Our look": "Zum Beispiel: Unser Look",
     "For example: a family bakery, sourdough bread and cakes to order, open since 1998.": "Zum Beispiel: eine Familienbäckerei, Sauerteigbrot und Torten auf Bestellung, seit 1998 geöffnet.",

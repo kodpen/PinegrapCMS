@@ -2126,6 +2126,7 @@
     "No guides yet. Contribute the first one.": "Henüz rehber yok. İlkini siz yazın.",
     "No header": "Başlık yok",
     "No heading": "Başlık yok",
+    "No heading of the file fills a field of the form, so nothing can be imported. The first line must name the columns: a heading is the name of a field, or its label as the form shows it.": "Dosyanın hiçbir başlığı formun bir alanını doldurmuyor, bu yüzden hiçbir şey içe aktarılamaz. İlk satır sütunları adlandırmalıdır: başlık, bir alanın adı ya da formda görünen etiketidir.",
     "No headings were found": "Başlık bulunamadı",
     "No health plan requests yet.": "Henüz sağlık planı talebi yok.",
     "No health plans on sale online right now: send a sign-up request instead.": "Şu anda çevrimiçi satışta sağlık planı yok: bunun yerine bir katılım talebi gönderin.",
