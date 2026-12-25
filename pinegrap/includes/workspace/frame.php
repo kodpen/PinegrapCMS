@@ -782,7 +782,7 @@ function ws_channel_is_thread($channel)
  */
 function ws_thread($channel_id)
 {
-    static $cache = array();
+    $cache = &ws_thread_rows();
 
     $channel_id = (int) $channel_id;
 
@@ -801,6 +801,33 @@ function ws_thread($channel_id)
     }
 
     return $cache[$key];
+}
+
+/**
+ * The ws_threads rows read in this request.
+ *
+ * @return array "generation:channel" => row or null, by reference
+ */
+function &ws_thread_rows()
+{
+    static $rows = array();
+
+    return $rows;
+}
+
+/**
+ * Lets ws_thread() answer from rows a list has just read, until the request
+ * writes ws_threads.
+ *
+ * @param array[] $threads whole ws_threads rows
+ */
+function ws_threads_hold($threads)
+{
+    $rows = &ws_thread_rows();
+
+    foreach ((array) $threads as $thread) {
+        $rows[(int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . (int) $thread['channel_id']] = $thread;
+    }
 }
 
 /**

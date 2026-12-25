@@ -179,7 +179,11 @@ function ws_messages_window($channel_id, $message_id)
  * @param array[] $rows
  * @param array   $options hidden_as_deleted: the rows are changes of messages
  *                         the screen already shows, so one the person hid
- *                         comes as deleted rather than not at all
+ *                         comes as deleted rather than not at all;
+ *                         words: only the text, its writer and its
+ *                         highlights are wanted: no card, file, reaction or
+ *                         discussion under a message is read, and those keys
+ *                         come empty
  * @return array[]
  */
 function ws_message_payloads($viewer, $rows, $options = array())
@@ -256,8 +260,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
     $tasks = array();
+    $words = !empty($options['words']);
 
-    if (!empty($task_ids)) {
+    if (!empty($task_ids) && !$words) {
         foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
             $tasks[(int) $task['id']] = $task;
         }
@@ -275,6 +280,27 @@ function ws_message_payloads($viewer, $rows, $options = array())
         if (!isset($can_post[(int) $row['channel_id']])) {
             $can_post[(int) $row['channel_id']] = ws_can_post_channel($viewer, ws_channel($row['channel_id']));
         }
+    }
+
+    // What the text itself is drawn from: its ticks, the mail or the agent it
+    // is written by, and the marks on its words.
+    if ($words) {
+        $extra = array(
+            'words'        => true,
+            'traces'       => $traces,
+            'answer_lines' => $answer_lines,
+            'highlights'   => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
+            'checks'       => ws_checks_map($ids),
+            'item_tasks'   => $item_tasks,
+            'can_post'     => $can_post,
+            'agents'       => function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($ids) : array(),
+            'proposals'    => function_exists('ws_proposals_by_reply') ? ws_proposals_by_reply($ids) : array(),
+            'mail'         => function_exists('ws_mail_items_map') ? ws_mail_items_map($rows) : array(),
+        );
+
+        return array_map(function ($row) use ($viewer, $refs, $people, $extra) {
+            return ws_message_payload($viewer, $row, $refs, $people, array(), array(), $extra);
+        }, array_values($rows));
     }
 
     ws_ai_cards_load();
@@ -630,7 +656,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
     $payload['can_remove_preview'] = !$past && function_exists('ws_link_preview_can_remove')
         && ws_link_preview_can_remove($viewer, $row, $payload['link_preview'] !== '');
 
-    if (!$deleted && ((int) $row['file_id'] > 0)) {
+    if (!$deleted && ((int) $row['file_id'] > 0) && empty($extra['words'])) {
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
         $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
@@ -698,6 +724,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 'share'    => (($extra['share_links'][$id]['kind'] ?? '') === 'file') ? $extra['share_links'][$id] : null,
             );
         }
+    }
+
+    if (!empty($extra['words'])) {
+        return $payload;
     }
 
     if (($row['kind'] === 'task') && isset($tasks[(int) $row['task_id']])) {
