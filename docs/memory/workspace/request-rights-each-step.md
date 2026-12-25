@@ -17,25 +17,17 @@ description: An assistant's request asks its rights anew before each step (a mod
 - An answer about a record (a note's lock, which is its owner's PIN; a discussion's row; a folder's access type; the shares of a flow; the switch of an assistant) is kept under `ws_person_asks`, the count of all calls. Held channel rows are dropped.
 - `ws_request_places()` asks anew for one request without a reader; a list or a person's reading does not.
 
-## Whose inspection of a private channel counts?
-- Architect (2026-12-25): an opened inspection (`ws_audit_open()`) counts only for the person whose session it is, in a page they opened; a request's viewer never has one, whoever's session carries the loop.
-
-## What about whoever shared a record?
-- Architect (2026-12-25): the sharer's role is asked anew with the rest, at the same moments; lowered or disabled during the run ends it the same way.
-
-## When does a cancelled request stop?
-- Architect (2026-12-25): a cancelled request runs no further tool: its status is read before each tool call of a round. A tool already running finishes what it writes.
-
 ## What must a new cache do?
 - A `static` that keeps a right by person uses `ws_person_key()`; one that keeps a record's openness reads `ws_person_asks`. Add it to `tests/workspace_request_steps_test.php`.
 - Left as they are: what only names or offers (the menus, `ws_ai_permission_reach()`, `ws_ai_posts_writable()`: the tool asks its own).
 
 ## What ends the request, and what only waits?
 - Ends: the person out of the team, off or deleted; the place closed or gone; the assistant no longer let into the channel or the task's channel. A job and the digest ask their person alone, their own gates the rest.
+- Ends too, with nothing written: a request that is closed already or was taken again (`request-steps-status-sharer.md`).
 - Waits: the assistant switched off, or its application or key gone (`ws_ai_switched_off()`), as a request not begun does; a talk with it ends, being closed with the switch.
 - An archived channel is still read; the answer cannot be posted and the request ends there.
 
 ## What does it cost?
-- Sandbox, a channel request, queries before and after: one tool round 289 and 325; twelve rounds 1,036 and 1,261; about 18 queries and 3 ms a round (confirmed 1, 2026-12-25).
+- Sandbox, a channel request, queries before and after: one tool round 289 and 325; twelve rounds 1,036 and 1,261; about 18 queries and 3 ms a round (confirmed 1, 2026-12-25). Of these the request's own status is one query each time it is asked, about 3 a round (measured 2026-12-25: a round 316 and 321, six rounds 775 and 795).
 
-Related: request-place-by-access.md, workspace-note-lock-readers.md, workspace-ai-overview.md
+Related: request-steps-status-sharer.md, request-place-by-access.md, workspace-note-lock-readers.md, workspace-ai-overview.md
