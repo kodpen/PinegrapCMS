@@ -79,7 +79,15 @@ function pg_forced_shipping_unserved_text($line)
  */
 function pg_shipping_refused_names($items, $country, $state, $goes = null)
 {
-    $goes = ($goes === null) ? 'validate_product_for_destination' : $goes;
+    if ($goes === null) {
+        // The products' zones and the address's are read once for all lines.
+        return pg_db_keeping(function () use ($items, $country, $state) {
+            pg_product_shipping_zones_keep(array_column((array) $items, 'product_id'));
+
+            return pg_shipping_refused_names($items, $country, $state, 'validate_product_for_destination');
+        });
+    }
+
     $names = array();
 
     foreach ((array) $items as $item) {

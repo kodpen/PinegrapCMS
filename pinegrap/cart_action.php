@@ -102,6 +102,7 @@ $checkout = isset($_POST['submit_checkout']);
 if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     $qty_arr = (isset($_POST['quantities']) && is_array($_POST['quantities'])) ? $_POST['quantities'] : array();
     $applied = 0;
+    $shipping_due = array();
     foreach ($qty_arr as $iid => $q) {
         $iid = (int)$iid;
         // Only a whole number is a quantity (pg_cart_posted_quantity()): an
@@ -147,11 +148,14 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
             if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {
-                require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-                update_shipping_cost_for_ship_to($line['ship_to_id']);
+                $shipping_due[] = $line['ship_to_id'];
             }
             $applied++;
         }
+    }
+    if ($shipping_due) {
+        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+        pg_shipping_costs_update($shipping_due);
     }
     // ── Donation rows ──────────────────────────────────────────────────
     // Products with selection_type='donation' have no meaningful quantity —
