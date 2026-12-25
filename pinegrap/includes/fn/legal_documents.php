@@ -1091,14 +1091,18 @@ function pg_legal_document_field_note_html(array $types)
     }
 
     $names = implode(', ', array_intersect_key(pg_legal_document_types(), array_flip($types)));
+    // The field stays in one piece where the line wraps, as it is copied.
+    $say = function ($text) {
+        return preg_replace('/(?:\[\[ )?\^\^preorder_delivery\^\^(?:\]\])?/', '<code class="text-nowrap">$0</code>', h($text));
+    };
 
     return '
                     <div class="col-12" id="legal_field_note">
                         <div class="alert theme-info d-flex gap-3 align-items-start mb-0 small">
                             <i class="bi bi-info-circle" aria-hidden="true"></i>
                             <div class="text-break">
-                                <p class="mb-2">' . h(lang('The built-in templates have a new field, ^^preorder_delivery^^. It names the products sold as a pre-order and the day each is delivered from.')) . '</p>
-                                <p class="mb-4">' . h(lang(array('string' => 'Your own text was not changed: {var:1}. You can place [[ ^^preorder_delivery^^]] in its paragraph on delivery; it prints nothing for an order without a pre-order.', 'vars' => array($names)))) . '</p>
+                                <p class="mb-2">' . $say(lang('The built-in templates have a new field, ^^preorder_delivery^^. It names the products sold as a pre-order and the day each is delivered from.')) . '</p>
+                                <p class="mb-4">' . $say(lang(array('string' => 'Your own text was not changed: {var:1}. You can place [[ ^^preorder_delivery^^]] in its paragraph on delivery; it prints nothing for an order without a pre-order.', 'vars' => array($names)))) . '</p>
                                 <button type="submit" name="legal_field_seen" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Got it')) . '</button>
                             </div>
                         </div>
