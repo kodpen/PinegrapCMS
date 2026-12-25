@@ -178,6 +178,7 @@
     "United States Minor (UM)": "ABD Küçük Dış Adaları (UM)",
     "Units": "Adet",
     "Units a day": "Günlük adet",
+    "Units are the ones sold, less those a return invoice took back and those refunded before they were sent.": "Adet, satılan adettir; iade faturasıyla geri alınanlar ve gönderilmeden iade edilenler düşülür.",
     "Units are the ones sold; returned units are not taken off.": "Adet, satılan adettir; iade edilen adetler düşülmez.",
     "Units by ship date": "Gönderim tarihine göre adet",
     "Units closed to sale": "Satışa kapalı adet",

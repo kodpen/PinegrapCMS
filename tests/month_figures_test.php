@@ -110,10 +110,10 @@ function test_month_figures_printed_orders_list_names_its_period()
 	pg_assert_contains("lang('Period')) . ': ' . \$output_date_range_time", substr($orders, (int) $start, (int) $end - (int) $start), 'the period as the button bar names it');
 }
 
-// Profit and loss takes returned units off, Profitability counts them.
+// Profitability takes off what return invoices took back, as Profit and loss does.
 function test_month_figures_profitability_says_what_its_units_count()
 {
-	pg_assert_contains("lang('Units are the ones sold; returned units are not taken off.')", _month_figures_source('erp_profitability.php'), 'under the tables');
+	pg_assert_contains("lang('Units are the ones sold, less those a return invoice took back and those refunded before they were sent.')", _month_figures_source('erp_profitability.php'), 'under the tables');
 }
 
 // The assistant's sales report hands on the totals as charged.

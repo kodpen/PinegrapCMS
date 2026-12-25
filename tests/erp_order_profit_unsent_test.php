@@ -125,7 +125,9 @@ function test_erp_order_profit_unsent_line_is_no_sale_in_the_products_report()
 	pg_assert_same(array(50000, 20000), array_column($one, 'weight'));
 
 	pg_assert_same($lines, erp_profitability_sold_lines($lines, array()), 'any other order');
-	pg_assert_same($lines, erp_profitability_sold_lines($lines, array(11 => 1, 12 => 2)), 'nothing left: the lines carry the fees');
+	$none = erp_profitability_sold_lines($lines, array(11 => 1, 12 => 2));
+	pg_assert_same(array(50000, 40000), array_column($none, 'weight'), 'nothing left: the lines carry the fees');
+	pg_assert_same(array(0.0, 0.0), array_column($none, 'quantity'), 'and no unit was sold');
 
 	foreach (array('/includes/erp/profitability.php', '/includes/fn/product_insights.php') as $file) {
 		pg_assert_contains("erp_profitability_item_costs(\$orders, \$lines);\n        \$lines = erp_profitability_orders_sold_lines(\$lines);", pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);

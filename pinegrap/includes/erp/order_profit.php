@@ -39,6 +39,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_returns.php');
 
 /** Orders computed per database read in the pass. */
 const ERP_ORDER_PROFIT_BATCH = 100;
@@ -180,8 +181,9 @@ function erp_order_profit_revenue($order, $charge_tax = 0)
  * @param array $order  orders row, with has_donation and has_service
  *                      (erp_order_profit_with_costless()), has_gift_card
  *                      (erp_order_profit_with_gift_cards()) and has_charge_tax
- *                      (erp_order_profit_with_charge_tax()) and unsent
- *                      (erp_order_profit_with_unsent())
+ *                      (erp_order_profit_with_charge_tax()), unsent
+ *                      (erp_order_profit_with_unsent()) and returns
+ *                      (erp_order_profit_with_returns())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -212,6 +214,12 @@ function erp_order_profit_basis($order)
 
     foreach ((array) ($order['unsent'] ?? array()) as $line_id => $units) {
         $parts[] = 'unsent ' . (int) $line_id . '=' . (int) $units;
+    }
+
+    // Also makes the pass work out again an order from before its return
+    // invoices came off.
+    foreach ((array) ($order['returns'] ?? array()) as $return_id => $total) {
+        $parts[] = 'return ' . (int) $return_id . '=' . (int) $total;
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -322,7 +330,8 @@ function erp_order_profit_line_gross($item)
  * were never bought, so their part of the cost comes off on a row of its own
  * below zero (unsent:<order_item_id>). The line's kept row stays whole: a
  * later refund takes its part of the same figure. A line given back whole
- * needs no cost.
+ * needs no cost. The units a return invoice took back come off the same way
+ * (returned:<order_item_id>, erp_order_profit_returned_rows()).
  *
  * @param array $input  see erp_order_profit_compute()
  * @return array ['rows' => array, 'incomplete' => bool]
@@ -332,6 +341,7 @@ function erp_order_profit_product_rows($input)
     $unsent = array_filter(array_map('intval', (array) ($input['order']['unsent'] ?? array())), function ($units) {
         return $units > 0;
     });
+    $returned = erp_order_profit_returned_units($input['returns'] ?? null, $unsent);
     $items = array();
     $cards = array();
 
@@ -386,7 +396,7 @@ function erp_order_profit_product_rows($input)
                     'amount' => -erp_order_profit_from_base($amount, $rate, $step));
             }
 
-            return array('rows' => $rows, 'incomplete' => false);
+            return array('rows' => array_merge($rows, erp_order_profit_returned_rows($rows, $returned, array(), $rate, $step)), 'incomplete' => false);
         }
     }
 
@@ -408,7 +418,7 @@ function erp_order_profit_product_rows($input)
             continue;
         }
 
-        $gone = (($unsent[(int) $item['id']] ?? 0) >= $quantity);
+        $gone = (($unsent[(int) $item['id']] ?? 0) + ($returned[(int) $item['id']]['units'] ?? 0) >= $quantity);
 
         if (array_key_exists($ref, $kept)) {
             $source = (string) ($kept_sources[$ref] ?? 'average');
@@ -494,7 +504,7 @@ function erp_order_profit_product_rows($input)
         }
     }
 
-    return array('rows' => $rows, 'incomplete' => $incomplete);
+    return array('rows' => array_merge($rows, erp_order_profit_returned_rows($rows, $returned, $quantities, $rate, $step)), 'incomplete' => $incomplete);
 }
 
 /**
@@ -633,6 +643,7 @@ function erp_order_profit_break_even($group, $target = null)
  *   rate             pg_order_card_rate(): base units per unit of the order's currency;
  *                    1.0 when left out, null when not known
  *   step             the smallest unit of the order's currency (pg_currency_minor_step()), 1 when left out
+ *   returns          what its return invoices took back (erp_order_profit_returns_read()), null when left out
  * @return array ['costs' => rows the pass writes, 'profit' => the erp_order_profit figures]
  */
 function erp_order_profit_compute($input)
@@ -772,7 +783,15 @@ function erp_order_profit_compute($input)
         $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
-    $revenue = erp_order_profit_revenue($order, (int) ($input['charge_tax'] ?? 0)) - (int) ($input['gift_card_revenue'] ?? 0);
+    $charge_tax = (int) ($input['charge_tax'] ?? 0);
+
+    if (empty($input['returns'])) {
+        $revenue = erp_order_profit_revenue($order, $charge_tax) - (int) ($input['gift_card_revenue'] ?? 0);
+    } else {
+        $revenue = max(0, erp_order_profit_revenue(array('refunded_amount' => 0) + $order, $charge_tax) - (int) ($input['gift_card_revenue'] ?? 0)
+            - erp_order_profit_given_back($order, $input['returns'], $charge_tax)['amount']);
+    }
+
     $net = $revenue - array_sum($by_kind);
 
     if ($product['incomplete']) {
@@ -971,6 +990,7 @@ function erp_order_profit_input($order, $rates)
         'recorded' => $recorded,
         'rate' => $rate,
         'step' => pg_currency_minor_step(pg_order_amount_currency($order, erp_base_currency())),
+        'returns' => erp_order_profit_returns_read(array($order), array($order_id => $items))[$order_id] ?? null,
     );
 }
 
@@ -1677,7 +1697,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql)))));
+            $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql))))));
 
             if (empty($orders)) {
                 break;
@@ -1701,12 +1721,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_returns(erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH)))));
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH))))));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');
