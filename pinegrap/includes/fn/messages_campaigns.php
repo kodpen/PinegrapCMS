@@ -362,18 +362,12 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
                 ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
                 : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0))));
 
-            if ($outbox) {
+            $words = $outbox ? pg_sms_campaign_queue_words($counts, $campaign['queued_at'], time()) : array('sent_known' => false, 'text' => '');
+            $result = h($refused) . (($words['text'] !== '') ? ' · ' . h($words['text']) : '');
+
+            if ($words['sent_known']) {
                 // The bar is the share of the queued texts the provider took.
-                $result = pg_messages_progress_html($counts['sent'], $counts['queued'], pg_format_number($counts['sent'], 0) . ' / ' . pg_format_number($counts['queued'], 0), h($refused) . ' · ' . h(lang(array(
-                    'string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed',
-                    'vars'   => array(
-                        pg_format_number($counts['sent'], 0),
-                        pg_format_number($counts['waiting'], 0),
-                        pg_format_number($counts['failed'], 0),
-                    ),
-                ))));
-            } else {
-                $result = h($refused);
+                $result = pg_messages_progress_html($counts['sent'], $counts['queued'], pg_format_number($counts['sent'], 0) . ' / ' . pg_format_number($counts['queued'], 0), $result);
             }
         }
 

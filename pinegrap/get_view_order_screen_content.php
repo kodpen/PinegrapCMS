@@ -1722,6 +1722,10 @@ function get_view_order_screen_body($properties)
         // What each address's shipping method says about its parcels' carrier.
         $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods(array_column($recipients, 'id')) : array();
 
+        // The products' pictures, read once for all recipients: none whose file
+        // was deleted.
+        $line_pictures = pg_shop_order_pictures($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1921,6 +1925,8 @@ function get_view_order_screen_body($properties)
                 }
 
                 $item['image_url'] = '';
+
+                $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                 if ($item['image_name'] != '') {
                     $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);

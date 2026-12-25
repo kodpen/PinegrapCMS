@@ -485,6 +485,12 @@ if (!pg_email_retry_ready()) {
 
         $email_recipient_id = (int) $email_recipient['id'];
 
+        // Taken by another run meanwhile, or the campaign was stopped: this
+        // recipient is no longer this run's to send.
+        if (!pg_email_campaign_claim_renew($email_recipient_id, $run)) {
+            continue;
+        }
+
         // An address that bounced or complained gets nothing, whatever the
         // purpose (includes/fn/mail_bounces.php); the campaign counts it.
         if (pg_email_campaign_skip_suppressed($email_recipient_id, $email_recipient['email_address'], true, $run)) {
