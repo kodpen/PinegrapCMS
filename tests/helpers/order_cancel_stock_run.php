@@ -88,7 +88,7 @@ function pg_returns_ready() { return true; }
 function pg_catalog_bin_ready() { return false; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered'); }
-function pg_credit_points_lines_counted($order_id) { return array(); }
+function pg_credit_points_orders_counted(array $order_ids) { return array(); }
 
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT DEFAULT '', inventory INTEGER, bundle INTEGER DEFAULT 0, inventory_quantity INTEGER,
 	out_of_stock INTEGER DEFAULT 0, out_of_stock_timestamp INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0)");
