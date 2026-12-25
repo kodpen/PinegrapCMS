@@ -11,7 +11,9 @@
  *                    site has no address to name
  *   action=reject    note (required: the customer is told why)
  *   action=shipped   tracking_number, carrier (the parcel left the customer)
- *   action=received  the goods are back
+ *   action=received  the goods are back; also on a return closed while its
+ *                    parcel was on its way
+ *   action=not_sent  on such a return: nothing was sent, its goods are free
  *   action=close     the case is settled outside these steps; goods_back (yes
  *                    or no) is asked once the goods were received: yes, they
  *                    went back to the customer, frees them to be returned
@@ -234,6 +236,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $liveform->add_notice(h(lang('The pieces that come back were saved.')));
+        go($here);
+    }
+
+    // The parcel of a closed return was never sent.
+    if ($action === 'not_sent') {
+        $freed = pg_return_not_sent($return_id, array('status_was' => $shown));
+
+        if (!$freed['ok']) {
+            $refuse('_error', $freed['error']);
+        }
+
+        $liveform->add_notice(h(lang('It was recorded that nothing was sent. The return no longer holds its goods.')));
         go($here);
     }
 
@@ -540,6 +554,19 @@ if (in_array('approved', $actions, true)) {
 // The goods on their way back, and their arrival.
 if (in_array('shipped', $actions, true) || in_array('received', $actions, true)) {
     $output_shipped = '';
+    $output_not_sent = '';
+
+    // Closed while the parcel was on its way: how it ended can still be said.
+    if (pg_return_can_take_up($return)) {
+        $output_shipped = '
+                    <p class="small fg-secondary">' . h(lang('This return was closed before its parcel arrived, so its goods cannot be asked for again. Record how it ended.')) . '</p>';
+        $output_not_sent = '
+                    <form method="post" action="view_return.php" class="mt-5">
+                        ' . $form_keys . '
+                        <button type="submit" name="action" value="not_sent" class="pg-button pg-button-quiet" aria-describedby="not_sent_help" data-confirm-content="' . h(lang('The return stays closed and no longer holds its goods.')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Nothing Was Sent')) . '</button>
+                        <div id="not_sent_help" class="form-text">' . h(lang('When the customer never handed the parcel over and still has the goods.')) . '</div>
+                    </form>';
+    }
 
     if (in_array('shipped', $actions, true)) {
         $output_shipped = '
@@ -576,7 +603,7 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
                 </div>
                 <div class="card-body">
                     ' . $output_shipped . '
-                    ' . $output_received . '
+                    ' . $output_received . $output_not_sent . '
                 </div>
             </div>';
 }
@@ -892,8 +919,27 @@ $stamps = array(
     'closed_at'    => pg_return_status_label(($status === 'given_back') ? 'given_back' : 'closed'),
 );
 
+$timeline = pg_return_timeline($return_id);
+$timeline_people = pg_return_user_names(array_column(array_filter($timeline), 'user_id'));
+
+// A line of the audit trail, by the name of the person it keeps.
+$stamp_said = function ($label, $said) use ($timeline_people) {
+    $who = $timeline_people[$said['user_id']] ?? $said['username'];
+
+    return '
+                        <li class="mb-1"><span class="fw-semibold">' . h($label) . '</span> · ' . h(pg_return_time_text($said['at']))
+                        . (($who !== '') ? '<div class="small fg-secondary">' . h($who) . '</div>' : '') . '</li>';
+};
+
 foreach ($stamps as $column => $label) {
     if ((int) $return[$column] <= 0) {
+        continue;
+    }
+
+    // The closing a late parcel undid, then its arrival with who said it.
+    if (($column === 'received_at') && ($timeline['taken_up'] !== null)) {
+        $stamp_rows .= ($timeline['closed_before'] !== null) ? $stamp_said(pg_return_status_label('closed'), $timeline['closed_before']) : '';
+        $stamp_rows .= $stamp_said($label, $timeline['taken_up']);
         continue;
     }
 
@@ -908,6 +954,10 @@ foreach ($stamps as $column => $label) {
     $stamp_rows .= '
                         <li class="mb-1"><span class="fw-semibold">' . h($label) . '</span> · ' . h(pg_return_time_text($return[$column]))
                         . (($who !== '') ? '<div class="small fg-secondary">' . h($who) . '</div>' : '') . '</li>';
+}
+
+if ($timeline['not_sent'] !== null) {
+    $stamp_rows .= $stamp_said(lang('Nothing was sent'), $timeline['not_sent']);
 }
 
 // Goods that arrived may be back with the customer, a repaired piece: the
@@ -931,7 +981,7 @@ $output_goods_back = $can_give_back ? '
 
 $close_confirm = $can_give_back
     ? lang('The return will be closed without a refund.')
-    : lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.');
+    : (($status === 'shipped') ? lang('The return will be closed. If the parcel arrives later, it can still be marked as received.') : lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.'));
 
 $output_close = '';
 

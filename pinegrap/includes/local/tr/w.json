@@ -2309,6 +2309,7 @@
     "When the cart holds at least one shippable product, the Checkout button goes to this page (usually the shipping address page).": "Sepet en az 1 kargolanabilir ürün içeriyorsa Ödeme butonu bu sayfaya gider (genelde teslimat adresi sayfası).",
     "When the cart holds only digital products, the Checkout button goes to this page (usually the billing/payment page).": "Sepet sadece dijital/kargolanmaz ürün içeriyorsa Ödeme butonu bu sayfaya gider (genelde fatura/ödeme sayfası).",
     "When the customer enters {var:1}": "Müşteri {var:1} kodunu girince",
+    "When the customer never handed the parcel over and still has the goods.": "Müşteri koliyi hiç teslim etmediyse ve ürünler hâlâ ondaysa.",
     "When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.": "Müşteri paketi gönderdiğini sipariş sayfası dışında bildirdiğinde. Ücret iadesinin son günü, paketin kargoya verilmesinden 14 gün sonradır.",
     "When the event names nobody on the team": "Olay ekipten kimsenin adını vermezse",
     "When the event starts": "Etkinlik saatinde",
