@@ -129,8 +129,11 @@ function test_transfer_payment_known_sql_keeps_what_the_pills_say()
 	_transfer_payment_known_with(TRANSFER_PAYMENT_KNOWN_LIMIT, function () {
 		$samples = _transfer_payment_known_samples();
 		$columns = array_keys(_transfer_payment_known_order());
-		$db = new PDO('sqlite::memory:');
-		$db->sqliteCreateFunction('GREATEST', 'max', 2);
+		// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+		$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+		$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+		$db = new $class('sqlite::memory:');
+		$db->$define('GREATEST', 'max', 2);
 		$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT)');
 

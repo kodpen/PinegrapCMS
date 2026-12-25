@@ -100,9 +100,12 @@ function test_sales_reps_counter_sale_received_and_search_word()
 		return;
 	}
 
-	$db = new PDO('sqlite::memory:');
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->$define('GREATEST', 'max', 2);
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER, type TEXT, status TEXT, total INTEGER, erp_invoice_id INTEGER, payment_method TEXT, transaction_id TEXT, erp_on_account INTEGER, refunded_amount INTEGER)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)');
@@ -148,9 +151,12 @@ function test_sales_reps_counter_sale_paid_by_offline_payment()
 		return;
 	}
 
-	$db = new PDO('sqlite::memory:');
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->$define('GREATEST', 'max', 2);
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER, type TEXT, status TEXT, total INTEGER, erp_invoice_id INTEGER, payment_method TEXT, transaction_id TEXT, erp_on_account INTEGER, refunded_amount INTEGER, paid_at INTEGER, order_date INTEGER)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)');

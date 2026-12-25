@@ -165,8 +165,11 @@ function _order_part_payment_db()
 		return null;
 	}
 
-	$db = new PDO('sqlite::memory:');
-	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
+	$db->$define('GREATEST', 'max', 2);
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, gift_card_short INT, erp_on_account INT, erp_invoice_id INT, order_date INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT)');

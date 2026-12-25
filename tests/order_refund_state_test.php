@@ -99,9 +99,12 @@ function _order_refund_state_db()
 		return null;
 	}
 
-	$db = new PDO('sqlite::memory:');
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$db->sqliteCreateFunction('GREATEST', 'max', 2);
+	$db->$define('GREATEST', 'max', 2);
 	$columns = array_keys(_order_refund_state_row(1, array(array())));
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT)');

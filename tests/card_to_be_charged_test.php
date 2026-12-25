@@ -218,9 +218,12 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 	_card_to_be_charged_with(CARD_TO_BE_CHARGED_SINCE, function () {
 		$samples = _card_to_be_charged_samples();
 		$columns = array_keys(_card_to_be_charged_order());
-		$db = new PDO('sqlite::memory:');
+		// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+		$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+		$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+		$db = new $class('sqlite::memory:');
 		$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		$db->sqliteCreateFunction('GREATEST', 'max', 2);
+		$db->$define('GREATEST', 'max', 2);
 		$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT, last_modified_timestamp INT)');
 		$db->exec('CREATE TABLE order_items (order_id INT, ship_to_id INT)');
