@@ -1201,6 +1201,21 @@ function api_users_update($params) {
 
 		$fields['account_enabled'] = $params['disabled'] ? '' : '1';
 
+		// The bookings that stay with an account switched off now, in warnings.
+		if ($params['disabled'] && !pg_user_id_is_disabled($id)) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+			$bookings = pg_user_disabled_bookings_told($id, $owner, api_current_scopes());
+
+			if ($bookings !== '') {
+
+				api_answer_warnings(array($bookings));
+
+			}
+
+		}
+
 	}
 
 	api_dry_run_stop('updated', 'user', array('id' => $id));

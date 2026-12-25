@@ -1544,11 +1544,13 @@ if (!$_POST) {
         // A save that disabled the account says in the same notice what stops
         // meanwhile and where its address still gets the site's e-mails.
         $disabled_text = '';
+        $disabled_link = '';
 
         if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
             $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+            $disabled_link = pg_user_bookings_link($audit_user_id);
         }
 
         // Another address on another person's account: the ways in it keeps.
@@ -1556,8 +1558,8 @@ if (!$_POST) {
 
         // What the save says, on the screen the person is sent to: the users
         // list, or the contact that Create Contact opens.
-        $say_saved = function ($screen) use ($disabled_text, $past_expiry_folders, $audit_user_id, $ways_in_notice) {
-            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
+        $say_saved = function ($screen) use ($disabled_text, $disabled_link, $past_expiry_folders, $audit_user_id, $ways_in_notice) {
+            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : '') . (($disabled_link !== '') ? ' ' . $disabled_link : ''));
 
             if ($ways_in_notice !== '') {
                 $screen->add_warning($ways_in_notice);
