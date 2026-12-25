@@ -2768,6 +2768,7 @@
     "No quote requests yet. Tell us about your project, and an engineer calls you within two working days.": "Henüz teklif talebi yok. Projenizi anlatın, bir mühendisimiz iki iş günü içinde sizi arasın.",
     "No quote yet. \"New quote\" writes an offer to a customer.": "Henüz teklif yok. \"Yeni teklif\" ile müşteriye teklif yazılır.",
     "No rate limit": "İstek hızı sınırı yok",
+    "No ready setup matches “{var:1}”.": "“{var:1}” ile eşleşen bir hazır kurulum yok.",
     "No reason given.": "Gerekçe yazılmadı.",
     "No reason was given.": "Bir neden belirtilmedi.",
     "No receipt on the account fits what was paid for the order; look at its movements.": "Carideki hiçbir tahsilat bu sipariş için ödenen tutara uymuyor; carinin hareketlerine bakın.",

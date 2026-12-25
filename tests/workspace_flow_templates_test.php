@@ -117,7 +117,7 @@ function ws_flow_templates_test_flow_only()
 
 function ws_flow_templates_test_source()
 {
-	$function = new ReflectionFunction('ws_flow_templates');
+	$function = new ReflectionFunction('ws_flow_templates_specs');
 	$lines = file($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));

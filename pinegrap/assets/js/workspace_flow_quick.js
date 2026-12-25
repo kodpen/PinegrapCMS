@@ -6,11 +6,14 @@
  * Summary, and sends them to the panel action ws_flow_quick_setup, which
  * saves a normal draft through the flow store.
  *
- * The first stage: the site's areas in a rail (the catalogue's areas, in
- * its order, a line between its parts), the starts of the chosen area as
- * cards to choose one from, a search over every area's starts, and the
- * optional "Only when" row, whose conditions become condition boxes after
- * the start (ws_flow_quick_graph()).
+ * The first stage: a rail of "Ready setups", where the dialog opens, and the
+ * site's areas (the catalogue's areas, in its order, a line between its
+ * parts). Ready setups lists every recipe, the most used first, then by
+ * area, with a search of its own; Use opens its steps, one the site cannot
+ * run is dimmed with its sentence. An area shows its starts as cards to
+ * choose one from, a search over every area's starts, and the optional
+ * "Only when" row, whose conditions become condition boxes after the start
+ * (ws_flow_quick_graph()).
  *
  * The second stage: the steps chosen so far in a row, the recipes that fit
  * the start (while no step is chosen) and every step kind the person may
@@ -61,6 +64,9 @@
     // The stages in their order, each with its label.
     var STAGES = ['start', 'steps', 'summary'];
     var STAGE_LABELS = { start: 'fl_quick_stage_start', steps: 'fl_quick_stage_steps', summary: 'fl_quick_stage_summary' };
+
+    // The rail's entry of the ready setups, no area of the catalogue's.
+    var READY = 'ready_setups';
 
     // ── Reading the catalogue (pure) ────────────────────────────────────
 
@@ -210,16 +216,75 @@
 
     // ── The steps (pure) ────────────────────────────────────────────────
 
-    // The recipes that fit a start: those naming it, and those for any
-    // start about a record (ws_flow_quick_recipes_for()).
+    function recipes(quick) {
+        return (quick && Array.isArray(quick.recipes)) ? quick.recipes : [];
+    }
+
+    // Does a recipe fit a start: it names it, or it fits any start about a
+    // record?
+    function fits(recipe, start) {
+        var list = Array.isArray(recipe.fits) ? recipe.fits : [];
+
+        return (list.indexOf(start.key) !== -1) || ((list.indexOf('record') !== -1) && !!start.record);
+    }
+
+    // The recipes that fit a start and can be used on this site
+    // (ws_flow_quick_recipes_for()).
     function recipesFor(quick, key) {
         var start = startOf(quick, key);
 
-        return start ? ((quick && Array.isArray(quick.recipes)) ? quick.recipes : []).filter(function (recipe) {
-            var fits = Array.isArray(recipe.fits) ? recipe.fits : [];
-
-            return (fits.indexOf(start.key) !== -1) || ((fits.indexOf('record') !== -1) && !!start.record);
+        return start ? recipes(quick).filter(function (recipe) {
+            return (recipe.usable !== false) && fits(recipe, start);
         }) : [];
+    }
+
+    // The ready setups as they are listed: the most used ones first (area
+    // '', those this site can run), then every one under its area.
+    function readyGroups(quick) {
+        var first = ((quick && quick.first) || []).map(function (key) {
+            return recipes(quick).filter(function (recipe) { return (recipe.key === key) && (recipe.usable !== false); })[0];
+        }).filter(Boolean);
+
+        return [{ key: '', label: '', recipes: first }].concat(((quick && quick.recipe_areas) || []).map(function (area) {
+            return { key: area.key, label: area.label, recipes: recipes(quick).filter(function (recipe) { return recipe.area === area.key; }) };
+        })).filter(function (group) { return group.recipes.length > 0; });
+    }
+
+    // Every ready setup whose words hold each word typed, once each, in the
+    // areas' order: its title, its line, its start and its area count.
+    function searchReady(quick, query) {
+        var words = fold(query).split(/\s+/).filter(Boolean);
+
+        return !words.length ? [] : readyGroups(quick).filter(function (group) { return group.key !== ''; }).reduce(function (out, group) {
+            return out.concat(group.recipes.filter(function (recipe) {
+                var start = startOf(quick, recipe.start);
+                var text = fold([recipe.title, recipe.help, group.label, start ? start.label : ''].join(' '));
+
+                return words.every(function (word) { return text.indexOf(word) !== -1; });
+            }));
+        }, []);
+    }
+
+    // A "Only when" row of a recipe whose value the person still gives.
+    function asks(row) {
+        return !!(row && row.asked) && (BARE.indexOf(row.op) === -1) && (String(row.value === undefined ? '' : row.value).trim() === '');
+    }
+
+    // The choices of a new flow on a start; from a recipe also its start
+    // box's settings, its conditions (one with no value is asked) and steps.
+    function fresh(start, recipe) {
+        var own = JSON.parse(JSON.stringify(recipe || {}));
+
+        return {
+            start: start,
+            config: (own.config && !Array.isArray(own.config)) ? own.config : {},
+            only_when: (own.only_when || []).map(function (row) {
+                return { field: row.field, op: row.op, value: String(row.value), asked: true };
+            }),
+            steps: recipe ? fromRecipe(recipe, []) : [],
+            name: '',
+            publish: true
+        };
     }
 
     // Every step, held ones after their box.
@@ -536,6 +601,10 @@
 
     var pure = {
         recipesFor: recipesFor,
+        readyGroups: readyGroups,
+        searchReady: searchReady,
+        asks: asks,
+        fresh: fresh,
         recipeOpening: recipeOpening,
         freeId: freeId,
         fromRecipe: fromRecipe,
@@ -657,12 +726,15 @@
         return (at < STAGES.length) ? STAGES[at] : '';
     }
 
-    // May the dialog go on from the stage it is on: a start chosen, and on
-    // the steps at least one step.
+    // May the dialog go on from the stage it is on: a start chosen (never
+    // from the ready setups, whose Use goes on), what a ready setup's
+    // conditions ask given, and on the steps at least one step.
     function ready() {
         var state = ui.state;
 
-        return !!choices(state.quick, state.chosen) && ((state.stage !== 'steps') || (state.chosen.steps.length > 0));
+        return !!choices(state.quick, state.chosen)
+            && ((state.stage !== 'start') || ((state.area !== READY) && !state.chosen.only_when.some(asks)))
+            && ((state.stage !== 'steps') || (state.chosen.steps.length > 0));
     }
 
     function go(step) {
@@ -777,30 +849,26 @@
         var input = el('input', '');
         var list = el('div', 'wsf-quick-list');
         var when = el('div', 'wsf-quick-when');
-        var part = '';
+        var listed = state.area === READY;
+        var part = recipes(state.quick).length ? 'ready' : '';
 
         rail.setAttribute('aria-label', t('fl_quick_areas'));
         input.type = 'search';
         input.value = state.query;
-        input.placeholder = t('fl_quick_search');
-        input.setAttribute('aria-label', t('fl_quick_search_label'));
+        input.placeholder = t(listed ? 'fl_quick_ready_search' : 'fl_quick_search');
+        input.setAttribute('aria-label', t(listed ? 'fl_quick_ready_search_label' : 'fl_quick_search_label'));
         find.appendChild(K.icon('bi-search'));
         find.appendChild(input);
 
-        areas(state.quick).forEach(function (area) {
-            if (part && (area.part !== part)) {
-                rail.appendChild(el('hr', 'wsf-quick-rail-line'));
-            }
+        // An entry of the rail; count '' for none.
+        var entry = function (key, label, icon, count) {
+            var item = K.button('wsf-quick-area', '', icon);
+            var on = !state.query && (key === state.area);
 
-            part = area.part;
+            item.appendChild(el('span', 'wsf-quick-area-name', label));
 
-            var item = K.button('wsf-quick-area', '', area.icon);
-            var on = !state.query && (area.key === state.area);
-
-            item.appendChild(el('span', 'wsf-quick-area-name', area.label));
-
-            if (area.part === 'site') {
-                item.appendChild(el('span', 'pg-text-count wsf-quick-area-count', String((area.starts || []).length)));
+            if (count !== '') {
+                item.appendChild(el('span', 'pg-text-count wsf-quick-area-count', String(count)));
             }
 
             item.classList.toggle('is-active', on);
@@ -810,19 +878,46 @@
             }
 
             item.addEventListener('click', function () {
-                state.area = area.key;
+                state.area = key;
                 state.query = '';
+
+                // Back at the ready setups, none is being given its start.
+                if (key === READY) {
+                    state.pending = null;
+                }
+
                 draw();
                 focusIn('.wsf-quick-area.is-active');
             });
             rail.appendChild(item);
+        };
+
+        if (part) {
+            entry(READY, t('fl_quick_ready_setups'), 'bi-collection', recipes(state.quick).length);
+        }
+
+        areas(state.quick).forEach(function (area) {
+            var starts = startsOf(state.quick, area.key).filter(startFits);
+
+            if (!starts.length) {
+                return;
+            }
+
+            if (part && (area.part !== part)) {
+                rail.appendChild(el('hr', 'wsf-quick-rail-line'));
+            }
+
+            part = area.part;
+            entry(area.key, area.label, area.icon, (area.part === 'site') ? starts.length : '');
         });
 
         input.addEventListener('input', K.debounce(function () {
             state.query = input.value;
-            drawCards(list);
+            (listed ? drawReady : drawCards)(list);
+
+            // The search of the starts looks past the area chosen.
             Array.prototype.forEach.call(rail.querySelectorAll('.wsf-quick-area'), function (item) {
-                item.classList.toggle('is-quiet', state.query.trim() !== '');
+                item.classList.toggle('is-quiet', !listed && (state.query.trim() !== ''));
             });
         }, 120));
 
@@ -832,8 +927,99 @@
         split.appendChild(rail);
         split.appendChild(pane);
         ui.body.appendChild(split);
-        drawCards(list);
-        drawWhen(when);
+
+        if (listed) {
+            when.classList.add('d-none');
+            drawReady(list);
+        } else {
+            drawCards(list);
+            drawWhen(when);
+        }
+    }
+
+    // Is a start one to choose now: any, or while a ready setup for any
+    // start about a record waits for its start, one it fits.
+    function startFits(start) {
+        return !ui.state.pending || fits(ui.state.pending, start);
+    }
+
+    // Every ready setup, the most used first, then by area; or those the
+    // search finds.
+    function drawReady(list) {
+        var state = ui.state;
+        var query = state.query.trim();
+        var found = query ? searchReady(state.quick, query) : [];
+        var shelf = function (group) {
+            var grid = el('div', 'wsf-tpl-grid mb-7');
+
+            group.forEach(function (recipe) {
+                grid.appendChild(readyCard(recipe));
+            });
+            list.appendChild(grid);
+        };
+
+        list.textContent = '';
+
+        if (query) {
+            var said = el('p', 'pg-text-meta wsf-quick-found', found.length ? t('fl_quick_ready_found', found.length) : t('fl_quick_ready_none', query));
+
+            said.setAttribute('role', 'status');
+            list.appendChild(said);
+            shelf(found);
+
+            return;
+        }
+
+        readyGroups(state.quick).forEach(function (group) {
+            list.appendChild(el('h3', 'wsf-tpl-category', group.key ? group.label : t('fl_quick_ready_first')));
+            shelf(group.recipes);
+        });
+    }
+
+    // A ready setup as the gallery's card (PGWsFlow.offerCard()): its sign
+    // and its steps' signs, its title and line, what starts it, and Use.
+    function readyCard(recipe) {
+        var start = startOf(ui.state.quick, recipe.start);
+        var drawn = window.PGWsFlow.offerCard(recipe, [K.icon(recipe.icon)].concat(flat(recipe.steps).map(function (step) {
+            return K.flowIcon(step.kind);
+        })), start ? start.label : (((recipe.fits || []).indexOf('record') !== -1) ? t('fl_quick_ready_any') : ''));
+
+        if (drawn.use) {
+            drawn.use.addEventListener('click', function () {
+                begin(ui.state, recipe.key);
+                draw();
+                focusIn((ui.state.stage === 'steps') ? '.wsf-quick-trail-step.is-active'
+                    : (ui.state.pending ? '.wsf-quick-radio' : '.wsf-quick-when-value'));
+            });
+            drawn.card.appendChild(drawn.use);
+        }
+
+        return drawn.card;
+    }
+
+    // The dialog on a ready setup: its start chosen and its steps added, on
+    // the steps; on the start while a condition of it asks for a value, or
+    // while it fits any start about a record and one is to be chosen.
+    function begin(state, key) {
+        var opening = recipeOpening(state.quick, key);
+
+        if (!opening) {
+            return false;
+        }
+
+        var recipe = opening.recipe;
+
+        state.query = '';
+        state.error = '';
+        state.pending = opening.start ? null : recipe;
+        state.chosen = opening.start ? fresh(opening.start, recipe) : fresh('');
+        state.area = opening.start ? areaOfStart(state.quick, opening.start) : areas(state.quick).filter(function (area) {
+            return startsOf(state.quick, area.key).some(function (start) { return fits(recipe, start); });
+        })[0].key;
+        state.stage = (opening.start && !state.chosen.only_when.some(asks)) ? 'steps' : 'start';
+        state.at = ((state.stage === 'steps') && state.chosen.steps.length) ? state.chosen.steps[0].id : '';
+
+        return true;
     }
 
     // The starts of the area, or those the search finds, as a group of
@@ -841,12 +1027,16 @@
     function drawCards(list) {
         var state = ui.state;
         var query = state.query.trim();
-        var starts = query ? search(state.quick, query) : startsOf(state.quick, state.area);
+        var starts = (query ? search(state.quick, query) : startsOf(state.quick, state.area)).filter(startFits);
         var group = el('div', 'wsf-quick-cards');
 
         list.textContent = '';
         group.setAttribute('role', 'radiogroup');
         group.setAttribute('aria-label', query ? t('fl_quick_found', starts.length) : t('fl_quick_pick'));
+
+        if (state.pending) {
+            list.appendChild(el('p', 'pg-text-2 wsf-quick-found', t('fl_quick_ready_start', state.pending.title)));
+        }
 
         if (query) {
             list.appendChild(el('p', 'pg-text-meta wsf-quick-found', starts.length ? t('fl_quick_found', starts.length) : t('fl_quick_none', query)));
@@ -878,9 +1068,10 @@
                     return;
                 }
 
-                // Another start reads other values: the conditions go.
+                // Another start reads other values: the conditions go. A
+                // ready setup that waited for its start brings its steps.
                 if (state.chosen.start !== start.key) {
-                    state.chosen = { start: start.key, config: {}, only_when: [], steps: [], name: '', publish: true };
+                    state.chosen = fresh(start.key, state.pending);
                 }
 
                 Array.prototype.forEach.call(group.querySelectorAll('.wsf-quick-card'), function (item) {
@@ -1018,10 +1209,12 @@
         });
         op.addEventListener('change', function () {
             row.op = op.value;
+            updateNext();
             value.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
         });
         value.addEventListener(field.values ? 'change' : 'input', function () {
             row.value = value.value;
+            updateNext();
         });
         remove.addEventListener('click', function () {
             var box = line.closest('.wsf-quick-when');
@@ -1152,20 +1345,20 @@
     // chosen, then every kind the person may add, by its group.
     function drawKinds(pane) {
         var state = ui.state;
-        var recipes = state.chosen.steps.length ? [] : recipesFor(state.quick, state.chosen.start);
+        var ready = state.chosen.steps.length ? [] : recipesFor(state.quick, state.chosen.start);
         var heading = el('h3', 'pg-title-status wsf-quick-lead', t('fl_quick_next_what'));
 
         heading.id = 'wsf-quick-next-what';
         heading.tabIndex = -1;
         pane.appendChild(heading);
-        pane.appendChild(el('p', 'pg-text-2 wsf-quick-lead-sub', recipes.length ? t('fl_quick_next_help') : t('fl_quick_next_help_kinds')));
+        pane.appendChild(el('p', 'pg-text-2 wsf-quick-lead-sub', ready.length ? t('fl_quick_next_help') : t('fl_quick_next_help_kinds')));
 
-        if (recipes.length) {
+        if (ready.length) {
             var shelf = el('div', 'wsf-quick-recipes');
 
             shelf.setAttribute('role', 'group');
             shelf.setAttribute('aria-label', t('fl_quick_recipes'));
-            recipes.forEach(function (recipe) {
+            ready.forEach(function (recipe) {
                 var card = K.button('wsf-quick-recipe', '');
                 var chain = el('span', 'wsf-quick-recipe-chain');
 
@@ -1674,24 +1867,28 @@
         }
     }
 
-    // A recipe by its key and the first of its starts the catalogue offers,
-    // a start about any record left out: the dialog then opens on the
-    // recipe's steps (Communication › Automatic sends links to it).
+    // A recipe this site can run, by its key, and the start it opens on:
+    // the first of its starts the catalogue offers, '' for one that fits
+    // any start about a record, which the person then chooses; null for none.
     function recipeOpening(quick, key) {
-        var recipe = ((quick && Array.isArray(quick.recipes)) ? quick.recipes : []).filter(function (item) {
-            return item && (item.key === key);
+        var recipe = recipes(quick).filter(function (item) {
+            return item && (item.key === key) && (item.usable !== false);
         })[0];
-        var start = recipe ? (Array.isArray(recipe.fits) ? recipe.fits : []).filter(function (fit) {
+        var list = recipe && Array.isArray(recipe.fits) ? recipe.fits : [];
+        var start = list.filter(function (fit) {
             return (fit !== 'record') && !!startOf(quick, fit);
-        })[0] : '';
+        })[0];
+        var any = (list.indexOf('record') !== -1) && Object.keys((quick && quick.starts) || {}).some(function (name) {
+            return !!quick.starts[name].record;
+        });
 
-        return start ? { recipe: recipe, start: start } : null;
+        return (start || any) ? { recipe: recipe, start: start || '' } : null;
     }
 
-    // Opens the dialog on its first stage. options: operators (key =>
-    // label), start (a start's key to begin on), recipe (a recipe's key: its
-    // start chosen and its steps added, on the Steps stage), home, onDone,
-    // onClose.
+    // Opens the dialog on the ready setups, or on the first area without
+    // any. options: operators (key => label), start (a start's key to begin
+    // on), recipe (a recipe's key: opened as its Use opens it, begin();
+    // Communication › Automatic sends links to it), home, onDone, onClose.
     function open(kit, quick, options) {
         if (!kit || !quick || !areas(quick).length) {
             return false;
@@ -1703,8 +1900,7 @@
         el = kit.el;
         ui = ui || make();
 
-        var opening = options.recipe ? recipeOpening(quick, String(options.recipe)) : null;
-        var chosen = opening ? opening.start : (startOf(quick, options.start) ? options.start : '');
+        var chosen = startOf(quick, options.start) ? options.start : '';
 
         ui.state = {
             quick: quick,
@@ -1712,7 +1908,7 @@
             forms: Array.isArray(options.forms) ? options.forms : [],
             onClose: options.onClose || null,
             stage: 'start',
-            area: chosen ? areaOfStart(quick, chosen) : firstArea(quick),
+            area: chosen ? areaOfStart(quick, chosen) : (recipes(quick).length ? READY : firstArea(quick)),
             query: '',
             // The id of the step whose setting is shown, '' while a kind is
             // chosen.
@@ -1724,13 +1920,14 @@
             // The Summary's dry check: the key of the choices it answered
             // (checkKey()), its marks (marks()) and the key last asked.
             check: { key: '', marks: null, asked: '' },
-            chosen: { start: chosen, config: {}, only_when: [], steps: [], name: '', publish: true }
+            // A ready setup for any start about a record, while its start is
+            // chosen.
+            pending: null,
+            chosen: fresh(chosen)
         };
 
-        if (opening) {
-            ui.state.chosen.steps = fromRecipe(opening.recipe, []);
-            ui.state.stage = 'steps';
-            ui.state.at = ui.state.chosen.steps.length ? ui.state.chosen.steps[0].id : '';
+        if (options.recipe) {
+            begin(ui.state, String(options.recipe));
         }
 
         draw();

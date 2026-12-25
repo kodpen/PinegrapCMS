@@ -86,7 +86,28 @@ function ws_flow_template_setting_types()
 }
 
 /**
- * The flow templates offered to a person. Pure: what it knows of the person
+ * The flow templates offered to a person, each marked usable or not, what
+ * they write to somebody outside the shop in the site's own language
+ * (ws_flow_site_worded()). Pure.
+ *
+ * @param array $fill ws_flow_templates_specs()'s, and site_language ('' for
+ *                    pg_tr_source_language())
+ * @return array[] see the file's docblock (ws_flow_templates_marked())
+ */
+function ws_flow_templates($fill)
+{
+    require_once(__DIR__ . '/flow_site_words.php');
+
+    $specs = ws_flow_site_worded(function () use ($fill) {
+        return ws_flow_templates_specs($fill);
+    }, (string) ($fill['site_language'] ?? ''));
+
+    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
+}
+
+/**
+ * The templates before they are laid out (ws_flow_template_build()), every
+ * text in the language the request speaks. Pure: what it knows of the person
  * and the site comes in $fill.
  *
  * @param array $fill me (the person's id), channel (the channel open, 0 for
@@ -104,10 +125,9 @@ function ws_flow_template_setting_types()
  *                    ws_flow_templates_assist()); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
  *                    site_metrics, modules, workspace
- * @return array[] see the file's docblock, each marked usable or not
- *                 (ws_flow_templates_marked())
+ * @return array[] what ws_flow_template_build() takes
  */
-function ws_flow_templates($fill)
+function ws_flow_templates_specs($fill)
 {
     $me = (int) ($fill['me'] ?? 0);
     $channel = (int) ($fill['channel'] ?? 0);
@@ -747,9 +767,7 @@ function ws_flow_templates($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
-    $out = array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
-
-    return ws_flow_templates_marked(array_map('ws_flow_template_build', $out), $fill);
+    return array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**

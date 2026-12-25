@@ -2023,6 +2023,7 @@
     "Most searched terms": "En çok aranan terimler",
     "Most services register the site on their own when it connects. A service that wants an application of its own: register one in its developer settings with the redirect address {var:1} and enter its client ID here, and its secret if it gave one.": "Çoğu hizmet, site bağlanırken onu kendiliğinden kaydeder. Kendi uygulamasını isteyen bir hizmette, geliştirici ayarlarında yönlendirme adresi {var:1} olan bir uygulama kaydedin ve istemci kimliğini, verdiyse gizli anahtarını da buraya girin.",
     "Most short: {var:1}": "En çok eksik: {var:1}",
+    "Most used": "En çok kullanılanlar",
     "Most viewed this week": "Bu hafta en çok görüntülenenler",
     "Most viewed: {var:1} ({var:2})": "En çok görüntülenen: {var:1} ({var:2})",
     "Most visitors arrive on a phone. A page that works on a small screen is clearer on a large one too.": "Ziyaretçilerin çoğu telefondan gelir. Küçük ekranda işleyen bir sayfa büyük ekranda da daha anlaşılırdır.",
