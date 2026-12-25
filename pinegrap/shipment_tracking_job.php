@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_tracking.php');
 // The run starts no question after its budget; this leaves room for the
 // last answer and the writes after it.
 if (function_exists('set_time_limit')) {
-    @set_time_limit(PG_SHIPMENT_TRACKING_SECONDS + 120);
+    pg_time_limit(PG_SHIPMENT_TRACKING_SECONDS + 120);
 }
 
 $result = array('asked' => 0, 'changed' => 0, 'delivered' => 0, 'failed' => 0);

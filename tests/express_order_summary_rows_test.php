@@ -306,6 +306,24 @@ function test_express_order_summary_converted_rounding()
 	pg_assert_same(array('0.50', '270.45'), array($show['shipping'], $show['total']));
 }
 
+// A market's cart is kept in the currency it is printed in: the page's rate,
+// which turns base amounts into it, is not taken a second time.
+function test_express_order_summary_market_cart_not_converted_again()
+{
+	$before = pg_order_display();
+	pg_order_display(array('code' => 'PLN', 'symbol' => 'zł', 'suffix' => ' PLN', 'rate' => 1));
+	try {
+		$show = express_order_summary_test_run(express_order_summary_test_totals(array('total' => 145428)), 'pick(42.57);', 0, 4.3);
+		$plans = _eo_installment_sync_js();
+	} finally {
+		pg_order_display($before === null ? false : $before);
+	}
+	pg_assert_contains('var rate=1;', $plans, 'the instalment plans too');
+	pg_assert_contains('mf.rate', _eo_installment_sync_js(), 'a base cart is converted');
+	if ($show === null) return;
+	pg_assert_same(array('42.57', '1496.85'), array($show['shipping'], $show['total']));
+}
+
 // The chosen plan is put back on the same total; another total forgets the
 // plans and asks for them again.
 function test_express_order_summary_instalment_listener()

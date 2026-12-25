@@ -243,6 +243,39 @@ function erp_fx_currency_allowed($code)
 }
 
 /**
+ * The currency a new document, receipt or payment of an account starts in:
+ * the one the account is kept in, while the ERP offers it; the home currency
+ * otherwise. Started in the home one, an order to a maker kept in dollars
+ * asked for 12.35 of it instead of 12.35 dollars.
+ *
+ * @param int $account_id  0 for none
+ * @return string
+ */
+function erp_fx_account_currency($account_id)
+{
+    $stored = (erp_fx_enabled() && ((int) $account_id > 0))
+        ? (string) db_value("SELECT currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1")
+        : '';
+
+    return erp_fx_start_currency($stored, array_values(erp_fx_currency_options()), erp_base_currency());
+}
+
+/**
+ * erp_fx_account_currency() from the account's stored currency. Pure.
+ *
+ * @param string|null $stored   erp_accounts.currency
+ * @param string[]    $offered  the codes a document can be in
+ * @param string      $base
+ * @return string
+ */
+function erp_fx_start_currency($stored, $offered, $base)
+{
+    $code = strtoupper(trim((string) $stored));
+
+    return (($code !== '') && in_array($code, $offered, true)) ? $code : (string) $base;
+}
+
+/**
  * Whether a document's own figures are its base figures: drawn in the base
  * and booked one to one. When the shop's records were carried over to
  * another base, a document already drawn in it keeps the value it was booked

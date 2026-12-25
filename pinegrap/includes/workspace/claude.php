@@ -2199,15 +2199,16 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
-      Asked for a picture in the person's talk with you, or for a picture
-      element in the Page Design Studio, draw it with
+      Asked for a picture in the person's talk with you or in a channel, or for
+      a picture element in the Page Design Studio, draw it with
       POST /workspace/claude/requests/{id}/picture (a file or a background
       colour, with text and shapes over it). In a talk it is saved in the
-      talk's own folder and shown under your answer; for a record, name its
+      talk's own folder and shown under your answer; in a channel it is saved in
+      the channel's own folder, and your answer says so; for a record, name its
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
-      Asked in the person's talk with you for a document (a report, a letter,
+      Asked in the person's talk with you or in a channel for a document (a report, a letter,
       a list, a plan), write it with POST /workspace/claude/requests/{id}/document
       (title, text in Markdown): it stands as its own card under your answer,
       which says in one short sentence what you wrote. In a talk, name the
@@ -2262,7 +2263,8 @@ Work through the queue:
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
           without it ships to every zone), options (the whole list of
-          {attribute_id, option_id}, one per attribute), compare_at_price
+          {attribute_id, option_id}, one per attribute, or a row for each
+          option of an attribute marked several), compare_at_price
           (minor units, the "was" price; 0 takes it off), market_prices (an
           object of market id => minor units, only the markets to change; null
           takes one off), address (the last part of its page's address, which

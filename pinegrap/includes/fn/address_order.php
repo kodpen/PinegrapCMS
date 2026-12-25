@@ -83,6 +83,28 @@ function pg_address_format($code, $text)
 }
 
 /**
+ * Whether a writer with a text of its own, an accounting paper or a mail's
+ * footer, takes the lines of the address's country instead: the country has
+ * an order of its own. Never the United States, whose order those texts have
+ * always followed.
+ *
+ * @param array $address address_1, address_2, district, city, state, country
+ * @return bool
+ */
+function pg_address_order_differs(array $address)
+{
+    $text = '';
+
+    foreach (array('address_1', 'address_2', 'district', 'city', 'state') as $name) {
+        $text .= ' ' . (is_scalar($address[$name] ?? null) ? $address[$name] : '');
+    }
+
+    $code = pg_address_country_code($address['country'] ?? '');
+
+    return ($code !== 'US') && (pg_address_format($code, $text) !== '');
+}
+
+/**
  * Whether a text holds a letter of one of these scripts. Pure.
  *
  * @param string $text
@@ -132,7 +154,8 @@ function pg_address_own_writing($writing)
 /**
  * The lines of an address in the order of its country, plain text. A part
  * nobody filled in leaves no line, comma or space; the country's name is the
- * last line. The state is printed as it is given, as a code or a name; the
+ * last line. The state is printed as it is given, as a code or a name, but
+ * for pg_state_in_script(); the
  * document writing leaves out one that repeats the town, and a district that
  * repeats it is left out everywhere.
  *
@@ -160,8 +183,17 @@ function pg_address_rows(array $address, $writing = 'document')
         'Z' => $part('zip_code'),
         'K' => isset($address['country_label']) ? $part('country_label') : $part('country'),
     );
-    $format = pg_address_format(pg_address_country_code($part('country')),
-        implode(' ', $fields['A']) . ' ' . $fields['D'] . ' ' . $fields['C'] . ' ' . $fields['S']);
+    $code = pg_address_country_code($part('country'));
+    $rest = implode(' ', $fields['A']) . ' ' . $fields['D'] . ' ' . $fields['C'];
+    $own = pg_address_order_data()['addresses'][$code] ?? '';
+
+    // A state picked from the list is kept in the country's own letters, also
+    // in an address a buyer from abroad typed in Latin ones.
+    if (is_array($own)) {
+        $fields['S'] = pg_state_in_script($code, $fields['S'], $rest, $own[0]);
+    }
+
+    $format = pg_address_format($code, $rest . ' ' . $fields['S']);
 
     if ($format !== '') {
         return pg_address_format_rows($format . '%n%K', $fields);

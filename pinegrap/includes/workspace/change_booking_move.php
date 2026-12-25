@@ -381,7 +381,7 @@ function ws_booking_move_warning($type, $booking_id, $values)
 
 /**
  * Whether the site mails a moved booking: a campaign profile sends it, or
- * one that became a flow does. Read once a request.
+ * a live flow does. Read once a request.
  *
  * @return bool
  */
@@ -391,11 +391,10 @@ function ws_booking_move_mail_on()
 
     if ($on === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
-        $profiles = db_items("SELECT p.id, p.enabled, p.action_item_id, p.format, page.page_name
+        $profiles = db_items("SELECT p.enabled, p.action_item_id, p.format, page.page_name
             FROM email_campaign_profiles p LEFT JOIN page ON p.page_id = page.page_id
             WHERE p.action = 'booking_rescheduled'");
-        $on = is_array($profiles) && $profiles && (pg_order_shipped_mail_status_of($profiles, pg_profile_flow_converted()) !== 'none');
+        $on = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), pg_event_flow_mails('booking.rescheduled')) !== 'none';
     }
 
     return $on;

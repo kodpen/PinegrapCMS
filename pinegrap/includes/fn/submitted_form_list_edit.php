@@ -207,6 +207,7 @@ function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id, $f
             'form_name'      => (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
             'reference_code' => (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $form_id . "'"),
             'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+            'source'         => 'draft',
             'address_held'   => (bool) $address_held), array('listeners' => !$address_held));
     }
 
@@ -272,7 +273,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
  */
 function pg_submitted_form_quick_editor($username)
 {
-    $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array((string) $username));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE " . pg_email_address_sql('user_username', $username));
     $editor = $result ? mysqli_fetch_assoc($result) : null;
 
     return ($editor && ((int) $editor['user_id'] > 0)) ? $editor : null;
@@ -522,10 +523,10 @@ function pg_submitted_form_bulk_apply(array $user, array $ids, $field, $value)
 {
     // Completing records sends their e-mails, which can outlast the browser's
     // wait and one request's time limit: the run goes on to the last record.
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     return pg_submitted_form_bulk_run($ids, function ($id) use ($user, $field, $value) {
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         return pg_submitted_form_quick_write($user, $id, $field, $value);
     });

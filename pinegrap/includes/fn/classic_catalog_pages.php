@@ -200,7 +200,7 @@ function pg_catalog_browse_rows($group_id, $type, $ids)
     $table = ($type === 'product') ? 'products' : 'product_groups';
     $columns = "$table.id, $table.name, $table.short_description, $table.full_description, $table.keywords, $table.image_name, $table.address_name, "
         . (($type === 'product')
-            ? 'products_groups_xref.sort_order, products.price, products.selection_type, products.inventory, products.inventory_quantity'
+            ? 'products_groups_xref.sort_order, products.price, products.selection_type, products.inventory, ' . pg_stock_web_sql('products') . ' AS inventory_quantity'
             : 'product_groups.sort_order, product_groups.display_type');
     $only = ($ids === null) ? '' : " AND ($table.id IN (" . implode(',', array_map('intval', $ids)) . '))';
     $result = db_q("SELECT $columns " . $sources[$type] . $only) or output_error(lang('Query failed.'));

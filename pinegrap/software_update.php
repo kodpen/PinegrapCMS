@@ -39,7 +39,7 @@ pg_extract_archive_unfinished(pg_update_run_key());
 // --- PRE-UPGRADE PREPARATION ---
 // Only run if current VERSION is 2026
 if (defined('VERSION') && VERSION === '2026') {
-    set_time_limit(300);
+    pg_time_limit(300);
 
     function copy_and_verify($src, $dst) {
         if (!is_dir($src)) return false;

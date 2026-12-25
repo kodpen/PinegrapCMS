@@ -248,7 +248,7 @@ function pg_site_banner_request($request, $user)
     }
 
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));

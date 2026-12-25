@@ -662,13 +662,18 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         return ($kind === 'same') || pg_record_import_line_write($plan, array('kind' => $kind) + $entry);
     };
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $message = ($state['restore'] !== '')
         ? pg_record_import_read_restore($state, $add)
         : pg_record_import_read_file($form, $path, $options, $state, $add);
 
     unset($_SESSION['software']['liveforms'][PG_RECORD_IMPORT_LIVEFORM]);
+
+    // The file gives a record another e-mail address: the preview says that
+    // the account that sent the record goes on seeing it.
+    $state['address'] = (bool) array_intersect_key($state['fields'], array_flip(array_map('intval',
+        (array) db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (contact_field = 'email_address')"))));
 
     $kept = @fclose($plan);
 
@@ -1071,8 +1076,8 @@ function pg_record_import_write($user, $token, $seconds = 20)
     }
 
     // The browser may stop waiting; a part is finished all the same.
-    @ignore_user_abort(true);
-    @set_time_limit(max(120, (int) $seconds * 6));
+    pg_ignore_user_abort(true);
+    pg_time_limit(max(120, (int) $seconds * 6));
 
     // Read under the lock: the call before may have finished meanwhile.
     $state = pg_record_import_open($user, $token);

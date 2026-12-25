@@ -155,13 +155,20 @@ function api_campaign_recipient_counts($ids) {
 
 function api_campaign_present($row, $recipients) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
 	$automatic = ((string)$row['type'] === 'automatic');
+	$held = pg_email_campaign_held_reason($row['id'], $row['status']);
 
 	return array(
 		'id'              => (int)$row['id'],
 		'subject'         => (string)$row['subject'],
 		// ready (waiting for its time, or sending), paused, cancelled or complete.
 		'status'          => (string)$row['status'],
+		// Why a paused campaign is on hold: the account of the person who
+		// scheduled it is deleted or disabled, or has no_right to send it.
+		// null for one a person paused.
+		'held_reason'     => ($held !== '') ? $held : null,
 		// Whether a ready campaign goes out by itself on this site; false: it
 		// waits for Send Campaign on its screen.
 		'sends_by_itself' => email_campaign_job_enabled(),
@@ -199,6 +206,7 @@ function api_campaign_schema() {
 		'id'               => 'integer',
 		'subject'          => 'string',
 		'status'           => 'string',
+		'held_reason'      => 'string?',
 		'sends_by_itself'  => 'boolean',
 		'type'             => 'string',
 		'purpose'          => 'string',
@@ -692,6 +700,14 @@ function api_campaigns_update($params) {
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
 
+	if (isset($set['status']) && ($set['status'] !== 'paused')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
+		pg_email_campaign_held_clear($id);
+
+	}
+
 	log_activity(lang(array(
 		'string' => 'Campaign (subject: {var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array(isset($set['subject']) ? $set['subject'] : $row['subject'], $app['name'], $app['api_key'])
@@ -755,15 +771,22 @@ function api_sms_campaign_owner_filter($owner) {
 // a list would read the contacts of every group for each of its rows.
 function api_sms_campaign_present($row, $groups, $outbox) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
 	$queued = ((string)$row['status'] === 'queued');
+	$held = pg_campaign_held_reason('sms', $row['id'], $row['status']);
 
 	return array(
 		'id'                => (int)$row['id'],
 		'name'              => (string)$row['name'],
 		'body'              => (string)$row['body'],
-		// draft (kept, never sent), ready (waiting for send_at), paused (too
-		// late to go by itself), queued (handed to the SMS queue) or cancelled.
+		// draft (kept, never sent), ready (waiting for send_at), paused (on
+		// hold, waiting for a person), queued (handed to the SMS queue) or
+		// cancelled.
 		'status'            => (string)$row['status'],
+		// Why a paused one is on hold, as an e-mail campaign's
+		// (api_campaign_present()); null for one that is too late.
+		'held_reason'       => ($held !== '') ? $held : null,
 		'send_at'           => api_time($row['start_at']),
 		'queued_at'         => api_time($row['queued_at']),
 		'queued'            => (int)$row['queued_count'],
@@ -790,6 +813,7 @@ function api_sms_campaign_schema() {
 		'name'              => 'string',
 		'body'              => 'string',
 		'status'            => 'string',
+		'held_reason'       => 'string?',
 		'send_at'           => 'datetime?',
 		'queued_at'         => 'datetime?',
 		'queued'            => 'integer',
@@ -1063,6 +1087,10 @@ function api_campaigns_schedule($params) {
 	api_exec("UPDATE email_campaigns SET status = 'ready', start_time = '" . escape($start_time) . "',
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "' AND status = 'paused'");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
+	pg_email_campaign_held_clear($id);
 
 	log_activity(lang(array(
 		'string' => 'Campaign (subject: {var:1}) was scheduled through the API by the application {var:2} (key {var:3}).',

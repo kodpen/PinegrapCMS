@@ -203,6 +203,19 @@ function test_address_order_tool_formats()
 	pg_assert_same('%N%n%O%n%A, %D %C, %S%n%Z', pg_address_order_whole('%N%n%O%n%A, %S%n%Z'), 'the town between the street and the state');
 }
 
+function test_address_order_the_town_is_what_the_source_labels_so()
+{
+	$county = array('label_overrides' => array(array('field' => 'S', 'label' => 'Oraș', 'lang' => 'ro'), array('field' => 'S', 'label' => 'City/town', 'lang' => 'en')));
+	pg_assert_same('%Z %C %S', pg_address_order_town($county, '%Z %S %C'));
+	pg_assert_same('%Z %S %C', pg_address_order_town(array('label_overrides' => array(array('field' => 'S', 'label' => 'Region'))), '%Z %S %C'));
+
+	$address = array('address_1' => 'Strada Memorandumului 1', 'city' => 'Cluj-Napoca', 'state' => 'CJ', 'zip_code' => '400114');
+	pg_assert_same(array('Strada Memorandumului 1', '400114 Cluj-Napoca CJ', 'RO'), pg_address_lines(array('country' => 'RO') + $address));
+	$latvia = array('address_1' => 'Kr. Barona street 7', 'city' => 'Riga', 'zip_code' => 'LV-1073', 'country' => 'LV');
+	pg_assert_same(array('Kr. Barona street 7', 'Riga, LV-1073', 'LV'), pg_address_lines($latvia));
+	pg_assert_same(array('Kr. Barona street 7', 'Ainaži, Salacgrīvas nov., LV-4035', 'LV'), pg_address_lines(array('city' => 'Ainaži', 'state' => 'Salacgrīvas nov.', 'zip_code' => 'LV-4035') + $latvia));
+}
+
 function test_address_order_tool_names()
 {
 	$names = pg_address_order_names(

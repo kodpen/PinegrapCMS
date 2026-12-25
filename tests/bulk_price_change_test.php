@@ -171,3 +171,23 @@ function test_bulk_price_change_modify_selected_says_how_much()
 	pg_assert_contains('pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids))', $source, 'the market prices');
 	pg_assert_contains('$liveform->add_warning(h($market_price_text));', $source, 'said as a warning');
 }
+
+// What the dialogs say under the price: the offer is named always, the
+// missing old price only under a lowest-price rule, the link only with an
+// address.
+function test_bulk_price_change_hint_follows_the_rule_and_the_right()
+{
+	$alone = h(lang('A price lowered here shows no old price beside it; only an offer does.'));
+	$offer = h(lang('Prices change at once and stay changed. For a sale of a few days, make an offer on a product group instead: it starts and ends by itself and shows the old price.'));
+
+	foreach (array('lowest_30d' => true, 'lowest_10d' => true, 'manual' => false) as $rule => $said) {
+		$hint = pg_bulk_price_change_hint($rule, 'view_offers.php');
+		pg_assert_contains($offer, $hint, $rule);
+		pg_assert_contains('href="view_offers.php"', $hint, $rule);
+		pg_assert_same($said, strpos($hint, $alone) !== false, $rule . ': no old price beside it');
+	}
+
+	$hint = pg_bulk_price_change_hint('manual', '');
+	pg_assert_contains($offer, $hint, 'words without the link');
+	pg_assert_false(strpos($hint, '<a ') !== false, 'no link for whoever may not open the offers');
+}

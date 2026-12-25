@@ -576,7 +576,7 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
     }
 
     // A 24 megapixel photo takes a couple of seconds to resample.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $report = pg_process_image_file($file_path, array(
         'max_dimension' => $cap,

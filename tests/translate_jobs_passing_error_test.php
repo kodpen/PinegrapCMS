@@ -48,7 +48,7 @@ function pg_tr_engine($key) { return array('kind' => 'server', 'ready' => true, 
 function pg_tr_job_lock_sql($id) { return "'lock'"; }
 function pg_tr_source_language() { return 'en'; }
 function pg_tr_keep_terms($language) { return array(); }
-function set_time_limit($seconds) { return true; }
+function pg_time_limit($seconds) { return true; }
 function e($text) { return $text; }
 function db($sql) {
 	if (preg_match("/SET error = '(.*?)' WHERE/", $sql, $m)) { store::$error = $m[1]; }

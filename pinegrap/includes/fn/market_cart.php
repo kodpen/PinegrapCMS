@@ -776,14 +776,18 @@ function pg_market_cart_line_list_for($state, $product_minor, $line_minor, $disc
  * @param int|string       $product_id
  * @param int|float|string $line_minor
  * @param bool             $discounted
+ * @param int|string       $order_item_id the line, whose list price is without tax where its buyer
+ *                                        pays none (pg_cart_line_price())
  * @return int
  */
-function pg_market_cart_line_list($product_minor, $product_id, $line_minor, $discounted)
+function pg_market_cart_line_list($product_minor, $product_id, $line_minor, $discounted, $order_item_id = 0)
 {
     $state = pg_market_cart();
     $fixed = (($state === null) || !$discounted) ? null : pg_market_fixed_price($state['market_id'], $product_id);
 
-    return pg_market_cart_line_list_for($state, $product_minor, $line_minor, $discounted, $fixed);
+    $list = pg_market_cart_line_list_for($state, $product_minor, $line_minor, $discounted, $fixed);
+
+    return $discounted ? (int) pg_cart_line_price($order_item_id, $list) : $list;
 }
 
 /**

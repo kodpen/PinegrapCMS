@@ -117,11 +117,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     // The distinct lines the server answered with, as one sentence.

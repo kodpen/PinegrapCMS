@@ -68,7 +68,7 @@ function erp_api_stock_plan_where(array $params)
  * today, history_from, dead_days and records (erp_stock_plan_dead_records()).
  *
  * @param array $row erp_stock_plan with product_sku, product_name,
- *                   inventory_quantity, supplier_title, avg_cost
+ *                   inventory_quantity, closed_quantity, supplier_title, avg_cost
  * @param array $ctx
  * @return array
  */
@@ -86,6 +86,8 @@ function erp_api_stock_plan_present($row, array $ctx)
         'sku' => (string) $row['product_sku'],
         'name' => erp_stock_product_label($row),
         'stock' => $stock,
+        // Units at locations closed to sale: in no figure of the plan.
+        'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'units_per_day' => round((float) $row['units_day'], 3),
         'season' => round((float) $row['season'], 2),
         'supplier_id' => ($supplier > 0) ? $supplier : null,
@@ -111,6 +113,7 @@ function erp_api_stock_plan_schema()
         'sku' => 'string',
         'name' => 'string',
         'stock' => 'integer',
+        'closed_quantity' => 'integer',
         'units_per_day' => 'number',
         'season' => 'number',
         'supplier_id' => 'integer?',
@@ -163,8 +166,9 @@ function erp_api_stock_plan_list($params)
 
     $ctx['records'] = erp_stock_plan_dead_records($in_stock, is_array($marks) ? $marks['began'] : '');
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    foreach ($page['rows'] as $row) {
+    foreach (pg_stock_closed_attach($page['rows']) as $row) {
         $out[] = erp_api_stock_plan_present($row, $ctx);
     }
 

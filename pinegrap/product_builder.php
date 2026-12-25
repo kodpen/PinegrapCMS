@@ -2057,6 +2057,14 @@ function pg_pb_save_new_product()
         ? $_POST['allowed_zones']
         : array();
 
+    // The shipping panel is not drawn while Shipping is off, so nobody was
+    // asked: the product takes what a new one starts with, and every zone.
+    if (!defined('ECOMMERCE_SHIPPING') || !ECOMMERCE_SHIPPING) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+        $common['shippable'] = pg_new_product_unasked_shippable($common) ? '1' : '';
+        $zone_ids = pg_pb_new_product_zone_ids();
+    }
+
     $product_name       = isset($_POST['name']) ? trim($_POST['name']) : '';
     $short_description  = isset($_POST['short_description']) ? trim($_POST['short_description']) : '';
     $full_description   = isset($_POST['full_description']) ? $_POST['full_description'] : '';
@@ -4036,7 +4044,9 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
                 : '');
     }
 
-    $quantities = pg_stock_screen_quantities(pg_stock_locations(), pg_stock_rows($product_id), (int) $total);
+    $rows = pg_stock_rows($product_id);
+    $quantities = pg_stock_screen_quantities(pg_stock_locations(), $rows, (int) $total);
+    $unsold = pg_stock_web_unsold_note($rows);
 
     return '<div class="col-12"><div class="form-label mb-0">' . lang('Stock by location') . '</div>' . $bin_help . '</div>'
         . pg_bin_location_rows_html($locations, $quantities, $with_bins ? pg_bins_screen_values($locations, $bins) : null) . '
@@ -4045,7 +4055,8 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             <input type="number" id="inventory_quantity_total" class="form-control" value="' . h((int) $total) . '" readonly />
             ' . $held_line . '
             ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
-        </div>';
+        </div>'
+        . (($unsold !== '') ? '<div class="col-12 mt-3">' . $unsold . '</div>' : '');
 }
 
 /**
@@ -5574,16 +5585,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         $bc_value = $bc_row['barcode']      ?? '';
         $bc_type  = $bc_row['barcode_type'] ?? BARCODE_DEFAULT_TYPE;
 
-        // Attributes for label preview
-        $attr_labels = array();
-        $attr_rows = db_items(
-            "SELECT product_attribute_options.label
-             FROM products_attributes_xref
-             JOIN product_attribute_options
-               ON products_attributes_xref.option_id = product_attribute_options.id
-             WHERE products_attributes_xref.product_id = '" . e($pg_product_id) . "'" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
-        foreach ($attr_rows as $ar) { $attr_labels[] = $ar['label']; }
-        $bc_attributes = implode(', ', $attr_labels);
+        // The product as it is stored, not as a refused save left the form.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+        $bc_label = pg_product_label_data(array($pg_product_id));
+        $bc_label = $bc_label[(int) $pg_product_id] ?? array();
 
         $output_barcode_card =
             '<div class="mb-5" id="pg-barcode-card">' .
@@ -5641,12 +5646,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     productId:        ' . (int) $pg_product_id . ',
                     barcodeValue:     ' . json_encode($bc_value, JSON_HEX_TAG) . ',
                     barcodeType:      ' . json_encode($bc_type, JSON_HEX_TAG)  . ',
-                    shortDescription: ' . json_encode($values['short_description'], JSON_HEX_TAG) . ',
-                    sku:              ' . json_encode($values['name'], JSON_HEX_TAG) . ',
-                    price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
-                    attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
+                    shortDescription: ' . json_encode($bc_label['short_description'] ?? '', JSON_HEX_TAG) . ',
+                    sku:              ' . json_encode($bc_label['sku'] ?? '', JSON_HEX_TAG) . ',
+                    price:            ' . json_encode($bc_label['price'] ?? '', JSON_HEX_TAG) . ',
+                    attributes:       ' . json_encode($bc_label['attributes'] ?? '', JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
-                    productImageSrc:  ' . json_encode(pg_file_page_address($values['image_name']), JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode($bc_label['productImageSrc'] ?? '', JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .
@@ -6686,8 +6691,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
                                     <div class="col-6 lg:col-3 my-3">
                                         <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />' . ((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient')) ? '
-                                        <div class="form-text">' . h(lang('Counted for each recipient of an order, not for the whole order.')) . '</div>' : '') . '
+                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" aria-describedby="maximum_quantity_help" />
+                                        <div class="form-text" id="maximum_quantity_help">' . h((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient'))
+                                            ? lang('Counted for each recipient of one order, not for a customer over several orders.')
+                                            : lang('Counted for one order, not for a customer over several orders.')) . '</div>
                                     </div>
 
                                 </div>
@@ -7400,6 +7407,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             currencySymbol: ' . str_replace('</', '<\/', encode_json(BASE_CURRENCY_SYMBOL)) . ',
             // The separators the catalog, the cart and the receipt write with.
             moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
+            moneySign: ' . encode_json(pg_money_sign_pattern()) . ',
             moneyDecimals: ' . pg_currency_written_decimals(BASE_CURRENCY_CODE) . ',
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.

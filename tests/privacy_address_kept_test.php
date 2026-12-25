@@ -123,17 +123,17 @@ function test_privacy_address_kept_query_and_lines()
 	pg_assert_same('', pg_privacy_address_kept_query(array()), 'no mark, no query');
 	pg_assert_same('', pg_privacy_address_kept_query(array("x' OR 1=1")), 'nothing but a mark');
 	$query = pg_privacy_address_kept_query(array($a));
-	pg_assert_contains("(entity_type = 'person') AND (entity_id = 0) AND (action = 'erase')", $query, 'by the index on type, id and time');
+	pg_assert_contains("(entity_type = 'person') AND (entity_id = 0) AND (action IN ('erase', 'leave'))", $query, 'by the index on type, id and time');
 	pg_assert_contains('ORDER BY created_at DESC', $query);
 
 	$lines = array(
 		array('created_at' => '9', 'after_json' => '{"person":"' . $a . '"}'),
-		array('created_at' => '8', 'after_json' => '{"left":"3","marks":["' . $b . '"]}'),
+		array('created_at' => '8', 'action' => 'leave', 'after_json' => '{"left":"3","marks":["' . $b . '"]}'),
 		array('created_at' => '7', 'after_json' => '{"left":"5","marks":["' . $a . '","' . $b . '"]}'),
 		array('created_at' => '6', 'after_json' => null),
 	);
-	pg_assert_same(array('emails' => array('a@x.com'), 'at' => 7, 'left' => 5), pg_privacy_address_kept_from(array('a@x.com' => $a), $lines), 'a line of the person without marks says nothing');
-	pg_assert_same(array('emails' => array('b@x.com', 'a@x.com'), 'at' => 8, 'left' => 3), pg_privacy_address_kept_from(array('a@x.com' => $a, 'b@x.com' => $b), $lines), 'the newest is named, every address kept');
+	pg_assert_same(array('emails' => array('a@x.com'), 'at' => 7, 'by' => 'erase', 'left' => 5), pg_privacy_address_kept_from(array('a@x.com' => $a), $lines), 'a line of the person without marks says nothing');
+	pg_assert_same(array('emails' => array('b@x.com', 'a@x.com'), 'at' => 8, 'by' => 'leave', 'left' => 3), pg_privacy_address_kept_from(array('a@x.com' => $a, 'b@x.com' => $b), $lines), 'the newest is named, every address kept');
 	pg_assert_same(null, pg_privacy_address_kept_from(array('a@x.com' => $a), array()));
 }
 
@@ -153,7 +153,7 @@ function test_privacy_address_kept_line_is_not_masked()
 // Never ticked by itself, and the line beside the tick names the erasure.
 function test_privacy_address_kept_fields()
 {
-	$people = array('people' => array('n1' => array('name' => 'Bora', 'contact_ids' => array(2), 'user_ids' => array())), 'nameless_ids' => array(), 'kept' => array('emails' => array('a@x.com'), 'at' => 1000000000, 'left' => 2));
+	$people = array('people' => array('n1' => array('name' => 'Bora', 'contact_ids' => array(2), 'user_ids' => array())), 'nameless_ids' => array(), 'kept' => array('emails' => array('a@x.com'), 'at' => 1000000000, 'by' => 'erase', 'left' => 2));
 	$html = pg_privacy_people_fields($people, null, false);
 
 	pg_assert_contains(h(pg_privacy_address_kept_text($people['kept'])), $html);
@@ -161,6 +161,12 @@ function test_privacy_address_kept_fields()
 	pg_assert_same(false, strpos($html, ' checked'), 'nothing is ticked');
 	pg_assert_true(pg_privacy_address_kept_text(array('left' => 1) + $people['kept']) !== pg_privacy_address_kept_text($people['kept']), 'one record');
 	pg_assert_same(false, strpos(pg_privacy_people_fields(array('kept' => null) + $people, null, false), '2001'));
+
+	// A contact that stopped carrying the address is no erasure.
+	$left = array('by' => 'leave', 'left' => 0) + $people['kept'];
+	$html = pg_privacy_people_fields(array('kept' => $left) + $people, null, false);
+	pg_assert_contains('2001', pg_privacy_address_kept_text($left), 'the day');
+	pg_assert_same(false, stripos(html_entity_decode($html), 'erasure'), 'no erasure is named');
 }
 
 // The erasure screen and the inventory say the same of the mark.

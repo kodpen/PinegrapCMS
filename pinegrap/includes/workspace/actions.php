@@ -2320,7 +2320,7 @@ function ws_handle_action($action, $request)
             }
 
             // A large sheet takes a few seconds to rewrite.
-            @set_time_limit(120);
+            pg_time_limit(120);
 
             $changes = (pg_office_kind($message['file_name']) === 'docx') ? ($request['paragraphs'] ?? null) : ($request['cells'] ?? null);
             $edited = ws_file_office_edited($message, $changes, (string) ($request['office_version'] ?? ''));
@@ -2367,7 +2367,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('Only an .xls file is saved as a copy here.'));
             }
 
-            @set_time_limit(120);
+            pg_time_limit(120);
 
             $target = tempnam(sys_get_temp_dir(), 'pg_xls_copy_');
             // The writer makes the archive itself: an empty file left in its
@@ -2785,7 +2785,7 @@ function ws_handle_action($action, $request)
             }
 
             if (function_exists('set_time_limit')) {
-                @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+                pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
             }
 
             $recap = ws_recap_ai($viewer, $channel, max(0, (int) ($request['since_id'] ?? 0)));
@@ -5932,7 +5932,7 @@ function ws_handle_action($action, $request)
                 return $error;
             }
 
-            return ws_action_ok(array('lines' => $saved['lines'], 'decision_id' => $saved['decision_id'], 'off_sale' => $saved['off_sale']));
+            return ws_action_ok(array('lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'decision_id' => $saved['decision_id'], 'off_sale' => $saved['off_sale']));
 
         // A new product or product group from the drawer's new mode
         // (quick_edit.php): off sale unless ticked, kept as an applied

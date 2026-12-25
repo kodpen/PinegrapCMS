@@ -24,6 +24,7 @@ include('init.php');
 pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
 
 // A personal page: never kept by a cache, never indexed, never framed, and
 // the signed address is not handed to another site as a referrer.
@@ -92,6 +93,8 @@ foreach ($af_fix['entry']['eligibility_note'] ? (json_decode((string) $af_fix['e
 }
 
 $af_inputs = '';
+// The page takes any file the site does not block (pg_application_fix_upload_refusal()).
+$af_takes = pg_file_box_takes(array(), pg_upload_limits()['file_max']);
 
 foreach ($af_fields as $field) {
     $id = (int) $field['id'];
@@ -100,7 +103,8 @@ foreach ($af_fields as $field) {
 
     if ((string) $field['type'] === 'file upload') {
         $control = (($field['file'] !== '') ? '<div class="pg-field-help mb-2">' . h(lang(array('string' => 'Sent now: {var:1}', 'vars' => array($field['file'])))) . '</div>' : '')
-            . '<input type="file" class="pg-input" id="af_' . $id . '" name="' . $name . '">';
+            . '<input type="file" class="pg-input" id="af_' . $id . '" name="' . $name . '"' . pg_file_box_attributes_html($af_takes, 'af_' . $id) . '>'
+            . pg_file_box_line_html($af_takes, 'af_' . $id, 'pg-field-help mt-2');
     } elseif ($field['options'] && ((string) $field['type'] === 'check box')) {
         $control = '';
 
@@ -135,6 +139,7 @@ $af_content = (($af_error !== '') ? '<div class="alert theme-danger" role="alert
     . $af_inputs
     . '<p class="pg-field-help">' . h(lang('Only these answers can be changed; the rest of your entry stays as you sent it.')) . '</p>'
     . '<button type="submit" class="pg-button pg-button-fill">' . h(lang('Save the corrections')) . '</button></form>';
+$af_content = pg_file_box_inject($af_content);
 
 print output_header_secure(array('title' => $af_title))
     . pg_secure_card('bi-pencil-square', $af_title, $af_content)

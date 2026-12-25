@@ -18,7 +18,7 @@ module: membership
 
 ## Does a returning member get the days of an old end date back?
 - Only with a member ID. Staff clear a leaver's member ID and the end date stays on the contact: without an ID there is no membership, whatever the date says, so the new days count from today. Before, the days left were added to the new year.
-- `pg_order_membership_counted_end($member_id, $end)` is the one rule (no ID: no end); a sold renewal (`pg_order_membership_renewal_until()`) and the reward program's days (`pg_order_reward_membership_until()`) both ask it, and so does the receipt's line about the membership.
+- `pg_order_membership_counted_end($member_id, $end)` is the one rule (no ID: no end); a sold renewal (`pg_order_membership_renewal_until()`) and the reward program's days (`pg_order_reward_membership_until()`) ask it, so do a linked member number and the receipt's line about the membership.
 - The same at the order and at the payment (`access-opens-when-paid.md`): both go through `pg_order_complete_line_membership()`.
 - Two lines of one order still add up: the first gives the contact a member ID, the second counts from the end the first wrote.
 

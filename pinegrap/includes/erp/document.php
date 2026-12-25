@@ -578,6 +578,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead.
@@ -617,6 +618,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
@@ -950,21 +952,9 @@ function erp_invoice_pdf($html)
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     $html = erp_invoice_pdf_prepare_html((string) $html);
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml($html, 'UTF-8');

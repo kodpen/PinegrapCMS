@@ -176,7 +176,7 @@ function test_db_q_catalog_gallery_form_values_fit_placeholders()
 			}
 
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach (token_get_all('<?php ' . $call['values'] . ';') as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

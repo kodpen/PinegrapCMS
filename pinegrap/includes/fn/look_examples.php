@@ -819,7 +819,7 @@ function pg_look_examples_talk_samples($now)
         'claude' => array('avatar' => $images . 'ws-assistant.svg'),
     ));
     $line = function ($id, $mine, $text, $ago) use ($now) {
-        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => date('H:i', $now - $ago), 'timestamp' => $now - $ago), '', $now, 'panel');
+        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
     };
     $change = function ($id, $name, $fields, $more) {
         return ws_talk_change_card($more + array(
@@ -878,7 +878,7 @@ function pg_look_examples_talk_samples($now)
     $later = $line(4, false, lang('Raised to 120 under the leave given for this job.'), 120);
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
-    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => date('H:i', $now - 120), 'can_undo' => true)));
+    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
     // A message to Kodpen the assistant drafted, for the person to send.

@@ -128,3 +128,27 @@ function test_course_blocks_js_lesson_not_available()
 
 	pg_assert_same(array('gone', 'failed', 'away'), $res);
 }
+
+// "Opens on 1 January 2027" on a site whose dates start with the day: an
+// English page writes the month first by itself. A language that starts with
+// the day or the year keeps its own order.
+function test_course_blocks_js_day_follows_the_sites_order()
+{
+	$res = course_blocks_js_test_node('out = [C.day("2027-01-04", "en", true), C.day("2027-01-04", "en", false), C.day("2027-01-04", "de", true), C.day("2027-01-04", "ja", true), C.day("", "en", true)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('4 January 2027', $res[0], 'day first');
+	pg_assert_same('January 4, 2027', $res[1], 'month first');
+	pg_assert_same('4. Januar 2027', $res[2], 'German keeps its own form');
+	pg_assert_true(strpos($res[3], '2027') === 0, 'the year stays first in Japanese');
+	pg_assert_same('', $res[4], 'no day');
+}
+
+function test_course_blocks_settings_carry_the_date_order()
+{
+	pg_assert_same(true, pg_course_blocks_settings('/x', 4, array(), 'day_month')['dayFirst']);
+	pg_assert_same(false, pg_course_blocks_settings('/x', 4, array(), 'month_day')['dayFirst']);
+}

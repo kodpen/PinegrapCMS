@@ -131,7 +131,7 @@ function webhook_payloads_test_builders()
 			return pg_affiliate_approved_event(5, 'ayse10', 'Ayşe');
 		},
 		'pg_order_reservation_event' => function () {
-			return pg_order_reservation_event(array('calendar_event_id' => 3, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 9), 4, array('order_id' => 1, 'order_number' => 1001), '2026-11-20 10:00:00');
+			return pg_order_reservation_event(array('calendar_event_id' => 3, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 9), 4, array('order_id' => 1, 'order_number' => 1001), '2026-11-20 10:00:00', '2026-11-20 12:00:00');
 		},
 		'pg_check_in_ticket_event' => function () {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');

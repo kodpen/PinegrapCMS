@@ -67,5 +67,5 @@ function test_erp_accountant_long_period_asks_for_time_as_it_goes()
 
 	pg_assert_true(($loop !== false) && ($drawn !== false), 'the loop that draws');
 	pg_assert_contains('erp_accountant_more_time();', substr($body, $loop, $drawn - $loop));
-	pg_assert_contains('set_time_limit(300)', erp_accountant_long_test_body('erp_accountant_more_time'));
+	pg_assert_contains('pg_time_limit(300)', erp_accountant_long_test_body('erp_accountant_more_time'));
 }

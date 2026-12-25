@@ -53,7 +53,7 @@ function test_workspace_change_moves_alone()
 // Every field listed is one of its kind's, without a column.
 function test_workspace_change_moves_are_fields()
 {
-	$sources = array('task' => 'ws_change_types', 'flow_state' => 'ws_ai_wk_kinds', 'note_keep' => 'ws_ai_nk_kinds', 'note_group' => 'ws_ai_nk_kinds', 'message_file' => 'ws_ai_wf_kinds', 'group_members' => 'ws_ai_cm_kinds', 'message_task' => 'ws_ai_tw_kinds')
+	$sources = array('task' => 'ws_change_types', 'variant_set' => 'ws_change_types', 'flow_state' => 'ws_ai_wk_kinds', 'note_keep' => 'ws_ai_nk_kinds', 'note_group' => 'ws_ai_nk_kinds', 'message_file' => 'ws_ai_wf_kinds', 'group_members' => 'ws_ai_cm_kinds', 'message_task' => 'ws_ai_tw_kinds')
 		+ array_fill_keys(array('task_restore', 'task_item', 'task_repeat', 'task_handover', 'task_timer'), 'ws_ai_tk_kinds')
 		+ array_fill_keys(array('board_column', 'board_field'), 'ws_ai_bk_kinds');
 

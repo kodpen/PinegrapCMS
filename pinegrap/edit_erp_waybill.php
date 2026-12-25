@@ -142,11 +142,12 @@ foreach ($lines as $line) {
                             </tr>';
 }
 
-$ship_to_line = erp_waybill_place_line(array(
-    'district' => (string) $waybill['ship_to_district'],
-    'city' => (string) $waybill['ship_to_city'],
-    'state' => (string) ($waybill['ship_to_state'] ?? ''),
-), (string) $waybill['ship_to_country']);
+$output_ship_to = '';
+
+foreach (erp_waybill_ship_to_lines($waybill) as $line) {
+    $output_ship_to .= '
+                    <div>' . h($line) . '</div>';
+}
 
 // Nothing left to do once the note is cancelled or its invoice stands. A
 // note whose invoice is only drafted can still be cancelled together with
@@ -205,9 +206,7 @@ pg_page_shell([
                     ' . lang('Delivered to') . '
                 </div>
                 <div class="card-body">
-                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>
-                    <div>' . h($waybill['ship_to_address']) . '</div>
-                    <div>' . h($ship_to_line) . '</div>
+                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>' . $output_ship_to . '
                 </div>
             </div>
 
@@ -278,7 +277,7 @@ pg_page_shell([
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Shipment Date') . '</div>
-                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h($ship_time) . '</span>' : '') . '</div>
+                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($ship_time)) . '</span>' : '') . '</div>
                                 ' . (($ship_date_line !== '') ? '<div class="small fg-secondary">' . h($ship_date_line) . '</div>' : '') . '
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">

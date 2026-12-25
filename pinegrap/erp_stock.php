@@ -56,13 +56,18 @@ $kinds = erp_stock_kinds();
 // them in the browser (browser mode). The product opens its movements.
 $list_rows = array();
 $total_value = 0;
+$total_closed = 0;
+$closed_units = array_sum(array_column($products, 'closed_quantity'));
 $product_title = '';
 
 foreach ($products as $row) {
     $name = (trim((string) $row['product_name']) !== '') ? (string) $row['product_name'] : (string) $row['product_sku'];
     $tracked = ((int) $row['inventory'] === 1);
-    $value = $tracked ? (int) round((int) $row['avg_cost'] * max(0, (int) $row['inventory_quantity'])) : 0;
+    $worth = erp_stock_worth($row);
+    $value = $worth['total'];
     $total_value += $value;
+    $total_closed += $worth['closed'];
+    $dash = '<span class="fg-secondary">—</span>';
 
     if ((int) $row['product_id'] === $product_id) {
         $product_title = $name;
@@ -78,19 +83,39 @@ foreach ($products as $row) {
             'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_money_out((int) $row['last_cost']))
                 . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['last_cost'])),
             'value' => pg_list_cell($tracked ? h(erp_money_out($value)) : '<span class="fg-secondary">—</span>', 'align-middle fw-bold', array('data-pg-sort-value' => (string) $value)),
-        ), $row, $value),
+        ) + (($closed_units > 0) ? array(
+            'closed' => pg_list_cell($tracked ? h(erp_quantity_text($worth['closed_units'])) : $dash, 'align-middle', array('data-pg-sort-value' => (string) $worth['closed_units'])),
+            'value_sale' => pg_list_cell($tracked ? h(erp_money_out($worth['sale'])) : $dash, 'align-middle', array('data-pg-sort-value' => (string) $worth['sale'])),
+            'value_closed' => pg_list_cell($tracked ? h(erp_money_out($worth['closed'])) : $dash, 'align-middle', array('data-pg-sort-value' => (string) $worth['closed'])),
+        ) : array()), $row, $value, ($closed_units > 0) ? $worth : array()),
+    );
+}
+
+// What lies closed to sale has columns of its own only while something does.
+$columns = array(
+    'product' => array('heading' => lang('Product'), 'kind' => 'link'),
+    'stock' => array('heading' => lang('Stock'), 'kind' => 'number'),
+    'avg_cost' => array('heading' => lang('Average cost'), 'kind' => 'money'),
+    'last_cost' => array('heading' => lang('Last purchase'), 'kind' => 'money'),
+    'value' => array('heading' => lang('Stock value'), 'kind' => 'money'),
+);
+
+if ($closed_units > 0) {
+    $columns = array(
+        'product' => $columns['product'],
+        'stock' => array('heading' => lang('Open to sale'), 'kind' => 'number'),
+        'closed' => array('heading' => lang('Closed to sale'), 'kind' => 'number'),
+        'avg_cost' => $columns['avg_cost'],
+        'last_cost' => $columns['last_cost'],
+        'value_sale' => array('heading' => lang('Value for sale'), 'kind' => 'money'),
+        'value_closed' => array('heading' => lang('Value closed to sale'), 'kind' => 'money'),
+        'value' => $columns['value'],
     );
 }
 
 $list = pg_list_table_printed(array(
     'list' => 'erp_stock',
-    'columns' => array(
-        'product' => array('heading' => lang('Product'), 'kind' => 'link'),
-        'stock' => array('heading' => lang('Stock'), 'kind' => 'number'),
-        'avg_cost' => array('heading' => lang('Average cost'), 'kind' => 'money'),
-        'last_cost' => array('heading' => lang('Last purchase'), 'kind' => 'money'),
-        'value' => array('heading' => lang('Stock value'), 'kind' => 'money'),
-    ),
+    'columns' => $columns,
     'rows' => $list_rows,
 ));
 
@@ -136,6 +161,7 @@ $low_products = function_exists('erp_stock_low_products') ? erp_stock_low_produc
 
 if (!empty($low_products)) {
     $low_count = erp_stock_low_count();
+    $closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
     $low_rows = '';
 
     foreach ($low_products as $low) {
@@ -158,7 +184,8 @@ if (!empty($low_products)) {
                         <thead><tr><th>' . lang('Product') . '</th><th class="text-end">' . lang('Stock') . '</th><th class="text-end">' . lang('Minimum') . '</th></tr></thead>
                         <tbody>' . $low_rows . '</tbody>
                     </table>
-                </div>
+                </div>' . (($closed_note !== '') ? '
+                <div class="form-text px-5 pb-5">' . h($closed_note) . '</div>' : '') . '
             </div>';
 }
 
@@ -196,8 +223,9 @@ pg_page_shell(array(
                 ' . ((!$readonly && erp_stock_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock.php?view=costs"><i class="bi bi-tag" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_minimums.php"><i class="bi bi-sliders" aria-hidden="true"></i>' . lang('Minimum stock') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_counts.php"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('Stock counts') . '</a>' : '') . '
-                <div class="pg-toolbar-grow pg-text-meta text-truncate">
+                <div class="pg-toolbar-grow pg-text-meta' . (($closed_units > 0) ? '' : ' text-truncate') . '">
                     ' . h(lang(array('string' => '{var:1} product(s) with a cost; stock on hand worth {var:2}', 'vars' => array(count($products), erp_money_out($total_value))))) . '
+                    ' . (($closed_units > 0) ? '<div>' . h(pg_stock_closed_split_text(erp_money_out($total_value - $total_closed), erp_money_out($total_closed), $closed_units)) . '</div>' : '') . '
                 </div>
             </nav>
             ' . $output_low . '

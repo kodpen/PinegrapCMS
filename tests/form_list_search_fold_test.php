@@ -51,7 +51,7 @@ function test_form_list_search_is_asked_by_the_list()
 	$start = strpos($widget, 'function _render_system_widget_form_list(');
 	$widget = substr($widget, $start, strpos($widget, "\nfunction ", $start + 10) - $start);
 
-	pg_assert_contains("pg_list_search_text_sql('fd_q.data', \$search_query)", $widget);
+	pg_assert_contains("pg_list_search_text_sql('fd_q.data', \$text)", $widget);
 	pg_assert_same(2, substr_count($widget, 'AND $q_found'), 'alone and beside the record\'s own columns');
 	pg_assert_true(strpos($widget, 'fd_q.data LIKE') === false, 'no plain LIKE is left');
 }

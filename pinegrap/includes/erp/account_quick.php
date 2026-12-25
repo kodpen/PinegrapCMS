@@ -31,10 +31,11 @@ if (!defined('PG_ERP_ENTRY')) {
  *
  * @param array $user
  * @param array $data  kind (customer|supplier), title, is_person, tax_number, phone, email
+ * @param bool  $counter  opened at the counter, whose search lists other accounts (erp_account_number_unlisted())
  * @return array ['success' => bool, 'id' => int, 'title' => string, 'kind' => string,
  *                'error' => string, 'field_errors' => array field => message]
  */
-function erp_account_quick_create($user, $data)
+function erp_account_quick_create($user, $data, $counter = false)
 {
     $kind = in_array(($data['kind'] ?? ''), array('customer', 'supplier'), true) ? $data['kind'] : 'customer';
     $title = trim(mb_substr((string) ($data['title'] ?? ''), 0, 255));
@@ -60,9 +61,9 @@ function erp_account_quick_create($user, $data)
     if ($tax['error'] !== '') {
         $errors['tax_number'] = $tax['error'];
     } elseif ($tax_number !== '') {
-        $existing = erp_account_by_tax_number($tax_number);
-        if ($existing) {
-            $errors['tax_number'] = lang(array('string' => 'This number already belongs to the account “{var:1}”. Search for it instead.', 'vars' => array($existing['title'])));
+        $taken = erp_account_number_taken_text(erp_accounts_by_tax_number($tax_number), $counter);
+        if ($taken !== '') {
+            $errors['tax_number'] = $taken;
         }
     }
 
@@ -99,6 +100,60 @@ function erp_account_quick_create($user, $data)
     $result['id'] = (int) $saved['id'];
 
     return $result;
+}
+
+/**
+ * Why the search of the screen does not list an account: 'passive',
+ * 'supplier' (the counter sells to customers), '' when it does. The counter
+ * lists an account that has a contact as that contact, whatever its state or
+ * kind. Pure.
+ *
+ * @param array $account  kind, status, contact_id
+ * @param bool  $counter  the counter sale's search, not a document screen's
+ * @return string
+ */
+function erp_account_number_unlisted($account, $counter)
+{
+    if ($counter && ((int) $account['contact_id'] > 0)) {
+        return '';
+    }
+
+    if ((string) $account['status'] !== 'active') {
+        return 'passive';
+    }
+
+    return ($counter && ((string) $account['kind'] === 'supplier')) ? 'supplier' : '';
+}
+
+/**
+ * What is said of a tax number that already has an account: search for it,
+ * or, where the search does not list it, what makes it listed. Among several
+ * accounts the one that is listed is named.
+ *
+ * @param array $accounts erp_accounts_by_tax_number()
+ * @param bool  $counter  erp_account_number_unlisted()
+ * @return string  '' without an account
+ */
+function erp_account_number_taken_text($accounts, $counter)
+{
+    $said = '';
+
+    foreach ($accounts as $account) {
+        $vars = array((string) $account['title']);
+        $unlisted = erp_account_number_unlisted($account, $counter);
+
+        if ($unlisted === '') {
+            return lang(array('string' => 'This number already belongs to the account “{var:1}”. Search for it instead.', 'vars' => $vars));
+        }
+
+        if ($said === '') {
+            $said = ($unlisted === 'passive')
+                ? lang(array('string' => 'This number belongs to the account “{var:1}”, which is passive. Set it to Active on its card, then search for it.', 'vars' => $vars))
+                : lang(array('string' => 'This number belongs to the account “{var:1}”, a supplier only. Set it to Customer and supplier on its card, then search for it.', 'vars' => $vars));
+        }
+    }
+
+    return $said;
 }
 
 /**

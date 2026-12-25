@@ -93,9 +93,11 @@ function test_kg_hunt_contact_with_one_name_is_named()
 {
 	foreach (array('/edit_submitted_form.php', '/includes/fn/submitted_form_list.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
-		pg_assert_contains("TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))", $source, $file);
+		pg_assert_contains("['contact_name'] = pg_person_name(", str_replace('$contact_name = ', "['contact_name'] = ", $source), $file);
 		pg_assert_true(strpos($source, 'CONCAT(contacts.') === false, $file . ' joins no NULL');
 	}
+
+	pg_assert_same('Lee', pg_person_name(null, 'Lee'), 'a last name alone');
 }
 
 // The file's link is a button, which no print shows: the sheet read "No file

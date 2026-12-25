@@ -1359,7 +1359,7 @@ function pg_tr_extract_catalog()
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $seo = pg_tr_catalog_seo_kinds();
@@ -2063,7 +2063,7 @@ function pg_tr_extract_form_records($form_page_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $segments = array();

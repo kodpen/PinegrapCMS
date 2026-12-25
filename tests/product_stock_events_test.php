@@ -304,12 +304,11 @@ function test_product_stock_events_are_in_the_catalogue()
 }
 
 // The quiet bulk writers announce nothing, but each still moves
-// products.timestamp in the statement that writes the stock, so a system
-// syncing with GET /products?updated_since= lists the product (issue #1161).
+// products.timestamp, in the statement that writes the stock or, after the
+// marketplace import's take, in the next one, so a system syncing with GET /products?updated_since= lists the product (issue #1161).
 function test_product_stock_quiet_writers_move_the_timestamp()
 {
 	$writers = array(
-		array('includes/api/outbound/orders.php', 'mp_order_take_stock'),
 		array('includes/erp/stock_counts.php', 'erp_stock_count_apply'),
 	);
 
@@ -327,6 +326,11 @@ function test_product_stock_quiet_writers_move_the_timestamp()
 			preg_match('/(?<![a-z_])timestamp = UNIX_TIMESTAMP\(\)/', $updates[0]) === 1,
 			$function . '() moves products.timestamp: ' . $updates[0]);
 	}
+
+	$body = product_stock_events_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock');
+	$take = strpos($body, 'pg_stock_order_take(');
+	$stamp = strpos($body, 'UPDATE products SET timestamp = UNIX_TIMESTAMP()');
+	pg_assert_true(($take !== false) && ($stamp !== false) && ($take < $stamp), 'mp_order_take_stock() moves products.timestamp after its take');
 }
 
 // The catalogue's inventory.changed line names the quiet paths, and says
@@ -374,19 +378,17 @@ function test_product_stock_events_crossing_depends_on_the_fresh_before()
 	pg_assert_same(1, count(pg_product_stock_events(41, 'SKU-41', true, 4, 4, 5, 'checkout')), 'stale before misses it');
 }
 
-// The checkout reads $products before the payment call. The first row of a
-// product reads the stock again right before its decrement and passes that.
-function test_product_stock_checkout_reads_the_stock_before_the_decrement()
+// The checkout reads $products before the payment call: what it announces as
+// the stock before the sale is what its own take found, for a later line of
+// the same product too.
+function test_product_stock_checkout_announces_the_stock_its_take_found()
 {
-	// The checkout's line stock stage (pg_order_complete_line_stock()).
-	$block = product_stock_events_test_block(product_stock_events_test_source('includes/fn/order_completion.php'), 'function pg_order_complete_line_stock(', "\$source,\n        (\$sale === null)");
-	$select = strpos($block, "SELECT inventory, inventory_quantity FROM products WHERE id = '");
-	$decrement = strpos($block, "UPDATE products SET inventory_quantity = (inventory_quantity - ?)");
+	$block = product_stock_events_test_block(product_stock_events_test_source('includes/fn/order_completion.php'), 'function pg_order_complete_line_stock(', "\n}\n");
+	$take = strpos($block, '$take = pg_stock_order_take(');
 
-	pg_assert_true($block !== '', 'the checkout stock block is found');
-	pg_assert_true($select !== false, 'the stock is read again in the loop');
-	pg_assert_true(($select !== false) && ($decrement !== false) && ($select < $decrement), 'read before the decrement');
-	pg_assert_contains('isset($stock_left[$product_id])', $block, 'later rows carry what the row above left');
+	pg_assert_true($take !== false, 'the take is found');
+	pg_assert_true($take < strpos($block, "pg_product_stock_changed(\n        \$product_id,\n        \$take['before'],"), 'announced from the stock the take found');
+	pg_assert_false(strpos($block, "\$line['inventory_quantity']") !== false, 'not from the stock read before the payment');
 }
 
 // The local sale takes its stock through the checkout's own line stage, so
@@ -402,11 +404,11 @@ function test_product_stock_local_sale_reads_the_stock_and_flags_from_what_is_le
 	pg_assert_contains('pg_order_complete_lines($order_id, $site_lines,', $block, 'the site\'s line stages');
 	pg_assert_contains("'stock_source' => 'local_sale',", $block, 'named local_sale');
 	pg_assert_false(strpos($local, 'UPDATE products SET inventory_quantity') !== false, 'no stock write of its own');
-	pg_assert_contains("pg_order_complete_line_stock(\$product, \$stock_left, \$actor, \$stock_location_id, \$stock_ref, (string) (\$order['stock_source'] ?? 'checkout'));", $completion, 'the source reaches the stage');
+	pg_assert_contains("pg_order_complete_line_stock(\$product, \$actor, \$stock_location_id, \$stock_ref, (string) (\$order['stock_source'] ?? 'checkout'));", $completion, 'the source reaches the stage');
 
 	$stage = product_stock_events_test_block($completion, 'function pg_order_complete_line_stock(', "\n}\n");
-	pg_assert_contains('pg_stock_sale_take($product_id, $line[\'quantity\'], $location_id, $source, $ref);', $stage, 'the stock move');
-	pg_assert_contains("\$source,\n        (\$sale === null)", $stage, 'the announcement');
+	pg_assert_contains('pg_stock_order_take($product_id, $line[\'quantity\'], $location_id, $source, $ref);', $stage, 'the stock move');
+	pg_assert_contains("\$source,\n        \$take['location']);", $stage, 'the announcement');
 	pg_assert_same(1, substr_count($stage, "'checkout'"), 'checkout only as the default source');
 }
 
