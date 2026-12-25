@@ -1663,6 +1663,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
 // built-in subject that says more in this one mail (pg_booking_mail_subject()).
 // body: The same for a profile's plain-text body (pg_booking_mail_body()).
+// words: A closure that is given the whole profile first and returns it, for built-in words that
+// follow the reader's language (pg_booking_mail_words_read()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1687,6 +1689,7 @@ function pg_auto_campaigns_write($properties)
         'campaign_item_id'                 => null,
         'subject'                          => null,
         'body'                             => null,
+        'words'                            => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1798,6 +1801,7 @@ function pg_auto_campaigns_write($properties)
     foreach ($email_campaign_profiles as $email_campaign_profile) {
         // The profile's words in the order's language, before a field is filled in.
         $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
+        $email_campaign_profile = $properties['words'] ? $properties['words']($email_campaign_profile) : $email_campaign_profile;
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {

@@ -23,6 +23,6 @@ module: ecommerce, widgets_order_form, store_credit_points, store_credit_account
 - The API sends its quantities to `pg_return_check_lines()` directly: a figure there follows no site's separators, so "1.250" stays refused.
 - `pg_return_quantity_box()` marks what the customer has to fix: no whole number, or more than may still go back. A designed form takes the mark as `__return_item_qty_invalid`.
 - The classic pages draw the mark as a red border of their own: a site's theme need not know `is-invalid`.
-- The staff form ("Record a Return Request", `add_return.php`) still has number boxes.
+- The staff form ("Record a Return Request", `add_return.php`): [[return-record-quantity-boxes]]; the "Fit for sale" boxes of a return: [[return-fit-for-sale-boxes]].
 
 Related: docs/memory/commerce/storefront-quantity-boxes-text.md, docs/memory/commerce/order-returns-customer.md, docs/memory/commerce/store-credit-points.md, docs/memory/commerce/subscriptions-number-of-payments.md

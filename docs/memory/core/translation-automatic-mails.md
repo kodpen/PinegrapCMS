@@ -25,7 +25,7 @@ module: translate, email_campaign_profiles, mail, campaign_present_text
 - Without a translation, in the site's own language, or for an e-mail about no order, the row comes back as it is.
 
 ## What stays in one language?
-- Campaigns written by hand, flows, and e-mails about no order: a contact carries no language.
+- Campaigns written by hand, flows, and e-mails about no order: a contact carries no language. The four booking e-mails alone follow the customer while they keep their built-in words (`commerce/booking-mail-profiles.md`).
 
 Tests: `tests/translate_automatic_mails_test.php`.
 

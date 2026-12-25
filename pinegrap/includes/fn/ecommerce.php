@@ -10395,8 +10395,9 @@ function initialize_order()
             // user/contact info for order. Both sides are numbers: a user with no
             // contact has USER_CONTACT_ID null where the row holds 0, and compared
             // as text the order was rewritten (with '', warning 1366) on every change.
-            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
+            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID)) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_payment_order_unlock((int) $_SESSION['ecommerce']['order_id']);
                 pg_cart_saved_remember();
             }
         }
@@ -17873,13 +17874,16 @@ function pg_barcode_scan_choice($barcode_of, $code_of)
 /**
  * The product a scan on the barcode stock screens moves
  * (barcode_increase_inventory.php, barcode_decrease_inventory.php), or why
- * none is moved (pg_barcode_scan_choice()).
+ * none is moved (pg_barcode_scan_choice()). A code that is neither a barcode
+ * nor a product code is looked for as the products' GTIN and MPN
+ * (pg_whole_code_product()): the number printed on the goods is kept there.
  *
- * @param string $code the scanned code
+ * @param string $code  the scanned code
+ * @param bool   $whole false leaves the GTIN and MPN to the caller
  * @return array 'id' => int (0 when no product has the code),
  *               'refusal' => string ('' unless the code is two products')
  */
-function pg_barcode_scan_product($code)
+function pg_barcode_scan_product($code, $whole = true)
 {
     // A typed code with a blank around it is the same code, as the counter
     // sale screen reads it.
@@ -17896,6 +17900,10 @@ function pg_barcode_scan_product($code)
 
     $id = pg_barcode_scan_choice($barcode_of, $code_of);
 
+    if (($id === 0) && $whole) {
+        return pg_whole_code_product($code);
+    }
+
     if ($id !== null) {
         return array('id' => $id, 'refusal' => '');
     }
@@ -17905,6 +17913,55 @@ function pg_barcode_scan_product($code)
     return array('id' => 0, 'refusal' => lang(array(
         'string' => '{var:1} is a barcode of {var:2} and the product code of another product. Change one of them, then scan again.',
         'vars' => array($code, pg_product_holder_label($holder ? $holder : array('id' => $barcode_of))))));
+}
+
+/**
+ * The product among those a whole code names: the one there is, 0 for none,
+ * null for more than one, as nothing says which of them was meant. Pure.
+ *
+ * @param array $ids product ids
+ * @return int|null
+ */
+function pg_whole_code_choice(array $ids)
+{
+    if (count($ids) > 1) {
+        return null;
+    }
+
+    return $ids ? (int) reset($ids) : 0;
+}
+
+/**
+ * The product whose ID / SKU, MPN, GTIN or barcode is the scanned code, its
+ * signs aside (pg_product_search_whole_sql()), or why none is taken. Asked
+ * once the exact barcode and product code found nothing. A product in the
+ * Recycle Bin is not looked at.
+ *
+ * @param string $code the scanned code
+ * @return array 'id' => int (0 when no product has the code),
+ *               'refusal' => string ('' unless several products have it)
+ */
+function pg_whole_code_product($code)
+{
+    $code = is_scalar($code) ? trim((string) $code) : '';
+
+    if ($code === '') {
+        return array('id' => 0, 'refusal' => '');
+    }
+
+    $id = pg_whole_code_choice((array) db_values(
+        "SELECT products.id FROM products
+        WHERE " . pg_product_search_whole_sql($code) . pg_catalog_bin_live_sql('products') . "
+        ORDER BY products.id
+        LIMIT 2"));
+
+    if ($id !== null) {
+        return array('id' => $id, 'refusal' => '');
+    }
+
+    return array('id' => 0, 'refusal' => lang(array(
+        'string' => 'More than one product has the code {var:1}. Correct the GTIN or MPN of one of them, then scan again.',
+        'vars' => array($code))));
 }
 
 /**
