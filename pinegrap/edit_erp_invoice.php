@@ -1632,7 +1632,8 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
         foreach (erp_invoice_recurring_modes() as $mode => $label) {
             $mode_options .= '<option value="' . h($mode) . '"' . (((string) $mode === $recur_mode_value) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
-        $recur_body = '
+        $recur_beside = erp_invoice_recurring_beside_html(erp_invoice_recurrences_beside((int) $invoice['account_id'], $invoice_id), 'edit_erp_invoice.php?id=');
+        $recur_body = (($recur_beside !== '') ? '<div class="mb-5">' . $recur_beside . '</div>' : '') . '
                     <form method="post" action="' . $self_action . '" class="row g-3 align-items-end">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
