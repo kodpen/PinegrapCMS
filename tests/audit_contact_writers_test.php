@@ -54,8 +54,8 @@ function test_audit_same_address_opt_in_sync_is_recorded()
 	pg_assert_true(($read !== false) && ($sync !== false) && ($record !== false), $file . ': read, sync and record');
 	pg_assert_true(($read < $sync) && ($sync < $record), $file . ': read before the sync, record after it');
 
-	foreach (array('edit_contact.php', 'add_contact.php') as $file) {
-		pg_assert_contains('pg_contact_form_sync_opt_in(', audit_contact_writers_test_source($file), $file . ': syncs through the shared form');
+	foreach (array('edit_contact.php' => 'pg_contact_form_sync_opt_in(', 'add_contact.php' => 'pg_contact_form_new_opt_in_pass_on(') as $file => $writer) {
+		pg_assert_contains($writer, audit_contact_writers_test_source($file), $file . ': syncs through the shared form');
 	}
 }
 
@@ -64,10 +64,11 @@ function test_audit_import_records_created_contacts()
 {
 	$source = audit_contact_writers_test_source('import_contacts.php');
 
-	pg_assert_contains("pg_audit_record_many('create', 'contacts', pg_audit_created_rows(", $source, 'batched create lines');
+	pg_assert_contains("pg_audit_record_many('create', 'contacts', pg_audit_created_rows(", audit_contact_writers_test_source('includes/fn/list_import_run_rows.php'), 'batched create lines');
+	pg_assert_same(3, substr_count($source, 'pg_list_run_audit($run);'), 'every 200, before an update and at the end');
 	$opt_out = strpos($source, 'UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id');
 
-	pg_assert_true(($opt_out !== false) && ($opt_out < strpos($source, '$audit_created[] = $contact_id')), 'queued after the opt-out');
+	pg_assert_true(($opt_out !== false) && ($opt_out < strpos($source, '$note(\'>\', \'audit\', $contact_id)')), 'queued after the opt-out');
 }
 
 // The İYS writes are recorded, as the job's.

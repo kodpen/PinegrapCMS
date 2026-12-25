@@ -238,7 +238,9 @@ function pg_form_give_private(array $form, $user_id)
  *                       existing_user_found (the typed address has an account
  *                       the sender did not sign in to); contact_groups
  *                       (joined beside the form's own); address_over (the
- *                       address is over its limit for the day)
+ *                       address is over its limit for the day); by_staff
+ *                       (staff typed it in for the contact: the trail names
+ *                       them and it is no act of the contact's own)
  * @param array $answers sql ("column = value, " clauses, escaped),
  *                       opt_in_asked, sms_opt_in_asked, sms_opt_in
  * @return int|string the submission's contact, '' for none
@@ -262,6 +264,7 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
     $auto_registration_existing_user_found = !empty($sender['existing_user_found']);
     $contact_groups = (array) $sender['contact_groups'];
     $address_over = !empty($sender['address_over']);
+    $by_staff = !empty($sender['by_staff']);
 
     $sql_update_contact = (string) $answers['sql'];
     $contact_opt_in_asked = !empty($answers['opt_in_asked']);
@@ -371,7 +374,7 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
     // Announced only now: the row above was created empty and has just been
     // filled in from the submitted form.
     if (!empty($new_contact_id)) {
-        pg_audit_site_record('create', 'contacts', (int) $new_contact_id);
+        $by_staff ? pg_audit_record('create', 'contacts', (int) $new_contact_id) : pg_audit_site_record('create', 'contacts', (int) $new_contact_id);
         pg_announce_contact_created($new_contact_id, null, $address_over);
     }
     
@@ -483,8 +486,11 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
             SET contact_id = ?
             WHERE id = ?";
         $result = db_q($query, array((string) $contact_id, (string) $form_id)) or output_error('Query failed.');
-        pg_lead_tie('form', (int) $contact_id, (int) $form_id); // visitor journey: the form sent (and its group yes) ties the consenting browser
-        pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
+
+        if (!$by_staff) {
+            pg_lead_tie('form', (int) $contact_id, (int) $form_id); // visitor journey: the form sent (and its group yes) ties the consenting browser
+            pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
+        }
 
         // Mail the confirmation link to the contact's own address.
         if ($form_contact_group_held) {

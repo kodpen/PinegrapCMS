@@ -2906,6 +2906,9 @@ $widgets = array(
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, could you engrave two initials inside the Solitaire Ring before you send it?')), $bind('message'))),
                             )),
@@ -3546,7 +3549,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.5',
+    'version'     => '1.6.6',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

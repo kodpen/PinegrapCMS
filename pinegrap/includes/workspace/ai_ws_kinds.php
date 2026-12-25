@@ -541,15 +541,29 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
             if (!empty($values['send'])) {
                 $checked = ws_mail_reply_check($viewer, (int) ($values['conversation_id'] ?? 0), (string) ($values['text'] ?? ''));
 
-                return $checked['ok'] ? '' : ws_mail_reply_error_text((string) $checked['error'], (string) ($checked['detail'] ?? ''));
+                return $checked['ok'] ? '' : ws_ai_wk_answer_refusal((string) $checked['error']);
             }
 
             $checked = ws_mail_draft_create_check($viewer, array('conversation_id' => (int) ($values['conversation_id'] ?? 0), 'text' => (string) ($values['text'] ?? '')));
 
-            return $checked['ok'] ? '' : ws_mail_draft_error_text((string) $checked['error'], (string) ($checked['detail'] ?? ''));
+            return $checked['ok'] ? '' : ws_mail_draft_error_text((string) $checked['error']);
     }
 
     return '';
+}
+
+/**
+ * Why an answer to an e-mail does not leave. It stands on the change's card,
+ * which every reader of its channel sees, so it names no address.
+ *
+ * @param string $error ws_mail_reply_check(), ws_mail_reply_send()
+ * @return string
+ */
+function ws_ai_wk_answer_refusal($error)
+{
+    return ((string) $error === 'blocked')
+        ? lang('Mail to this conversation\'s customer bounced or was refused, so it is not sent there.')
+        : ws_mail_reply_error_text((string) $error);
 }
 
 /**
@@ -696,14 +710,14 @@ function ws_change_write_mail_reply($viewer, $action, $record, $values)
         $sent = ws_mail_reply_send($viewer, $conversation_id, $text);
 
         return empty($sent['ok'])
-            ? array('ok' => false, 'error' => ws_mail_reply_error_text((string) $sent['error'], (string) ($sent['detail'] ?? '')), 'id' => 0)
+            ? array('ok' => false, 'error' => ws_ai_wk_answer_refusal((string) $sent['error']), 'id' => 0)
             : array('ok' => true, 'error' => '', 'id' => $conversation_id);
     }
 
     $checked = ws_mail_draft_create_check($viewer, array('conversation_id' => $conversation_id, 'text' => $text));
 
     if (!$checked['ok']) {
-        return array('ok' => false, 'error' => ws_mail_draft_error_text((string) $checked['error'], (string) ($checked['detail'] ?? '')), 'id' => 0);
+        return array('ok' => false, 'error' => ws_mail_draft_error_text((string) $checked['error']), 'id' => 0);
     }
 
     $id = ws_mail_draft_insert($viewer, $checked, time());

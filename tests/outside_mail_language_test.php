@@ -36,6 +36,8 @@ function test_outside_mail_language_pick()
 	pg_assert_same('de', pg_outside_mail_language_pick('', $order(''), 'pt-BR', 'de', $served), 'an order placed in the site\'s own language');
 	pg_assert_same('pt-BR', pg_outside_mail_language_pick('', null, 'PT-br', 'de', $served), 'then the account\'s, whatever its letter case');
 	pg_assert_same('pt-BR', pg_outside_mail_language_pick('', $order('fr'), 'pt-BR', 'de', $served), 'an order in a language no longer served says nothing');
+	pg_assert_same('pt-BR', pg_outside_mail_language_pick('', '{"types":[],"pg_lang":null,"shown":false}', 'pt-BR', 'de', $served), 'an order that says it knows no language says nothing');
+	pg_assert_same('de', pg_outside_mail_language_pick('', '{"types":[],"pg_lang":"","shown":false}', 'pt-BR', 'de', $served), 'one that names the site\'s own does');
 	pg_assert_same('de', pg_outside_mail_language_pick('fr', 'x', 'it', 'de', $served), 'else the site\'s');
 	pg_assert_same('de', pg_outside_mail_language_pick('', '', '', 'de', array()), 'a site of one language');
 }

@@ -1099,6 +1099,9 @@ function pg_privacy_erase_tables()
         // table: the entry's function counts the files and takes out of them
         // the same records whose revisions go.
         'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The rows of contact and user imports that were cut off and may still
+        // go on (includes/fn/list_import_run_erase.php).
+        'list_imports'                 => array('files' => 'pg_list_run_erase', 'find' => array('email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
@@ -1432,6 +1435,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
         'record_imports'               => lang('Copies of the records in import files (number of files)'),
+        'list_imports'                 => lang('Rows of contact and user imports that were cut off (number of imports)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
@@ -2631,7 +2635,7 @@ function pg_privacy_erase_erp_audit_fields()
         'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
         'invoice' => $tables['erp_invoices']['fields'],
         'waybill' => $tables['erp_waybills']['fields'],
-        'quote'   => array('signer_name' => '{name}'),
+        'quote'   => array('signer_name' => '{name}', 'note' => ''),
     );
 }
 
@@ -2719,6 +2723,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if (isset($spec['files'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -3334,6 +3339,19 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
     }
 
     _pg_privacy_erase_write('comments', $where, $fields, $name);
+}
+
+/**
+ * An order keeps its row without its buyer; so does the bell row that told
+ * the staff of it, whose user column holds the buyer's name and address.
+ */
+function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM orders WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET user = '' WHERE (action = 'new_order') AND " . _pg_privacy_export_in('order_id', array_map('strval', $chunk)));
+    }
+
+    _pg_privacy_erase_write('orders', $where, $fields, $name);
 }
 
 /**

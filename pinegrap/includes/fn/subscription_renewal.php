@@ -1400,11 +1400,11 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $columns += pg_subscription_renewal_tax_columns($order);
 
     // Kept on the order: the invoice's, the shipping's and every later mail
-    // read it there (pg_order_mail_lang()).
+    // read it there (pg_order_mail_lang()). No checkout showed it a document.
     $language = pg_subscription_renewal_language($order, pg_tr_served_languages());
 
-    if ($language !== '') {
-        $columns['legal_acceptance'] = pg_order_legal_acceptance_in_language(null, array(), (int) $now, $language);
+    if (pg_schema_has('orders', 'legal_acceptance')) {
+        $columns['legal_acceptance'] = pg_order_no_document_shown_json($now, $language);
     }
 
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($columns)) . ")

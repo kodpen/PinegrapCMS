@@ -9,7 +9,7 @@ description: Bug hunt of the dashboard brief (the greeting sentence, 2026-12-05,
 ## What was fixed?
 - "More visits than yesterday, and the same orders as yesterday." was said whenever orders did not rise, so also with 0 orders against 5. Now `pg_dashboard_brief_traffic_order_reads()` says "the same" only when the counts are equal, and "though fewer orders than yesterday" when they fell.
 - A sales-map row with no billing state was named "Unknown" ("Unknown leads the week with 5 orders"), and the newcomer's link sent only the state, so a state-less one listed the whole month and a shared state name listed both countries. `pg_dashboard_brief_map_place()` leaves a state-less row out of the leader and the newcomer (its orders still count in the totals) and links by country, code and state, as the Sales Map card does.
-- "N forms came in this week" opened the forms list with its session's Unread, Not answered, payment, last-24-hours and date-type filters still on, so it could show fewer forms than it counted. `pg_dashboard_brief_forms_url()` resets them as `pg_dashboard_v2_counted_list_url()` does.
+- "N forms came in this week" opened the forms list with its session's Unread, Not answered, payment, last-24-hours and date-type filters still on, so it could show fewer forms than it counted. The link resets them (`pg_form_visitor_list_url()`, `greeting-forms-from-visitors.md`).
 - Tests: `tests/dashboard_brief_hunt_test.php`.
 
 ## What went to an issue?

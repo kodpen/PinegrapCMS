@@ -133,6 +133,30 @@ function test_event_tickets_page_guest_name_is_no_firm_and_no_other_answer()
 	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('guest_1' => 'Anna Müller'))), 'a numbered guest');
 }
 
+function test_event_tickets_page_guest_name_is_not_the_table_or_the_name_before()
+{
+	// A dinner's form: who to sit with, and a name the guest no longer has.
+	foreach (array('table_name', 'friends_name', 'teacher_name', 'maiden_name', 'maiden_surname', 'former_name', 'birth_name', 'surname_at_birth', 'nom_de_naissance') as $name) {
+		pg_assert_same('', pg_event_ticket_name_part($name), $name);
+	}
+
+	// What the badge shall say is the guest's name, and so is a partner's.
+	foreach (array('badge_name', 'name_on_badge', 'partner_name', 'name_today') as $name) {
+		pg_assert_same('whole', pg_event_ticket_name_part($name), $name);
+	}
+
+	$field = function ($name, $data) {
+		return array('name' => $name, 'data' => $data, 'contact_field' => '');
+	};
+
+	pg_assert_same('Emma Hughes', pg_event_ticket_guest_name(array($field('maiden_name', 'Clarke'), $field('name', 'Emma Hughes'))));
+	pg_assert_same('Emma Hughes', pg_event_ticket_guest_name(array($field('first_name', 'Emma'), $field('surname_at_birth', 'Clarke'), $field('last_name', 'Hughes'))));
+	pg_assert_same('', pg_event_ticket_guest_name(array($field('diet', 'Vegan'), $field('table_name', 'Class of 1998'))));
+
+	// The door still finds a guest by the name of their school days.
+	pg_assert_true(preg_match('/' . PG_EVENT_TICKET_GUEST_FIELD_PATTERN . '/', 'maiden_name') === 1);
+}
+
 function test_event_tickets_page_when_in_the_site_date_format()
 {
 	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00',
