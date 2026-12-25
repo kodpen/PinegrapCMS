@@ -26,7 +26,7 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 - `erp_stock_price_hint()` reads the last purchase that was not cancelled; the line of a purchase invoice, a purchase order and the shares of a bought bundle use it. Profit and loss and the order's profit took it for an average of 0; they do not now.
 
 ## What does a sale without a cost show?
-- Stock and cost and the invoice's Stock card: "Cost not known", before 0.00 (`erp_stock_move_cost_texts()`). The API keeps 0, and its description says what that means.
+- Stock and cost and the invoice's Stock card: "Cost not known", before 0.00 (`erp_stock_move_cost_texts()`); a service or a donation keeps 0.00 (`erp-profit-service-without-cost.md`). The API keeps 0, and its description says what that means.
 
 ## What about a purchase returned before this?
 - Nothing is rewritten. Cancel the return and enter it again; the cost goes.

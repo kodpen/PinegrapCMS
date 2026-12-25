@@ -623,11 +623,12 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 
     $stock_moves = erp_stock_document_moves($invoice_id);
     $stock_kinds = erp_stock_kinds();
+    $costless = erp_profit_costless_products(array_column($stock_moves, 'product_id'));
     $stock_rows = '';
 
     foreach ($stock_moves as $move) {
         $product_name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
-        $cost_texts = erp_stock_move_cost_texts($move);
+        $cost_texts = erp_stock_move_cost_texts($move, $costless);
 
         $stock_rows .= '
                         <tr>

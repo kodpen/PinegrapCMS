@@ -1614,14 +1614,16 @@ function erp_stock_effect_text($move)
 /**
  * A movement's unit cost and cost as the screens show them. A sale, or its
  * return, written while its product had no cost says so: its 0 is not known,
- * not nothing (erp_profit_move_costs()).
+ * not nothing (erp_profit_move_costs()). A service or a donation costs nothing.
+ * Pure but for the language.
  *
- * @param array $move  erp_stock_moves row
+ * @param array $move      erp_stock_moves row
+ * @param array $costless  erp_profit_costless_products() of the moves' products
  * @return array  unit, total
  */
-function erp_stock_move_cost_texts($move)
+function erp_stock_move_cost_texts($move, array $costless = array())
 {
-    if (((int) $move['cost_total'] <= 0) && in_array((string) $move['kind'], array('sale', 'sales_return'), true)) {
+    if (((int) $move['cost_total'] <= 0) && !isset($costless[(int) $move['product_id']]) && in_array((string) $move['kind'], array('sale', 'sales_return'), true)) {
         return array('unit' => '—', 'total' => lang('Cost not known'));
     }
 

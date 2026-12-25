@@ -131,11 +131,12 @@ if (($product_id > 0) && ($product_title === '')) {
 }
 
 $output_moves = '';
+$costless = erp_profit_costless_products(array_column($moves, 'product_id'));
 
 foreach ($moves as $move) {
     $name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
     $document = (trim((string) $move['full_number']) !== '') ? (string) $move['full_number'] : ('#' . (int) $move['invoice_id']);
-    $cost_texts = erp_stock_move_cost_texts($move);
+    $cost_texts = erp_stock_move_cost_texts($move, $costless);
 
     $output_moves .= '
         <tr>

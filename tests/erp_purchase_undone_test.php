@@ -163,9 +163,10 @@ function test_erp_sale_without_a_cost_says_so_among_the_movements()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');
 
-	pg_assert_same(array('unit' => '—', 'total' => lang('Cost not known')), erp_stock_move_cost_texts(array('kind' => 'sale', 'unit_cost' => 0, 'cost_total' => 0)));
-	pg_assert_same(erp_money_out(0), erp_stock_move_cost_texts(array('kind' => 'purchase', 'unit_cost' => 0, 'cost_total' => 0))['total'], 'goods bought at no price');
-	pg_assert_same(erp_money_out(1500), erp_stock_move_cost_texts(array('kind' => 'sale', 'unit_cost' => 500, 'cost_total' => 1500))['total']);
+	pg_assert_same(array('unit' => '—', 'total' => lang('Cost not known')), erp_stock_move_cost_texts(array('product_id' => 1, 'kind' => 'sale', 'unit_cost' => 0, 'cost_total' => 0)));
+	pg_assert_same(erp_money_out(0), erp_stock_move_cost_texts(array('product_id' => 1, 'kind' => 'purchase', 'unit_cost' => 0, 'cost_total' => 0))['total'], 'goods bought at no price');
+	pg_assert_same(erp_money_out(0), erp_stock_move_cost_texts(array('product_id' => 1, 'kind' => 'sale', 'unit_cost' => 0, 'cost_total' => 0), array(1 => 'service'))['total'], 'a service costs nothing');
+	pg_assert_same(erp_money_out(1500), erp_stock_move_cost_texts(array('product_id' => 1, 'kind' => 'sale', 'unit_cost' => 500, 'cost_total' => 1500))['total']);
 }
 
 function test_erp_purchase_undone_untracked_foreign_and_bundle()
