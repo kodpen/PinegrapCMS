@@ -1817,7 +1817,7 @@ function test_forum_archives()
 		pg_assert_same($x[3], $w['page'], $key . ' page');
 		$row = null;
 		foreach ($w['config']['filters'] as $f) {
-			if (isset($f['dynamic_value']) && $f['dynamic_value'] === 'url parameter') {
+			if ($row === null && isset($f['dynamic_value']) && $f['dynamic_value'] === 'url parameter') {
 				$row = $f;
 			}
 		}
@@ -1825,6 +1825,8 @@ function test_forum_archives()
 		pg_assert_same(array($x[0], $x[2], $x[1]), array($row['field'], $row['operator'], $row['dynamic_value_attribute']), $key . ' field, operator and parameter');
 		pg_assert_same($x[1], pg_sw_url_param_name($x[1]), $key . ' parameter name is accepted as it is');
 	}
+	$ids = array_filter($tpl['widgets']['member_topics']['config']['filters'], function ($f) { return $f['field'] === 'submitter_user_id'; });
+	pg_assert_same(array('member_id'), array_column($ids, 'dynamic_value_attribute'), 'two members of one name have a page each');
 	pg_assert_same(lang('Board: {value}'), $tpl['widgets']['board_head']['config']['filter_title'], 'a board\'s page title');
 	pg_assert_same(lang('Topics started by {value}'), $tpl['widgets']['member_topics']['config']['filter_title'], 'a member\'s page title');
 	pg_assert_same(lang('Docs: {value}'), $tpl['widgets']['section_guides']['config']['filter_title'], 'a section\'s page title');
@@ -1907,10 +1909,16 @@ function test_forum_record_value_links()
 			pg_assert_true(count($spec['params']) >= 1 && count($spec['params']) <= pg_sw_page_link_max(), $key . ': a value link sends a parameter');
 			$controls = _test_forum_controls($form);
 			foreach ($spec['params'] as $param) {
+				// A name two members share is told apart by the account.
+				if ($target === 'member' && $param['name'] === 'member_id') {
+					pg_assert_same('submitter_user_id', $param['token'], $key . ': the account goes with the name');
+					continue;
+				}
 				pg_assert_same($reads[$target][0], $param['name'], $key . ': ' . $target . ' reads ?' . $reads[$target][0] . '=');
 				pg_assert_same($param['name'], pg_sw_url_param_name($param['name']), $key . ' parameter name accepted');
 				pg_assert_true(isset($controls[$param['token']]) || isset($standard[$param['token']]), $key . ': the value is the record\'s: ' . $param['token']);
 			}
+			if ($target === 'member') pg_assert_same(array('member', 'member_id'), array_column($spec['params'], 'name'), $key . ': the name and the account');
 			$found[$target] = true;
 		}
 	}

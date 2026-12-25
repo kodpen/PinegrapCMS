@@ -1610,17 +1610,26 @@ function pg_sw_url_filter_query($state, $with_page = true)
 // byte (the `exact` condition). Only text stored in the data is printed,
 // so a crafted link cannot put its own words on the page, its title or its
 // social card. A reference value prints the label of the record it named
-// (`labels`), also text found in the data. '' otherwise.
+// (`labels`), also text found in the data; an account's number has an empty
+// one and prints nothing. '' otherwise.
 function pg_sw_url_filter_value($filter_sql, $total_records)
 {
-    if (!is_array($filter_sql) || empty($filter_sql['params']) || !is_array($filter_sql['params'])) return '';
-    if (!empty($filter_sql['inexact']) || (int)$total_records <= 0) return '';
+    if (!pg_sw_url_filter_found($filter_sql, $total_records)) return '';
     $labels = (isset($filter_sql['labels']) && is_array($filter_sql['labels'])) ? $filter_sql['labels'] : array();
     $values = array();
     foreach ($filter_sql['params'] as $name => $value) {
-        $values[] = isset($labels[$name]) ? (string)$labels[$name] : (string)$value;
+        $text = isset($labels[$name]) ? (string)$labels[$name] : (string)$value;
+        if ($text !== '') $values[] = $text;
     }
     return implode(', ', $values);
+}
+
+// Whether the values a list took from the address name records it found, as
+// stored: what has_filter_value tells, also for a value that prints nothing.
+function pg_sw_url_filter_found($filter_sql, $total_records)
+{
+    if (!is_array($filter_sql) || empty($filter_sql['params']) || !is_array($filter_sql['params'])) return false;
+    return empty($filter_sql['inexact']) && (int)$total_records > 0;
 }
 
 // The page number a list adds to the page's canonical: the later page it
@@ -1845,6 +1854,9 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
     $size_operators = array('is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to');
     $standard = pg_sw_standard_fields();
     $custom   = null;
+    // The renderer supplies this one itself, so its entry has no SQL; a
+    // filter compares the column, which tells two members of one name apart.
+    $standard['submitter_user_id']['sql'] = 'forms.user_id';
 
     // At most 50 filters are applied. A filter past them cannot be applied
     // and is counted in `invalid`, so the set closes rather than showing the
@@ -2046,6 +2058,8 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
 
         if ($url_param !== '') {
             $out['params'][$url_param] = $url_value;
+            // An account's number names the page but is never printed.
+            if ($field === 'submitter_user_id') $out['labels'][$url_param] = '';
             if ($asked_operator !== 'is equal to') {
                 $out['inexact'] = true;
             } else {
@@ -2789,7 +2803,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     $filter_value = pg_sw_url_filter_value($filter_sql, $total_records);
     $flags = array(
-        'has_filter_value' => $filter_value !== '',
+        'has_filter_value' => pg_sw_url_filter_found($filter_sql, $total_records),
         'no_filter_value'  => empty($filter_sql['params']),
         'has_records'      => $result_count > 0,
         'no_records'       => $result_count === 0,
@@ -6877,8 +6891,8 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
 }
 
 // The records a form feed lists, as rows, picked as the feed picks them:
-// the record page's own filters, or the list's together with its detail
-// page's, complete records only, the newest first by the moment each was
+// the record page's own filters, or the list's (and its newest record per
+// submitter) together with its detail page's, complete records only, the newest first by the moment each was
 // made, or first shown where the filters hold one date field to now
 // (`feed_timestamp`, ws_flow_records_date()), 50 at most. The feed and the
 // flows' list box (flow_records.php) read through it; $extra widens the
@@ -6927,6 +6941,7 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
         // The list's URL filters read the feed's own address
         // (/tag?tag=climate&rss=true lists that tag's records).
         $filter_clause = pg_sw_list_record_filter_clause($form_page_id, $cfg, $detail_view ? $detail_view['cfg'] : array(), $filter_detail_id, pg_sw_filter_request());
+        $filter_clause['where'] .= pg_sw_form_list_one_per_submitter_sql($cfg);
     }
 
     if (is_callable($extra)) $extra = (array)$extra($filters, $form_page_id);
