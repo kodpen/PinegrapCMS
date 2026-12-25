@@ -783,6 +783,20 @@ if (!$_POST) {
             
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['form_list_view_send_to'] ?? '')));
             
+        // else somebody who does not manage the form deleted it on the site and
+        // the address named no list: the panel's list is closed to them, so
+        // they go to a list the record was opened from, else to the home page
+        } elseif (!$submitted_forms_manager) {
+            $liveform->remove_form();
+            $deleted_list = pg_submitted_form_deleted_list_page($_POST['form_item_view_page_id']);
+
+            if ($deleted_list['page_id'] > 0) {
+                $liveform_form_list_view = $deleted_list['classic'] ? new liveform('form_list_view', $deleted_list['page_id']) : new liveform('form_list_view');
+                $liveform_form_list_view->add_notice(lang('The submitted form has been deleted.'));
+            }
+
+            go(PATH . (($deleted_list['page_id'] > 0) ? encode_url_path(get_page_name($deleted_list['page_id'])) : ''));
+
         // else forward user to view submitted forms in backend
         } else {
             $liveform->remove_form();

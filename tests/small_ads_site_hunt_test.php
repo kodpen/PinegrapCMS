@@ -60,6 +60,28 @@ function test_small_ads_a_visitors_choices_stay_the_whole_answer()
 	pg_assert_true(isset($liveform->errors[5]));
 }
 
+function test_small_ads_a_deleted_record_leads_its_writer_to_a_list()
+{
+	$page = function ($id, $opens, $own) {
+		return array('page_id' => $id, 'opens' => $opens, 'own' => $own);
+	};
+
+	pg_assert_same(7, pg_submitted_form_deleted_list_pick(array($page(3, true, false), $page(7, true, true))), 'the list of their own records first');
+	pg_assert_same(3, pg_submitted_form_deleted_list_pick(array($page(7, false, true), $page(3, true, false))), 'never a page they may not open');
+	pg_assert_same(0, pg_submitted_form_deleted_list_pick(array($page(7, false, true))));
+	pg_assert_same(0, pg_submitted_form_deleted_list_pick(array()));
+}
+
+function test_small_ads_a_writer_is_never_sent_to_the_panel()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$own = strpos($save, 'pg_submitted_form_deleted_list_page(');
+	$panel = strpos($save, "new liveform('view_submitted_forms')");
+
+	pg_assert_true(($own !== false) && ($own < $panel), 'the site is asked before the panel list');
+	pg_assert_contains('} elseif (!$submitted_forms_manager) {', substr($save, 0, $own));
+}
+
 class _SmallAdsLiveform
 {
 	public $values = array();
