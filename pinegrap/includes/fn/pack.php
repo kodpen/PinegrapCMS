@@ -406,6 +406,102 @@ function pg_pack_order_note($note, $sees_orders)
 }
 
 /**
+ * Whether the packing slip of an address prints for a user with the "Packing
+ * only" right alone: one that waits to be packed, a short pack among them,
+ * or one whose pack this user checked, as its label
+ * (pg_pack_label_user_can()), also once it is sent. Pure.
+ *
+ * @param array $row       one row of pg_pick_waiting_addresses()
+ * @param int   $packer_id order_packs.packer_id of the address, 0 for none
+ * @param int   $user_id
+ * @return bool
+ */
+function pg_pack_slip_prints(array $row, $packer_id, $user_id)
+{
+    if (!empty($row['packed'])) {
+        return ((int) $user_id > 0) && ((int) $packer_id === (int) $user_id);
+    }
+
+    return empty($row['shipped']) && ((int) ($row['units'] ?? 0) > 0);
+}
+
+/**
+ * Those of the given addresses whose packing slip a user prints, the one
+ * rule of the slip and of its buttons. Who sees orders prints every slip;
+ * the "Packing only" right alone those of pg_pack_slip_prints(), among the
+ * addresses the Pack screen opens (pg_pack_address() reads the same rows).
+ *
+ * @param array $user        validate_user()'s row
+ * @param array $ship_to_ids
+ * @return int[]
+ */
+function pg_pack_slip_ids(array $user, array $ship_to_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ship_to_ids))));
+
+    if (!$ids || pg_pick_user_sees_orders($user)) {
+        return $ids;
+    }
+
+    if (!pg_pick_user_can($user) || !pg_pick_waves_ready()) {
+        return array();
+    }
+
+    $packers = array_column(db_items("SELECT ship_to_id, packer_id FROM order_packs WHERE ship_to_id IN (" . implode(',', $ids) . ")"), 'packer_id', 'ship_to_id');
+    $out = array();
+
+    foreach (pg_pick_waiting_addresses($ids) as $row) {
+        if (pg_pack_slip_prints($row, $packers[$row['ship_to_id']] ?? 0, $user['id'])) {
+            $out[] = (int) $row['ship_to_id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The "Print Packing Slip" button, opening the slip in a window of its own
+ * as the order screen's does. Named for the address in a list, where it is
+ * the icon alone.
+ *
+ * @param int    $ship_to_id
+ * @param string $name       the row's order and recipient, '' for the button
+ *                           with its words
+ * @return string HTML
+ */
+function pg_pack_slip_button($ship_to_id, $name = '')
+{
+    $label = lang('Print Packing Slip');
+    $open = 'window.open(\'print_packing_slip.php?ship_to_id=' . (int) $ship_to_id . '\', \'\', \'width=750, height=600, resizable=1, scrollbars=1\'); return false;';
+    $icon = '<i class="bi bi-printer" aria-hidden="true"></i>';
+
+    if ($name !== '') {
+        return '<button type="button" class="pg-icon-button" title="' . h($label) . '" aria-label="' . h($label . ': ' . $name) . '" onclick="' . $open . '">' . $icon . '</button>';
+    }
+
+    return '<button type="button" class="pg-button pg-button-quiet" onclick="' . $open . '">' . $icon . h($label) . '</button>';
+}
+
+/**
+ * One piece's product form answers as rows of the packing slip's table, for
+ * the "Packing only" right alone; a file is its name.
+ *
+ * @param array $answers pg_recipient_answers_join() of pg_pack_rows_shown() rows
+ * @return string HTML, '' for no answer
+ */
+function pg_pack_slip_form_rows(array $answers)
+{
+    $output = '';
+
+    foreach ($answers as $answer) {
+        // An html answer is stored as markup and is filtered, not escaped.
+        $output .= '<tr><td>' . h(rtrim($answer['label'], ': ')) . ':</td><td>' . prepare_form_data_for_output($answer['data'], $answer['type'], $answer['type'] !== 'html') . '</td></tr>';
+    }
+
+    return $output;
+}
+
+/**
  * The buyers' notes of a wave, once for each order that is still in it, in
  * the order its addresses are listed. An order without a note is not there.
  * Pure.
