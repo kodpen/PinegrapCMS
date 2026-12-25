@@ -87,13 +87,15 @@ StyleDesigner.definePart('states', function (K) {
         var opt = wrap.querySelector('.sd-cp-option[data-val="' + sel.value + '"]');
         var trig = wrap.querySelector('.sd-cp-trigger');
         if (!opt || !trig) return;
-        var dot = opt.querySelector('.sd-color-preview');
         var lbl = opt.querySelector('.sd-cp-opt-lbl');
         var tDot = trig.querySelector('.sd-color-preview');
         var tLbl = trig.querySelector('.sd-cp-label');
-        if (dot && tDot) tDot.className = dot.className;
+        if (tDot) tDot.outerHTML = K._sdDotHtml(sel.value);
         if (lbl && tLbl) tLbl.textContent = lbl.textContent;
-        wrap.querySelectorAll('.sd-cp-option').forEach(function (o) { o.classList.toggle('sd-cp-opt-active', o === opt); });
+        wrap.querySelectorAll('.sd-cp-option').forEach(function (o) {
+            o.classList.toggle('sd-cp-opt-active', o === opt);
+            o.setAttribute('aria-selected', String(o === opt));
+        });
     }
 
     function unmark(root) {

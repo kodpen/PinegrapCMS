@@ -2279,36 +2279,53 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
    <select data-stylegroup> inside carries change/mark/reset plumbing so the rest of the
    system keeps working without custom wiring. */
 .sd-cp { position: relative; flex: 1; min-width: 0; }
-.sd-cp-trigger {
+/* The look of the panel's selects. */
+.sd-cp .sd-cp-trigger {
     display: flex; align-items: center; gap: 6px;
-    width: 100%; text-align: left;
-    border-radius: var(--pg-radius-sm, 0.25rem) !important;
-    /* .form-select-sm already provides compact height, chevron, padding via .sd-prop-control rules. */
+    width: 100%; height: 30px; min-height: 30px; margin: 0;
+    padding: .3rem .6rem; padding-inline-end: 1.75rem;
+    font-size: 12px; line-height: 1.4; text-align: start;
+    color: var(--sd-text);
+    background: var(--sd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b8bdc4' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right .5rem center / 12px 10px;
+    border: 1px solid var(--sd-input-border); border-radius: 9px;
+    box-shadow: none; outline: none; cursor: pointer;
+    transition: border-color .12s, box-shadow .12s;
 }
+[dir="rtl"] .sd-cp .sd-cp-trigger { background-position: left .5rem center; }
+.sd-cp .sd-cp-trigger:hover { border-color: var(--sd-border-strong); }
+.sd-cp .sd-cp-trigger:focus-visible, .sd-cp .sd-cp-trigger[aria-expanded="true"] { border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring); }
 .sd-cp-label {
     flex: 1; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Preview dot — used inside the trigger AND inside each menu option. */
+/* A colour's swatch: --sd-dot is the colour read from the page
+   (_sdDotsPaint()), over a chequered ground that shows through a
+   transparent one. The edge keeps a pale or a dark colour visible on the
+   editor's ground. */
+.sd-color-preview, .sd-color-half {
+    background:
+        linear-gradient(var(--sd-dot, transparent), var(--sd-dot, transparent)),
+        repeating-conic-gradient(#c4c9d0 0% 25%, #fff 0% 50%) 0 0 / 6px 6px;
+}
 .sd-color-preview {
     width: 14px; height: 14px; border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.15);
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
+    border: 1px solid color-mix(in srgb, var(--sd-text) 45%, transparent);
+    background-origin: border-box;
 }
 /* Striped "none" state — familiar visual cue for unset/default. */
 .sd-color-preview-none {
-    background: repeating-linear-gradient(45deg, #2b2f35, #2b2f35 4px, #42464d 4px, #42464d 8px);
-    border-color: var(--sd-panel-border);
+    background: repeating-linear-gradient(45deg, var(--sd-input-bg), var(--sd-input-bg) 3px, var(--sd-text-muted) 3px, var(--sd-text-muted) 4px);
 }
 
 /* Dropdown menu — floats above neighboring rows. */
 .sd-cp-menu {
     position: absolute;
     top: calc(100% + 2px);
-    left: 0;
-    right: 0;
+    /* Wider than a narrow button where the names need it. */
+    inset-inline-end: 0;
+    width: max-content; min-width: 100%; max-width: 14rem;
     z-index: 50;
     background: var(--sd-panel-bg);
     border: 1px solid var(--sd-input-border);
@@ -2340,9 +2357,11 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     color: var(--sd-text);
     font-size: .72rem;
     line-height: 1.2;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
+.sd-cp-option[hidden], .sd-cp-grp[hidden] { display: none; }
+.sd-cp-option:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 .sd-cp-option:hover { background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
 .sd-cp-opt-active {
     background: rgba(var(--sd-accent-rgb), .14);
