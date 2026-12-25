@@ -392,7 +392,7 @@ function pg_form_fee_delete_cancel($order_id, $reference_code, array $ask)
     // No refund is tried: nothing was taken.
     $done = process_order_cancellation($order_id, $reason, empty($ask['by_customer']),
         (int) ($ask['user_id'] ?? (defined('USER_ID') ? USER_ID : 0)), false, null, null, null, null,
-        array('mail' => array_key_exists('mail', $ask) ? $ask['mail'] : false, 'unpaid_only' => true));
+        array('mail' => array_key_exists('mail', $ask) ? $ask['mail'] : false, 'unpaid_only' => true, 'fee_record_deleted' => true));
 
     if ($done['status'] === 'success') {
         pg_audit_record('cancel', 'orders', $order_id, $before);

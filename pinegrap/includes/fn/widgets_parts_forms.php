@@ -230,6 +230,23 @@ function pg_sw_order_cancel_wire(&$node, $ctx)
     }
 }
 
+// Takes the cancel forms out from under $node, for an order that may not be
+// cancelled here: a layout may place the form (the old __cancel_form is
+// given it as a part) without the can_cancel condition around it.
+function pg_sw_order_cancel_drop(&$node)
+{
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    $kept = array();
+    foreach ($node['children'] as $child) {
+        if (is_array($child)) {
+            if (isset($child['props']['_bindings']['action']) && $child['props']['_bindings']['action'] === 'order_cancel_form') continue;
+            pg_sw_order_cancel_drop($child);
+        }
+        $kept[] = $child;
+    }
+    $node['children'] = $kept;
+}
+
 // ── Return request form ────────────────────────────────────────────────
 
 // The quantity cell of a delivery line: the box while some may go back;

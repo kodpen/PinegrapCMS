@@ -100,7 +100,7 @@ if (pg_schema_has('config_text')) {
     $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
         . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
-        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'));
 }
 
 // The four labels a product may fill in, numbered as the product form shows

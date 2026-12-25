@@ -14456,8 +14456,9 @@ function get_protected_shipping_method_filter()
  *
  * Responsibilities:
  *   1. Status check (idempotency).
- *   2. Pre-shipment guard — CUSTOMERS ONLY, keyed on tracking code.
- *      $is_admin === true skips it entirely.
+ *   2. What the customer may cancel — CUSTOMERS ONLY
+ *      (pg_customer_order_cancel_answer()): an order nothing of which was
+ *      handed over, used or begun. $is_admin === true skips it entirely.
  *   3. Persist cancellation columns (status / cancelled_at / cancelled_by /
  *      cancellation_reason).
  *   4. Cancel the review request e-mail that has not been sent yet, and
@@ -14475,16 +14476,17 @@ function get_protected_shipping_method_filter()
  * nothing to give back, and they were then taken from an order complete again.
  *
  * Returns associative array ('busy': the lock could not be had, nothing was
- * written; 'money_elsewhere': see $money_elsewhere, nothing was written):
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'money_elsewhere'|'error',
+ * written; 'closed': the customer may not cancel it any more, message says
+ * why; 'money_elsewhere': see $money_elsewhere, nothing was written):
+ *   ['status' => 'success'|'already'|'shipped'|'closed'|'not_found'|'busy'|'money_elsewhere'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
  *
  * Callers are responsible for CSRF + ownership/permission gates. This function
  * trusts $is_admin to mean "caller has already validated the user is an admin".
- * That flag is load-bearing: besides the activity-log note, it BYPASSES the
- * pre-shipment guard. Never pass true from a visitor-reachable path without
+ * That flag is load-bearing: besides the activity-log note, it BYPASSES what
+ * the customer may cancel. Never pass true from a visitor-reachable path without
  * having checked the role first.
  *
  * @param int      $order_id       Target order PK
@@ -14530,8 +14532,11 @@ function get_protected_shipping_method_filter()
  * @param array|null $ask what else the caller says: 'mail' FALSE sends the
  *                                 customer no e-mail; 'unpaid_only' TRUE
  *                                 answers 'paid' and writes nothing once the
- *                                 order's payment is recorded. NULL
- *                                 (default): neither.
+ *                                 order's payment is recorded;
+ *                                 'fee_record_deleted' TRUE beside it: the
+ *                                 order is the unpaid fee of a form record
+ *                                 its sender just deleted, and goes with it.
+ *                                 NULL (default): none of them.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
@@ -14660,21 +14665,18 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         return array('status' => 'error', 'message' => pg_order_status_move_refusal($order['status'], 'cancelled'), 'refund_status' => '', 'order_id' => $order_id);
     }
 
-    // ── Pre-shipment guard (CUSTOMERS ONLY) ─────────────────────────────
-    // Admins are never blocked. An operator cancelling from the panel has
-    // context the code does not — a customer phoned, the courier returned the
-    // parcel, the order was a duplicate — so the shipment state is advisory
-    // for them, not a lock. The ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED define
-    // therefore governs the SELF-SERVICE path only.
-    //
-    // "Shipped" means a tracking code exists (see _order_has_shipped).
-    // ship_date is NOT consulted: it is often pre-filled with a planned
-    // dispatch date at order time, and gating on it locked customers out of
-    // orders that had not actually left yet.
-    $cancel_until_shipped = !defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED')
-        || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false;
-    if (!$is_admin && $cancel_until_shipped && _order_has_shipped($order_id)) {
-        return array('status' => 'shipped', 'message' => lang('Order has already shipped.'), 'refund_status' => '', 'order_id' => $order_id);
+    // ── What the customer may cancel (CUSTOMERS ONLY) ────────────────────
+    // Staff are never blocked: an operator cancelling from the panel has
+    // context the code does not (a customer phoned, the courier returned the
+    // parcel). A form record's own delete ends its unpaid fee whoever deletes
+    // it. The refusal comes before the refund is tried or anything is written.
+    if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        $answer = pg_customer_order_cancel_answer($order_id);
+
+        if (!$answer['can']) {
+            return array('status' => ($answer['reason'] === 'shipped') ? 'shipped' : 'closed', 'message' => pg_customer_order_cancel_text($answer), 'refund_status' => '', 'order_id' => $order_id);
+        }
     }
 
     // $attempt_refund overrides the config define when the caller is explicit
