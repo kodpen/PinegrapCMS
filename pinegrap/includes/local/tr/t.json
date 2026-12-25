@@ -15873,6 +15873,7 @@
     "the last order 181 to 365 days ago, or one order 91 to 180 days ago": "son sipariş 181 - 365 gün önce ya da tek sipariş 91 - 180 gün önce",
     "the last order over 365 days ago": "son sipariş 365 günden önce",
     "the last try got no answer": "son denemede yanıt alınamadı",
+    "the last try was refused: {var:1}": "son deneme reddedildi: {var:1}",
     "the least expensive line the customer is paying for; a gift an offer added does not count": "müşterinin para ödediği en ucuz satır; teklifin eklediği hediye sayılmaz",
     "the limit of ten tests an hour was reached. Try again in the next hour.": "saatte on deneme sınırına ulaşıldı. Bir sonraki saatte yeniden deneyin.",
     "the lines": "satırlar",

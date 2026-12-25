@@ -361,14 +361,25 @@ function test_drawing_3d_failed_is_drawn_once_more()
 	pg_assert_same(array($at . '?wait=0', $at . '/delete', $at . '?wait=0', $at . '?wait=0'), array_column($calls, 'path'));
 
 	// Whatever the address says of the stop, and never a third time.
-	foreach (array('taken away', 'being stopped', 'stopped', 'no such drawing') as $gone) {
-		$context = drawing_3d_test_context(array($failed, drawing_3d_test_answer($gone), $failed), $calls);
+	$stops = array('other field, 200' => drawing_3d_test_json(array('result' => 'gone')), 'other field, 202' => drawing_3d_test_json(array('result' => 'stopping'), 202));
+	$stops += array('no word, 200' => drawing_3d_test_json(array()), 'no word, 202' => array('status' => 202), 'an unknown word' => drawing_3d_test_json(array('state' => 'odd')));
+
+	foreach (array('taken away', 'being stopped', 'stopped', 'no such drawing') as $name) {
+		$stops[$name] = drawing_3d_test_answer($name);
+	}
+
+	foreach ($stops as $gone => $stop) {
+		$context = drawing_3d_test_context(array($failed, $stop, $failed), $calls);
 		$read = pg_drawing_3d_order('draft', '{}', array(), 0, $context);
 		pg_assert_same(array('failed', 3), array($read['result'], count($calls)), $gone);
 		pg_drawing_3d_read($read['id'], 0, $context);
 		pg_drawing_3d_read($read['id'], 0, $context);
 		pg_assert_same(5, count($calls), $gone . ': a question only asks');
 	}
+
+	// A no: the failed drawing is told, not sent again.
+	$context = drawing_3d_test_context(array($failed, array('status' => 500)), $calls);
+	pg_assert_same(array('failed', 2), array(pg_drawing_3d_order('draft', '{}', array(), 0, $context)['result'], count($calls)));
 
 	// Older than a day at the address: sent again with the same bytes.
 	$context = drawing_3d_test_context(array(drawing_3d_test_answer('draft, being drawn'), drawing_3d_test_answer('no such drawing'), drawing_3d_test_answer('draft, done')), $calls);
@@ -420,6 +431,18 @@ function test_drawing_3d_refused_mark()
 	$later = array('now' => DRAWING_3D_TEST_NOW + 86401) + $context;
 	pg_drawing_3d_status(0, $later);
 	pg_assert_same(2, count($log), 'said again a day later');
+
+	// Whatever its code, and without one: a fault, and Connections says it.
+	foreach (array('422 quite_unknown' => array('code' => 'quite_unknown'), '422' => array('title' => 'No code.')) as $fault => $body) {
+		$log = array();
+		$refused = array('content_type' => 'application/problem+json') + drawing_3d_test_json($body, 422);
+		$context = drawing_3d_test_context(array($refused, $refused, drawing_3d_test_answer('status')), $calls, $slept, $log);
+		pg_assert_same('down', pg_drawing_3d_order('draft', '{}', array(), 0, $context)['result'], $fault);
+		$state = pg_drawing_3d_status(0, $context);
+		pg_assert_same(array((string) $fault, 0), array($state['refused'], $state['away_until']), $fault);
+		pg_assert_same(array((string) $fault), $log);
+		pg_assert_same('', pg_drawing_3d_status(0, $context)['refused'], 'an answer ends it');
+	}
 
 	// A code that is the mark itself is not written.
 	$log = array();

@@ -183,9 +183,14 @@ function pg_drawing_3d_page_status_html(array $facts)
         $meta[] = lang('Last answer') . ': ' . strip_tags(get_relative_time(array('timestamp' => $asked)));
 
         // Asked since, and nobody answered: what stands above is older.
-        if ($facts['state']['tried'] > $asked) {
+        if (($facts['state']['tried'] > $asked) && ($facts['state']['refused'] === '')) {
             $meta[] = lang('the last try got no answer');
         }
+    }
+
+    // An answer all the same: the address would not take the question.
+    if ($facts['state']['refused'] !== '') {
+        $meta[] = lang(array('string' => 'the last try was refused: {var:1}', 'vars' => array($facts['state']['refused'])));
     }
 
     return $html . '

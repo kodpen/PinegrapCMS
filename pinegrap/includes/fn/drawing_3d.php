@@ -138,7 +138,8 @@ function pg_drawing_3d_key(array $context = array())
  * away_until  the address is left alone; draw_until: nobody draws;
  *             busy_until: too many wait; used_until {draft, final, long}: the
  *             day's number is used up; used_site: it is the site's share;
- * fault       the last call refused for its form, as logged; fault_at.
+ * fault       the last call refused for its form, as logged; fault_at;
+ *             refused: the last question for the status was, and how.
  *
  * One kept for another key counts as none: it is told by a short sum of the
  * key, which the key cannot be read from. Pure.
@@ -168,8 +169,10 @@ function pg_drawing_3d_state_normalize($data, $key)
         $state[$name] = $number($data[$name] ?? 0);
     }
 
-    $fault = $data['fault'] ?? null;
-    $state['fault'] = (is_string($fault) && (preg_match('/\A[0-9]{3}(?: [a-z][a-z0-9_]{0,63})?\z/', $fault) === 1)) ? $fault : '';
+    foreach (array('fault', 'refused') as $name) {
+        $fault = $data[$name] ?? null;
+        $state[$name] = (is_string($fault) && (preg_match('/\A[0-9]{3}(?: [a-z][a-z0-9_]{0,63})?\z/', $fault) === 1)) ? $fault : '';
+    }
 
     foreach (array('draft', 'final', 'long') as $group) {
         $state['used_site'][$group] = ($data['used_site'][$group] ?? null) === true;
@@ -396,9 +399,11 @@ function pg_drawing_3d_options($key, $mark, $version, array $more = array())
  * @param bool  $named  the call names a drawing or a thing the address may
  *                      not know
  * @param bool  $file   the body of a 200 is a file's bytes, not JSON
+ * @param bool  $stops  the call takes a drawing away: a 200 or 202 is a yes,
+ *                      whatever its body says
  * @return array result, wait (seconds, 0 for none), body (stdClass), fault
  */
-function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false)
+function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false, $stops = false)
 {
     $status = (int) ($answer['status'] ?? 0);
     $code = (string) (pg_vendor_api_problem($answer)['code'] ?? '');
@@ -415,6 +420,10 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
 
     if (($status === 200) || ($status === 202)) {
         $states = array('waiting' => 'running', 'drawing' => 'running', 'done' => 'done', 'refused' => 'refused', 'failed' => 'failed', 'stopped' => 'stopped', 'gone' => 'stopped', 'stopping' => 'stopped');
+
+        if ($stops) {
+            return $read('stopped');
+        }
 
         if ($file) {
             return $read(($status === 200) ? 'ok' : 'down');
@@ -468,8 +477,8 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
  *
  * @param string $method  GET or POST
  * @param string $path    '/3d/…'
- * @param array  $more    pg_drawing_3d_options()'s, and named, file
- *                        (pg_drawing_3d_answer()), group (draft, final, long:
+ * @param array  $more    pg_drawing_3d_options()'s, and named, file,
+ *                        stops (pg_drawing_3d_answer()), group (draft, final, long:
  *                        an order), draws (it needs somebody who draws),
  *                        force (asked whatever wait is kept)
  * @param array  $context (all optional) now; path (the folder of what is
@@ -535,7 +544,7 @@ function pg_drawing_3d_call($method, $path, array $more = array(), array $contex
     }
 
     $status = (int) ($answer['status'] ?? 0);
-    $read = pg_drawing_3d_answer($answer, $clock(), !empty($more['named']), !empty($more['file']));
+    $read = pg_drawing_3d_answer($answer, $clock(), !empty($more['named']), !empty($more['file']), !empty($more['stops']));
     $read['bytes'] = (!empty($more['file']) && ($read['result'] === 'ok')) ? (string) $answer['body'] : '';
     $read['etag'] = (preg_match('/^ETag:[ \t]*((?:W\/)?"[\x21\x23-\x7e]{1,128}")[ \t]*\r?$/mi', (string) ($answer['headers'] ?? ''), $match) === 1) ? $match[1] : '';
     $read['cut'] = ($status === 0) && ($read['result'] === 'away') && ((int) ($answer['request_size'] ?? 0) > 0);
@@ -621,6 +630,10 @@ function pg_drawing_3d_status($age = 600, array $context = array())
 
     $read = pg_drawing_3d_call('GET', '/3d/status', array('force' => ($age <= 0)), $context);
     $body = $read['body'];
+
+    if ($read['fault'] !== pg_drawing_3d_state($context)['refused']) {
+        pg_drawing_3d_state_set(array('refused' => $read['fault']), $context);
+    }
 
     if (($read['result'] === 'ok') && is_bool($body->enabled ?? null)) {
         $available = ($body->available ?? null) === true;
@@ -822,7 +835,7 @@ function pg_drawing_3d_settled($id, array $read, $wait, array $context)
     }
 
     if (($kept !== null) && $lost && !$kept->again) {
-        $gone = pg_drawing_3d_call('POST', '/3d/drawings/' . $id . '/delete', array('named' => true), $context);
+        $gone = pg_drawing_3d_call('POST', '/3d/drawings/' . $id . '/delete', array('named' => true, 'stops' => true), $context);
 
         if (!in_array($gone['result'], array('away', 'busy', 'used', 'down', 'off'), true)) {
             return pg_drawing_3d_send($kept->kind, $kept->sent, $wait, true, $context);
@@ -903,7 +916,7 @@ function pg_drawing_3d_stop($id, array $context = array())
         return array('result' => 'off') + $told;
     }
 
-    return array_intersect_key(pg_drawing_3d_call('POST', '/3d/drawings/' . $id . '/delete', array('named' => true), $context), $told);
+    return array_intersect_key(pg_drawing_3d_call('POST', '/3d/drawings/' . $id . '/delete', array('named' => true, 'stops' => true), $context), $told);
 }
 
 // ── Files and the catalogue ──────────────────────────────────────────────────

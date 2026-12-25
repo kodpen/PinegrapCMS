@@ -141,6 +141,11 @@ function test_drawing_3d_page_cards()
 	pg_assert_false(strpos($status('off'), 'data-drawing3d-ask') !== false, 'switched off here, nobody is asked');
 	pg_assert_contains('pgset-software', $status('no_key'), 'no key: the way to its field');
 	pg_assert_contains(h(lang('the last try got no answer')), $status('on', array('tried' => DRAWING_3D_PAGE_TEST_NOW)), 'a try without an answer is said');
+	$refused = $status('unknown', array('asked' => 0, 'tried' => DRAWING_3D_PAGE_TEST_NOW, 'refused' => '422 quite_unknown'));
+	pg_assert_contains('422 quite_unknown', $refused, 'a refused try is said with its code, never answered before or not');
+	$refused = $status('on', array('tried' => DRAWING_3D_PAGE_TEST_NOW, 'refused' => '422'));
+	pg_assert_contains(h(lang(array('string' => 'the last try was refused: {var:1}', 'vars' => array('422')))), $refused);
+	pg_assert_false(strpos($refused, h(lang('the last try got no answer'))) !== false, 'and is no try without an answer');
 	pg_assert_false(strpos($status('on'), h(lang('the last try got no answer'))) !== false, 'an answered one is not');
 }
 

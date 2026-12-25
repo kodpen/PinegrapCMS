@@ -10,7 +10,11 @@ module: drawing_3d
 
 ## What of a call refused for its form?
 - 400, 409, 413 and 422 (no site mark) are `down` with a `fault`, never `away`: the status and code go to the Site Log, the same one once a day (`fault`, `fault_at` of the state), never the key or the mark.
+- No code of a 422 is compared. Connections says "the last try was refused: 422 …" beside "Check again" (`refused` of the state, the last status question's), until an answer comes.
 - Why 422 matters: `GET /3d/status` and an order answer it without `X-Pinegrap-Install`, which the client did not send before #20606.
+
+## When is a drawing taken away?
+- Any 200 or 202 to `/delete` is a yes, whatever its body says (`stops`), so a failed drawing is sent once more; `gone` and `stopping` are the settled words.
 
 ## Where does an example's picture come from?
 - `_thing()` makes a thing's address from its name; an example's comes from the catalogue's `picture`, taken only as `<base path>/3d/examples/<name>.webp` (`pg_drawing_3d_example_file()`): never another host, a query or `..`. No redirect is followed.
