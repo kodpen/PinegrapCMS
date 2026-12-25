@@ -184,6 +184,36 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
 }
 
 /**
+ * What the open part of an invoice comes to in the home currency: its share
+ * of the booked total, so it is counted at the rate the invoice was booked
+ * at. Read as the booked total less the home figures of the payments, the
+ * part still open carried what the rate had done to all the paid ones: seven
+ * cents left of 1,000.00 read as hundreds, or as nothing. Pure.
+ *
+ * @param int $open        still open, minor units of the document's currency
+ * @param int $total       the document's total, the same
+ * @param int $total_base  the total as booked in the home currency
+ * @param int $step        the smallest home unit, 100 in one without decimals
+ *                         (erp_home_unit()); a total booked with a fraction
+ *                         keeps hundredths
+ * @return int
+ */
+function erp_aging_open_base($open, $total, $total_base, $step)
+{
+    if (((int) $open <= 0) || ((int) $total <= 0)) {
+        return 0;
+    }
+
+    if ((int) $open >= (int) $total) {
+        return (int) $total_base;
+    }
+
+    $step = pg_money_step_kept($step, array((int) $total_base));
+
+    return (int) round((int) $total_base * ((int) $open / (int) $total) / $step) * $step;
+}
+
+/**
  * The invoices that were open on the as-of date, aged.
  *
  * Drafts and cancelled documents are never open; return documents are the
@@ -191,9 +221,11 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
  * only what still had money owing on it is returned. Which invoices are
  * scanned is erp_aging_where_sql().
  *
- * Each row carries: open (document currency, kurus), open_base (base
- * currency, booked rates, kurus), effective_due, days (past due) and bucket,
- * beside the invoice columns and the live account title. A sales invoice
+ * Each row carries: open (document currency, kurus), open_base (the same in
+ * the base currency at the booked rate, erp_aging_open_base()), open_ledger
+ * (what the ledger still holds of it in the base currency, the payments at
+ * their own rates: below zero when they covered more), effective_due, days
+ * (past due) and bucket, beside the invoice columns and the live account title. A sales invoice
  * whose order is paid at the door and still on its way
  * (pg_order_cod_on_road_sql()) is never past due: once its due date has passed
  * its days read 0 and on_road 1.
@@ -235,21 +267,13 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
         ORDER BY effective_due ASC, i.id ASC");
 
     $aged = array();
+    $step = erp_home_unit();
 
     foreach ($rows as $row) {
         $open = (int) $row['grand_total'] - (int) $row['paid_as_of'] - (int) $row['returned_as_of'];
 
         if ($open <= 0) {
             continue;
-        }
-
-        // Booked rates: a foreign document whose receipts came in at a higher
-        // rate can read as over-covered in the base currency while money is
-        // still owed in its own. Nothing negative is owed, so it reads as zero
-        // and the difference is the exchange gap the ledger settles on closing.
-        $open_base = (int) $row['grand_total_base'] - (int) $row['paid_base_as_of'] - (int) $row['returned_base_as_of'];
-        if ($open_base < 0) {
-            $open_base = 0;
         }
 
         $days = erp_aging_days((string) $row['effective_due'], $as_of);
@@ -273,7 +297,8 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
         }
 
         $row['open'] = $open;
-        $row['open_base'] = $open_base;
+        $row['open_base'] = erp_aging_open_base($open, (int) $row['grand_total'], (int) $row['grand_total_base'], $step);
+        $row['open_ledger'] = (int) $row['grand_total_base'] - (int) $row['paid_base_as_of'] - (int) $row['returned_base_as_of'];
         $row['days'] = $days;
         $row['bucket'] = $key;
         $row['title'] = (trim((string) $row['live_account_title']) !== '')

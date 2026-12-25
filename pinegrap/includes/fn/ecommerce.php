@@ -16181,11 +16181,9 @@ function pg_erp_overdue_badge_sql($today)
 
 /**
  * What is overdue on the rows pg_erp_overdue_badge_sql() counts, in the base
- * currency: each invoice's booked base total less the base of what was paid
- * by today and of its live returns dated by today, as the aging report's open_base reads it
- * (erp_aging_invoices()). A foreign invoice paid at a higher rate can read
- * as over-covered in base while money is still owed in its own currency; it
- * adds nothing rather than a negative.
+ * currency: of each invoice's booked base total the share that is still open
+ * in its own currency, less what was paid by today and its live returns dated
+ * by today, as the aging report's open_base reads it (erp_aging_open_base()).
  *
  * @param string $today Y-m-d
  * @return string
@@ -16193,10 +16191,14 @@ function pg_erp_overdue_badge_sql($today)
 function pg_erp_overdue_amount_sql($today)
 {
     $today = pg_erp_overdue_day($today);
+    $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
+    // Whole units of a currency without decimals, unless the invoice was
+    // booked with a fraction.
+    $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
 
-    return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
-            - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
-            - COALESCE(ret.returned_base, 0))), 0)
+    return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
+            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
