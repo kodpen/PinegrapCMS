@@ -105,6 +105,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// The day a running pre-order ships from (YYYY-MM-DD), null when the
 		// product is not on pre-order (includes/fn/preorder.php).
 		'preorder_date'     => api_product_preorder_date($row),
+		// How many may be pre-ordered while it runs, null for no limit.
+		'preorder_limit'    => (isset($row['preorder_limit']) && pg_preorder_active($row, pg_preorder_today())) ? (int)$row['preorder_limit'] : null,
 		'inventory' => array(
 			'tracked'      => ((int)$row['inventory'] === 1),
 			'quantity'     => (int)$row['inventory_quantity'],
@@ -968,8 +970,23 @@ function api_products_tickets_param($params) {
 // The pre-order columns a write's preorder_date asks for, as the product
 // screen stores them: a date after today puts the product on pre-order and
 // turns the back order on with it; null or an empty value ends it. 422 for
-// any other date, 503 before the 11.0.151 step has added the columns.
+// any other date, 503 before the 11.0.151 step has added the columns. A
+// preorder_limit goes with a date of the same request, 422 without one.
 function api_products_preorder_read($params) {
+
+	$limit = isset($params['preorder_limit']) ? pg_preorder_limit_parse($params['preorder_limit']) : null;
+
+	if (($limit !== null) && (pg_preorder_date_parse($params['preorder_date'] ?? null) === '')) {
+
+		return api_product_field_refusal('preorder_limit', lang('A limit needs a pre-order: send preorder_date with it.'));
+
+	}
+
+	if (($limit !== null) && !pg_preorder_limit_ready()) {
+
+		return api_product_field_refusal('preorder_limit', lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+	}
 
 	if (!array_key_exists('preorder_date', $params)) {
 
@@ -987,7 +1004,7 @@ function api_products_preorder_read($params) {
 
 	if ($date === '') {
 
-		return array('preorder' => 0, 'preorder_date' => null);
+		return pg_preorder_from_post(array());
 
 	}
 
@@ -999,7 +1016,7 @@ function api_products_preorder_read($params) {
 
 	}
 
-	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date));
+	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date) + array_intersect_key($params, array('preorder_limit' => 1)));
 
 }
 
@@ -3008,6 +3025,7 @@ function api_product_schema() {
 		'hs_code'           => 'string?',
 		'origin_country'    => 'string?',
 		'preorder_date'     => 'date?',
+		'preorder_limit'    => 'integer?',
 		'inventory'         => array(
 			'tracked'      => 'boolean',
 			'quantity'     => 'integer',

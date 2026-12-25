@@ -765,6 +765,10 @@ function pg_session_sign_in($user_id, $username)
     // So do the operators behind it.
     unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
 
+    // Nor is it a session only a form opened (pg_form_account_mark()):
+    // custom_form.php sets that after this call.
+    unset($_SESSION['software']['form_account_user']);
+
     pg_session_sign_in_stamp($user_id);
 
     // The form token is renewed with the identity: a token that was handed

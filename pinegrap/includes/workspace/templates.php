@@ -743,7 +743,7 @@ function ws_templates_builtin()
                         array(lang('Agree on a date with the customer'), lang('Prepare the agenda'), lang('Share the meeting notes in the channel'))),
                     $task(lang('List of needs'), lang('Write down what the customer needs, in their own words.'), 'normal', 1, 5, 120, 'creator',
                         array(lang('Goals and scope'), lang('Deadlines'), lang('Budget'), lang('Who decides')), array(0)),
-                    $task(lang('Offer'), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
+                    $task((lang(array('string' => 'Offer (to a customer)', 'if_known' => true)) ?? lang('Offer')), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
                         array(lang('Work out the prices'), lang('Send the offer'), lang('Follow it up')), array(1)),
                     $task(lang('Contract'), lang('Agree on the contract and have it signed.'), 'normal', 9, 14, 60, 'creator',
                         array(lang('Send the draft'), lang('Receive the signed copy')), array(2)),

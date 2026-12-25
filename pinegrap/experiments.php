@@ -287,7 +287,7 @@ if (!pg_experiment_sheet_ready()) {
                 <span class="small fg-secondary">' . h(lang(array('string' => 'Goal: {var:1}', 'vars' => $goal))) . '</span></p>
             ' . ($sentences !== '' ? '<div class="card my-7"><div class="card-body">' . $sentences . '</div></div>' : '') . '
             <div class="card my-7"><div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0 pg-card-table">
-                <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Rate')) . '</th><th class="text-end">' . h(lang('Change against the live page')) . '</th><th></th></tr></thead>
+                <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Conversion rate')) . '</th><th class="text-end">' . h(lang('Change against the live page')) . '</th><th></th></tr></thead>
                 <tbody>' . $rows . '</tbody></table></div></div></div>
             ' . $output_chart;
     }

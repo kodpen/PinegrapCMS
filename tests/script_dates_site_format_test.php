@@ -202,9 +202,9 @@ function test_script_dates_site_format_no_browser_choice()
 		'chat_backend.src.js'     => 1,
 		'pg_dash.js'              => 2,
 		'workspace_conversation_timeline.js' => 1,
-		// Two days in letters in the panel's language, no clock; three parts
-		// read by the script itself.
-		'workspace.js'            => 5,
+		// A planned day in letters in the panel's language, no clock; three
+		// parts read by the script itself.
+		'workspace.js'            => 4,
 		'workspace_board_timeline.js' => 2,
 		// The same; and a flow run's moments read the order themselves.
 		'workspace_flow.js'       => 3,

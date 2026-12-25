@@ -77,7 +77,7 @@ function test_turn_of_the_year_channel_day_line()
 {
 	pg_assert_same(1, preg_match('/\n        dayLineText: (function \(timestamp\) \{\n.*?\n        \}),\n/s', turn_of_the_year_js('workspace.js'), $match), 'the day line has its words from one place');
 
-	$read = turn_of_the_year_node(turn_of_the_year_clock() . "var CFG = { locale: 'en-GB' };\nvar f = " . ($match[1] ?? 'null') . ";\n"
+	$read = turn_of_the_year_node(turn_of_the_year_clock() . "var window = {}, CFG = { locale: 'en-GB', timezone: 'UTC' };\n" . turn_of_the_year_js('workspace_dates.js') . "\nvar f = " . ($match[1] ?? 'null') . ";\n"
 		. "console.log(JSON.stringify([f(RealDate.UTC(2026, 11, 31, 12) / 1000), f(RealDate.UTC(2027, 0, 1, 12) / 1000)]));");
 
 	if ($read !== null) {
