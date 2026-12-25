@@ -454,8 +454,7 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
 
     $limit = max(1, min(50, (int) $limit));
 
-    $results = array();
-    $seen = array();
+    $found = array();
 
     // A scanner types the whole code and nothing else; an exact barcode is
     // the product, before any name that happens to contain the digits.
@@ -466,8 +465,7 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
     }
 
     if (is_array($by_barcode)) {
-        $results[] = erp_product_for_line($by_barcode, $account_id);
-        $seen[(int) $by_barcode['id']] = true;
+        $found[(int) $by_barcode['id']] = $by_barcode;
     }
 
     $rows = (array) db_items("SELECT " . erp_product_columns('p') . "
@@ -477,20 +475,25 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
         LIMIT " . $limit);
 
     foreach ($rows as $row) {
-        if (isset($seen[(int) $row['id']])) {
-            continue;
-        }
+        $found += array((int) $row['id'] => $row);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $results = array();
+
+    foreach (pg_product_rows_pictures_shown(array_slice($found, 0, $limit)) as $row) {
         $results[] = erp_product_for_line($row, $account_id);
     }
 
-    return array_slice($results, 0, $limit);
+    return $results;
 }
 
 /**
  * The product a barcode names, or null.
  *
  * With the barcode feature on, the product_barcodes table; without it the
- * SKU doubles as the code, the way the local-sale screen reads a scan.
+ * SKU doubles as the code, the way the local-sale screen reads a scan. Last
+ * the GTIN and MPN, when they are one product's (pg_whole_code_product()).
  *
  * @param string $barcode
  * @return array|null  A products row
@@ -511,6 +514,11 @@ function erp_product_by_barcode($barcode)
 
     if ($product_id <= 0) {
         $product_id = (int) db_value("SELECT id FROM products WHERE name = '" . escape($barcode) . "' LIMIT 1");
+    }
+
+    if ($product_id <= 0) {
+        $whole = pg_whole_code_product($barcode);
+        $product_id = $whole['id'];
     }
 
     if ($product_id <= 0) {
@@ -577,7 +585,9 @@ function erp_products_for_lines(array $ids, $account_id = 0)
         FROM products p
         WHERE p.id IN ('" . implode("','", array_map('intval', $ids)) . "')" . pg_catalog_bin_live_sql('p'));
 
-    foreach ($rows as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+    foreach (pg_product_rows_pictures_shown($rows) as $row) {
         $out[(int) $row['id']] = erp_product_for_line($row, $account_id);
     }
 

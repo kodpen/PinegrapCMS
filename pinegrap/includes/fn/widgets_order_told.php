@@ -71,6 +71,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     // A card saved without a payment has no token: it stands above the order.
     $told['card_saved'] = $notes['card_saved'];
     $told['contents'] = $notes['contents'];
+    $told['return_shipping'] = $notes['return_shipping'];
 
     foreach (array_keys($notes['members']) as $order_item_id) {
         $told['members'][(int) $order_item_id] = pg_order_receipt_member_words($notes['members'][$order_item_id]);
@@ -262,6 +263,11 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['card_saved'] ?? '') !== '') {
         $lines[] = h($told['card_saved']);
+    }
+
+    // Who pays for sending goods back has no token either.
+    if (($told['return_shipping'] ?? '') !== '') {
+        $lines[] = h($told['return_shipping']);
     }
 
     $messages = '';

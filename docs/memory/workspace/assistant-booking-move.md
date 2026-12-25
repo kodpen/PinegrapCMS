@@ -7,7 +7,7 @@ module: booking_move
 ## What does the card propose?
 - An update of the kind `booking` (`includes/workspace/ai_agenda_kinds.php`): `staff_id` (the new staff member), `start_at` (the new time; the day alone for a whole-day service) or both, and `notify`, on when left out. Code: `includes/workspace/change_booking_move.php`.
 - The card is headed by number, service, time and staff member; old and new stand side by side by name and as "from – to" times. `ws_booking_move_fill()` always puts "Tell the customer" on it.
-- While the tick is on it says how the customer is told (`ws_booking_move_warning()`): by e-mail, text message, both, or that no message reaches them. Apply asks with the same sentence.
+- While the tick is on it says how the customer is told (`ws_booking_move_warning()`): by e-mail, text message, both, or that no message reaches them; it asks `pg_booking_message_ways_now()`, as Edit Booking does. Apply asks with the same sentence.
 - A status and a move are two changes; a reason goes with a cancellation only; a new booking takes no `notify`.
 
 ## Whose rights count, and who writes?

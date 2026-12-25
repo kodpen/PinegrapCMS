@@ -1,0 +1,144 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the page "3D drawings" of Connections
+ * (includes/fn/drawing_3d_page.php): what each state says, the day's numbers
+ * with their tones, the numbers of a day that has ended, the row of the
+ * registry and that the list and the page ask nobody while they are drawn.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+
+const DRAWING_3D_PAGE_TEST_NOW = 1798100000;
+
+// A kept state of a licence with 3D, changed by $more.
+function drawing_3d_page_test_state(array $more = array())
+{
+	$key = str_repeat('0', 16);
+
+	return pg_drawing_3d_state_normalize($more + array(
+		'key'       => substr(hash('sha256', 'drawing_3d|' . $key), 0, 16),
+		'enabled'   => true,
+		'available' => true,
+		'daily'     => array('draft' => array('used' => 12, 'most' => 100), 'final' => array('used' => 25, 'most' => 30), 'long' => array('used' => 5, 'most' => 5)),
+		'resets_at' => DRAWING_3D_PAGE_TEST_NOW + 3600,
+		'asked'     => DRAWING_3D_PAGE_TEST_NOW - 60,
+		'tried'     => DRAWING_3D_PAGE_TEST_NOW - 60,
+	), $key);
+}
+
+function test_drawing_3d_page_says_each_state()
+{
+	$now = DRAWING_3D_PAGE_TEST_NOW;
+	$site = array('key' => true, 'demo' => false, 'on' => true);
+	$view = function (array $state, array $more = array()) use ($site, $now) {
+		$view = pg_drawing_3d_page_view(drawing_3d_page_test_state($state), $more + $site, $now);
+
+		return $view['is'] . ' ' . $view['state'] . ' ' . $view['tone'];
+	};
+
+	pg_assert_same('on connected teal', $view(array()), 'on');
+	pg_assert_same('away connected amber', $view(array('available' => false)), 'nobody draws: still on');
+	pg_assert_same('away connected amber', $view(array('away_until' => $now + 30)), 'the address does not answer');
+	pg_assert_same('away connected amber', $view(array('draw_until' => $now + 30)), 'an order was told nobody draws');
+	pg_assert_same('on connected teal', $view(array('away_until' => $now, 'draw_until' => $now)), 'a wait that is over');
+	pg_assert_same('not_included off gray', $view(array('enabled' => false)), 'a licence without 3D');
+	pg_assert_same('unknown off gray', $view(array('enabled' => false, 'asked' => 0)), 'never answered');
+	pg_assert_same('off off gray', $view(array(), array('on' => false)), 'switched off here');
+	pg_assert_same('no_key off gray', $view(array(), array('key' => false)), 'no licence key');
+	pg_assert_same('no_key off gray', $view(array(), array('key' => false, 'on' => false)), 'the key is the first thing missing');
+	pg_assert_same('demo off gray', $view(array(), array('demo' => true)), 'a demonstration site');
+
+	pg_assert_true(
+		pg_drawing_3d_page_view(drawing_3d_page_test_state(array('asked' => 0, 'tried' => 0)), $site, $now)['line']
+			!== pg_drawing_3d_page_view(drawing_3d_page_test_state(array('asked' => 0)), $site, $now)['line'],
+		'not asked yet and not answered are told apart'
+	);
+}
+
+function test_drawing_3d_page_counts_the_day()
+{
+	$now = DRAWING_3D_PAGE_TEST_NOW;
+	$numbers = function (array $more, $at) {
+		$told = array();
+
+		foreach (pg_drawing_3d_page_today(drawing_3d_page_test_state($more), $at)['rows'] as $group => $row) {
+			$told[$group] = $row['used'] . '/' . $row['most'] . ' ' . $row['percent'] . ' ' . $row['tone'];
+		}
+
+		return $told;
+	};
+
+	pg_assert_same(array('draft' => '12/100 12 success', 'final' => '25/30 83 warning', 'long' => '5/5 100 danger'), $numbers(array(), $now), 'each number with its tone');
+	pg_assert_same('30/30 100 danger', $numbers(array('used_until' => array('final' => $now + 60)), $now)['final'], 'one the address refused is full, whatever was counted before');
+	pg_assert_same('25/30 83 warning', $numbers(array('used_until' => array('final' => $now)), $now)['final'], 'until the time it named');
+	pg_assert_same('0/100 0 success', $numbers(array(), $now + 3600)['draft'], 'a day that has ended counts 0');
+	pg_assert_same($now + 3600 + 86400, pg_drawing_3d_page_today(drawing_3d_page_test_state(), $now + 3600)['resets_at'], 'and starts again a day later');
+	pg_assert_same(array('draft'), array_keys($numbers(array('daily' => array('draft' => array('used' => 1, 'most' => 2))), $now)), 'a number nobody told is not shown');
+	pg_assert_same('0/0 0 success', $numbers(array('daily' => array('long' => array('used' => 0, 'most' => 0))), $now)['long'], 'none allowed is no division by zero');
+}
+
+function test_drawing_3d_page_cards()
+{
+	$html = function (array $state, $is = 'on') {
+		return pg_drawing_3d_page_today_html(array('state' => drawing_3d_page_test_state($state), 'site' => array(), 'view' => array('is' => $is)));
+	};
+
+	// Far ahead: the card reads the clock itself.
+	pg_assert_contains(h(lang('Turning objects and loops')), $html(array('resets_at' => time() + 3600)), 'a row a number');
+	pg_assert_contains(h(lang('Shared by every site of this licence.')), $html(array('resets_at' => 0)), 'without a time it still says whose they are');
+	pg_assert_same('', $html(array('daily' => array())), 'no numbers, no card');
+	pg_assert_same('', $html(array(), 'off'), 'nor while it is off here');
+
+	$status = function ($is, array $state = array()) {
+		return pg_drawing_3d_page_status_html(array('state' => drawing_3d_page_test_state($state), 'site' => array(), 'view' => array('is' => $is, 'line' => 'A <b>line</b>')));
+	};
+
+	pg_assert_contains('A &lt;b&gt;line&lt;/b&gt;', $status('on'), 'escaped');
+	pg_assert_contains('data-drawing3d-ask', $status('not_included'), 'a changed licence can be asked for again');
+	pg_assert_false(strpos($status('off'), 'data-drawing3d-ask') !== false, 'switched off here, nobody is asked');
+	pg_assert_contains('pgset-software', $status('no_key'), 'no key: the way to its field');
+	pg_assert_contains(h(lang('the last try got no answer')), $status('on', array('tried' => DRAWING_3D_PAGE_TEST_NOW)), 'a try without an answer is said');
+	pg_assert_false(strpos($status('on'), h(lang('the last try got no answer'))) !== false, 'an answered one is not');
+}
+
+function test_drawing_3d_page_is_a_row_of_connections()
+{
+	$row = pg_connections_registry()['drawing_3d'];
+
+	pg_assert_same(array('ai', 'connections.php'), array($row['group'], $row['place']), 'in the group AI, on its own page');
+	pg_assert_same(pg_connections_registry()['pinegrap_ai']['place'], $row['found_at'], 'under the gate of Pinegrap AI\'s row');
+	pg_assert_same('includes/fn/drawing_3d.php', pg_connections_screen_reader_file($row['state']['function']), 'its reader is found where nothing loaded it');
+	pg_assert_same(array('status', 'details', 'uses'), pg_connections_screen_page_cards('drawing_3d', array()), 'Status, Today, Where it is used');
+	pg_assert_true(pg_connections_screen_page_here('drawing_3d', array()), 'its page holds its settings');
+	pg_assert_same(lang('3D drawings'), pg_connections_screen_name('drawing_3d', $row), 'its name is translated');
+
+	// The Privacy centre's row (pg_drawing_3d_transfer()) and the registry
+	// say the same of what is sent.
+	pg_assert_same(array('TR', false), array($row['country'], $row['data'] !== array('none')), 'where to, and no personal data');
+}
+
+// The address may take seconds: no list and no page waits for it, and a
+// request that asks holds no session.
+function test_drawing_3d_page_waits_for_nobody()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+
+	pg_assert_same(1, substr_count($screen, 'pg_drawing_3d_status('), 'asked in one place');
+	pg_assert_same(0, substr_count($page, 'pg_drawing_3d_status('), 'and never while the page is drawn');
+	pg_assert_true(preg_match('/connections_drawing_3d_may_see\(\$user\)\) \{.*?session_write_close\(\);\s+pg_drawing_3d_status\(/s', $screen) === 1, 'behind the gate, the session let go first');
+	pg_assert_contains("(\$action === 'drawing_3d_switch') && connections_drawing_3d_may_manage(\$user)", $screen, 'the switch is an administrator\'s');
+}

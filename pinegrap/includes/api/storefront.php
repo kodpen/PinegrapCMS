@@ -27,6 +27,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
 require_once(dirname(__FILE__) . '/resources/storefront_customer.php');
+require_once(dirname(__FILE__) . '/resources/storefront_account.php');
 
 // Everything here that takes a password or gives a token is closed to MCP
 // ('mcp' => false): a person's password is not typed to a model.
@@ -128,6 +129,92 @@ function api_storefront_routes() {
 			'description' => 'Sends the website\'s own reset e-mail, whose link opens the website\'s set password page. The answer is the same whether or not the address has an account. At most three an hour for one address, then 429 with Retry-After. 503 service_unavailable when the site has no set password page.',
 			'params'  => array(
 				array('name' => 'email', 'in' => 'body', 'type' => 'string', 'max_length' => 190, 'required' => true)
+			)
+		),
+
+		// The signed-in shopper's own account. The token alone says whose.
+		array(
+			'id'      => 'storefront.customer.me',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_me',
+			'customer_token' => true,
+			'mcp'     => false,
+			'returns' => 'StorefrontCustomer',
+			'summary' => 'The signed-in customer\'s profile',
+			'description' => 'The profile the website shows on My Account: name, phones, business address, time zone and tax fields. A field nothing was entered for is an empty string. country is a code; GET /store/countries has the names.',
+			'params'  => array()
+		),
+
+		array(
+			'id'      => 'storefront.customer.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/storefront/customer',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_update',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCustomer',
+			'summary' => 'Change the signed-in customer\'s profile',
+			'description' => 'Saves the profile by the rules of the website\'s own form. Only the fields you send are changed; an empty string clears one, but not first_name or last_name. A refused value is 422 naming the field. The e-mail address and the password are changed on the website, which confirms them.',
+			'params'  => array(
+				array('name' => 'salutation',     'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'One of the website form\'s list.'),
+				array('name' => 'first_name',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'last_name',      'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'suffix',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'title',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'business_phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'fax',            'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1',      'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose address lines are not widened yet.'),
+				array('name' => 'address_2',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'city',           'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'state',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'zip',            'in' => 'body', 'type' => 'string', 'max_length' => 10),
+				array('name' => 'country',        'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
+				array('name' => 'timezone',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'As Europe/Istanbul; empty for the site\'s own.'),
+				array('name' => 'tax_number',     'in' => 'body', 'type' => 'string', 'max_length' => 20),
+				array('name' => 'tax_office',     'in' => 'body', 'type' => 'string', 'max_length' => 100)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.orders',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/orders',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_orders',
+			'customer_token' => true,
+			'mcp'     => false,
+			'returns' => array('list' => 'StorefrontOrderListItem'),
+			'summary' => 'The signed-in customer\'s orders',
+			'description' => 'The orders the website lists in the customer\'s order history, newest first: placed and cancelled ones, a sale made to them at the counter included. An order placed as a guest is not among them. state is what the website tells the customer, in the site\'s language, and its stage. total is in minor units of currency.',
+			'params'  => array(
+				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 20),
+				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
+				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count every order. Costs an extra query, so it is off by default.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.order',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/orders/{number}',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_order',
+			'customer_token' => true,
+			'mcp'     => false,
+			'returns' => 'StorefrontOrder',
+			'summary' => 'One of the signed-in customer\'s orders',
+			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment and the last day of the right of withdrawal. An order that is not in the customer\'s list is 404, whether or not it exists.',
+			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. file_url opens for the customer signed in on the website.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.')
 			)
 		)
 

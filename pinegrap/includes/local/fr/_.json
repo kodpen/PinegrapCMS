@@ -2253,7 +2253,6 @@
     "{var:1} of the selected files are images that can be optimized.": "{var:1} des fichiers sélectionnés sont des images qui peuvent être optimisées.",
     "{var:1} of the selected files no longer exist, so they were skipped.": "{var:1} des fichiers sélectionnés n’existent plus et ont donc été ignorés.",
     "{var:1} of the selected forms already had this value.": "{var:1} des formulaires sélectionnés avaient déjà cette valeur.",
-    "{var:1} of the selected orders are left as they are: their card data is removed by somebody who may view card data.": "{var:1} des commandes sélectionnées restent telles quelles : leurs données de carte sont retirées par une personne autorisée à les voir.",
     "{var:1} of the selected orders had already been deleted by somebody else.": "{var:1} des commandes sélectionnées avaient déjà été supprimées par quelqu’un d’autre.",
     "{var:1} of the selected pages no longer exist, so they were skipped.": "{var:1} des pages sélectionnées n’existent plus et ont donc été ignorées.",
     "{var:1} of the selected rows were no longer in this list, so nothing was done to them.": "{var:1} des lignes sélectionnées n’étaient plus dans cette liste ; rien n’y a donc été fait.",

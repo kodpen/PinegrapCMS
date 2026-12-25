@@ -299,8 +299,8 @@ function pg_sw_part_sentence($tag, $class, $name, $text, $token, $props = array(
 
 // The return request form (the old __return_form): a form per delivery a
 // return may still be asked for (order.return_deliveries), the recipient
-// when the order has several, the last day, the delivery's products with a
-// quantity box each (order.return_delivery_lines), the reason, a note and
+// when the order has several, the last day, who pays for sending the goods
+// back, the delivery's products with a quantity box each (order.return_delivery_lines), the reason, a note and
 // the request button. Posts to order_return.php (pg_sw_order_return_form_wire()).
 function pg_sw_part_order_return_form($cfg = array())
 {
@@ -313,6 +313,7 @@ function pg_sw_part_order_return_form($cfg = array())
                 pg_sw_part_when('__return_delivery_several', 'not_empty')),
             pg_sw_part_sentence('p', 'small text-muted mb-2', 'Last day', lang('You can ask to return these items until {var:1}.'), '__return_delivery_deadline',
                 pg_sw_part_when('__return_delivery_deadline', 'not_empty')),
+            pg_sw_part_el('p', 'small text-muted mb-2', 'Return shipping', pg_sw_part_value('__return_delivery_shipping', '', 'not_empty')),
             pg_sw_part_el('div', 'table-responsive', 'Products', array(), array(
                 pg_sw_part_el('table', 'table table-sm align-middle mb-3', 'Table', array(), array(
                     pg_sw_part_el('thead', '', 'Head', array(), array(

@@ -12,7 +12,7 @@ module: order_reorder, order_reorder_forms
 - A donation's amount: `market-cart-donations.md`.
 
 ## Do the answers and files of a product form come back?
-- Architect (2026-12-24): yes, against the form as it is today, each file as a copy of its own, so erasing personal data and the 30-day sweep stay as they are. Before, neither came and nobody told the buyer.
+- Architect (2026-12-24): yes, against the form as it is today, each file as a copy of its own, so erasing personal data and the 30-day sweep stay as they are.
 - `pg_order_reorder_forms_copy()` (`includes/fn/order_reorder_forms.php`) runs once every line is in the cart, texts first: a copy that fails or is cut off costs no line.
 - A field is found by id, else by name (`pg_product_form_answers_matched()`). Left behind: a field that is gone, another kind of field, a choice no longer offered (of several, only that one), a text over today's maximum length, a piece the form no longer asks for. The cart asks for a required one.
 - Pieces go one by one; two recipients that became one line follow each other. An answer left empty stays empty.
@@ -28,9 +28,11 @@ module: order_reorder, order_reorder_forms
 ## What if something cannot be bought any more?
 - A product that is gone, switched off or sold out (`pg_order_reorder_line_sold()`), a donation of unknown rate and a refused gift card line are left out and named in the notice: "These products cannot be ordered now and were left out: …". A name the order holds for several products (variants of a set) is followed by the line's code.
 - The cart rules (`check_quantity()`, `check_inventory()`, `check_reservations()`) run before the redirect; their notices are shown on the next page.
-- When no line is left the shopper keeps the cart they had, no order is written, and My Account says "None of these products can be ordered now.". Before, an empty order replaced their cart under "A new order has been created, and it appears below.".
+- When no line is left the shopper keeps the cart they had, no order is written, and My Account says "None of these products can be ordered now.".
+
+- An order that is a booking's deposit or a form's fee is refused (`pg_order_reorder_paid_record()`): its line alone would be paid with no time kept and no form sent. My Account says to book or fill in the form again; the cart stays (#20489).
 
 ## What do two presses do?
-- One cart: `pg_order_reorder_repeated()` compares the session's last reorder (old order, new cart, time) for 10 seconds, while that cart is active and holds a line. Before, the first of the two stayed as a left cart in the order history and could be mailed a reminder.
+- One cart: `pg_order_reorder_repeated()` compares the session's last reorder (old order, new cart, time) for 10 seconds, while that cart is active and holds a line.
 
 Tests: `tests/order_reorder_test.php`, `tests/order_reorder_forms_test.php`. Related: docs/memory/commerce/order-history-next-page-notice.md, docs/memory/commerce/customer-rhythm-reorder-link.md

@@ -36,6 +36,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_templates.php');
 require_once(dirname(__FILE__) . '/includes/api/app_new_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_permissions_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_guides.php');
+require_once(dirname(__FILE__) . '/includes/api/app_agent_setup.php');
 require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_window.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
@@ -639,6 +640,8 @@ if ($_POST) {
 					'secret'  => $rotated['secret'],
 					'kind'    => 'server',
 					'token'   => api_app_token($rotated['key'], $rotated['secret']),
+					// An agent's new secret comes with the agent's set-up.
+					'start'   => (api_app_agent_ready($user) && ws_agent_app_setup_agent($app_id)) ? 'agent' : '',
 					'rotated' => true
 				);
 
@@ -1614,7 +1617,8 @@ $guides = api_app_guides(array(
 	'mcp'         => $mcp_addresses['mcp'][1],
 	'mcp_compact' => $mcp_compact[1],
 	'claude_link' => pg_oauth_claude_connect_link($mcp_addresses['mcp'][1], defined('ORGANIZATION_NAME') ? (string)ORGANIZATION_NAME : ''),
-	'start_text'  => function_exists('ws_agent_start_text') ? ws_agent_start_text($api_base_url) : ''
+	'start_texts' => function_exists('ws_agent_start_text')
+		? array('computer' => ws_agent_start_text($api_base_url, 'computer'), 'cloud' => ws_agent_start_text($api_base_url, 'cloud')) : array()
 ));
 
 // New application's "Automation platform" starting point: the rows it ticks
@@ -3254,6 +3258,7 @@ echo '
 				status.classList.remove("visually-hidden");
 				status.classList.add("api-copy-refused");
 				status.textContent = status.getAttribute("data-refused");
+				status.scrollIntoView({ block: "center" });
 			}
 		};
 		if (navigator.clipboard && window.isSecureContext) {

@@ -117,7 +117,26 @@ function ws_contact_opt_in_journal($watch, $contact_id)
     }
 
     return ws_contact_opt_in_switched($watch['rows'], $after, $contact_id)
-        + array('consent' => (int) $watch['consent'], 'audit' => (int) db_value("SELECT MAX(id) FROM audit_log"));
+        + array('consent' => (int) $watch['consent'], 'own' => ws_contact_opt_in_own_rows($watch, $contact_id), 'audit' => (int) db_value("SELECT MAX(id) FROM audit_log"));
+}
+
+/**
+ * The consent log rows the write itself added (pg_consent_log_staff()): they
+ * are the change, not an answer given since.
+ *
+ * @param array $watch      ws_contact_opt_in_watch()
+ * @param int   $contact_id the contact written
+ * @return int[]
+ */
+function ws_contact_opt_in_own_rows($watch, $contact_id)
+{
+    $who = array("contact_id = '" . (int) $contact_id . "'");
+
+    foreach (array_filter(array_map('pg_privacy_person_token', $watch['addresses']), 'strlen') as $token) {
+        $who[] = "person_token = '" . e($token) . "'";
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT id FROM consent_log WHERE id > '" . (int) $watch['consent'] . "' AND source IN ('panel', 'api') AND (" . implode(' OR ', $who) . ") ORDER BY id"), 'id'));
 }
 
 /**
@@ -207,16 +226,17 @@ function ws_contact_opt_in_kept($fields)
  *
  * @param array[] $rows consent_log rows
  * @param int     $mark the last row when the change was made
+ * @param int[]   $own  the rows the change itself wrote, which do not count
  * @return array since, refused
  */
-function ws_contact_opt_in_answers($rows, $mark)
+function ws_contact_opt_in_answers($rows, $mark, $own = array())
 {
     $since = '';
     $last = (int) $mark;
     $mine = array();
 
     foreach ($rows as $row) {
-        if ((($row['channel'] ?? '') !== 'email') || (($row['purpose'] ?? '') !== 'marketing')) {
+        if ((($row['channel'] ?? '') !== 'email') || (($row['purpose'] ?? '') !== 'marketing') || in_array((int) $row['id'], array_map('intval', (array) $own), true)) {
             continue;
         }
 
@@ -356,7 +376,10 @@ function ws_contact_opt_in_unseen($email, $away)
  * @return array|null own (the contact's opt-in to write, null for a contact
  *                    that is deleted), stamp (its last-change time), keep
  *                    (an opt-out goes to the whole earlier address), others
- *                    (id => to, stamp), held (an opt-in stays off)
+ *                    (id => to, stamp), held (an opt-in stays off), log
+ *                    (the addresses whose answer the consent log is told
+ *                    after it: address => whether it refused before the
+ *                    change), own_rows (what the change wrote there)
  */
 function ws_contact_opt_in_plan($change, $record)
 {
@@ -378,7 +401,15 @@ function ws_contact_opt_in_plan($change, $record)
     $moved = pg_email_given($here, $back);
     $journal = ws_contact_opt_in_kept($fields);
     $rows = ($journal && pg_consent_log_ready() && pg_audit_ready()) ? ws_contact_opt_in_rows(array($here, $back), $id) : null;
-    $plan = array('own' => null, 'stamp' => (int) $record['timestamp'], 'keep' => false, 'others' => array(), 'held' => false);
+    $plan = array('own' => null, 'stamp' => (int) $record['timestamp'], 'keep' => false, 'others' => array(), 'held' => false, 'log' => array(),
+        'own_rows' => array_map('intval', (array) ($journal['own'] ?? array())));
+
+    foreach (array_unique(array($here, $back)) as $address) {
+        if (trim($address) !== '') {
+            $before = ws_contact_opt_in_answers(pg_consent_log_rows(array('email' => $address)), $journal['consent'] ?? 0, $plan['own_rows']);
+            $plan['log'][$address] = ($before['since'] === '') && $before['refused'];
+        }
+    }
 
     if ($rows === null) {
         if ($made || !isset($items['opt_in'])) {
@@ -389,8 +420,8 @@ function ws_contact_opt_in_plan($change, $record)
         return array('own' => 0, 'keep' => $moved, 'held' => !empty($items['opt_in']['from'])) + $plan;
     }
 
-    $answers = function ($email, $contact_id) use ($journal) {
-        return ws_contact_opt_in_answers(pg_consent_log_rows(array('email' => $email, 'contact_id' => $contact_id)), $journal['consent']);
+    $answers = function ($email, $contact_id) use ($journal, $plan) {
+        return ws_contact_opt_in_answers(pg_consent_log_rows(array('email' => $email, 'contact_id' => $contact_id)), $journal['consent'], $plan['own_rows']);
     };
 
     $untouched = ws_contact_opt_in_untouched($rows, $journal['stamps'], ws_contact_opt_in_explained($rows, $journal['stamps'], (int) $change['id']));
@@ -492,6 +523,42 @@ function ws_contact_opt_in_after($plan, $contact_id, $here, $back)
 }
 
 /**
+ * Tells the consent log what stands for the change's addresses once Undo has
+ * written the contacts: a refusal while a contact of the address is one, else
+ * a yes that takes back the no the change itself wrote, never one somebody
+ * else gave. With no contact left the refusal from before the change stands
+ * again.
+ *
+ * @param array $plan ws_contact_opt_in_plan()
+ * @return void
+ */
+function ws_contact_opt_in_logged_back($plan)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+
+    foreach ($plan['log'] as $address => $refused) {
+        $address = (string) $address;
+        $refusing = 0;
+        $opted_in = 0;
+
+        foreach ((array) ws_contact_opt_in_rows(array($address), 0) as $id => $row) {
+            $refusing = (($refusing === 0) && pg_contact_refused($row)) ? $id : $refusing;
+            $opted_in = (($opted_in === 0) && ((int) $row['opt_in'] === 1)) ? $id : $opted_in;
+        }
+
+        if (($refusing > 0) || ($refused && ($opted_in === 0))) {
+            pg_consent_log_staff($refusing, $address, false);
+        } elseif ($opted_in > 0) {
+            $last = pg_consent_log_current(pg_consent_log_rows(array('email' => $address, 'contact_id' => $opted_in)))['email:marketing'] ?? array();
+
+            if ((($last['status'] ?? '') === 'refused') && in_array((int) $last['id'], $plan['own_rows'], true)) {
+                pg_consent_log_staff($opted_in, $address, true);
+            }
+        }
+    }
+}
+
+/**
  * Gives the other contacts of the address the opt-in they had before the
  * change, with their audit lines.
  *
@@ -501,6 +568,8 @@ function ws_contact_opt_in_after($plan, $contact_id, $here, $back)
 function ws_contact_opt_in_others_back($plan)
 {
     if (!$plan['others']) {
+        ws_contact_opt_in_logged_back($plan);
+
         return;
     }
 
@@ -511,4 +580,5 @@ function ws_contact_opt_in_others_back($plan)
     }
 
     pg_audit_record_many('update', 'contacts', $audit_before);
+    ws_contact_opt_in_logged_back($plan);
 }

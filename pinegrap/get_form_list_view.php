@@ -3236,7 +3236,7 @@ function get_form_list_view($properties) {
                     // get values differently based on the field group
                     switch ($field_group) {
                         case 'standard':
-                            $data = $form[$field_name] ?? '';
+                            $data = pg_form_standard_shown($field_name, $form[$field_name] ?? '');
                             // The newest comment is cut before it is escaped, so the cut
                             // never splits an entity or a line break's <br />.
                             if ($field_name == 'newest_comment') {

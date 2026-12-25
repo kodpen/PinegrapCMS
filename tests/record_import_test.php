@@ -66,6 +66,16 @@ function test_record_import_key_fields()
 	pg_assert_true(!pg_record_import_key_ok(record_import_test_field('text box', array('kind' => 'rows'))), 'a rows field');
 }
 
+function test_record_import_key_labels_are_told_apart()
+{
+	pg_assert_same(array(3 => 'Date of birth', 5 => 'Phone (home)', 6 => 'Phone (work)', 7 => 'code'), pg_record_import_key_labels(array(
+		3 => array('name' => 'born', 'label' => '<b>Date of birth</b>: *'),
+		5 => array('name' => 'home', 'label' => 'Phone'),
+		6 => array('name' => 'work', 'label' => 'Phone:'),
+		7 => array('name' => 'code', 'label' => ''),
+	)));
+}
+
 function test_record_import_code_column()
 {
 	pg_assert_same(1, pg_record_import_code_column(pg_submitted_form_export_columns()), 'the export');

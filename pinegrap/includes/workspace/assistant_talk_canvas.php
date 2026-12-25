@@ -127,7 +127,7 @@ function ws_talk_canvas_whole_letters($json)
  * and shape: a JSON text (or its decoded array) of name, size {w, h},
  * scenes (names), scene (the open one), scope (selection | canvas),
  * chosen (layers chosen), layers [{id, kind, name, box [x, y, w, h], text,
- * fill, and locked or hidden, true, on a layer that is}], left_out and photo (true for a photo, false for a blank canvas;
+ * fill, and locked, hidden or drawing3d (a 3D drawing), true, on a layer that is}], left_out and photo (true for a photo, false for a blank canvas;
  * an outline without it, from an editor loaded before it, is kept as null
  * and taken as before) and notes (the notes pinned on it; with them the
  * scope is the canvas). Too large, too many layers or a part of the wrong
@@ -249,7 +249,7 @@ function ws_talk_canvas_check($raw)
 
         $flags = array();
 
-        foreach (array('locked', 'hidden') as $flag) {
+        foreach (array('locked', 'hidden', 'drawing3d') as $flag) {
             if (isset($layer[$flag]) && !is_bool($layer[$flag])) {
                 return $refused;
             }
@@ -605,13 +605,14 @@ function ws_talk_canvas_text($outline)
     $lines[] = ($outline['scope'] === 'selection')
         ? 'Scope: the ' . $outline['chosen'] . ' chosen layer' . (($outline['chosen'] === 1) ? '' : 's') . '; change only these.'
         : 'Scope: the whole canvas; any layer may be changed.';
-    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden] · fill · text):';
+    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden], [3D drawing] · fill · text):';
 
     foreach ($outline['layers'] as $layer) {
         $line = '- ' . $layer['id'] . ' · ' . $layer['kind'] . ' · "' . $layer['name'] . '" · '
             . $layer['box'][0] . ', ' . $layer['box'][1] . ', ' . $layer['box'][2] . ' x ' . $layer['box'][3];
         $line .= empty($layer['locked']) ? '' : ' · [locked]';
         $line .= empty($layer['hidden']) ? '' : ' · [hidden]';
+        $line .= empty($layer['drawing3d']) ? '' : ' · [3D drawing]';
         $line .= ($layer['fill'] !== '') ? ' · ' . $layer['fill'] : '';
         $line .= ($layer['text'] !== '') ? ' · "' . $layer['text'] . '"' : '';
         $lines[] = $line;
