@@ -205,3 +205,15 @@ function test_garden_centre_dates_read_the_pre_order()
 	pg_assert_contains("'from' => \$preorder_days['last']", $source, 'the delivery is over when the last goods came');
 	pg_assert_contains('pg_preorder_address_days(', pg_test_function_source('get_delivery_date'), 'the day a method is checked against');
 }
+
+// The contract says that delivery takes thirty days at most; a plant sold in
+// February for April says its day beside its name.
+function test_garden_centre_legal_documents_name_the_day()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+	$source = pg_test_function_source('pg_legal_documents_for_order');
+
+	pg_assert_contains('pg_preorder_labels(', $source, 'the running pre-orders of its products are read');
+	pg_assert_contains("pg_preorder_list_text(\$preorders[(int) \$item['product_id']] ?? '')", $source, 'and stand behind the name');
+	pg_assert_same(' - Pre-order, ships from 10/4/2027', pg_preorder_list_text('Pre-order, ships from 10/4/2027'));
+}
