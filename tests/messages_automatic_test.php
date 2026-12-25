@@ -119,7 +119,7 @@ function test_messages_automatic_recipe_chain()
 function test_messages_automatic_quick_address()
 {
 	pg_assert_same('workspace_flows.php?quick=1', pg_messages_quick_url(''), 'the quick setup on its first stage');
-	pg_assert_same('workspace_flows.php?quick=thank_then_review', pg_messages_quick_url('thank_then_review'), 'a recipe');
+	pg_assert_same('workspace_flows.php?quick=ask_review', pg_messages_quick_url('ask_review'), 'a recipe');
 	pg_assert_same('workspace_flows.php?quick=1', pg_messages_quick_url('a b<'), 'a key outside the token form opens the first stage');
 }
 

@@ -25,6 +25,10 @@ module: order_line_answers
 - One `update` line of the order with the key `line_answers`: "SKU (2/3): question" => old and new. `pg_privacy_erase_audit_fields()` empties that key, so an erasure takes the texts out of the trail too.
 - `orders.last_modified_timestamp` moves, so the API's `modified_since` finds the order.
 
+## Can a program make the correction?
+- Yes: `POST /orders/{id}/answers` and its MCP tool, under these rules and this write (docs/memory/api/api-line-answers-write.md). A rule is changed here, never there.
+- `pg_order_line_answers_check()` is the save without its lock and its write: the API's dry run.
+
 ## What does not follow a correction?
 - A form a product created or updated when the order was completed keeps its own copy.
 

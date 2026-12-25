@@ -422,6 +422,12 @@
             return;
         }
 
+        // What came onto the cart or left it with the product: seen by who
+        // looks at the product box, not at the rows.
+        if (d.notice) {
+            toast(d.notice, (d.level === 'warning') ? 'warning' : 'info');
+        }
+
         var lineError = !d.ok && (d.line_id > 0);
 
         if (!d.ok && ((d.field === 'product') || (!lineError && (options.field === 'product')))) {

@@ -35516,12 +35516,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    // thousandths: of an amount in a currency written with three decimals, the
-    // site's decimal mark, which tells "1.250" from a thousand and more; the
-    // third decimal must be 0 (pg_amount_typed_figure()).
-    function typedNumber(text, kind, thousandths) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35532,17 +35531,15 @@
             return null;
         }
 
-        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
-            var sign = text.charAt(text.length - 4);
-            var before = text.slice(0, -4);
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
 
-            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
-                if (text.slice(-1) !== '0') {
-                    return null;
-                }
-
-                text = text.slice(0, -1);
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
             }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35588,6 +35585,10 @@
         }
 
         inputs[name].focus();
+
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
 
         return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
@@ -35671,7 +35672,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money', meta.thousandths);
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35695,7 +35696,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);

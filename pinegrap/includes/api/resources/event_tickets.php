@@ -231,7 +231,7 @@ function api_calendar_event_tickets($params) {
 			event_tickets.product_id, event_tickets.calendar_event_id, event_tickets.recurrence_number,
 			event_tickets.state, event_tickets.used_at, event_tickets.used_by, event_tickets.voided_at,
 			event_tickets.created_at, orders.order_number, orders.status,
-			orders.billing_first_name, orders.billing_last_name, " . pg_check_in_payment_columns_sql() . "
+			orders.billing_first_name, orders.billing_last_name, orders.billing_country, " . pg_check_in_payment_columns_sql() . "
 		FROM event_tickets
 		LEFT JOIN orders ON orders.id = event_tickets.order_id
 		WHERE " . implode(' AND ', $paged) . "

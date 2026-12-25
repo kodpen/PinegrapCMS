@@ -290,7 +290,8 @@ function pg_subscription_card_ref_is_sealed($value)
  * The amount a paid order line's subscription is charged each period, and its
  * first charge after the order. Pure.
  *
- * @param array  $item   price, quantity, tax_total, recurring_start_date
+ * @param array  $item   price, quantity, tax_total, recurring_start_date,
+ *                       include_tax (orders.prices_include_tax)
  * @param string $period pg_subscription_periods() key
  * @param int    $now    the time of the order
  * @return array amount (minor units), next_charge_at (unix time)
@@ -298,12 +299,13 @@ function pg_subscription_card_ref_is_sealed($value)
 function pg_subscription_first_charge($item, $period, $now)
 {
     // What the line was charged: the unit price times the quantity, plus the
-    // line's own tax (order_items.tax_total is the line's, not per unit).
+    // line's own tax (order_items.tax_total is the line's, not per unit)
+    // where the price does not hold it.
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
     $later_start_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $now);
 
     return array(
-        'amount'         => (int) round((float) ($item['price'] ?? 0)) * $quantity + (int) round((float) ($item['tax_total'] ?? 0)),
+        'amount'         => (int) round((float) ($item['price'] ?? 0)) * $quantity + pg_order_tax_added($item['include_tax'] ?? 0, round((float) ($item['tax_total'] ?? 0))),
         'next_charge_at' => ($later_start_at > 0) ? $later_start_at : pg_subscription_next_charge_at($now, $period),
     );
 }
@@ -463,12 +465,27 @@ function pg_subscription_checkout_lines($lines, $recurring_mode, $card_ref)
                 'quantity'   => $line['quantity'] ?? 1,
                 'tax_total'  => $line['tax_total'] ?? 0,
                 'recurring_start_date' => (string) ($line['recurring_start_date'] ?? ''),
-            ),
+            ) + (empty($line['include_tax']) ? array() : array('include_tax' => 1)),
             'period' => $period,
         );
     }
 
     return array_values($planned);
+}
+
+/**
+ * An order's lines with the order's rule on each: whether their prices hold
+ * the tax. Pure.
+ *
+ * @param array $lines
+ * @param mixed $include orders.prices_include_tax
+ * @return array
+ */
+function pg_subscription_lines_by_rule($lines, $include)
+{
+    return array_map(function ($line) use ($include) {
+        return array('include_tax' => empty($include) ? 0 : 1) + $line;
+    }, is_array($lines) ? $lines : array());
 }
 
 /**
@@ -937,6 +954,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
     }
 
     $card_ref = (string) ($answer['card_ref'] ?? '');
+    $lines = pg_subscription_lines_by_rule($lines, pg_order_include_tax($order_id));
     $planned = pg_subscription_checkout_lines($lines, pg_payment_recurring_mode($driver), $card_ref);
 
     if (!$planned) {
