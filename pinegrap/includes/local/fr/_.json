@@ -3435,7 +3435,7 @@
     "{var:1}: at most {var:2} can be returned.": "{var:1} : {var:2} au plus peuvent être retournés.",
     "{var:1}: at most {var:2} characters.": "{var:1} : au plus {var:2} caractères.",
     "{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.": "{var:1} : au plus {var:2} numéros de suivi de {var:3} caractères au maximum, chacun avec un transporteur de 20 caractères au maximum ou aucun.",
-    "{var:1}: changed": "{var:1} : modifié",
+    "{var:1}: changed": "{var:1} : modifié",
     "{var:1}: changed on {var:2} records ({var:3})": "{var:1} : modifié sur {var:2} enregistrements ({var:3})",
     "{var:1}: choose a tax code from the list.": "{var:1} : choisissez un code de taxe dans la liste.",
     "{var:1}: choose a tax rate from the list.": "{var:1} : choisissez un taux de taxe dans la liste.",
