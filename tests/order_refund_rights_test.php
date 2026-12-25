@@ -177,6 +177,12 @@ function test_order_refund_rights_note_markers()
 	pg_assert_same('', pg_order_refund_cards_marker(array()));
 	pg_assert_same(array(1 => 3, 2 => 2), pg_credit_points_units_back(array(1 => array('paid' => 1, 'screen' => 2, 'recorded' => 1), 2 => array('recorded' => 2))));
 
+	// The API names the two refusals of a card, which its general answer
+	// passes on as they are.
+	$schema = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	pg_assert_contains('gift_card_spent (', $schema);
+	pg_assert_contains('gift_card_busy (', $schema);
+
 	$restore = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('in_array((int) $expired_gift_card[\'id\'], $refunded_gift_cards, true)', $restore);
 }

@@ -77,6 +77,8 @@ function pg_gift_card_log_code($code) { return '****-****-****-' . substr($code,
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (' . $table . '.saved_for_later = 0)'; }
 function pg_event_tickets_return_refunded($order_id, $units, $return = null) { return 0; }
 function pg_referral_order_refunded($order_id) {}
+function pg_review_order_refunded($order_id) {}
+function pg_delivery_told_order($order_id) {}
 function prepare_form_data_for_output($value, $type) { return $value; }
 
 // The refund's money.
