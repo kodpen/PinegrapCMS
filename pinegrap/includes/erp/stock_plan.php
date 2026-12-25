@@ -1051,26 +1051,25 @@ function erp_stock_plan_days_between($from, $to)
 }
 
 /**
- * (P3) Units a day: the units of the 56 days before today on which the
- * product was in stock, over those days. A day with stock 0 is out of stock
- * and left out, its units too; a day with no row was in stock and sold
- * nothing; a day before the record began (stock unknown) counts as in stock.
- * Days before $history_from are not known at all and are not counted. Under
- * 14 in-stock days, or no sale on them: null, not enough history. Pure.
+ * The days of a window on which the product was in stock, and the units
+ * sold on them. A day with stock 0 is out of stock and left out, its units
+ * too; a day with no row was in stock and sold nothing; a day with stock
+ * unknown (before the record began) counts as in stock. Days before
+ * $history_from are not known at all and are not counted. Pure.
  *
  * @param array<string,array{sold:int,stock:int|null}> $days day => row
- * @param string $today Y-m-d
+ * @param string $before The day after the window's last day, Y-m-d.
  * @param string $history_from The first day the record holds.
- * @return float|null
+ * @return array{days:int,units:int}
  */
-function erp_stock_plan_speed(array $days, $today, $history_from)
+function erp_stock_plan_in_stock(array $days, $before, $history_from)
 {
     $in_stock = 0;
     $units = 0;
 
     for ($back = 1; $back <= ERP_STOCK_PLAN_SPEED_DAYS; $back++) {
 
-        $day = erp_stock_plan_shift_day($today, -$back);
+        $day = erp_stock_plan_shift_day($before, -$back);
 
         if (($history_from !== '') && ($day < $history_from)) {
             break;
@@ -1086,18 +1085,38 @@ function erp_stock_plan_speed(array $days, $today, $history_from)
         $units += ($row === null) ? 0 : max(0, (int) $row['sold']);
     }
 
-    if (($in_stock < ERP_STOCK_PLAN_MIN_DAYS) || ($units <= 0)) {
-        return null;
-    }
-
-    return (float) $units / $in_stock;
+    return array('days' => $in_stock, 'units' => $units);
 }
 
 /**
- * (P4) Season: last year's units in the coming 56 days over last year's
- * units in the 56 days before them, between 0.5 and 2. 1 when either window
- * sold under 10 units or reaches back before the record, but 0.5 when the
- * coming ones had goods to sell and only they sold under 10. Pure.
+ * (P3) Units a day: the units of the 56 days before today on which the
+ * product was in stock, over those days (erp_stock_plan_in_stock()). Under
+ * 14 in-stock days, or no sale on them: null, not enough history. Pure.
+ *
+ * @param array<string,array{sold:int,stock:int|null}> $days day => row
+ * @param string $today Y-m-d
+ * @param string $history_from The first day the record holds.
+ * @return float|null
+ */
+function erp_stock_plan_speed(array $days, $today, $history_from)
+{
+    $window = erp_stock_plan_in_stock($days, $today, $history_from);
+
+    if (($window['days'] < ERP_STOCK_PLAN_MIN_DAYS) || ($window['units'] <= 0)) {
+        return null;
+    }
+
+    return (float) $window['units'] / $window['days'];
+}
+
+/**
+ * (P4) Season: last year's units a day in the coming 56 days over last
+ * year's units per day in stock in the 56 days before them, between 0.5 and
+ * 2. The days before are read as the speed is, so weeks the shop was closed
+ * do not make its opening look like a rise. 1 when either window sold under
+ * 10 units or reaches back before the record, or the earlier one had under
+ * 14 days in stock; but 0.5 when the coming ones had goods to sell and only
+ * they sold under 10. Pure.
  *
  * @param array<string,array{sold:int,stock:int|null}> $days
  * @param string $today
@@ -1135,7 +1154,17 @@ function erp_stock_plan_season(array $days, $today, $history_from)
         return 1.0;
     }
 
-    return round(min(ERP_STOCK_PLAN_SEASON_MAX, max(ERP_STOCK_PLAN_SEASON_MIN, $ahead / $before)), 2);
+    $stocked = erp_stock_plan_in_stock($days, $year_ago, $history_from);
+
+    // Too few days in stock to know what a day sold, as for the speed.
+    if (($stocked['days'] < ERP_STOCK_PLAN_MIN_DAYS) || ($stocked['units'] <= 0)) {
+        return 1.0;
+    }
+
+    // Both as units a day; with no day out of stock this is $ahead / $before.
+    $season = ($ahead * $stocked['days']) / ($stocked['units'] * ERP_STOCK_PLAN_SPEED_DAYS);
+
+    return round(min(ERP_STOCK_PLAN_SEASON_MAX, max(ERP_STOCK_PLAN_SEASON_MIN, $season)), 2);
 }
 
 /**

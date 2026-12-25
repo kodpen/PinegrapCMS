@@ -94,6 +94,105 @@ function test_seasonal_shop_stock_plan_season_ends()
 	pg_assert_same(1.0, erp_stock_plan_season(array(), $today, $from));
 }
 
+// The record of a shop open from 1 May to 30 September that sells 10 a day
+// in both years, its stock 0 at every night of the closed months.
+function seasonal_shop_test_two_years()
+{
+	$days = array();
+
+	for ($day = '2026-01-01'; $day < '2028-01-01'; $day = erp_stock_plan_shift_day($day, 1)) {
+		$open = (substr($day, 5) >= '05-01') && (substr($day, 5) <= '09-30');
+		$days[$day] = $open ? array('sold' => 10, 'stock' => 50) : array('sold' => 0, 'stock' => 0);
+	}
+
+	return $days;
+}
+
+// The weeks after the opening sell what they sold a year before: the closed
+// months in the earlier window are no slow weeks.
+function test_seasonal_shop_stock_plan_season_opens()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php';
+
+	$days = seasonal_shop_test_two_years();
+
+	foreach (array('2027-05-16', '2027-05-20', '2027-06-01', '2027-06-15', '2027-07-10') as $today) {
+		pg_assert_same(10.0, erp_stock_plan_speed($days, $today, '2026-01-01'), 'speed on ' . $today);
+		pg_assert_same(1.0, erp_stock_plan_season($days, $today, '2026-01-01'), 'season on ' . $today);
+	}
+
+	// The first days of the opening are too few to know what a day sold.
+	foreach (array('2027-05-02', '2027-05-10') as $today) {
+		pg_assert_same(1.0, erp_stock_plan_season($days, $today, '2026-01-01'), 'season on ' . $today);
+	}
+
+	// The end of the season is read as before.
+	pg_assert_same(0.88, erp_stock_plan_season($days, '2027-08-12', '2026-01-01'));
+	pg_assert_same(0.5, erp_stock_plan_season($days, '2027-09-15', '2026-01-01'));
+	pg_assert_same(0.5, erp_stock_plan_season($days, '2027-09-29', '2026-01-01'));
+
+	// Days filled in from the orders do not know the stock of the winter:
+	// they count as in stock and the opening still reads as a rise.
+	$filled = array_map(function ($row) {
+		return array('stock' => null) + $row;
+	}, $days);
+	pg_assert_same(2.0, erp_stock_plan_season($filled, '2027-05-20', '2026-01-01'), 'stock unknown');
+}
+
+// What the earlier window's days in stock change, and what they do not.
+function test_seasonal_shop_stock_plan_season_days_in_stock()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php';
+
+	$today = '2027-06-15';
+	$from = '2026-01-01';
+	$year_ago = erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_YEAR_DAYS);
+	$before = erp_stock_plan_shift_day($year_ago, -ERP_STOCK_PLAN_SPEED_DAYS);
+	$window = function ($in_stock, $sold, $ahead) use ($before, $year_ago) {
+		$days = array();
+		for ($i = 0; $i < ERP_STOCK_PLAN_SPEED_DAYS; $i++) {
+			$open = ($i >= (ERP_STOCK_PLAN_SPEED_DAYS - $in_stock));
+			$days[erp_stock_plan_shift_day($before, $i)] = array('sold' => $open ? $sold : 0, 'stock' => $open ? 50 : 0);
+		}
+
+		return seasonal_shop_test_days($days, $year_ago, ERP_STOCK_PLAN_SPEED_DAYS, $ahead);
+	};
+
+	// A product never out of stock: the plain ratio of the two windows.
+	for ($sold = 1; $sold <= 12; $sold++) {
+		for ($ahead = 1; $ahead <= 12; $ahead++) {
+			pg_assert_same(round(min(2.0, max(0.5, $ahead / $sold)), 2), erp_stock_plan_season($window(56, $sold, $ahead), $today, $from), $sold . ' then ' . $ahead);
+		}
+	}
+
+	// A real rise or fall after the opening stays one, inside the bounds.
+	pg_assert_same(1.5, erp_stock_plan_season($window(20, 10, 15), $today, $from));
+	pg_assert_same(2.0, erp_stock_plan_season($window(20, 10, 40), $today, $from));
+	pg_assert_same(0.5, erp_stock_plan_season($window(20, 10, 2), $today, $from));
+
+	// One day with 30 units, or none in stock, says nothing about a season.
+	pg_assert_same(1.0, erp_stock_plan_season($window(1, 30, 5), $today, $from));
+	pg_assert_same(1.0, erp_stock_plan_season($window(13, 30, 5), $today, $from));
+	pg_assert_same(0.5, erp_stock_plan_season($window(14, 30, 5), $today, $from));
+	pg_assert_same(1.0, erp_stock_plan_season($window(0, 0, 5), $today, $from));
+
+	// Sold only on days that ended with nothing left.
+	$sold_out = $window(0, 0, 5);
+	foreach (array_keys($window(56, 1, 1)) as $day) {
+		if ($day < $year_ago) {
+			$sold_out[$day] = array('sold' => 3, 'stock' => 0);
+		}
+	}
+	pg_assert_same(1.0, erp_stock_plan_season($sold_out, $today, $from));
+
+	// A leap day in the earlier window is a day like the others.
+	$days = array();
+	for ($day = '2027-12-01'; $day < '2028-07-01'; $day = erp_stock_plan_shift_day($day, 1)) {
+		$days[$day] = ($day < '2028-02-01') ? array('sold' => 0, 'stock' => 0) : array('sold' => 10, 'stock' => 50);
+	}
+	pg_assert_same(1.0, erp_stock_plan_season($days, '2029-03-05', '2027-12-01'));
+}
+
 // Results of a report by year, month (and day) from "2027-09" => total.
 function seasonal_shop_test_results(array $totals)
 {
