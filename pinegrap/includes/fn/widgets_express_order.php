@@ -3576,48 +3576,50 @@ function _eo_card_saved_html()
  */
 function _eo_hosted_card_html($amount_cents)
 {
-    $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
+    return pg_db_not_keeping(function () use ($amount_cents) {
+        $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if ($key === '') {
-        return '';
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
-
-    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-    if (((int) $amount_cents <= 0) && !$saves_card) {
-        return '';
-    }
-
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-    $order = is_array($order) ? $order : array();
-    // A card kept for renewals is asked for before it is typed (Stripe's
-    // setup_future_usage), as the payment will ask for it.
-    $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
-    // The checkout shows a payment's waiting page (BLIK): submit_order.php
-    // echoes the page the driver answers.
-    $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
-    $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
-
-    // The total can fall to 0 or rise from it on the page itself (a shipping
-    // method, a tax): the service's other form goes along, and per_hundred,
-    // 100.00 in the service's units, from which the page's script works out
-    // the amount (assets/js/payment_hosted.js).
-    if ($saves_card && ($client !== array())) {
-        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
-
-        if ($other['success'] && ((int) $amount_cents > 0)) {
-            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
-        } elseif ($other['success']) {
-            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        if ($key === '') {
+            return '';
         }
-    }
 
-    return pg_payment_box($key, $prepare, null, !empty($client['blik'])
-        ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
-        : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+        $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if (((int) $amount_cents <= 0) && !$saves_card) {
+            return '';
+        }
+
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
+        $order = is_array($order) ? $order : array();
+        // A card kept for renewals is asked for before it is typed (Stripe's
+        // setup_future_usage), as the payment will ask for it.
+        $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
+        // The checkout shows a payment's waiting page (BLIK): submit_order.php
+        // echoes the page the driver answers.
+        $order['page_step'] = true;
+        $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
+        $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+        // The total can fall to 0 or rise from it on the page itself (a shipping
+        // method, a tax): the service's other form goes along, and per_hundred,
+        // 100.00 in the service's units, from which the page's script works out
+        // the amount (assets/js/payment_hosted.js).
+        if ($saves_card && ($client !== array())) {
+            $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+            if ($other['success'] && ((int) $amount_cents > 0)) {
+                $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+            } elseif ($other['success']) {
+                $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+            }
+        }
+
+        return pg_payment_box($key, $prepare, null, !empty($client['blik'])
+            ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
+            : '');
+    });
 }
 
 /**

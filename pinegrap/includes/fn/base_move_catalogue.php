@@ -415,24 +415,26 @@ function pg_base_move_catalogue_cart_due($from, $to, $started, $base, $move)
  */
 function pg_base_move_catalogue_cart($order_id, $from, $to)
 {
-    $move = pg_base_move_decode((string) pg_base_move_read());
-    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
-    $converted = 0;
+    return pg_db_not_keeping(function () use ($order_id, $from, $to) {
+        $move = pg_base_move_decode((string) pg_base_move_read());
+        $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+        $converted = 0;
 
-    if (($move === null) || (pg_order_currency_code($from) !== $move['old'])
-        || !pg_base_move_catalogue_cart_due($from, $to, (int) db_value("SELECT order_date FROM orders WHERE id = '" . (int) $order_id . "'"), $base, $move)) {
-        return 0;
-    }
+        if (($move === null) || (pg_order_currency_code($from) !== $move['old'])
+            || !pg_base_move_catalogue_cart_due($from, $to, (int) db_value("SELECT order_date FROM orders WHERE id = '" . (int) $order_id . "'"), $base, $move)) {
+            return 0;
+        }
 
-    foreach ((array) db_items("SELECT order_items.id, order_items.price
-        FROM order_items INNER JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . (int) $order_id . "' AND products.selection_type = 'donation' AND order_items.price <> 0") as $line) {
-        $price = pg_market_cart_amount(pg_base_move_amount($line['price'], $move['rate'], $move['new']), (int) $order_id);
-        db_q("UPDATE order_items SET price = ? WHERE id = ? AND price = ?", array((string) $price, (string) $line['id'], (string) $line['price']));
-        $converted += max(0, (int) mysqli_affected_rows(db::$con));
-    }
+        foreach ((array) db_items("SELECT order_items.id, order_items.price
+            FROM order_items INNER JOIN products ON products.id = order_items.product_id
+            WHERE order_items.order_id = '" . (int) $order_id . "' AND products.selection_type = 'donation' AND order_items.price <> 0") as $line) {
+            $price = pg_market_cart_amount(pg_base_move_amount($line['price'], $move['rate'], $move['new']), (int) $order_id);
+            db_q("UPDATE order_items SET price = ? WHERE id = ? AND price = ?", array((string) $price, (string) $line['id'], (string) $line['price']));
+            $converted += max(0, (int) mysqli_affected_rows(db::$con));
+        }
 
-    return $converted;
+        return $converted;
+    });
 }
 
 /**

@@ -71,6 +71,7 @@
 - slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name [decision: here]
 - sql-mysql8-reserved-words.md: A column or table alias that MySQL 8 reserves (stored, rank, row, groups…) runs on MariaDB and is a syntax error on MySQL 8; the guard test, the two Workspace queries it broke.
 - sql-silent-wrong-results.md: SQL that runs without an error but reads or writes the wrong thing: an INT or DATE compared to '', GREATEST() of a number and '', SET order, SELECT * vs a column list, migration columns, table traps.
+- sql-unsigned-subtraction.md: Subtracting an INT UNSIGNED column (created_timestamp and the like) fails with error 1690 when the result is below zero, before GREATEST(0, …) sees it; the forms to write instead (#20994)
 - start-and-end-times-hunt.md: Bug hunt of what starts and ends at a set time (2026-12-23): offers, gift cards, events, programmes and feeds in the minutes around both ends; what was fixed, what read clean, what was left
 - submitted-form-delete-thread.md: What deleting a submitted form removes besides forms/form_data (comments, attachments, notifications, watchers, counters), the shared helper and the three delete paths.
 - table-engines-and-row-size.md: Table engines since 2026.4.8 (InnoDB, MyISAM left over the limits), why a write over several tables validates first, InnoDB's 8126-byte row rule, pg_innodb_row_estimate(), maintenance code.

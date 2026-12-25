@@ -107,10 +107,8 @@ function ws_assistant_abilities()
 function ws_assistant_window_kinds()
 {
     $studio = array('studio' => 'left_out: the Studio\'s Console and its search over a whole design stand in the Studio alone');
-    $canvas = array(
-        'open_canvas' => 'left_out: no open canvas stands behind the window',
-        'drawing3d'   => 'owed: a 3D drawing is made on the open canvas alone',
-    );
+    $canvas = array('open_canvas' => 'left_out: no open canvas stands behind the window');
+    $drawing = array('drawing3d' => 'owed: a 3D drawing is made for a canvas of a talk or a channel alone');
     $talk = array(
         'channel_read' => 'left_out: a talk is read with read_talk; it is no channel others write in',
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are a channel\'s, and a talk has none',
@@ -121,7 +119,7 @@ function ws_assistant_window_kinds()
         'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
         'talk_read'    => 'left_out: a talk is private; a channel reads it only for a person who chose "Remember" there',
     );
-    $task = $others + array(
+    $task = $others + $drawing + array(
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are asked for in the channel itself',
         'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
         'voice'        => 'left_out: a voice message is a message of a channel or a talk',
@@ -132,7 +130,7 @@ function ws_assistant_window_kinds()
     return array(
         'talk'    => $talk + $studio + $canvas,
         'canvas'  => $talk + $studio,
-        'studio'  => $talk + $canvas + array(
+        'studio'  => $talk + $canvas + $drawing + array(
             'records'      => 'owed: records, tasks and files cannot be searched or read from here',
             'look_picture' => 'owed: an older picture of the talk cannot be looked at from here',
             'change'       => 'owed: a change to a record cannot be proposed from here',
@@ -216,9 +214,9 @@ function ws_assistant_claude_routes()
         // A channel's request reads the asker's talk where they chose "Remember".
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
-        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
-        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
-        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
+        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => $talk),
+        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => $talk),
+        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => $talk),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
         'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
