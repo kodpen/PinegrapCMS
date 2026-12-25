@@ -1436,6 +1436,7 @@
     "Links open": "Bağlantılar şurada açılır",
     "Links open the record on the page “{var:1}”": "Bağlantılar kaydı “{var:1}” sayfasında açar",
     "Links out": "Giden bağlantılar",
+    "Links that open an invoice, a quote, tickets or a proof without signing in": "Faturayı, teklifi, biletleri veya provayı oturum açmadan açan bağlantılar",
     "Links to files on your computer were removed; their text stayed.": "Bilgisayarınızdaki dosyalara giden bağlantılar kaldırıldı; metinleri duruyor.",
     "Links to the page before and after the one shown, in the order of a menu's pages: each item before the items under it, a page once. On the last page the next link goes back to the first; on a page the menu does not link to, the links are not drawn. The menu is edited under Menus.": "Bir menünün sayfaları sırasında gösterilen sayfadan önceki ve sonraki sayfaya bağlantılar: her öğe altındaki öğelerden önce, her sayfa bir kez. Son sayfada sonraki bağlantısı ilk sayfaya döner; menünün bağlanmadığı bir sayfada bağlantılar çizilmez. Menü, Menüler altında düzenlenir.",
     "Links to the page shown (1 or empty)": "Gösterilen sayfaya bağlanır (1 veya boş)",

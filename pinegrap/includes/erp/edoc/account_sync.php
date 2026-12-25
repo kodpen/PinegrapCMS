@@ -339,7 +339,7 @@ function erp_edoc_account_erp_card($account)
         'is_person' => ((int) ($account['is_person'] ?? 0) === 1),
         'tax_number' => trim((string) ($account['tax_number'] ?? '')),
         'tax_office' => trim((string) ($account['tax_office'] ?? '')),
-        'email' => trim((string) ($account['email'] ?? '')),
+        'email' => trim(pg_privacy_shown_address($account['email'] ?? '')),
         'phone' => trim((string) ($account['phone'] ?? '')),
         'address' => trim((string) ($account['address'] ?? '')),
         'district' => trim((string) ($account['district'] ?? '')),

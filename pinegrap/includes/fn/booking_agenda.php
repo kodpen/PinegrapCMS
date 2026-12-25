@@ -402,7 +402,7 @@ function pg_booking_agenda_without_customer($booking)
  * contact rule of a new booking (pg_booking_agenda_contact_error()). A
  * booking with no customer yet (a visitor's hold) that is kept or cancelled
  * asks for neither, as there is nobody to write to; a typed address is still
- * checked.
+ * checked. Nor does the booking of an erased person ask how to reach them.
  *
  * @param array  $booking the bookings row read before
  * @param string $status  the status it moves to (or keeps)
@@ -420,7 +420,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
         $errors['name'] = lang('Enter the customer\'s name.');
     }
 
-    $contact_error = pg_booking_agenda_contact_error($email, $phone);
+    $erased = pg_privacy_is_person_token($booking['email'] ?? '') && (trim((string) $email . $phone) === '');
+    $contact_error = $erased ? '' : pg_booking_agenda_contact_error($email, $phone);
 
     if (($contact_error !== '') && (!$spared || (trim((string) $email) !== ''))) {
         $errors['email'] = $contact_error;
@@ -1036,7 +1037,7 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 {
     $id = (int) $row['id'];
     $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
-    $email = (string) $row['email'];
+    $email = pg_privacy_shown_address($row['email'], 'words');
     $phone = (string) $row['phone'];
     $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . pg_phone_call_link($phone);
     $badges = pg_booking_agenda_status_badges();
