@@ -456,7 +456,9 @@ function pg_supplier_feed_state($feed, $run)
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
  * @param array|null $pricing    rules (the feed's rules with a margin, else
- *                               null), rate, vat_included; null for none
+ *                               null), rate, vat_included, step (the home
+ *                               currency's smallest unit), home (its code);
+ *                               null for none
  * @return array added, changed, closed, reopened (each 'count', 'rows' of
  *               code, name, note, buy, price, floor), 'records', 'skipped'
  */
@@ -517,7 +519,7 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
 
         if (is_array($pricing['rules'])) {
             $rule = pg_supplier_feed_rule_pick($pricing['rules'], $field($record, 'category'), $field($record, 'brand'));
-            $parts = pg_supplier_feed_price_parts($buy, $rule, (float) $pricing['rate']);
+            $parts = pg_supplier_feed_price_parts($buy, $rule, (float) $pricing['rate'], $pricing['step'] ?? 1);
 
             if ($parts['price'] > 0) {
                 $row['price'] = $parts['price'];
@@ -528,8 +530,8 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         return $row;
     };
 
-    $money = function ($minor) {
-        return pg_format_number((int) $minor / 100, 2);
+    $money = function ($minor) use ($pricing) {
+        return pg_money_figure((int) $minor / 100, $pricing['home'] ?? '');
     };
 
     $seen = array();
@@ -710,17 +712,28 @@ function pg_supplier_feed_rules_decode($json)
  * @param array $post the posted form: rule_margin, rule_fixed, rule_rounding,
  *                    rule_floor, rule_kind[], rule_name[], rule_row_margin[],
  *                    rule_row_fixed[]
+ * @param string     $code   the feed's currency, which the fixed amounts are in:
+ *                           one without decimals refuses a fraction
+ * @param array|null $stored pg_supplier_feed_rules_decode() of the rule saved now,
+ *                           whose fraction may stay; null for none, or for
+ *                           amounts in another currency
  * @return array 'rules' (to store as JSON), 'errors', 'shown' (the card's
  *               values as typed, in pg_supplier_feed_rules_decode()'s shape
  *               with the fixed amounts as text, to draw after a refused save)
  */
-function pg_supplier_feed_rules_input($post)
+function pg_supplier_feed_rules_input($post, $code = '', $stored = null)
 {
     $post = (array) $post;
     $errors = array();
     $text = function ($value) {
         return is_scalar($value) ? trim((string) $value) : '';
     };
+
+    $stored_rows = array();
+
+    foreach (isset($stored['specific']) ? (array) $stored['specific'] : array() as $row) {
+        $stored_rows[$row['kind'] . ':' . pg_supplier_feed_lower($row['name'])] = $row['fixed'];
+    }
 
     $rules = array();
     $margin = pg_supplier_feed_percent_input($text($post['rule_margin'] ?? ''));
@@ -746,6 +759,11 @@ function pg_supplier_feed_rules_input($post)
         $errors[] = lang('The fixed amount must be a number of 0 or more.');
     } else {
         $rules['fixed'] = (int) $fixed;
+        $fraction = pg_money_fraction_refusal(lang('Fixed amount'), $fixed, $code, $stored['fixed'] ?? null);
+
+        if ($fraction !== '') {
+            $errors[] = $fraction;
+        }
     }
 
     $rules['rounding'] = array_key_exists($rounding, pg_supplier_feed_roundings()) ? $rounding : 'none';
@@ -796,6 +814,11 @@ function pg_supplier_feed_rules_input($post)
             $errors[] = lang(array('string' => 'The fixed amount of the rule for {var:1} must be a number of 0 or more.', 'vars' => array($name)));
         } elseif ($row_fixed !== null) {
             $row['fixed'] = (int) $row_fixed;
+            $fraction = pg_money_fraction_refusal(lang('Fixed amount') . ' (' . $name . ')', $row_fixed, $code, $stored_rows[$kind . ':' . pg_supplier_feed_lower($name)] ?? null);
+
+            if ($fraction !== '') {
+                $errors[] = $fraction;
+            }
         }
 
         if (($row_margin === null) && ($row_fixed_text === '')) {
@@ -825,13 +848,16 @@ function pg_supplier_feed_rules_input($post)
  * An amount in minor units as a box shows it, '' for none. Text is a value as
  * typed (a refused save) and is drawn as it is. $zero draws an amount of 0:
  * a rule row's 0 is a rule of its own (it drops the feed's fixed amount), and
- * a row drawn empty would be refused at the next save.
+ * a row drawn empty would be refused at the next save. A whole amount in a
+ * currency without decimals has none; never three, which
+ * pg_supplier_feed_parse_amount() would read back as thousands.
  *
  * @param int|string|null $minor
+ * @param string          $code  the currency it is in
  * @param bool            $zero
  * @return string
  */
-function pg_supplier_feed_amount_text($minor, $zero = false)
+function pg_supplier_feed_amount_text($minor, $code, $zero = false)
 {
     if (is_string($minor)) {
         return $minor;
@@ -841,25 +867,39 @@ function pg_supplier_feed_amount_text($minor, $zero = false)
         return '';
     }
 
-    return pg_format_number((int) $minor / 100, 2);
+    $whole = (pg_currency_minor_step($code) > 1) && ((int) $minor % 100 === 0);
+
+    return pg_format_number((int) $minor / 100, $whole ? 0 : 2);
 }
 
 /**
  * The price rule under card 3's fields (F4): margin, fixed amount, rounding
  * as segments, minimum margin, the formula line, then "Rules by category or
- * brand" as rows with "Add a rule" and each row's remove.
+ * brand" as rows with "Add a rule" and each row's remove. Where the shop's
+ * currency has no decimals every rounding gives the same whole price, so a
+ * line says that in place of the segments; the saved choice is sent as it is.
  *
  * @param array  $rules         from pg_supplier_feed_rules_decode()
  * @param string $currency_code the feed's currency, for the fixed amounts
+ * @param string $home_code     the shop's currency, which the prices are in
  * @return string HTML
  */
-function pg_supplier_feed_rule_fields_html($rules, $currency_code)
+function pg_supplier_feed_rule_fields_html($rules, $currency_code, $home_code = '')
 {
     $currency = h($currency_code);
     $segments = '';
 
     foreach (pg_supplier_feed_roundings() as $value => $label) {
         $segments .= '<button type="button" class="pg-seg-item" data-pg-sf-round="' . h($value) . '" aria-pressed="' . (($rules['rounding'] === (string) $value) ? 'true' : 'false') . '">' . h($label) . '</button>';
+    }
+
+    if (pg_currency_decimals($home_code) === 0) {
+        $rounding = '<div class="pg-field-help">' . h(lang(array(
+            'string' => '{var:1} has no decimals: every selling price is rounded to a whole amount.',
+            'vars'   => array(pg_currency_name_and_code(get_currency_name_from_code($home_code), $home_code)),
+        ))) . '</div>';
+    } else {
+        $rounding = '<span class="pg-seg pg-seg-wrap" role="group" aria-labelledby="sf_rule_rounding_label">' . $segments . '</span>';
     }
 
     $rows = '';
@@ -877,12 +917,12 @@ function pg_supplier_feed_rule_fields_html($rules, $currency_code)
                                     </div>
                                     <div class="col-12 md:col-6">
                                         <label class="pg-field-label" for="sf_rule_fixed">' . h(lang('Fixed amount')) . ' <span class="pg-text-meta">' . $currency . '</span></label>
-                                        <input type="text" inputmode="decimal" class="pg-input" id="sf_rule_fixed" name="rule_fixed" value="' . h(pg_supplier_feed_amount_text($rules['fixed'])) . '" />
+                                        <input type="text" inputmode="decimal" class="pg-input" id="sf_rule_fixed" name="rule_fixed" value="' . h(pg_supplier_feed_amount_text($rules['fixed'], $currency_code)) . '" />
                                     </div>
                                     <div class="col-12 md:col-6">
                                         <span class="pg-field-label d-block" id="sf_rule_rounding_label">' . h(lang('Rounding')) . '</span>
                                         <input type="hidden" name="rule_rounding" id="sf_rule_rounding" value="' . h($rules['rounding']) . '" />
-                                        <span class="pg-seg pg-seg-wrap" role="group" aria-labelledby="sf_rule_rounding_label">' . $segments . '</span>
+                                        ' . $rounding . '
                                     </div>
                                     <div class="col-12 md:col-6">
                                         <label class="pg-field-label" for="sf_rule_floor">' . h(lang('Minimum margin %')) . '</label>
@@ -917,7 +957,7 @@ function pg_supplier_feed_rule_row_html($row, $currency)
         . '<div class="col-12 md:col-3"><select class="pg-input" name="rule_kind[]" aria-label="' . h(lang('Kind')) . '">' . $kinds . '</select></div>'
         . '<div class="col-12 md:col-4"><input type="text" class="pg-input" name="rule_name[]" maxlength="150" value="' . h($row['name']) . '" aria-label="' . h(lang('Category or brand')) . '" placeholder="' . h(lang('Category or brand')) . '" /></div>'
         . '<div class="col-6 md:col-2"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_margin[]" value="' . h((string) $row['margin']) . '" aria-label="' . h(lang('Margin %')) . '" placeholder="' . h(lang('Margin %')) . '" /></div>'
-        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'], true)) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
+        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'], $currency, true)) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
         . '</div></div><div class="pg-list-row-side"><button type="button" class="pg-icon-button" data-pg-sf-rule-remove aria-label="' . h(lang('Remove the rule')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div></div>';
 }
 
@@ -1578,7 +1618,7 @@ function pg_supplier_feed_test_pull($feed)
     return array(
         'ok'    => true,
         'error' => '',
-        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'])),
+        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'], 'step' => $context['step'], 'home' => pg_shop_currency_code())),
         'cut'   => ($cursor !== null),
     );
 }

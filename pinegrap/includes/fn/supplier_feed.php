@@ -30,7 +30,8 @@
  * The price rule (pg_supplier_feed_price()) is pure: buy price net of VAT
  * × (1 + margin %) + fixed amount (in the feed's currency), times the rate to
  * the home currency, rounded (none, whole, ending in ,90 or ,99), never
- * under the floor: buy price × (1 + floor margin %) at the same rate.
+ * under the floor: buy price × (1 + floor margin %) at the same rate. In a
+ * shop whose currency has no smaller unit every price is a whole amount.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -1001,13 +1002,12 @@ function pg_supplier_feed_lower($text)
  *                             (minor units of the feed's currency), rounding
  *                             ('none', 'whole', '90', '99'), floor_margin (%)
  * @param float $rate          home currency per unit of the feed's currency, 1 for the same
- * @param int   $home_decimals minor-unit places of the home currency
- * @param int   $feed_decimals minor-unit places of the feed's currency
+ * @param int   $step          the home currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int minor units of the home currency; 0 when there is no buy price
  */
-function pg_supplier_feed_price($buy, $rule, $rate, $home_decimals = 2, $feed_decimals = 2)
+function pg_supplier_feed_price($buy, $rule, $rate, $step = 1)
 {
-    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals, $feed_decimals);
+    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $step);
 
     return $parts['price'];
 }
@@ -1016,14 +1016,17 @@ function pg_supplier_feed_price($buy, $rule, $rate, $home_decimals = 2, $feed_de
  * pg_supplier_feed_price() with whether the floor lifted the price: the
  * rounded price was under buy price plus the minimum margin.
  *
+ * With a $step above 1 (yen, won) the exact figure is rounded once to the
+ * nearest whole amount, up when the floor lifts it, and never to 0; the
+ * endings ,90 and ,99 are whole there too.
+ *
  * @param int   $buy
  * @param array $rule
  * @param float $rate
- * @param int   $home_decimals
- * @param int   $feed_decimals
+ * @param int   $step
  * @return array 'price' (minor units of the home currency), 'floor' (bool)
  */
-function pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals = 2, $feed_decimals = 2)
+function pg_supplier_feed_price_parts($buy, $rule, $rate, $step = 1)
 {
     $buy = (int) $buy;
     $rate = (float) $rate;
@@ -1036,16 +1039,26 @@ function pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals = 2, $f
     $fixed = isset($rule['fixed']) ? (float) $rule['fixed'] : 0.0;
     $floor_margin = isset($rule['floor_margin']) ? (float) $rule['floor_margin'] : 0.0;
     $rounding = isset($rule['rounding']) ? (string) $rule['rounding'] : 'none';
-    $scale = $rate * pow(10, (int) $home_decimals - (int) $feed_decimals);
+    $step = (int) $step;
 
-    $price = (int) round(($buy * (1 + $margin / 100) + $fixed) * $scale);
-    $floor = ($floor_margin > 0) ? (int) round($buy * (1 + $floor_margin / 100) * $scale) : 0;
+    $price = ($buy * (1 + $margin / 100) + $fixed) * $rate;
+    $floor = ($floor_margin > 0) ? $buy * (1 + $floor_margin / 100) * $rate : 0.0;
 
-    $price = pg_supplier_feed_round_price($price, $rounding, (int) $home_decimals, false);
+    if ($step > 1) {
+        // Four places drop a float's last digits, so 2,200 kept as
+        // 2,200.0000000001 is not lifted to 2,201.
+        $price = max($step, (int) (floor(round($price, 4) / $step + 0.5) * $step));
+        $floor = (int) (ceil(round($floor, 4) / $step) * $step);
+
+        return array('price' => max($price, $floor), 'floor' => ($price < $floor));
+    }
+
+    $floor = (int) round($floor);
+    $price = pg_supplier_feed_round_price((int) round($price), $rounding, false);
     $lifted = ($price < $floor);
 
     if ($lifted) {
-        $price = pg_supplier_feed_round_price($floor, $rounding, (int) $home_decimals, true);
+        $price = pg_supplier_feed_round_price($floor, $rounding, true);
     }
 
     return array('price' => max(0, $price), 'floor' => $lifted);
@@ -1069,26 +1082,20 @@ function pg_supplier_feed_price_held($last, $buy)
 }
 
 /**
- * Rounds a price in minor units: 'whole' to the nearest whole unit, '90' or
+ * Rounds a price in hundredths: 'whole' to the nearest whole unit, '90' or
  * '99' to the nearest price ending in ,90 or ,99 (a tie goes up, never 0 or
- * below). $up takes the first such price at or above instead. A currency
- * without two decimals rounds ,90 and ,99 as whole.
+ * below). $up takes the first such price at or above instead.
  *
  * @param int    $price
  * @param string $rounding
- * @param int    $decimals
  * @param bool   $up
  * @return int
  */
-function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
+function pg_supplier_feed_round_price($price, $rounding, $up)
 {
-    $unit = (int) pow(10, max(0, $decimals));
+    $unit = 100;
 
-    if (in_array($rounding, array('90', '99'), true) && ($decimals < 2)) {
-        $rounding = 'whole';
-    }
-
-    if (($rounding === 'whole') && ($unit > 1)) {
+    if ($rounding === 'whole') {
         $low = (int) (floor($price / $unit) * $unit);
 
         if ($low === $price) {
@@ -1099,7 +1106,7 @@ function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
     }
 
     if (in_array($rounding, array('90', '99'), true)) {
-        $ending = (int) $rounding * (int) pow(10, $decimals - 2);
+        $ending = (int) $rounding;
         $below = (int) (floor(($price - $ending) / $unit) * $unit) + $ending;
         $above = ($below === $price) ? $below : $below + $unit;
 

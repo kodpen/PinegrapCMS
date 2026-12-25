@@ -103,11 +103,22 @@ $contacts = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 preg_match('/^function pg_contact_holders\(\)\n\{.*?^\}/ms', $contacts, $holders);
 eval($holders[0]);
 
+// What reads a consent cell, out of the modules that need the whole site.
+foreach (array('core' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'), 'list_paging' => array('pg_list_search_fold', 'pg_list_search_bare')) as $module => $names) {
+    $module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+
+    foreach ($names as $name) {
+        preg_match('/^function ' . $name . '\(.*?^\}/ms', $module, $found);
+        eval($found[0]);
+    }
+}
+
 function pg_test_contact_of($id) { return db_item("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"); }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require PG_FUNCTIONS_DIR . '/includes/fn/importers.php';
 require PG_FUNCTIONS_DIR . '/includes/import/shopify.php';
 $out = array();

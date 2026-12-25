@@ -8,7 +8,7 @@ module: importers
 - Reader `includes/import/woocommerce.php`, writer `includes/import/write_product.php` (kind `product`, shared with the Shopify reader). Tests: `tests/import_woocommerce_test.php` on `tests/fixtures/import/woocommerce.csv`. Framework: `import-framework.md`.
 
 ## How is the file read?
-- `pg_import_woocommerce_open()` reads the header (lower case, BOM dropped, separator by `pg_csv_read_separator()`) and makes one pass: for every variable parent its keys (`id:<ID>` and the SKU in lower case) and, for every parent reference, the byte offsets of its variation rows. Variations may stand anywhere; the cursor holds the offsets.
+- `pg_import_woocommerce_open()` reads the header (lower case, any language: `import-woocommerce-headings.md`; BOM dropped, separator by `pg_csv_read_separator()`) and makes one pass: for every variable parent its keys (`id:<ID>` and the SKU in lower case) and, for every parent reference, the byte offsets of its variation rows. Variations may stand anywhere; the cursor holds the offsets.
 - `_next()` gives one item per product: a variation of a parent in the file is read with it and passed over; one whose parent is missing is an item that fails ("Its parent product … is not in the file"). Grouped and external products are items the writer skips. Type flags: `import-woocommerce-type-and-sale.md`.
 - Key `woo:product:<ID>`, else `woo:sku:<sku>`, else `woo:line:<n>`.
 

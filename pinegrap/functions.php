@@ -364,6 +364,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_lengths.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_switches.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_file.php');

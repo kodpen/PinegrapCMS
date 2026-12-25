@@ -204,6 +204,45 @@ function pg_import_detect_kind($head)
 }
 
 /**
+ * The kind of an uploaded file, with what to tell the person when it is not
+ * read. A file pg_import_detect_kind() does not know may be a WooCommerce
+ * export in another language, which its rows tell.
+ *
+ * @param string $file
+ * @return array{kind:string,refusal:string}
+ */
+function pg_import_detect_file($file)
+{
+    $head = (string) @file_get_contents($file, false, null, 0, 8192);
+    $kind = pg_import_detect_kind($head);
+
+    if ($kind !== '') {
+        return array('kind' => $kind, 'refusal' => '');
+    }
+
+    // An XML or a binary file has no rows to read.
+    if ((strncmp(ltrim($head, "\xEF\xBB\xBF \t\r\n"), '<', 1) !== 0) && (strpos($head, "\0") === false) && pg_import_reader_load('woocommerce')) {
+        $found = pg_import_woocommerce_recognize($file);
+
+        if ($found['read']) {
+            return array('kind' => 'woocommerce', 'refusal' => '');
+        }
+
+        if ($found['like']) {
+            $refusal = lang('The file looks like a WooCommerce products export, but its columns cannot be told for certain: the headings are in another language and a column was left out, moved or added.');
+
+            if ($found['doubt'] !== '') {
+                $refusal .= ' ' . lang(array('string' => 'The first column in doubt is "{var:1}".', 'vars' => array($found['doubt'])));
+            }
+
+            return array('kind' => '', 'refusal' => $refusal . ' ' . lang('In WordPress, set the Language of your user profile to English (United States), export the products again with all columns, and upload the new file.'));
+        }
+    }
+
+    return array('kind' => '', 'refusal' => lang('The file is not an export this screen knows: a WordPress or Squarespace site export (XML), a WooCommerce, Shopify, Squarespace, Webflow or Wix products CSV, a Shopify or Squarespace customers CSV, a Wix contacts CSV, a Webflow or Wix collection CSV, or a Webflow 301 redirects CSV.'));
+}
+
+/**
  * The reader file of a kind, '' when the kind has none on this site yet.
  *
  * @param string $kind
@@ -292,7 +331,7 @@ function pg_import_precheck($kind, $item)
  * Pure.
  *
  * @param mixed $answer
- * @return array{result:string,id:int,reason:string}
+ * @return array{result:string,id:int,reason:string,counted:string}
  */
 function pg_import_writer_answer($answer)
 {
@@ -307,7 +346,7 @@ function pg_import_writer_answer($answer)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('The writer made a row but did not say which.'));
     }
 
-    return array('result' => $answer['result'], 'id' => $id, 'reason' => trim((string) ($answer['reason'] ?? '')));
+    return array('result' => $answer['result'], 'id' => $id, 'reason' => trim((string) ($answer['reason'] ?? '')), 'counted' => (string) ($answer['counted'] ?? ''));
 }
 
 /**
@@ -399,6 +438,44 @@ function pg_import_report_add($report, $result, $item, $reason)
     );
 
     return $report;
+}
+
+/**
+ * The report with one more of what a writer only counts ('counted' in its
+ * answer): too many rows can say it for a line each. Pure.
+ *
+ * @param array  $report
+ * @param string $what   '' for nothing
+ * @return array
+ */
+function pg_import_report_count($report, $what)
+{
+    if ((string) $what !== '') {
+        $report['counted'][$what] = (int) ($report['counted'][$what] ?? 0) + 1;
+    }
+
+    return $report;
+}
+
+/**
+ * The sentences of what the report counted.
+ *
+ * @param array $report
+ * @return string[]
+ */
+function pg_import_report_counted($report)
+{
+    $yes = (int) ($report['counted']['sms_yes_lost'] ?? 0);
+    $no = (int) ($report['counted']['sms_no_lost'] ?? 0);
+
+    if ($yes + $no === 0) {
+        return array();
+    }
+
+    return array(lang(array(
+        'string' => 'Answers to marketing SMS not kept, because the row has no mobile number a message can go to: {var:1} (yes: {var:2}, no: {var:3})',
+        'vars'   => array(pg_format_number($yes + $no, 0), pg_format_number($yes, 0), pg_format_number($no, 0)),
+    )));
 }
 
 /**
@@ -1003,6 +1080,7 @@ function pg_import_run($import_id, $budget)
         $result = pg_import_write($import, $related, (array) $item);
         $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result']);
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
+        $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
 
         // What the old site showed at an address of its own gets a 301 from
         // that path (includes/import/write_redirect.php).

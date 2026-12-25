@@ -33,7 +33,7 @@ module: product_form_pieces
 - The order screen names each answer by its stored name; the API gives each answer its piece (`unit`); deleting an order takes its answers and files; required fields on the classic cart and the express order.
 
 ## What was left?
-- More than 100 pieces on a line are refused ([[product-form-line-quantity-limit]]). Decisions: a set that holds a product with its own form (#19159), which piece a return means (#19160), a text corrected after the order (#19161).
+- More than 100 pieces on a line are refused ([[product-form-line-quantity-limit]]). Returns: [[order-returns-pieces]]. Decisions: a set that holds a product with its own form (#19159), a text corrected after the order (#19161).
 - The classic order page and the receipts count the pieces by what was answered too, since #19570 ([[order-returns-after-a-repair]]).
 - A quantity lowered takes the last piece: the shopper cannot take the second of three texts out, only write over it.
 - The export of several files (`orders.zip`) holds no product form answers at all.
