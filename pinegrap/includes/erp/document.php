@@ -578,6 +578,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead.
@@ -617,6 +618,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');

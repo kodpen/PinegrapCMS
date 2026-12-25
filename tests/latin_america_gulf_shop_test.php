@@ -86,6 +86,9 @@ function test_latam_gulf_pdf_writes_the_code_for_a_sign_its_font_lacks()
 	pg_assert_same("SAR\u{00A0}129.00", pg_pdf_currency_signs("\u{20C1}129.00", $riyal), 'and without');
 	pg_assert_same('₺129,00 R$5,00', pg_pdf_currency_signs('₺129,00 R$5,00', $riyal), 'a sign the font has stays');
 	pg_assert_same("AZN\u{00A0}5.00", pg_pdf_currency_signs("\u{20BC}5.00", array(array('code' => 'AZN', 'symbol' => '&#8380;'))), 'a sign stored as an entity');
+	$manat = array(array('code' => 'AZN', 'symbol' => "\u{20BC}"));
+	pg_assert_same("<td>-5,00\u{00A0}AZN</td><td>7,00\u{00A0}AZN</td>", pg_pdf_currency_signs("<td>-5,00\u{00A0}\u{20BC}</td><td>7,00&nbsp;\u{20BC}</td>", $manat), 'a sign behind its figure');
+	pg_assert_same("AZN\u{00A0}5,00 AZN\u{00A0}6,00", pg_pdf_currency_signs("\u{20BC}5,00 \u{20BC}6,00", $manat), 'signs in front, side by side');
 	pg_assert_same("\u{20C1}5", pg_pdf_currency_signs("\u{20C1}5", array(array('code' => '', 'symbol' => "\u{20C1}"))), 'no code to write');
 	pg_assert_contains('pg_pdf_currency_signs($html, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'every ERP paper');
 }

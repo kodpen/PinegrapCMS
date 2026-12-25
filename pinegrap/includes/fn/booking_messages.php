@@ -139,13 +139,18 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
 
 /**
  * The business's address on one line, from the site's organization settings
- * (pure: the values come in).
+ * (pure: the values come in). '' with nothing but a country: a new site
+ * knows that alone, and it tells a visitor no place to come to.
  *
  * @param array $parts address_1, address_2, city, state, zip_code, country
  * @return string
  */
 function pg_booking_place_text($parts)
 {
+    if (!pg_organization_address_given($parts)) {
+        return '';
+    }
+
     $line = array();
 
     foreach (array('address_1', 'address_2') as $key) {

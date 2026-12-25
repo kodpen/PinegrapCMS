@@ -693,13 +693,14 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 // Separators of the panel language, as erp_money_out()
                                 // writes the figures around them.
                                 var separators = ' . json_encode(erp_number_separators(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                                var sign = ' . json_encode(pg_money_sign_pattern(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 var money = function (kurus) {
                                     var parts = (Math.abs(kurus) / 100).toFixed(2).split(".");
-                                    var whole = (kurus < 0 ? "-" : "") + marks.symbol + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands);
-                                    if (marks.decimals === 0 && kurus % 100 === 0) {
-                                        return whole + marks.suffix;
+                                    var figure = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands);
+                                    if (marks.decimals !== 0 || kurus % 100 !== 0) {
+                                        figure += separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "");
                                     }
-                                    return whole + separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "") + marks.suffix;
+                                    return pgMoneyPlaced(sign, figure, marks.symbol, marks.suffix, kurus < 0);
                                 };
                                 var line = function (id, count) {
                                     var list = prices[id] || {};

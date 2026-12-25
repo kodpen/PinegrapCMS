@@ -371,7 +371,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -692,7 +692,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -829,7 +829,7 @@ function get_shopping_cart_content($properties) {
                     
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -1908,7 +1908,7 @@ function get_shopping_cart_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -2225,7 +2225,7 @@ function get_shopping_cart_content($properties) {
                         products.full_description,
                         products.details,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -2444,7 +2444,7 @@ function get_shopping_cart_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.

@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
 /**
  * One account.
  *
@@ -236,9 +238,11 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
 
 /**
  * The place line of an address, written the way its country writes it:
- * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
- * Australia and India, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
- * Europe. The country's name follows when it is not the store's own, in the
+ * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in the United
+ * States, "10115 Berlin" in most of Europe; a country with an order of its
+ * own (includes/geo/address_order.php) takes that one, "London SW1A 1AA".
+ * A paper that prints the street too asks erp_address_lines(). The country's
+ * name follows when it is not the store's own, in the
  * language lang() speaks at that moment: the one the labels beside it on the
  * screen or the document are written in.
  *
@@ -258,21 +262,21 @@ function erp_address_locality($parts, $country_code, $with_country = true)
         return implode($glue, array_filter(array_map('trim', $items), 'strlen'));
     };
 
-    switch ($country) {
+    $address = array('district' => $district, 'city' => $city, 'state' => $state, 'country' => $country);
+
+    switch (pg_address_order_differs($address) ? 'own order' : $country) {
+        case 'own order':
+            $line = implode(' ', pg_address_lines(array('zip_code' => $postcode, 'country_label' => '') + $address));
+            break;
+
         case 'TR':
             $line = $join(array($postcode, $district, $city, $state));
             break;
 
         case 'US':
-        case 'CA':
-        case 'AU':
-        case 'IN':
             $line = $join(array($join(array($district, $city), ', '), $join(array($state, $postcode))), ', ');
             break;
 
-        case 'GB':
-        case 'IE':
-        case 'NZ':
         case 'SG':
             $line = $join(array($district, $city, $state, $postcode));
             break;
@@ -289,10 +293,102 @@ function erp_address_locality($parts, $country_code, $with_country = true)
 }
 
 /**
+ * The lines of an address on a document: the street above
+ * erp_address_locality(), as every paper had it, or the lines of a country
+ * with an order of its own, its name the last one. Plain text; without such
+ * an order the place line is there even when it is empty.
+ *
+ * @param array  $parts        address (or address_1 and address_2), postcode,
+ *                             district, city, state
+ * @param string $country_code
+ * @param string $country      the country as it is printed, '' to leave it
+ *                             out; null to name one abroad
+ * @param string $glue         between the place and the country on one line
+ * @return string[]
+ */
+function erp_address_lines($parts, $country_code, $country = null, $glue = ', ')
+{
+    $code = erp_account_country($country_code);
+    $address = array('country' => $code);
+
+    foreach (array('address_1' => $parts['address'] ?? '', 'address_2' => '', 'district' => '', 'city' => '', 'state' => '') as $name => $other) {
+        $address[$name] = trim((string) ($parts[$name] ?? $other));
+    }
+
+    if ($country === null) {
+        $country = (($code === '') || ($code === erp_default_country_code())) ? '' : pg_geo_country_label_site($code);
+    }
+
+    if (pg_address_order_differs($address)) {
+        return pg_address_lines(array('zip_code' => trim((string) ($parts['postcode'] ?? '')), 'country_label' => $country) + $address);
+    }
+
+    $lines = array_values(array_filter(array($address['address_1'], $address['address_2']), 'strlen'));
+    $lines[] = implode($glue, array_filter(array(erp_address_locality($parts, $code, false), $country), 'strlen'));
+
+    return $lines;
+}
+
+/**
+ * Lines as a document's template repeats them: "text", and "next" on every
+ * line but the first.
+ *
+ * @param string[] $lines erp_address_lines() or erp_seller_lines()
+ * @return array[]
+ */
+function erp_template_text_rows(array $lines)
+{
+    $rows = array();
+
+    foreach (array_values($lines) as $i => $line) {
+        $rows[] = array('text' => $line, 'next' => ($i > 0));
+    }
+
+    return $rows;
+}
+
+/**
+ * The country the seller's address is written by: the one typed in the site
+ * settings, or the store's when that text names none.
+ *
+ * @param array $seller country
+ * @return string ISO code, '' for none
+ */
+function erp_seller_country($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+    $code = pg_address_country_code($seller['country'] ?? '');
+
+    return erp_account_country(isset(pg_sales_map_iso_countries()[$code]) ? $code : '');
+}
+
+/**
+ * The seller's address on a document, line by line, in the order of the
+ * seller's country and with its name as it was typed: one empty line for a
+ * seller with nothing but a country, which is no address.
+ *
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
+ * @return string[]
+ */
+function erp_seller_lines($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return array('');
+    }
+
+    $code = erp_seller_country($seller);
+
+    return erp_address_lines(array('postcode' => $seller['zip_code'] ?? '') + $seller, $code, trim((string) ($seller['country'] ?? '')), ($code === 'TR') ? ' ' : ', ');
+}
+
+/**
  * The seller's place line on a document, from the organization's address in
  * the site settings. The settings hold the country as free text, so it is
- * printed as typed, after the place in the store country's own order; '' for
- * a seller with nothing but a country, which is no address.
+ * printed as typed, after the place in the seller country's own order; '' for
+ * a seller with nothing but a country, which is no address. A template that
+ * prints the street too repeats seller.address_lines (erp_seller_lines()).
  *
  * @param array $seller  address_1, address_2, zip_code, city, state, country
  * @return string
@@ -305,7 +401,7 @@ function erp_seller_locality($seller)
         return '';
     }
 
-    $store = erp_account_country('');
+    $store = erp_seller_country($seller);
     $line = erp_address_locality(array(
         'postcode' => (string) ($seller['zip_code'] ?? ''),
         'city' => (string) ($seller['city'] ?? ''),
@@ -1367,12 +1463,19 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
  * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
  *
+ * With 'groups' the contacts $user_id may open are searched and answered as
+ * with 'all', every other one as with 'names'; a phone number finds such a
+ * contact too when it is the whole number, however either is written.
+ *
  * @param string $query
  * @param int    $limit
- * @param string $scope  erp_contact_search_scope()
- * @return array  Rows: id, name, company, account_id; with 'all' also email, phone, city
+ * @param string $scope    erp_contact_search_scope()
+ * @param int    $user_id  whose contact groups 'groups' asks; without one no
+ *                         contact is answered with its details
+ * @return array  Rows: id, name, company, account_id; with 'all', and for the
+ *                person's own contacts with 'groups', also email, phone, city
  */
-function erp_contact_search($query, $limit = 15, $scope = 'names')
+function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
 {
     $query = trim((string) $query);
 
@@ -1380,27 +1483,52 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
         return array();
     }
 
-    $all = ($scope === 'all');
+    $groups = ($scope === 'groups');
+    $details = $groups || ($scope === 'all');
 
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
+    $details_sql = $details
+        ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query)
+        : '';
+    $reach_sql = '';
+
+    if ($groups) {
+        $reach_sql = pg_contact_owner_sql((int) $user_id, 'c.id');
+        $details_sql = "(" . $reach_sql . " AND (" . $details_sql . "))";
+        $digits = pg_phone_search_national($query);
+
+        // The digits in their order are asked first: taking the separators
+        // out of every stored number is dear (pg_phone_search_or_sql()).
+        foreach (($digits !== '') ? array('c.mobile_phone', 'c.business_phone', 'c.home_phone') : array() as $column) {
+            $details_sql .= " OR (" . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
+                . pg_order_report_same_phone_sql(pg_sms_number_sql($column), $query) . ")";
+        }
+    }
+
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
+            . ($details ? " OR " . $details_sql : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
     $results = array();
 
     foreach ($rows as $row) {
-        // With 'names' the row holds no e-mail address, so the name of a
-        // contact that has nothing else is its number.
+        $open = $details && (!$groups || ((int) $row['in_reach'] === 1));
+
+        // Without its details the row holds no e-mail address, so the name of
+        // a contact that has nothing else is its number.
+        if (!$open) {
+            unset($row['email_address']);
+        }
+
         $name = pg_contact_heading_name($row);
 
         $result = array(
@@ -1410,7 +1538,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
             'account_id' => (int) $row['account_id'],
         );
 
-        if ($all) {
+        if ($open) {
             $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
             $result['email'] = trim((string) $row['email_address']);
             $result['phone'] = pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $query);
@@ -1427,19 +1555,23 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
  * What a viewer may read of contacts from the ERP. Every ERP place that
  * searches, lists or reads a contact for the screen asks this.
  *
- * all    with the contacts right (validate_contacts_access()): names,
- *        companies, e-mail addresses and phone numbers, answered with the
- *        details
- * names  an ERP clerk without it: names and companies, nothing else
+ * all    from the manager role up: names, companies, e-mail addresses and
+ *        phone numbers, answered with the details
+ * groups the search of a person with the user role and the contacts right
+ *        (validate_contacts_access()): the contacts of the groups given to
+ *        them (pg_contact_owner_sql()) as 'all', every other one as 'names'
+ * names  an ERP clerk without the contacts right: names and companies,
+ *        nothing else
  * none   the read-only accountant, who cannot link a contact, and anybody
  *        without the ERP right
  *
  * Asked about one contact, a contact linked to an account is 'all' for
- * everybody with the ERP right: it is that account's own person.
+ * everybody with the ERP right: it is that account's own person. Any other
+ * is 'all' for who may open it and 'names' for who may not, never 'groups'.
  *
  * @param array|null $user        validate_user() row, or null for the viewer
  * @param int        $contact_id  the contact to be read, 0 for the search
- * @return string  'all', 'names' or 'none'
+ * @return string  'all', 'groups', 'names' or 'none'
  */
 function erp_contact_search_scope($user = null, $contact_id = 0)
 {
@@ -1463,7 +1595,15 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
         return 'none';
     }
 
-    return validate_contacts_access($user, true) ? 'all' : 'names';
+    if (!validate_contacts_access($user, true)) {
+        return 'names';
+    }
+
+    if ((int) $contact_id <= 0) {
+        return 'groups';
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $contact_id . "' AND " . pg_contact_owner_sql((int) $user['id'], 'contacts.id')) > 0) ? 'all' : 'names';
 }
 
 /**

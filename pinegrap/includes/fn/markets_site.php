@@ -142,7 +142,8 @@ function pg_market_visitor_country(array $ecommerce, $geo)
 
 /**
  * The country list's choices: every country of the markets given, by name.
- * A code with no country row is left out. Pure but for the sort.
+ * A code with no country row is left out. Pure but for the sort, the one of
+ * the page's language (pg_geo_label_compare()).
  *
  * @param array $markets Rows with 'countries' (codes)
  * @param array $names   code => name
@@ -160,14 +161,7 @@ function pg_market_country_choices(array $markets, array $names)
         }
     }
 
-    if (class_exists('Collator')) {
-        $collator = new Collator(defined('LANGUAGE') ? (string) LANGUAGE : 'en');
-        uasort($choices, function ($a, $b) use ($collator) {
-            return (int) $collator->compare($a, $b);
-        });
-    } else {
-        asort($choices, SORT_NATURAL | SORT_FLAG_CASE);
-    }
+    uasort($choices, 'pg_geo_label_compare');
 
     return $choices;
 }

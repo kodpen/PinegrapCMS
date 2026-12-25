@@ -131,6 +131,9 @@ function pg_panel_actions()
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // An assistant's pieces and "Draw again" in a channel.
+        'assistant_channel_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_sync', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_channel_again' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_again', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
         // the handler checks the session, the token and the role's lock.

@@ -206,8 +206,8 @@ function erp_waybill_open_orders($limit)
     $offset = 0;
 
     do {
-        $rows = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
-                TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
+        $rows = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company, orders.billing_email_address,
+                contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, contacts.business_country AS contact_country,
                 COALESCE(contacts.company, '') AS contact_company,
                 " . $noted . " AS noted
             FROM orders

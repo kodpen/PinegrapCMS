@@ -9,6 +9,8 @@ module: submitted_form_list
 - Any other text is searched inside the answers (`LIKE '%text%'`): a part of an option, a text box, an "Other" text.
 - Only a pick list, a radio group and check boxes have options. On a form with several pages each page's own options are asked.
 
+- A whole date or time typed the way the list shows it finds the answers of a date, date and time or time field, which are stored as 2026-12-26 and 14:30 (`pg_submitted_form_list_stored_moment()`, PR #20383). Before, 26/12/2026 found nothing. A part of a date is searched as typed; the toolbar's search box reads no date.
+
 ## Which option is named when two are alike?
 - The same spelling wins over one that differs in case, and that over one with ss for ß. Two options of one text are both found, and so is a text that is one option's value and another's text.
 - Case is read by the default and by the Turkish rules ("ığdır" is "Iğdır", "istanbul" is "İstanbul"); a Greek final sigma is a sigma. An accent is another word: "schon" does not name "schön".
@@ -24,7 +26,7 @@ module: submitted_form_list
 - `pg_submitted_form_list_filter()`: the list, the Summary, Export, Export to Excel, "Export this view to Excel" and the kept filters of a list tab, so all count the same. The API has filters of its own and does not go through it.
 
 ## How are the answers typed in the Excel files?
-- A rating's or a scale's number is a number and a date field a date in Export to Excel and in "Export this view to Excel" (`pg_submitted_form_export_type()`). A text box is text (a phone number keeps its first 0), and so is a column that is another kind of field on another page of the form. The CSV holds the stored values.
+- A rating's, a scale's or a Number field's answer is a number and a date field a date in Export to Excel and in "Export this view to Excel" (`pg_submitted_form_export_type()`). A text box is text (a phone number keeps its first 0), and so is a column that is another kind of field on another page of the form. The CSV holds the stored values. A Number field was text before PR #20383, so SUM over it gave 0; a number of more than 15 digits stays text, Excel would round it.
 
 Tests: `tests/submitted_form_list_test.php`.
 

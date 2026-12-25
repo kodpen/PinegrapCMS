@@ -21,14 +21,14 @@ module: email_campaign_right
 ## How is it held?
 - `status = 'paused'` (the column is an ENUM) and the reason in `config_text`, `campaign_held_<id>`: `deleted`, `disabled` or `no_right`. A campaign paused by hand has no reason row.
 - One bell and one Site Log line, by the run that changed the status (`pg_campaign_held_tell()`, `platform/campaign-hold-late.md`); the bell row's `order_total` ends in the reason.
-- It never goes by itself when the right comes back. Released, scheduled again or cancelled, the bell and the reason go (`pg_email_campaign_held_clear()`; the job prunes those of deleted ones).
+- It never goes by itself when the right comes back. Released, scheduled again or cancelled, the bell and the reason go (`pg_email_campaign_held_clear()`; the job prunes those of deleted ones, `pg_campaign_held_reasons_prune()`).
 
 ## What is shown?
-- Campaigns list: "On hold" with the reason under it, not "Paused". Edit Campaign: the reason with "Send now" and "Cancel"; a reader who may not send it gets no "Send now" and a posted one is refused.
+- Campaigns list: "On hold" with the reason under it, not "Paused". Edit Campaign: the reason with "Send now" and "Cancel"; a reader who may not send it gets no "Send now" and a posted one is refused. A save that schedules one its person may not send warns at once (`pg_campaign_save_refused_text()`).
 - API: `held_reason` on Campaign, null for one paused by hand. Pinegrap AI reads it too.
 
 ## What about SMS campaigns?
-- They are another table and path (`sms_campaigns`); this rule covers e-mail.
+- The same rule, with its own table and reason name: `platform/sms-campaign-scheduler-right.md`.
 
 Tests: `tests/email_campaign_right_test.php`.
 

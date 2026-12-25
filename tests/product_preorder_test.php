@@ -172,7 +172,7 @@ function test_product_preorder_end_sql()
 
 	pg_assert_contains('SET preorder = 0', $sql);
 	pg_assert_contains("preorder_date <= '2026-11-02'", $sql);
-	pg_assert_contains('inventory = 1 AND inventory_quantity > 0', $sql);
+	pg_assert_contains('inventory = 1 AND products.inventory_quantity > 0', $sql);
 	pg_assert_contains('LIMIT 500', $sql);
 	pg_assert_false(strpos($sql, 'backorder') !== false, 'the back order stays');
 	pg_assert_contains("'1970-01-01'", pg_preorder_end_sql("x' OR 1", 10), 'only a date');

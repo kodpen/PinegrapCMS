@@ -1194,6 +1194,43 @@ function pg_pack_missing_text(array $pack)
 }
 
 /**
+ * What the packing slip of a box closed short says about it, '' for any other
+ * box: the slip lists the units still to send, and the customer who opens
+ * the box has to read which of them are not in it. Plain text. Pure.
+ *
+ * @param int   $status  the pack's status (PG_PACK_SHORT)
+ * @param array $missing product id => units missing now (pg_pack_missing_now())
+ * @param array $names   product id => name
+ * @return string
+ */
+function pg_pack_slip_missing_text($status, array $missing, array $names)
+{
+    if (((int) $status !== PG_PACK_SHORT) || !$missing) {
+        return '';
+    }
+
+    return lang(array('string' => 'Missing from this parcel: {var:1}', 'vars' => array(implode(', ', pg_pack_missing_list($missing, $names, lang('A removed product'))))));
+}
+
+/**
+ * pg_pack_slip_missing_text() of an address's pack.
+ *
+ * @param int $ship_to_id
+ * @return string plain text
+ */
+function pg_pack_slip_missing($ship_to_id)
+{
+    if (!pg_pick_waves_ready() || !db_value("SELECT 1 FROM order_packs WHERE ship_to_id = '" . (int) $ship_to_id . "' AND status = '" . PG_PACK_SHORT . "'")) {
+        return '';
+    }
+
+    $pack = pg_pack_read(array('ship_to_id' => (int) $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
+    $missing = pg_pack_missing_now(pg_pack_missing_decode($pack['missing']), $pack['lines']);
+
+    return pg_pack_slip_missing_text($pack['status'], $missing, pg_pack_product_names(array_keys($missing)));
+}
+
+/**
  * The Packing card's figures: the addresses waiting, the packs closed this
  * week by packer, each packer's name.
  *

@@ -215,6 +215,10 @@ if ($slip_units && $slip_units['all_refunded']) {
     $output_order_item_rows = '<tr><td colspan="' . $number_of_columns . '">' . h(lang('Everything on this address was refunded before sending: nothing is left to pack.')) . '</td></tr>';
 }
 
+// A box closed short holds less than the lines below say.
+$slip_missing = pg_pack_slip_missing((int) $ship_to['id']);
+$output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
+
 // Loop through all order items in order to output them.
 foreach ($order_items as $order_item) {
     // The buyer answered a form for each piece ordered.
@@ -402,6 +406,14 @@ foreach ($order_items as $order_item) {
             padding: .3em;
         }
 
+        .slip_missing{
+            border: black 2px solid;
+            font-weight: bold;
+            margin-bottom: 1em;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
         .slip_contents{
             margin-top: .3em;
         }
@@ -518,6 +530,7 @@ foreach ($order_items as $order_item) {
             </table>
             ' . $output_order_note . '
             ' . $output_ship_to_answers . '
+            ' . $output_slip_missing . '
             <table class="order_items">
                 <thead>
                 <tr>

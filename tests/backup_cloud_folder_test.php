@@ -149,7 +149,7 @@ function test_backup_cloud_folder_card_and_run()
 {
 	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
 	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.save.php');
-	$run = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/backup.php');
+	$run = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/backup_auto.php');
 
 	pg_assert_contains('pg_backup_cloud_folder_change(', $card, 'the card asks the rule');
 	pg_assert_contains('name="backup_folder_continue"', $card, 'the answer is a button of the form');

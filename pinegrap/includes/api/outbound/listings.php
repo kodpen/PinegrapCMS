@@ -452,7 +452,8 @@ function mp_listing_items($account, $group_id) {
 
 		}
 
-		$quantity = max(0, (int)$product['inventory_quantity']);
+		// With several stock locations, what one order from there can take.
+		$quantity = pg_stock_web_row_quantity($product, 'channel');
 
 		if (empty($product['enabled']) || !empty($product['out_of_stock'])) {
 
