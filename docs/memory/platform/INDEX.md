@@ -53,7 +53,7 @@
 - backup-upload-extraction.md: Backup archives: install-screen upload streamed into data/temp and checksum-checked; the file explorer's backup extract/upload and web-root zip extract follow the same rule plus name and size limits.
 - backups-designer-and-administrator.md: Backups: Designer and Administrator see, take and download (pg_backup_role_allowed()); the Administrator alone changes or restores (pg_backup_change_role_allowed()); a Manager sees none
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
-- binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from and who deleted it; how the place is found, the strictest case, who restores it and where to [decision: here]
+- binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from, deleting it gives nobody a right; how the place is found, the strictest case, who restores it and where to [decision: here]
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
 - busy-news-day-hunt.md: Bug hunt of a local news site on a very busy day (2026-12-24, #19344): one story written, corrected, moved, taken back and shared; what each list, feed, card and mail says of it
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
@@ -121,6 +121,7 @@
 - custom-form-upload-placement.md: Custom form file uploads (custom_form.php): an upload error code is refused at validation; every file is copied and given its files row before the forms row, and a failed copy sends the form back.
 - database-answers-slowly.md: Every screen of a site takes many seconds while PHP, CPU and disk are free: the database server answers each query slowly; how it was told apart on one shared host (2026-12-21) and what follows [decision: decisions-made-schema-79.md]
 - database-briefly-unreachable-hunt.md: Bug hunt over a database away for a minute (stopped, full, lost mid-request): what visitors, services, the panel and jobs meet, what was fixed, what was left (#18172) [decision: decisions-made-product-292.md]
+- deleted-place-keeps-file-rule.md: Who may open a file once its note, channel or other record is deleted: the note's author and an administrator; how the folder and the author are told, which doors ask [decision: here]
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
