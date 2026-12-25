@@ -697,7 +697,37 @@ function api_orders_get($params) {
 
 	}
 
-	api_ok($order);
+	// Only an order whose prices hold their tax is ever lower there.
+	api_ok($order + array('parasut_invoice_total' => empty($order['prices_include_tax']) ? null : api_order_parasut_invoice_total((int)$params['id'])));
+
+}
+
+// What the order's sales invoice at Paraşüt comes to where that is lower than
+// what was paid (parasut_order_document_lower()); null while none is there, and
+// for one that comes to the order's total.
+function api_order_parasut_invoice_total($id) {
+
+	$id = (int)$id;
+
+	$order = api_row("SELECT * FROM orders WHERE id = '" . $id . "' LIMIT 1");
+
+	if ($order === null) {
+
+		return null;
+
+	}
+
+	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
+
+	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
+
+		return null;
+
+	}
+
+	$lower = parasut_order_document_lower($order);
+
+	return ($lower === null) ? null : api_money($lower['total'] - $lower['left']);
 
 }
 
@@ -2701,7 +2731,8 @@ function api_order_shipment_schema() {
 }
 
 // What api_order_present() returns, declared for the OpenAPI document. items
-// and shipments are carried by the single-order endpoint only, and
+// and shipments are carried by the single-order endpoint only, as is
+// parasut_invoice_total by GET /orders/{id}, and
 // marketplace_notes by it only on a marketplace order; booking by it;
 // stock_put_back_notes by it and by the answer of a change.
 function api_order_schema() {
@@ -2733,6 +2764,7 @@ function api_order_schema() {
 		),
 		'currency' => 'string',
 		'prices_include_tax' => 'boolean?',
+		'parasut_invoice_total' => 'integer?',
 		'totals' => array(
 			'subtotal'  => 'integer',
 			'discount'  => 'integer',
