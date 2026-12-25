@@ -235,7 +235,7 @@ function pg_folder_left_refused($folder_id, $person = null)
 
 /**
  * The files among these rows that belong to something beside their folder (an
- * ERP document, a conversation's or a note's file, a team chat's, a form's or
+ * ERP document, a conversation's or a note's file, a chat's, a form's or
  * a comment's upload), whoever asks: the site search holds none of them, as
  * it knows no more of a reader than the folders they may view.
  *
@@ -669,7 +669,7 @@ function pg_file_open_inspects($ask, $channel_id)
  *   left           folder id => the author's user id or 0: in the folder of a
  *                  deleted note or conversation (pg_file_open_left())
  *   note_locks     folder id => true: a note's, on a site with a notes lock
- *   chat           file id => the team conversations carrying it
+ *   chat           file id => the chat conversations carrying it
  *   product_form   file id => pg_pfu_files_lines()
  *   volunteer      file id => the volunteer documents holding it
  *
@@ -815,9 +815,9 @@ function pg_file_open_facts($ask, $kind)
             break;
 
         case 'chat':
-            $rows = $ids ? pg_file_open_rows("SELECT m.attachment_file_id AS file_id, c.initiator_user_id, c.target_user_id
+            $rows = $ids ? pg_file_open_rows("SELECT m.attachment_file_id AS file_id, c.id, c.channel, c.initiator_user_id, c.target_user_id
                 FROM chat_messages m
-                INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
+                INNER JOIN chat_conversations c ON c.id = m.conversation_id
                 WHERE m.attachment_file_id IN (" . implode(',', $ids) . ") AND m.attachment_file_id > 0") : array();
 
             foreach ($rows ? $rows : array() as $row) {
@@ -1006,16 +1006,18 @@ function pg_file_open_answer($file, $ask)
         $answer['access'] = 'private';
     }
 
-    // A file a team chat message carries opens only for a side of that
-    // conversation or a role-0 administrator, whatever its folder allows:
-    // staff conversations may carry personal data.
+    // A file a chat message carries opens only for a side of that
+    // conversation or a role-0 administrator, whatever its folder allows: a
+    // chat may carry personal data. A visitor's side of a site chat is the
+    // session it was started in until an account takes it over.
     $chat = !$erp ? (pg_file_open_facts($ask, 'chat')[$id] ?? array()) : array();
 
     if ($chat) {
         $answer['doors'][] = 'chat';
         $viewer = pg_file_open_viewer($ask);
 
-        if (!pg_chat_attachment_access_verdict($viewer['id'], $viewer['role'], $chat)) {
+        if (!pg_chat_attachment_access_verdict($viewer['id'], $viewer['role'], $chat,
+            $viewer['session'] ? (int) ($_SESSION['chat']['site_conversation_id'] ?? 0) : 0)) {
             return $refuse('chat');
         }
     }

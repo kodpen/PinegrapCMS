@@ -1554,29 +1554,39 @@ function pg_ssl_keys_open($key_base64, $iv_base64, $key = null)
 }
 
 /**
- * Whether a panel user may open a file a team chat message carries: a side
- * (initiator or target) of a conversation carrying it, or a role-0
- * administrator. A conversation between two staff members may carry
- * personal data, so the folder's own permission does not decide.
+ * Whether a person may open a file a chat message carries: a side (initiator
+ * or target) of a conversation carrying it, or a role-0 administrator. In a
+ * site chat the initiator is the visitor: the member's account, or, while no
+ * account has it, the session it was started in. A chat may carry personal
+ * data, so the folder's own permission does not decide.
  *
- * @param int   $user_id       0 when nobody is signed in
- * @param int   $role          the user's role
- * @param array $conversations rows with initiator_user_id and target_user_id
+ * @param int   $user_id         0 when nobody is signed in
+ * @param int   $role            the user's role
+ * @param array $conversations   rows with id, channel, initiator_user_id and target_user_id
+ * @param int   $session_chat_id the site chat this session started, 0 for none
  * @return bool
  */
-function pg_chat_attachment_access_verdict($user_id, $role, $conversations)
+function pg_chat_attachment_access_verdict($user_id, $role, $conversations, $session_chat_id = 0)
 {
     $user_id = (int) $user_id;
+    $session_chat_id = (int) $session_chat_id;
 
-    if ($user_id <= 0) {
-        return false;
-    }
-
-    if ((int) $role === 0) {
+    if (($user_id > 0) && ((int) $role === 0)) {
         return true;
     }
 
     foreach ((array) $conversations as $conversation) {
+        if (($session_chat_id > 0)
+            && ((int) ($conversation['id'] ?? 0) === $session_chat_id)
+            && (($conversation['channel'] ?? '') === 'site')
+            && ((int) $conversation['initiator_user_id'] === 0)) {
+            return true;
+        }
+
+        if ($user_id <= 0) {
+            continue;
+        }
+
         if (((int) $conversation['initiator_user_id'] === $user_id) || ((int) $conversation['target_user_id'] === $user_id)) {
             return true;
         }
