@@ -12626,6 +12626,7 @@
     "This form has no question to sum up.": "Bu formda özetlenecek soru yok.",
     "This form has records, so it is not deleted from here.": "Bu formun kayıtları var, bu yüzden buradan silinmez.",
     "This form is <strong>orphaned</strong> — the page it belonged to is gone. Move it to this page and it becomes this page's form, edited from here.": "Bu form <strong>öksüz</strong> — ait olduğu sayfa yok. Bu sayfaya taşırsanız artık bu sayfanın formu olur ve buradan düzenlenir.",
+    "This form is closed, so an answer already sent cannot be changed or deleted.": "Bu form kapalı olduğu için gönderilmiş bir yanıt değiştirilemez ve silinemez.",
     "This form is in the Recycle Bin. Restore its page first.": "Bu form Geri Dönüşüm Kutusu'nda. Önce sayfasını geri yükleyin.",
     "This form is outside the forms the job may change.": "Bu form, işin değiştirebileceği formların dışında.",
     "This form no longer asks for this payment. Please start a new submission.": "Bu form artık bu ödemeyi istemiyor. Lütfen yeni bir başvuru başlatın.",

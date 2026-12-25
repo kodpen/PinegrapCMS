@@ -1397,18 +1397,24 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
  * its folder: a page in a private folder or the Recycle Bin gives nobody
  * outside it a way in). Then any signed-in user may when the page says so,
  * else the submitter of an incomplete record, the submitter when the page
- * lets submitters edit, and the record's form editor. Pure.
+ * lets submitters edit, and the record's form editor. A form that is switched
+ * off keeps its sent answers from them (pg_form_answers_closed()). Pure.
  *
  * @param array|null $view  The form item view page: custom_form_page_id,
  *                          submitted_form_editable_by_registered_user,
  *                          submitted_form_editable_by_submitter, can_view;
  *                          null when the posted page is none
- * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id
+ * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id,
+ *                          and enabled of its form (custom_form_pages)
  * @param int|string $user_id  The person asking
- * @return string  '', 'mismatch' (not a page of this form) or 'denied'
+ * @param bool $deleting    The record is deleted, not edited
+ * @return string  '', 'mismatch' (not a page of this form), 'denied' or
+ *                 'closed' (they could, were the form switched on)
  */
-function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
+function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id, $deleting = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
     if (!is_array($view) || ((string) ($view['custom_form_page_id'] ?? '') === '') || ((string) $view['custom_form_page_id'] !== (string) ($record['page_id'] ?? ''))) {
         return 'mismatch';
     }
@@ -1422,8 +1428,10 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         return 'denied';
     }
 
+    $given = pg_form_answers_closed($record['enabled'] ?? null, $record, $user_id, $deleting) ? 'closed' : '';
+
     if ((string) ($view['submitted_form_editable_by_registered_user'] ?? '') === '1') {
-        return '';
+        return $given;
     }
 
     $user_id = (int) $user_id;
@@ -1439,7 +1447,7 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         || ($submitter && ((string) ($view['submitted_form_editable_by_submitter'] ?? '') === '1'))
         || ((int) ($record['form_editor_user_id'] ?? 0) === $user_id)
     ) {
-        return '';
+        return $given;
     }
 
     return 'denied';
