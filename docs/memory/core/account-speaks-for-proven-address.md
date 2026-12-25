@@ -17,7 +17,7 @@ module: privacy_request_form, support_requests
 ## What does a support mail do?
 - `ws_mail_sender_records()` (`includes/workspace/mail.php`): the contact is found as for any sender; the account is tied only when its address is proven.
 - My Account lists every request tied to a proven account; to one not proven only those it sent itself, told by the conversation's `source`: `form` or `chat` (`pg_support_request_own_sources()`). Asked when the list is read; no row is changed, so a proof brings the others back.
-- The signed link and its page follow the list (`pg_support_request_account_sees()`); a conversation tied to no account, or to one that is gone, opens by its link.
+- Architect (2026-12-25, PR #20429): the signed link of a conversation opens that one conversation for whoever holds it. The link was mailed to the conversation's address, so `pg_support_request_find()` asks neither the account's proof nor who is signed in; the list keeps its own rule.
 
 ## What else does My Account list, and by what?
 - By the account or its contact, never by the address: orders and event tickets (`pg_order_rights_orders_sql()`), bookings, subscriptions, store credit, volunteering, referral and affiliate code, courses, ERP documents, chats.

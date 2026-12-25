@@ -179,24 +179,30 @@ function test_my_account_lists_mail_requests_while_the_address_is_proven()
 	pg_assert_same(array(), array_diff(pg_support_request_own_sources(), ws_mail_sources()), 'doors the Workspace knows');
 }
 
-function test_the_request_page_follows_the_list()
+// The link was mailed to the conversation's address: it needs no other proof.
+function test_a_signed_link_opens_its_conversation_whoever_it_is_tied_to()
 {
-	$opens = function ($verified_at, $source, $user_id = 7, $more = array()) {
+	$opens = function ($verified_at, $source, $user_id = 7, $more = array(), $token = null) {
 		_speaks($verified_at, $more + array('conversation' => array('id' => 9, 'box_id' => 2, 'created_at' => 1700000000,
 			'customer_email' => 'ana@example.com', 'user_id' => $user_id, 'source' => $source)));
+		$found = \PgAccountSpeaks\pg_support_request_find('9', ($token === null) ? pg_support_request_token(9, 1700000000, 'key') : $token);
 
-		return \PgAccountSpeaks\pg_support_request_find('9', pg_support_request_token(9, 1700000000, 'key')) !== null;
+		return is_array($found) && ($found['conversation']['id'] === 9);
 	};
 
-	foreach (_speaks_counting() as $label => $verified_at) {
-		pg_assert_true($opens($verified_at, 'mail'), $label);
+	foreach (_speaks_counting() + array('not proven' => 0) as $label => $verified_at) {
+		foreach (ws_mail_sources() as $source) {
+			pg_assert_true($opens($verified_at, $source), $label . ', ' . $source);
+		}
 	}
 
-	pg_assert_false($opens(0, 'mail'), 'tied by an address not proven');
-	pg_assert_true($opens(0, 'form'), 'sent by the account\'s own form');
-	pg_assert_true($opens(0, 'chat'), 'made of the account\'s own chat');
-	pg_assert_true($opens(0, 'mail', 0), 'tied to no account: the link in the mail');
+	pg_assert_true($opens(0, 'mail', 0), 'tied to no account');
 	pg_assert_true($opens(0, 'mail', 7, array('email' => null)), 'the account is gone');
+
+	foreach (array('proven' => 1790000000, 'not proven' => 0) as $label => $verified_at) {
+		pg_assert_false($opens($verified_at, 'mail', 7, array(), pg_support_request_token(10, 1700000000, 'key')), $label . ': the link of another conversation');
+		pg_assert_false($opens($verified_at, 'mail', 7, array(), pg_support_request_token(9, 1700000001, 'key')), $label . ': the link of an earlier row of this number');
+	}
 }
 
 function test_the_request_page_shows_its_conversation_alone()

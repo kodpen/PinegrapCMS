@@ -211,19 +211,6 @@ function pg_support_request_own_sources()
 }
 
 /**
- * Whether an account sees a conversation tied to it: one it sent itself
- * always, one tied by its address only while the address is proven. Pure.
- *
- * @param array $conversation ws_mail_conversations row (source)
- * @param bool  $proven       the account's address is proven
- * @return bool
- */
-function pg_support_request_account_sees($conversation, $proven)
-{
-    return $proven || in_array((string) ($conversation['source'] ?? ''), pg_support_request_own_sources(), true);
-}
-
-/**
  * Whether an account's e-mail address is proven (pg_proven_email_address()).
  *
  * @param int $user_id
@@ -238,9 +225,11 @@ function pg_support_request_account_proven($user_id)
 
 /**
  * The conversation a link opens: the token checked against the row, which
- * must be a request of a support box answered by e-mail; null otherwise. One
- * tied to an account follows the rule of the account's list
- * (pg_support_request_account_sees()); one of an account that is gone opens.
+ * must be a request of a support box answered by e-mail; null otherwise. The
+ * link opens that one conversation for whoever holds it: it was mailed to the
+ * conversation's address, so the account the conversation is tied to and who
+ * is signed in are not asked. The account's list has a rule of its own
+ * (pg_support_request_account_where()).
  *
  * @param mixed $conversation_id ?c=
  * @param mixed $token           ?t=
@@ -262,11 +251,6 @@ function pg_support_request_find($conversation_id, $token)
     $box = ws_mail_box((int) $conversation['box_id']);
 
     if (!pg_support_request_box_shown($box) || !filter_var((string) $conversation['customer_email'], FILTER_VALIDATE_EMAIL)) {
-        return null;
-    }
-
-    if (((int) $conversation['user_id'] > 0)
-        && !pg_support_request_account_sees($conversation, pg_support_request_account_proven((int) $conversation['user_id']) !== false)) {
         return null;
     }
 
@@ -385,7 +369,7 @@ function pg_support_request_number($conversation_id)
  * boxes, which a member may hold many of, are not among the rows read and
  * cannot push requests out of them. pg_support_request_box_shown() still
  * decides each row. While the account's address is not proven, only the
- * requests it sent itself (pg_support_request_account_sees()).
+ * requests it sent itself (pg_support_request_own_sources()).
  *
  * @param int   $user_id
  * @param int[] $plain_box_ids ws_mail_plain_box_ids()
