@@ -975,6 +975,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-381.md: What do the erasure and export screens say of other people's orders? (architect, 2026-12-25, #20736)
 - decisions-made-product-381.md: Which edges of a left-behind folder are closed? (architect, 2026-12-25, after #20775)
 - decisions-made-product-381.md: For which payment is money taken? (architect, 2026-12-25, #20777)
+- decisions-made-product-382.md: Which scope gives an application a record's name? (architect, 2026-12-25)
+- decisions-made-product-382.md: When does an assistant's loop ask for access again? (architect, 2026-12-25)
+- decisions-made-product-382.md: Who reads the card of a proposed change? (architect, 2026-12-25)
+- decisions-made-product-382.md: Which account gets a support request's link? (architect, 2026-12-25)
+- decisions-made-product-382.md: Whose yes sends a person to an ad service? (architect, 2026-12-25)
+- decisions-made-product-383.md: Who is told that Paraşüt got an order one kuruş lower? (architect, 2026-12-25, PR #20759)
+- decisions-made-product-383.md: What does an assistant's brief say while 3D drawings are off? (architect, 2026-12-25)
+- decisions-made-product-383.md: What happens to a cart staff filled for a customer? (architect, 2026-12-25, issue #20752)
+- decisions-made-product-383.md: What does other stock read once a purchase is returned whole? (architect, 2026-12-25, issue #20692)
+- decisions-made-product-383.md: Does Edit Shipping Method need an index to ask for its orders? (architect, 2026-12-25, issue #20756)
+- decisions-made-product-383.md: Where does an order that waits for its proof stand? (architect, 2026-12-25, PR #20675)
+- decisions-made-product-383.md: How are the 3D plan's loop steps cut? (architect, 2026-12-25)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
 - decisions-made-product-39.md: How do carrier label services take part in checkout? (2026-11-09)
 - decisions-made-product-39.md: The 2026-10-19 security audit's items 2-8 (owner, 2026-10-28)
@@ -2231,6 +2243,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows
 - designer/course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out
 - designer/custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
+- designer/custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once
 - designer/custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record
 - designer/custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out
 - designer/custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added
@@ -2446,6 +2459,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message
 - designer/signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export.
 - designer/site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part
+- designer/site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost
 - designer/sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
 - designer/sketch-read-picture.md: "Read the picture" of the Sketch tool (SK7b): the reference picture read into proposed boxes by the browser's model, nothing sent; row, first use, busy, Keep, Discard
@@ -2943,6 +2957,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled
 - ui/settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups()
 - ui/shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left
+- ui/shipping-method-rename-warning.md: Edit Shipping Method, Display Name: changed on a method orders already use, a line says old orders and their papers show the new name too and a new carrier gets a method of its own (#20756)
 - ui/site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
 - ui/submission-for-the-customer.md: The "For the customer" box of Add a submission: staff confirm the contact a typed submission belongs to; what is tied, what is made, who reads it, what stays with the member of staff
@@ -3296,6 +3311,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/read-receipt-ask-again.md: Read receipts in the Workspace after a message is edited ("before the change" in the Who has read it list, the Ask again button) and the reminder of somebody who joined the channel later
 - workspace/read-receipt-late-joiner.md: Read receipts in the Workspace: who joined a channel after the request and never answered is reminded only of requests of the last 14 days (WS_ACK_LATE_DAYS), by the reminder, Ask again and the API
 - workspace/reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too
+- workspace/request-place-by-access.md: What a request to an assistant shows of its place (channel, note, task, page, tagged item) is read by access at that moment; the one function, the readers, how a request ends, a new place column
 - workspace/share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check
 - workspace/share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes

@@ -169,7 +169,7 @@ function api_webhook_event_payloads() {
 		'order_number'    => array('string', 'The renewal order\'s number, empty for none.'),
 		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
 		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
-		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id is the cause: vat_id_not_confirmed (VAT is charged) or vat_id_confirmed (no VAT any more); null for a changed price or tax rate.')
+		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id or tax exemption is the cause: vat_id_not_confirmed or tax_exemption_ended (tax is charged), vat_id_confirmed or tax_exemption_valid (no tax any more); null for a changed price or tax rate.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {

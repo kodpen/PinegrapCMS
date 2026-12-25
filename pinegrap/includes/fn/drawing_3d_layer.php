@@ -328,6 +328,8 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
             if ($file !== null) {
                 $change = $layer->drawing3d->change ?? null;
                 $turn = $layer->drawing3d->turn ?? null;
+                $loop = $layer->drawing3d->loop ?? null;
+                $from = $layer->drawing3d->id ?? '';
                 $layer->src = $file['url'];
                 $layer->fileId = (int) $file['id'];
                 $layer->drawing3d = (object) $told['field'];
@@ -340,6 +342,15 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
                 // The same thing in another size: its turning object stays.
                 if ($turn instanceof stdClass) {
                     $layer->drawing3d->turn = $turn;
+                }
+
+                // Its movements; a loop of the draft is one of its full size.
+                if ($loop instanceof stdClass) {
+                    if (($loop->of ?? null) === $from) {
+                        $loop->of = $told['id'];
+                    }
+
+                    $layer->drawing3d->loop = $loop;
                 }
 
                 $changed++;

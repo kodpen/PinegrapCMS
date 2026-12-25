@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dturning', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
 }
 
 /**
@@ -53,6 +53,7 @@ function pg_image_editor_strings()
     // Loaded only where the editor is: every request loads this file.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     foreach (pg_image_editor_parts() as $part) {
         $strings = array_merge($strings, call_user_func('pg_image_editor_strings_' . $part));
@@ -1529,6 +1530,8 @@ function pg_image_editor_save($request, $user)
     // A copy keeps no document: its pictures live in its pixels only.
     if ($mode === 'replace') {
         $record = pg_image_editor_pictures_saved($record, $request, (int) $file['row']['folder'], $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+        $record = pg_drawing_3d_loops_saved($record, $request, (int) $file['row']['folder'], $user);
     }
 
     if (($mode === 'replace') && $base && ($record[0]['status'] === 'success')) {
@@ -1826,6 +1829,7 @@ function pg_image_editor_api($body, $user)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
@@ -4439,6 +4443,10 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
 
     $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, $kind, $row, $user);
     $record = pg_image_editor_pictures_saved($record, $request, $folder, $user);
+
+    // The loops of 3D drawings, for a page's pictures.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+    $record = pg_drawing_3d_loops_saved($record, $request, $folder, $user);
 
     if ($record[0]['status'] === 'success') {
         $record[0]['mode'] = $mode;
