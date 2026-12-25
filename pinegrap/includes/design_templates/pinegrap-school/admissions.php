@@ -488,14 +488,23 @@ $ad_bound = function ($sample, $field) use ($bind) {
     return array_merge(array('text' => $sample), $bind($field));
 };
 
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
 // The lines of an application, for its e-mails.
-$ad_mail_application = function () use ($mail_box, $mail_line, $span, $bind, $ad_child_name, $ad_sample_programme, $ad_sample_start, $ad_sample_birth, $ad_sample_school) {
+$ad_mail_application = function ($word) use ($mail_box, $mail_line, $span, $bind, $ad_child_name, $ad_sample_programme, $ad_sample_start, $ad_sample_school, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Child'), $ad_child_name()),
-        $mail_line(lang('Date of Birth'), array($span($ad_sample_birth, '', lang('Date of Birth'), $bind('child_birth_date')))),
+        $mail_answered(lang('Date of Birth'), 'child_birth_date', $word),
         $mail_line(lang('Programme'), array($span($ad_sample_programme, '', lang('Programme'), $bind('programme')))),
         $mail_line(lang('Start'), array($span($ad_sample_start, '', lang('Start'), $bind('start')))),
         $mail_line(lang('Current nursery or school'), array($span($ad_sample_school, '', lang('Current School'), $bind('current_school')))),
+        $mail_line(lang('Documents'), array($span('birth-certificate.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Admission Application'));
 };
 // The lines of a visit request, for its e-mails.
@@ -716,6 +725,9 @@ $admission_widgets = array(
                                             $link('birth-certificate.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
+                                        $ad_detail(lang('Contact by'), '', lang('Contact by'), $ad_bound(lang('Phone'), 'contact_method')),
+                                        $ad_detail(lang('Email'), 'text-break', lang('Email'), $ad_bound('jane.cooper@example.com', 'email')),
+                                        $ad_detail(lang('Phone'), '', lang('Phone'), $ad_bound('+90 555 000 00 00', 'phone')),
                                         $ad_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $ad_bound('ABC123', 'reference_code'))
                                     )),
                                 )),
@@ -817,7 +829,7 @@ $admission_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new admission application')),
             $mail_para(lang('It came from the application form. Call the family to book a visit, write the day under the application on its page and set the status; what you write there reaches the family by e-mail.')),
-            $ad_mail_application(),
+            $ad_mail_application(lang('Answered, see the record')),
             $ad_mail_family(true),
             $mail_button(lang('Open the application'), '{{page:application_view}}?r=^^reference_code^^'),
             $ad_mail_reference(),
@@ -828,7 +840,7 @@ $admission_widgets = array(
             $mail_heading(lang('We received your admission application')),
             $mail_greeting(),
             $mail_para(lang('Thank you. The admissions office calls you within a week to book a visit for you and your child; the status and our answers are on the application\'s page and come by e-mail.')),
-            $ad_mail_application(),
+            $ad_mail_application(lang('Your answer has reached us')),
             $mail_para(lang('More documents or a question? Write to us on the application\'s page; everything about your application stays there.')),
             $mail_button(lang('Open my application'), '{{page:application_view}}?r=^^reference_code^^'),
             $ad_mail_new_account(),

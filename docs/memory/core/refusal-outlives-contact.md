@@ -1,12 +1,13 @@
 ---
 name: refusal-outlives-contact
-description: A marketing refusal belongs to the address, not to the contact: what the three imports ask before they opt anybody in, which answers count, when a file's yes counts over an earlier file's no
+description: A marketing refusal belongs to the address, not to the contact: what the imports and Create Contact ask before an opt-in, which answers count, when a file's yes does
 module: marketing_refusal
 ---
 
 ## What does an import ask before it opts somebody in?
 - `pg_marketing_refused_before($address, $channel, $file_yes)` (`includes/fn/marketing_refusal.php`): is the last answer recorded for the address a refusal? A refusal outlives the contact it was given for: the new contact comes in opted out.
 - Import Contacts and Import Users ask through `pg_contact_import_hold_refusal()`, the shop import (Shopify, Wix) in `pg_import_write_contact()`; marketing SMS asks the same with channel `sms`. Asked before the contact is written, for a yes alone.
+- Create Contact asks for every choice, also where the no was a file's (`create-contact-opt-in.md`).
 - Contacts on file, an empty cell and a person who ticks the box themselves (a new answer) are not touched.
 
 ## Which answers count?

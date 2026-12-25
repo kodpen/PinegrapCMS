@@ -644,7 +644,7 @@ function pg_event_ticket_card_html(array $view)
             . '</div>';
     }
 
-    $html .= '<div class="flex-grow-1">'
+    $html .= '<div class="flex-grow-1 text-break">'
         . '<div class="d-flex flex-wrap align-items-center gap-3 mb-3">'
         . '<span class="pg-pill pg-tone-' . $badge[0] . '">' . h($badge[1]) . '</span>'
         . '<span class="small fg-secondary">' . h(lang(array('string' => 'Ticket {var:1} of {var:2}', 'vars' => array($view['number'], $view['count'])))) . '</span>'

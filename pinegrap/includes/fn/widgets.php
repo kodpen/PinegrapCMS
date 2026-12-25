@@ -2251,12 +2251,32 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
 }
 
 /**
+ * The Reference field a list is sorted by, for the visitor of this request:
+ * pg_sw_list_search_visitor_references() of one field.
+ *
+ * @param int    $custom_form_page_id the list's form
+ * @param int    $field_id
+ * @param string $collection_kind     form_fields.collection_kind
+ * @return array|null row of field, form, title, shown; null for a field that
+ *                    is no reference or names records without a title
+ */
+function pg_sw_list_sort_reference($custom_form_page_id, $field_id, $collection_kind)
+{
+    if ((string)$collection_kind !== 'reference') return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+    $references = pg_sw_list_search_visitor_references($custom_form_page_id, array((int)$field_id));
+
+    return $references ? $references[0] : null;
+}
+
+/**
  * The ORDER BY part (and join) of a form_list sorted by one form field. A
  * check box, or a pick list that allows several values, keeps one form_data
  * row per chosen value, so a join would list the record once per value:
  * those sort by their values joined in a subquery, as the classic list view
  * does (get_form_list_view.php). A collection's number field sorts as a
- * number, empty ones last. Pure.
+ * number, empty ones last. A Reference field sorts by the title of the
+ * record it names, which the page prints, not by the stored code. Pure.
  *
  * @param string     $alias      the form_data alias (sort_data, sort_data2)
  * @param int        $field_id
@@ -2264,9 +2284,10 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
  * @param int|string $multiple   form_fields.multiple
  * @param string     $collection_kind form_fields.collection_kind
  * @param string     $direction  ASC or DESC
+ * @param array|null $reference  pg_sw_list_sort_reference() of the field
  * @return array array('sql' => ORDER BY part, 'join' => '' or a LEFT JOIN)
  */
-function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction)
+function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction, $reference = null)
 {
     $alias     = preg_replace('/[^a-z0-9_]/i', '', (string)$alias);
     $field_id  = (int)$field_id;
@@ -2274,6 +2295,14 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
     $type      = (string)$type;
 
     if ($type === 'check box' || ($type === 'pick list' && (int)$multiple === 1)) {
+        if ($reference) {
+            return array(
+                'sql'  => "(SELECT GROUP_CONCAT({$alias}_named.title ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
+                        . " INNER JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = LEFT($alias.data, 240)"
+                        . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
+                'join' => '',
+            );
+        }
         return array(
             'sql'  => "(SELECT GROUP_CONCAT($alias.data ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
                     . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
@@ -2285,6 +2314,16 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
                    ON $alias.form_id = forms.id
                   AND $alias.form_field_id = '$field_id'";
 
+    if ($reference) {
+        // A text box may hold several codes joined by commas: the first counts.
+        // Cut as pg_sw_list_reference_titles_sql() cuts it, the value is looked
+        // up by key; the longtext column cannot be.
+        $code = ($type === 'text box') ? "LEFT(TRIM(SUBSTRING_INDEX($alias.data, ',', 1)), 240)" : "LEFT($alias.data, 240)";
+        return array(
+            'sql'  => "{$alias}_named.title $direction",
+            'join' => $join . " LEFT JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = $code",
+        );
+    }
     if (pg_coll_field_kind((string)$collection_kind, $type) === 'number') {
         return array('sql' => pg_coll_number_order_sql($alias, $direction), 'join' => $join);
     }
@@ -2435,7 +2474,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         );
         $fid = $row ? (int)$row['id'] : 0;
         if ($fid <= 0) return null;
-        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction);
+        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction,
+            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']));
     };
 
     $order_join   = '';
@@ -2610,7 +2650,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $search_where = '';
     if ($search_active) {
         $search_day_format = pg_sw_default_date_format('date');
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
+        $search_references = pg_sw_list_search_visitor_references($custom_form_page_id, $search_field_ids);
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $search_references, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_field_ids);
@@ -2631,20 +2672,12 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
             }
             $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $text) : array();
-            if ($record_or && $search_field_ids) {
-                // One set of ids: the server builds it once, while an OR beside
-                // the EXISTS reads the fields again for every record.
+            $title_sql = $search_references
+                ? pg_sw_list_search_reference_sql($search_references, pg_list_search_text_sql('title_q.data', $text))
+                : array();
+            if (($record_or || $title_sql) && $search_field_ids) {
                 $record_or = array_merge($record_or, array_slice($search_or, 1));
-                $search_or = array(
-                    "forms.id IN (SELECT found_q.id FROM (
-                     SELECT fd_q.form_id AS id FROM form_data fd_q
-                      WHERE fd_q.form_field_id IN ($sf_in)
-                        AND $q_found
-                     UNION
-                     SELECT forms.id FROM forms
-                      WHERE forms.page_id = '$custom_form_page_id'
-                        AND (" . implode(' OR ', $record_or) . ")
-                 ) found_q)");
+                $search_or = array(pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or, $title_sql));
             } elseif ($record_or) {
                 $search_or = $record_or;
             }
@@ -5034,7 +5067,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $logged_in = $viewer['signed_in'];
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
-    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note']);
+    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5045,6 +5078,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         $account_page = $tree_decoded;
         if (pg_acct_place_bought_access($account_page, '-')) {
             _pg_inject_html_after_messages($tree_decoded, pg_membership_account_note($viewer['id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+            pg_confirm_address_place($tree_decoded, pg_confirm_address_block($viewer['id'], 'address'));
         }
     }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
@@ -5254,7 +5289,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             }
         }
 
-        // Fetch at most 200 completed submissions owned by this user.
+        // Fetch at most 200 completed submissions of this account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
         $submission_rows = db_items(
             "SELECT
                 forms.id,
@@ -5265,7 +5301,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 page.page_title AS form_name
              FROM forms
              LEFT JOIN page ON forms.page_id = page.page_id
-             WHERE forms.user_id = '" . e($uid) . "'
+             WHERE " . pg_submission_customer_account_where($uid, $viewer['email']) . "
                AND forms.complete = 1
                $form_where
              ORDER BY forms.submitted_timestamp DESC
@@ -10661,6 +10697,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
+    // Before the gift card's line, which is made from one of these rows.
+    if (empty($sw_ctx['email'])) {
+        pg_sw_fit_order_totals($tree_decoded);
+    }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
     // A converted classic layout's flags: the order's further columns and

@@ -102,7 +102,7 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
 {
     $country = strtoupper(trim((string) $country));
 
-    if (!in_array($country, array('AU', 'IN', 'SG', 'ZA'), true) || ((int) $tax === 0) || (trim((string) $number) === '')) {
+    if (!in_array($country, array('AE', 'AU', 'IN', 'SG', 'ZA'), true) || ((int) $tax === 0) || (trim((string) $number) === '')) {
         return '';
     }
 
@@ -111,6 +111,10 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
     }
 
     if ($doc_type === 'return') {
+        if ($country === 'AE') {
+            return lang('TAX CREDIT NOTE');
+        }
+
         return ($country === 'AU') ? lang('ADJUSTMENT NOTE') : lang('CREDIT NOTE');
     }
 

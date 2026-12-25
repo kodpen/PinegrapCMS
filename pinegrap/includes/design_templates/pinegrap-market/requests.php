@@ -435,7 +435,7 @@ $request_file_link = function ($field, $sample) use ($link, $span, $bind) {
     return array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
         $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => $field, 'text' => $field))),
+            '_bindings' => array('href' => $field, 'text' => $field . '__file_name'))),
     );
 };
 
@@ -713,6 +713,8 @@ $request_widgets = array(
                             $request_detail(lang('Preparation time'), '', lang('Preparation time'), $request_bound($prep_times[1], 'lead_time')),
                             $request_detail(lang('Website or social page'), 'text-break', lang('Website'), $request_file_link('website', 'example.com'), true),
                             $request_detail(lang('Maker'), '', lang('Maker'), $request_person(), true),
+                            $request_detail(lang('Email'), 'text-break', lang('Email'), $request_bound('jane.cooper@example.com', 'email')),
+                            $request_detail(lang('Phone'), '', lang('Phone'), $request_bound('+90 555 000 00 00', 'phone')),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -773,6 +775,8 @@ $request_widgets = array(
                             $request_detail(lang('Order number'), 'font-monospace', lang('Order number'), $request_bound($sample_order, 'order_number')),
                             $request_detail(lang('Customer'), '', lang('Customer'), $request_person(), true),
                             $request_detail(lang('Photo or receipt'), 'text-break', lang('Attachment'), $request_file_link('attachment', 'photo.jpg'), true),
+                            $request_detail(lang('Email'), 'text-break', lang('Email'), $request_bound('jane.cooper@example.com', 'email')),
+                            $request_detail(lang('Phone'), '', lang('Phone'), $request_bound('+90 555 000 00 00', 'phone')),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -802,6 +806,7 @@ $request_widgets = array(
             $mail_application(),
             $mail_sender(array(
                 $mail_line(lang('Website or social page'), array($span('example.com', '', lang('Website'), $bind('website')))),
+                $mail_line(lang('Photos of your work'), array($span('work.jpg', '', lang('Value'), $bind('photos__file_name')))),
                 $mail_line(lang('Your work'), array($span($sample_work, '', lang('Text'), $bind('description')))),
             )),
             $mail_button(lang('Open the application'), '{{page:application_view}}?r=^^reference_code^^'),
@@ -826,6 +831,7 @@ $request_widgets = array(
             $mail_help(),
             $mail_sender(array(
                 $mail_line(lang('What happened?'), array($span($sample_help, '', lang('Text'), $bind('message')))),
+                $mail_line(lang('Photo or receipt'), array($span('photo.jpg', '', lang('Value'), $bind('attachment__file_name')))),
             )),
             $mail_button(lang('Open the request'), '{{page:help_view}}?r=^^reference_code^^'),
             $mail_reference(),

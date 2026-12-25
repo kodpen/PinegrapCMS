@@ -240,7 +240,7 @@ function ws_wtable_import_checkbox($text, $digits = true)
  */
 function ws_wtable_import_code_like($text)
 {
-    $text = trim(str_replace("\xC2\xA0", ' ', (string) $text));
+    $text = trim(str_replace(array("\u{00A0}", "\u{2009}", "\u{202F}"), ' ', (string) $text));
 
     if (preg_match('/^(?:\+|0[0-9])/', $text)) {
         return true;
