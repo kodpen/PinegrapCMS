@@ -590,6 +590,61 @@ function pg_consent_contact_opt_in($asked, $new_contact, $answer)
 }
 
 /**
+ * Whether staff act as a customer in this session: "Log in as this user", or
+ * a ghost session. What they tick is no answer of the customer. Pure when
+ * $software is given.
+ *
+ * @param mixed $software $_SESSION['software']
+ * @return bool
+ */
+function pg_consent_staff_session($software)
+{
+    return is_array($software) && pg_lead_session_is_staff($software, false);
+}
+
+/**
+ * The opt_in_displayed a checkout page posts, which says whether it draws the
+ * e-mail box: 'true' for a buyer who is asked, 'false' for one subscribed
+ * already, and '' (nobody asked) while staff act as the customer: an order
+ * taken on the phone must not subscribe the caller. A yes the caller says is
+ * written on the contact's own screen.
+ *
+ * @param bool $subscribed the contact is there and opted in
+ * @return string 'true', 'false' or ''
+ */
+function pg_consent_checkout_box($subscribed)
+{
+    if ($subscribed) {
+        return 'false';
+    }
+
+    return pg_consent_staff_session($_SESSION['software'] ?? null) ? '' : 'true';
+}
+
+/**
+ * Takes the marketing boxes out of a checkout post while staff act as the
+ * customer: a layout may draw them all the same, ticked. The contact keeps
+ * its opt-in and nothing is logged; 'false' (subscribed already) stays.
+ *
+ * @param liveform $form
+ * @return void
+ */
+function pg_consent_checkout_staff_quiet($form)
+{
+    if (!pg_consent_staff_session($_SESSION['software'] ?? null)) {
+        return;
+    }
+
+    if ($form->get_field_value('opt_in_displayed') !== 'false') {
+        $form->assign_field_value('opt_in_displayed', '');
+    }
+
+    foreach (array('opt_in', 'opt_in_sms_shown', 'opt_in_sms') as $name) {
+        $form->assign_field_value($name, '');
+    }
+}
+
+/**
  * The e-mail marketing answer a checkout records when it writes the box's
  * value to the contact, or array() when that value is not the buyer's own
  * answer. Pure. The system screens and the shipped layouts post
@@ -793,7 +848,8 @@ function pg_consent_sms_checkout_ask(array $current, $offered)
  */
 function pg_consent_sms_checkout_shown($contact)
 {
-    if (!pg_consent_sms_offered(true)) {
+    // Staff who act as the customer are not asked for them.
+    if (!pg_consent_sms_offered(true) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return false;
     }
 

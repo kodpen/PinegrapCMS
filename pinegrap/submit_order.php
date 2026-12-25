@@ -516,6 +516,7 @@ function submit_order($type) {
         // numbers, so an array there counts as a total not posted.
         pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'agree_terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk'));
         pg_liveform_single_values($liveform, array('total', 'total_with_surcharge'), null);
+        pg_consent_checkout_staff_quiet($liveform);
 
         // Clear stale field errors from a PREVIOUS submit before re-validating.
         // Without this, a payment_gateway error from a prior Iyzipay/PayPal
