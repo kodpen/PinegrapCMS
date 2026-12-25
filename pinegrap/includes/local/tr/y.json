@@ -1577,6 +1577,8 @@
     "Your reservation opens its own page, and an account for you if you have none.": "Ayırtma isteğiniz kendi sayfasını açar; hesabınız yoksa sizin için bir hesap da açılır.",
     "Your reservation requests, their status and our answers, newest first.": "Rezervasyon talepleriniz, durumları ve yanıtlarımız; en yenisi önce.",
     "Your reservations": "Rezervasyonlarınız",
+    "Your reservations on ^^date^^ will not take place: ^^events^^": "^^date^^ günkü rezervasyonlarınız gerçekleşmeyecek: ^^events^^",
+    "Your reservations on {var:1} will not take place": "{var:1} günkü rezervasyonlarınız gerçekleşmeyecek",
     "Your reserved titles": "Ayırttığınız eserler",
     "Your results and next steps wait for you in your account.": "Sonuçlarınız ve sonraki adımlar hesabınızda sizi bekler.",
     "Your return code": "İade kodunuz",
