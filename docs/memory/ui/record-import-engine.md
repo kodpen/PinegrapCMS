@@ -20,7 +20,7 @@ module: record_import
 - Left out with a reason: an empty key, a key twice in the file or on several records, a cell the field cannot take, a value Edit Submitted Form refuses. One refused cell leaves the whole line out.
 - A cell that reads as the export writes the stored answer changes nothing, so an old answer the field would refuse today may stay.
 - Nothing is deleted. The status column never changes an existing record, so no e-mail is sent. File uploads, signatures and rows fields are not corrected.
-- A new line is added by the add screen's write, without asking for required fields (as Import Submitted Forms) and without e-mails.
+- A new line is added by the add screen's write, without asking for required fields (as Import Submitted Forms) and without e-mails. It gets its key too.
 
 ## What does the write do?
 - Per record, under the lock of the Preview's own save: rights again, the record's hash against the preview, the checks again, the answers in one transaction, last modified, address, page cache, History (`edit`, `restore`), log, translations. A quiz is not scored again, as on the edit screen.

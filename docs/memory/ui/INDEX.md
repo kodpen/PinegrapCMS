@@ -525,7 +525,7 @@
 - graph-canvas-core-several.md: Graph canvas core, several boxes (FE7, #11289): the several() hook, Shift+click, the Shift+drag rectangle (pgc-lasso), Ctrl+A, a set dragged together, chosen() and choose(), inRect() and toggle()
 - graph-canvas-core-sizes-ports.md: Graph canvas core for the Prototype view: size per box, lower zoom, Fit to a start corner, zoomTo() one box, named ports, spread arrow ends, other targets, stable arrow ids, partial redraw, thumbnails
 - greeting-counts.md: Counts in the dashboard greeting, the Workspace channel greeting and the Ecommerce card: a key for one, nominative vs accusative link phrases, counts inside one key
-- greeting-forms-from-visitors.md: What counts as a form a visitor sent: the dashboard greeting's "N forms came in this week", the "N new forms" chip, the chip "Sent by visitors" on Submitted Forms
+- greeting-forms-from-visitors.md: What counts as a form a visitor sent: the dashboard greeting, Pending forms, Form entries goals, First week, the pipeline, a flow's new form submissions, "Sent by visitors" on Submitted Forms [decision: decisions-made-product-375.md]
 - grid-column-min-width.md: CSS pitfall - a .row column taken off Bootstrap's width (width auto, max-width none) needs min-width 0, or a value that does not wrap widens the whole page past the window
 - guided-tour.md: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who uses it, how steps are counted, Back at the start, how a step is read out, where focus goes at the end, the bubble's size
 - guided-tours-hunt.md: Bug hunt of the panel's guided tours (includes/fn/tour.php, assets/js/pg_tour.js, pg_tour.css): what was fixed, what read clean, what was left [decision: here]
@@ -586,6 +586,7 @@
 - image-editor-detach-sound.md: Artifact Canvas Detach sound where the hand is: the bar over a clip, a clip row's menu on the tracks, Detach from a video under Add sound; the reasons it is refused [decision: here]
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
+- image-editor-drawing-3d-hand.md: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
 - image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
 - image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
@@ -1163,6 +1164,7 @@
 - replaced-picture-stored-version.md: A picture replaced from the Artifact Canvas while a region stores ?v=… in its address (#17725): the save takes the version out of the stored regions; which places, which forms, what other doors do
 - report-date-range-badge.md: The order and visitor reports' date range badge under the period controls: two get_absolute_time() <time> elements printed as markup, never through h() (#9042)
 - report-dynamic-date-filter.md: Order and Visitor reports: a 'Day(s) Ago' filter on a date field compares a bare Y-m-d date through pg_report_dynamic_value() (#3725)
+- report-line-empty-days.md: The line of the order and visitor reports draws the days, months and years without an order or a visitor at zero, over the report's own period up to today
 - report-period-text.md: The period beside the calendar icon on the order, visitor, shipping and ERP VAT report screens: one shape, pg_report_view_range(), the panel's date text and an en dash (RS8c)
 - report-screen-controls.md: Report and panel controls on Bootstrap 6: period changers, named arrows, labelled layout and date selects (#2716), calendar controls, comment rating, accessibility tables (#2900)
 - report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left [decision: decisions-made-panel-5.md]

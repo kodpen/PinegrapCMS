@@ -22,6 +22,11 @@ description: Who may hand a task to, or leave it with, somebody who is away (lea
 - A follow-up a person opens (Remind me on the customer card and on Hot Contacts, Make a task of Content review and of a prototype comment): the sentence. Its API route answers 422 on `due_date` (it names no person) until `force` is sent.
 - A due date moved in the person's own calendar: the move is refused and written back, and the bell says so (`workspace-calendar-read.md`).
 
+## Does setting a repeat ask?
+- Only when it gives the task its day: a task with no date takes today (the site's) as its due date. A task with a date, or the same rule, is not asked.
+- `ws_recurrence_task_after()` (recurrence.php) says what the task will be; `ws_recurrence_save()` writes it, the doors ask about it: the panel's save and live check, `POST /workspace/tasks/{id}/recurrence` (422 on `assignees`, `force`, `warnings`), an assistant's card (sentence).
+- The question stands in `ws_recurrence_save_check()`, so no caller forgets it. A copy moved with "this and the following" is not asked twice; one whose dates come off so is asked on `POST /workspace/tasks/{id}` (`ws_recurrence_moved_rule()`).
+
 ## What is no person's hand-over?
 - The next copy of a repeating task, a flow, a scheduled message and a follow-up a job opens (`$job` of `ws_followup_task_open()`): not asked.
 

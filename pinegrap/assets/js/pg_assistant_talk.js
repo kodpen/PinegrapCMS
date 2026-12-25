@@ -2393,6 +2393,15 @@
             focus: function () {
                 field.focus();
             },
+            // An empty field begun with words the person finishes.
+            begin: function (text) {
+                if (!field.value.trim()) {
+                    field.value = text;
+                    field.dispatchEvent(new Event("input"));
+                }
+                field.focus();
+                field.setSelectionRange(field.value.length, field.value.length);
+            },
             // {text, examples}: a sentence and examples under the talk, each
             // of which only fills the field.
             guide: function (guide) {

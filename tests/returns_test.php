@@ -34,7 +34,7 @@ function test_returns_staff_moves()
 {
 	$allowed = array(
 		'requested' => array('approved', 'rejected', 'closed'),
-		'approved'  => array('shipped', 'received', 'closed'),
+		'approved'  => array('shipped', 'received', 'refunded', 'closed'),
 		'shipped'   => array('received', 'closed'),
 		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),

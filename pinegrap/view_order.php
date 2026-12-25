@@ -1104,7 +1104,11 @@ if (!$_POST) {
                         }
 
                         require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
-                        $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
+                        require_once(dirname(__FILE__) . '/includes/fn/shipment_returned.php');
+
+                        if (!pg_shipment_made_good($shipment_row, $shipment_rows)) {
+                            $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
+                        }
 
                         $shipment_automatic = pg_shipment_view(array('number' => $shipment['number']), $shipment_method, $shipment_default);
 
@@ -1192,7 +1196,8 @@ if (!$_POST) {
 
                         $shipment_label_cancelled = ($shipment_label['state'] === 'cancelled');
                         $shipment_label_return = (int) $shipment_label['is_return'] ? 1 : 0;
-                        $shipment_label_active[$shipment_label_return] = $shipment_label_active[$shipment_label_return] || !$shipment_label_cancelled;
+                        // One whose parcel came back leaves Create Label too.
+                        $shipment_label_active[$shipment_label_return] = $shipment_label_active[$shipment_label_return] || (!$shipment_label_cancelled && empty($shipment_label['came_back']));
 
                         // A booked pickup is shown on its label; an active
                         // outbound label of a service that books pickups
@@ -1247,7 +1252,7 @@ if (!$_POST) {
 
                     if ($output_shipment_labels !== '') {
                         $output_shipment_labels =
-                            '<div class="form-field mt-5">
+                            '<div class="form-field mt-5" id="shipment-labels-' . (int) $ship_to_id . '">
                                 <span class="form-label d-block">' . lang('Shipping Labels') . '</span>
                                 ' . $output_shipment_labels . '
                             </div>';
@@ -2558,7 +2563,7 @@ if (!$_POST) {
                     AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
             : 0;
         // The "Put the stock back" switch: only when the cancel would put
-        // units back; on unless the order has a tracking number, the default
+        // units back; on unless a parcel of the order left, the default
         // of a cancel with no box (pg_order_cancel_stock_switch()).
         $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
 
@@ -2572,6 +2577,14 @@ if (!$_POST) {
             $cancel_credit_offer = $order_cents($refund_owed['total']);
         }
 
+        // The bought labels whose parcels are still here: the cancel leaves
+        // them, so the box names each and leads to its address's labels.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        $cancel_labels = array();
+        foreach (pg_order_parcels_left($cancel_order_id)['label'] as $cancel_label) {
+            $cancel_labels[] = array('text' => (string) $cancel_label['number'], 'href' => '#shipment-labels-' . (int) $cancel_label['ship_to_id']);
+        }
+
         // The invoice is the ERP's, and cancelling the order leaves it alone:
         // an official document is taken back with a return, not deleted. The
         // operator is told here, before, and the card offers the steps after.
@@ -2583,6 +2596,7 @@ if (!$_POST) {
             'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
             'card_lines' => ($order_card_parts === null) ? array() : pg_order_cancel_parts_lines($order_card_parts, $order_cents, true),
             'credit_offer' => $cancel_credit_offer,
+            'labels' => $cancel_labels,
             'mails' => $cancel_mails,
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
@@ -2603,7 +2617,11 @@ if (!$_POST) {
 
         $cancel_payment_note = '';
         foreach ($cancel_effects as $cancel_effect) {
-            $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . '</span></li>';
+            $cancel_effect_links = '';
+            foreach ($cancel_effect['links'] ?? array() as $cancel_effect_link) {
+                $cancel_effect_links .= ' <a class="text-break" href="' . h($cancel_effect_link['href']) . '" onclick="bootstrap.Dialog.getInstance(this.closest(\'dialog\')).hide()">' . h($cancel_effect_link['text']) . '</a>';
+            }
+            $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . $cancel_effect_links . '</span></li>';
         }
         $cancel_payment_note = ($cancel_payment_note !== '')
             ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'

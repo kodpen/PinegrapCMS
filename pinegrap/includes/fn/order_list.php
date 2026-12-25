@@ -870,7 +870,7 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
     return "SELECT
             ship_to_id,
             number,
-            " . ($status_ready ? 'status, source, delivered_at' : "'' AS status, '' AS source, 0 AS delivered_at") . "
+            " . ($status_ready ? 'status, status_at, source, shipped_at, delivered_at' : "'' AS status, 0 AS status_at, '' AS source, 0 AS shipped_at, 0 AS delivered_at") . "
         FROM shipping_tracking_numbers
         WHERE order_id IN (" . implode(', ', $ids) . ")
         ORDER BY ship_to_id ASC, id ASC";
@@ -919,10 +919,20 @@ function pg_order_list_addresses(array $lines, array $parcels)
         );
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $of_address = array();
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) !== '') {
+            $of_address[(int) ($parcel['ship_to_id'] ?? 0)][] = $parcel;
+        }
+    }
+
     foreach ($parcels as $parcel) {
         $ship_to_id = (int) ($parcel['ship_to_id'] ?? 0);
 
-        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')) {
+        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')
+            || pg_shipment_made_good($parcel, $of_address[$ship_to_id])) {
             continue;
         }
 
@@ -1380,9 +1390,15 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         // pg_units_to_send() in SQL: a line with no quantity typed has sent
         // none of its own; beside a parcel it went with it. The refunds are
         // read only for a line that is not sent in full. A unit refunded by
-        // lines that also came back as a return had been sent.
+        // lines that also came back as a return had been sent, as far as so
+        // many were; of a line given back whole either way nothing is left.
+        $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
+        $refunded = pg_order_line_refunded_sql($line);
+
         return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $line . ".quantity" . ($returns_known ? " + " . pg_order_line_returned_sql($line) : '') . " > " . $line . ".shipped_quantity + " . pg_order_line_refunded_sql($line)
+            ? " AND " . $line . ".quantity > " . $refunded
+                . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
+                . " AND " . $line . ".quantity + " . $back . " > " . $line . ".shipped_quantity + " . $refunded
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
@@ -1452,9 +1468,13 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
     $parcel = "FROM shipping_tracking_numbers AS p WHERE p.order_id = a.order_id AND p.ship_to_id = a.ship_to_id AND ";
     $numbered = "TRIM(p.number) <> ''";
     $went = "EXISTS (SELECT 1 " . $parcel . $gone . ")";
-    // Without the parcels' status no address is known to be at its end.
+    // Without the parcels' status no address is known to be at its end. A
+    // parcel that came back keeps no address from being delivered once the
+    // one sent after it arrived.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $made_good = ($end === 'delivered') ? " WHEN " . pg_shipment_made_good_sql('p') . " THEN 0" : '';
     $ended = $status_ready
-        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1 ELSE 2 END) " . $parcel . $numbered . ") = 1)"
+        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1" . $made_good . " ELSE 2 END) " . $parcel . $numbered . ") = 1)"
         : '(1 = 0)';
     // A quantity typed on the line, of which units are left, keeps its
     // address from being delivered; a returned address is one all the same.
@@ -1491,7 +1511,7 @@ function pg_order_line_shipped_units_sql($status_ready = null)
 /**
  * What pg_units_to_send() says is still to send of an order placed lately,
  * in SQL over the order_items row l of the query: the ordered units less
- * those sent and those refunded before they were sent. The dashboard sums
+ * those sent and those given back before they were sent. The dashboard sums
  * thousands of lines with it in one query.
  *
  * @param bool|null $status_ready  the parcel columns exist; null asks the schema
@@ -1512,6 +1532,8 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
     $returned = $returns_known ? pg_order_line_returned_sql() : '0';
 
     return "(CASE WHEN l.quantity <= " . $sent . " THEN 0"
+        . " WHEN l.quantity <= " . $refunded . " OR l.quantity <= " . $returned . " THEN 0"
+        . " WHEN " . $returned . " > " . $sent . " THEN l.quantity - (CASE WHEN " . $refunded . " > " . $returned . " THEN " . $refunded . " ELSE " . $returned . " END)"
         . " WHEN " . $refunded . " <= " . $returned . " THEN l.quantity - " . $sent
         . " WHEN l.quantity + " . $returned . " <= " . $sent . " + " . $refunded . " THEN 0"
         . " ELSE l.quantity + " . $returned . " - " . $sent . " - " . $refunded . " END)";

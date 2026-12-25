@@ -169,8 +169,9 @@ function pg_sw_part_order_cancel_submit()
 }
 
 // The order's cancel form (the old __cancel_form): the refund warning
-// while the order was paid through a payment provider
-// (cancel_needs_refund), the optional reason and the destructive button.
+// while the cancel leaves staff a payment to give back
+// (cancel_needs_refund, pg_order_cancel_leaves_refund()), the optional
+// reason and the destructive button.
 // It posts to cancel_order.php and asks the visitor to confirm first
 // (pg_sw_order_cancel_wire()).
 function pg_sw_part_order_cancel_form($cfg = array())

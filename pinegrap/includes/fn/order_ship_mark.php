@@ -264,7 +264,8 @@ function pg_order_ship_mark_told($rows)
 }
 
 /**
- * pg_order_ship_mark_told() over an order's parcels, or over one address's.
+ * pg_order_ship_mark_told() over an order's parcels, or over one address's;
+ * also when every one of them came back.
  *
  * @param  int $order_id
  * @param  int $ship_to_id 0 for every address of the order
@@ -272,14 +273,16 @@ function pg_order_ship_mark_told($rows)
  */
 function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 {
-    $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
+    $source = pg_shipment_rows_ready() ? 'source, status' : "'' AS source";
 
     $rows = db_items(
         "SELECT number, " . $source . " FROM shipping_tracking_numbers
         WHERE order_id = '" . (int) $order_id . "'"
         . (((int) $ship_to_id > 0) ? " AND ship_to_id = '" . (int) $ship_to_id . "'" : ''));
 
-    return pg_order_ship_mark_told(is_array($rows) ? $rows : array());
+    // Parcels that all came back leave nothing to mark: the number they had
+    // is not told as one on its way.
+    return pg_order_ship_mark_told(is_array($rows) ? $rows : array()) || pg_shipment_parcels_returned(is_array($rows) ? $rows : array());
 }
 
 /**

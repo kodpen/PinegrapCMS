@@ -75,7 +75,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 {
-    return pg_list_search_filled(pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset));
+    return pg_list_search_filled(pg_list_search_where(array(pg_list_search_phrase($search_query)), $columns, array(), (string) $charset));
 }
 
 /**

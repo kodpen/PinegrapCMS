@@ -7,6 +7,7 @@ description: My library in the designer: a section saved as the site's own start
 - Owner (2026-11-24): a section, row, card or group a designer or an agency built once is kept as a start for the next page and the next site; one of the seven designer additions (`workflow/decisions-made-product-106.md`).
 - An item is a copy you start from: once added it is the page's own. To keep every place the same, a shared component is used instead (`shared-component-model.md`); the save window says so in one line.
 - Built in ML1 to ML4 (#11521, #11575, #11608, #11580); the screens follow the sheet in `designer-my-library-drawing.md`.
+- `designer_library.php` is loaded where My library is used (`includes/panel/designer.php`, `designer_ai_place.php`, `designer_library_io.php`), not by `functions.php`: 0.3 MB on PHP 7.1 and 0.9 on 8.3 of every request (docs/memory/platform/request-memory-limit.md).
 
 ## What binds it?
 - Kept as design files, one per item, the way a theme is a design CSS file: no table and no column. A change that needs one stops and asks the architect (`designer-library-item.md`).

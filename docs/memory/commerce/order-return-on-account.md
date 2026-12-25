@@ -9,7 +9,7 @@ module: returns
 - Before, it told staff to press Payment Received on the order, for money that had not come.
 
 ## What is read afterwards?
-- `pg_return_without_money()`: refunded with 0, order on the account, nothing refunded on the order. Staff read "No money was given back…" on the return, the customer "Return closed" on the order page. Before, both read that the money had gone back.
+- `pg_return_without_money()`: refunded with 0, nothing refunded on the order, and the order on the account or its payment not arrived when the return was closed (`pg_return_closed_before_payment()`; paid later changes nothing). Staff read "No money was given back…" on the return, the customer "Return closed" on the order page. Before, both read that the money had gone back.
 - The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.
 
 Tests: `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md

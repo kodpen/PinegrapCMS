@@ -36,16 +36,16 @@ function test_panel_search_person_one_word_asks_each_column()
 function test_panel_search_person_two_words_ask_the_full_name()
 {
 	$name = ws_record_name_sql('contacts.first_name', 'contacts.last_name');
-	$sql = pg_panel_search_record_sql('contact', 'Ada Moss', '');
-	pg_assert_same("((contacts.company LIKE '%Ada Moss%' OR contacts.email_address LIKE '%Ada Moss%') OR (0 = 1) OR (" . $name . " LIKE '%Ada Moss%'))", $sql);
+	$sql = pg_panel_search_record_sql('contact', 'Ada Mohn', '');
+	pg_assert_same("((contacts.company LIKE '%Ada Mohn%' OR contacts.email_address LIKE '%Ada Mohn%') OR (0 = 1) OR (" . $name . " LIKE '%Ada Mohn%'))", $sql);
 }
 
 function test_panel_search_person_doubled_spaces_are_one_in_the_name_only()
 {
 	$name = ws_record_name_sql('contacts.first_name', 'contacts.last_name');
-	$sql = pg_panel_search_record_sql('contact', "Ada  Moss", '');
-	pg_assert_contains($name . " LIKE '%Ada Moss%'", $sql, 'the name with one space');
-	pg_assert_contains("contacts.company LIKE '%Ada  Moss%'", $sql, 'the other columns as typed');
+	$sql = pg_panel_search_record_sql('contact', "Ada  Mohn", '');
+	pg_assert_contains($name . " LIKE '%Ada Mohn%'", $sql, 'the name with one space');
+	pg_assert_contains("contacts.company LIKE '%Ada  Mohn%'", $sql, 'the other columns as typed');
 }
 
 function test_panel_search_person_full_name_folds_turkish_i()

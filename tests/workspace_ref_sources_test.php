@@ -295,7 +295,8 @@ function test_ws_ref_backfill_runs_from_the_general_job()
 
 	pg_assert_contains("pg_config_text('ws_refs_backfill')", $run, 'the cursor is kept in config_text');
 	pg_assert_contains("pg_config_text_save('ws_refs_backfill'", $run, 'saved after every batch');
-	pg_assert_contains('ws_ref_sources_ready()', $run, 'only once the column takes the sources');
+	pg_assert_contains('if (!ws_ref_sources_backfill_due())', $run, 'only while its look says there is work');
+	pg_assert_contains('ws_ref_sources_ready()', workspace_ref_sources_test_source('ws_ref_sources_backfill_due'), 'only once the column takes the sources');
 	pg_assert_true(strpos($run, "\$cursor['done']") < strpos($run, 'db_items('), 'nothing is read once through');
 	pg_assert_contains('ws_ref_source_write($cursor[\'source\'], $tags)', $run, 'each batch replaced as a save replaces it');
 	pg_assert_contains('microtime(true)', $run, 'under a time budget');

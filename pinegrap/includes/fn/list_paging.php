@@ -286,6 +286,21 @@ function pg_list_search_fold($text)
 }
 
 /**
+ * A search word as it may be written: with ß as ss and with ss as ß. The
+ * collation holds ß = ss for two whole values, but LIKE compares letter by
+ * letter, so "WEISSGERBER" never found "Weißgerber". Pure.
+ *
+ * @param string $term
+ * @return string[] the word as typed first
+ */
+function pg_list_search_spellings($term)
+{
+    $term = (string) $term;
+
+    return array_values(array_unique(array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term))));
+}
+
+/**
  * Text with its marks stripped for a list search's label match: Ş is S, é
  * is e, İ is I (ı has no mark and stays). The columns are searched under the
  * connection's accent-insensitive collation and a list printed whole strips
@@ -489,6 +504,21 @@ function pg_product_search_column_where($term, $column, $charset)
 }
 
 /**
+ * The text to look for whole: what stands between the quotes when all of it
+ * is put in quotes, straight or as a phone writes them, else the text as
+ * typed. A single mark (12") belongs to the text. Pure.
+ *
+ * @param string $query
+ * @return string
+ */
+function pg_list_search_phrase($query)
+{
+    return preg_match('/^\s*["\x{201C}-\x{201F}\x{00AB}](.*[^\s].*)["\x{201C}-\x{201F}\x{00BB}]\s*$/usD', (string) $query, $phrase)
+        ? trim($phrase[1])
+        : (string) $query;
+}
+
+/**
  * The words of a product search that are also looked for each on its own, so
  * "kapak büyük" finds "Kapak Contası Büyük". None for one word, a text in
  * quotes (a phrase) and more than eight words. Pure.
@@ -500,7 +530,7 @@ function pg_product_search_words($query)
 {
     $query = (string) $query;
 
-    if (strpos($query, '"') !== false) {
+    if ((strpos($query, '"') !== false) || (pg_list_search_phrase($query) !== $query)) {
         return array();
     }
 
@@ -536,7 +566,7 @@ function pg_product_search_words($query)
  */
 function pg_product_search_where($query, $columns, $charset)
 {
-    $where = pg_list_search_where(array((string) $query), $columns, array(), (string) $charset);
+    $where = pg_list_search_where(array(pg_list_search_phrase($query)), $columns, array(), (string) $charset);
     $words = pg_product_search_words($query);
 
     if (!$words) {
@@ -776,8 +806,10 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // "Yıldız". The plain LIKE stays: turkish_ci alone loses the ş/s and
             // ç/c folding and finds "iPhone" for "IPHONE" no more. CONVERT, not
             // COLLATE alone, so a numeric or utf8 (mb3) expression takes it too.
-            $alternatives[] = $column . ' LIKE ?';
-            $params[] = pg_list_like_pattern($column_term);
+            foreach ($plain ? pg_list_search_spellings($column_term) : array($column_term) as $spelling) {
+                $alternatives[] = $column . ' LIKE ?';
+                $params[] = pg_list_like_pattern($spelling);
+            }
 
             if ($plain && ($address !== '') && ((strpos($address, '@') !== false) || (stripos($column, 'mail') !== false))) {
                 $alternatives[] = $column . ' LIKE ?';

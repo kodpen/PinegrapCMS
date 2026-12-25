@@ -230,7 +230,7 @@ function _order_list_quick_db(array $orders)
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	foreach ($orders as $id => $order) {
 		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)')->execute(array($id, $order['status'], $order['payment_method'], $order['transaction_id'], $order['paid_at'], $order['total'], 1000 + $id));
@@ -797,6 +797,42 @@ function test_order_line_units_to_send_agree_with_the_reader()
 	}
 }
 
+// Every count of units sent, refunded by lines and returned: the list and the
+// dashboard read what the reader does.
+function test_order_list_units_agree_however_many_came_back()
+{
+	$db = _order_list_quick_db(array());
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$units = array();
+
+	for ($id = 1; $id <= 64; $id++) {
+		list($quantity, $sent, $refunded, $returned) = array(3, ($id - 1) % 4, (int) (($id - 1) / 4) % 4, (int) (($id - 1) / 16) % 4);
+
+		$db->exec("INSERT INTO orders VALUES (" . $id . ", 'complete', 'Credit/Debit Card', 't', 1, 100, 1)");
+		$db->exec("INSERT INTO order_items VALUES (" . $id . ", " . $id . ", " . $id . ", " . $quantity . ", " . $sent . ", 1)");
+		$db->exec("INSERT INTO order_refunds (order_id, refund_type, notes) VALUES (" . $id . ", 'refund', 'lines:" . $id . "=" . $refunded . "')");
+		$db->exec("INSERT INTO order_returns VALUES (" . $id . ", " . $id . ", 1)");
+		$db->exec("INSERT INTO order_return_items VALUES (" . $id . ", " . $id . ", " . $returned . ")");
+		$line = array('id' => $id, 'quantity' => $quantity, 'shipped_quantity' => $sent, 'show_shipped_quantity' => 1, 'refunded' => $refunded, 'returned' => $returned);
+		$units[$id] = pg_units_to_send(array('order_date' => 1), array($line), 1, 90)[$id]['to_send'];
+	}
+
+	$read = array();
+
+	foreach ($db->query('SELECT l.id, ' . pg_order_line_units_to_send_sql(true, true) . ' AS units FROM order_items AS l ORDER BY l.id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		$read[(int) $row['id']] = (int) $row['units'];
+	}
+
+	$listed = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql('unshipped', '2026-11-22', true, true, false, false, false, true, false) . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN);
+	pg_assert_same($units, $read, 'the units');
+	pg_assert_same(array_keys(array_filter($units)), array_map('intval', $listed), 'the orders with some left');
+}
+
 // An unpaid cash-on-delivery order is to ship only with a line to ship.
 function test_order_list_cod_needs_a_line_to_ship()
 {
@@ -827,7 +863,7 @@ function _order_list_goods_former_sql($code, $status_ready, $refunds_known)
 	$line = "FROM order_items AS l WHERE l.order_id = orders.id AND l.ship_to_id = a.ship_to_id";
 	$address = "FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0";
 	$left = "l.quantity > l.shipped_quantity" . ($refunds_known
-		? " AND l.quantity + " . pg_order_line_returned_sql() . " > l.shipped_quantity + " . pg_order_line_refunded_sql()
+		? " AND l.quantity + " . pg_order_line_returned_sql() . " > l.shipped_quantity + " . pg_order_line_refunded_sql() . " AND l.quantity > " . pg_order_line_returned_sql() . " AND l.quantity > " . pg_order_line_refunded_sql()
 		: '');
 	$all_are = function ($status) use ($parcel, $status_ready) {
 		return $status_ready ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> '" . $status . "'))" : '(1 = 0)';

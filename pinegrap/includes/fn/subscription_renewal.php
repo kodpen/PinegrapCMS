@@ -1319,6 +1319,26 @@ function pg_subscription_renewal_schedule_columns($item, $now)
 }
 
 /**
+ * The query that copies the first order's recipient to the renewal order,
+ * with the method, whose handling and shipping days and excluded dates give
+ * the ship date; one deleted since gives none, as for any order. The copy is
+ * complete: the buyer's printed invoice and the app's order leave out a
+ * recipient that is not, as an address nobody finished. Placeholders: the
+ * renewal order, the recipient copied. Pure.
+ *
+ * @param bool $district ship_tos has the district column
+ * @return string
+ */
+function pg_subscription_renewal_recipient_sql($district)
+{
+    $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code'
+        . ($district ? ', district' : '');
+
+    return "INSERT INTO ship_tos (order_id, complete, " . $copied . ")
+        SELECT ?, 1, " . $copied . " FROM ship_tos WHERE id = ?";
+}
+
+/**
  * The query that copies the answers of the first order's line (its product
  * form: the grind, a gift note) and of the line's recipient (the shipping
  * form) to the renewal order, where the packer and the packing slip read
@@ -1493,16 +1513,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
             $answered['ship_to_id'] = 0;
         }
     } elseif ((int) $item['ship_to_id'] > 0) {
-        // With the method, whose handling and shipping days and excluded dates
-        // give the ship date. One deleted since gives none, as for any order.
-        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
-
-        if (pg_ship_to_district_ready()) {
-            $copied .= ', district';
-        }
-
-        if (db_q("INSERT INTO ship_tos (order_id, " . $copied . ")
-            SELECT ?, " . $copied . " FROM ship_tos WHERE id = ?", array($order_id, (int) $item['ship_to_id']))) {
+        if (db_q(pg_subscription_renewal_recipient_sql(pg_ship_to_district_ready()), array($order_id, (int) $item['ship_to_id']))) {
             $ship_to_id = (int) mysqli_insert_id(db::$con);
         }
     }

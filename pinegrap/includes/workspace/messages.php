@@ -277,6 +277,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    ws_ai_cards_load();
+
     $extra = array(
         'traces'     => $traces,
         'answer_lines' => $answer_lines,
@@ -310,7 +312,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
         // The pictures, videos and documents an answer made
         // (assistant_channel_cards.php).
-        'made'       => function_exists('ws_ai_made_map') ? ws_ai_made_map($viewer, $ids) : array(),
+        'made'       => ws_ai_made_map($viewer, $ids),
         // How many earlier versions of an edited file the viewer may list
         // (file_edits.php).
         // The open share link of a file or a channel's note in an agent

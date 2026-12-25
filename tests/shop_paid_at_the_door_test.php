@@ -42,7 +42,7 @@ function test_paid_at_the_door_a_return_invoice_leaves_nothing_open()
 	pg_assert_same(17309, pg_order_part_payment($marked, 24029)['left'], 'without a return the rest is open');
 	pg_assert_same(7309, pg_order_part_payment(array('returned' => 10000) + $marked, 24029)['left'], 'a return of less leaves its rest');
 	pg_assert_same(null, pg_order_part_payment(array('returned' => 17309, 'refunded_amount' => 17309) + $marked, 24029), 'the refund of the same goods is counted once');
-	pg_assert_same(5000, pg_order_part_payment(array('returned' => 5000, 'refunded_amount' => 12309) + $marked, 24029)['left'], 'the larger of the two is taken off');
+	pg_assert_same(null, pg_order_part_payment(array('returned' => 5000, 'refunded_amount' => 12309) + $marked, 24029), 'money went back, so the goods kept are covered');
 }
 
 function test_paid_at_the_door_a_return_lowers_what_is_still_to_be_paid()
