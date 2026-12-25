@@ -8865,7 +8865,7 @@
     "The return could not be found.": "Le retour est introuvable.",
     "The return goes on without the goods.": "Le retour continue sans la marchandise.",
     "The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.": "La facture de retour pour {var:1} n’est pas émise ici : une personne qui utilise l’ERP doit l’émettre après le remboursement.",
-    "The return is approved without the goods: nothing has to be sent back.": "Le retour est approuvé sans la marchandise : rien n’est à renvoyer.",
+    "The return is approved without the goods: nothing has to be sent back.": "Le retour est approuvé sans la marchandise : rien n’est à renvoyer.",
     "The return label was created with the return code {var:1}, but the e-mail to the customer could not be sent.": "L’étiquette de retour a été créée avec le code de retour {var:1}, mais l’e-mail au client n’a pas pu être envoyé.",
     "The return label was created. Its return code {var:1} was sent to the customer by e-mail.": "L’étiquette de retour a été créée. Son code de retour {var:1} a été envoyé au client par e-mail.",
     "The return of order {var:1} has no units waiting for approval.": "Le retour de la commande {var:1} n’a aucune unité en attente d’approbation.",
