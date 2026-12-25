@@ -698,6 +698,48 @@ function pg_page_region_read_sql($column = 'pregion_page')
                 WHERE page_tree_code IS NOT NULL AND page_tree_code <> '' AND $none))";
 }
 
+/**
+ * The classes a classic menu gives an item, on its <li> and its link: its
+ * level, the page shown, its place, its sub-items and its own Class field.
+ * The Menu widget's __menu_item_class is the same text. Pure.
+ *
+ * @param string|null $own           the item's Class field
+ * @param bool        $top_level
+ * @param bool        $current       links to the page shown
+ * @param string|null $active_class  the menu's class of its current item
+ * @param bool        $first         the first item drawn on its level
+ * @param bool        $parent        has items under it
+ * @return string
+ */
+function pg_menu_item_class($own, $top_level, $current, $active_class, $first, $parent)
+{
+    return implode(' ', array_filter(array(
+        $top_level ? 'top_level' : '',
+        $current ? 'current' : '',
+        $current ? (string) $active_class : '',
+        $first ? 'first' : '',
+        $parent ? 'parent' : '',
+        (string) $own,
+    ), 'strlen'));
+}
+/**
+ * The script line that starts a classic menu's effect (software.init_menu(),
+ * frontend.src.js) on the list with the id software_menu_<name>; '' for a
+ * menu with no effect. Pure.
+ *
+ * @param array $menu  name, effect, first_level_popup_position, second_level_popup_position
+ * @return string
+ */
+function pg_menu_effect_script($menu)
+{
+    if ($menu['effect'] == 'Pop-up') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "popup", first_level_popup_position: "' . mb_strtolower((string) $menu['first_level_popup_position']) . '", second_level_popup_position: "' . mb_strtolower((string) $menu['second_level_popup_position']) . '"})</script>';
+    }
+    if ($menu['effect'] == 'Accordion') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "accordion"})</script>';
+    }
+    return '';
+}
 // Outputs dynamic menu system using values from the database.
 // We don't currently support multiple menu items being set as the current menu item
 // because it causes problems for the accordion menu.  The logic for the accordion menu
@@ -766,48 +808,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
             } else {
                 $output_link_href = 'javascript:void(0)';
             }
-            // Create variable that we will use to build all of the classes that should exist for this menu item.
-            $output_menu_item_class = '';
-            // If this is a top-level menu item, then add class for that.
-            if ($parent_id == 0) {
-                $output_menu_item_class .= 'top_level';
-            }
-            // If this menu item is for the page that the visitor is currently on, then output current class.
-            if ($menu_item['id'] == $current_menu_item_id) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'current';
-                if ($menu['active_item_class']) {
-                    $output_menu_item_class .= ' ' . $menu['active_item_class'];
-                }
-            }
-            // If this is the first menu item at this level, then output first class.
-            if ($first_menu_item == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'first';
-                // Update variable so that we will know that the next menu item is not first.
-                $first_menu_item = false;
-            }
-            // If this menu item has a menu under it, then output parent class.
-            if ($sub_menu_exists == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'parent';
-            }
-            // If there is a custom class, append it.
-            if ($menu_item['class'] != '') {
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= $menu_item['class'];
-            }
+            $output_menu_item_class = pg_menu_item_class($menu_item['class'], $parent_id == 0, $menu_item['id'] == $current_menu_item_id,
+                $menu['active_item_class'], $first_menu_item, $sub_menu_exists);
+            $first_menu_item = false;
             // If there is at least one class for the menu item, then prepare attribute.
             $output_li_class_attr = '';
             if ($output_menu_item_class != '') {

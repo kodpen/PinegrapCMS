@@ -9594,6 +9594,9 @@ const StyleDesigner = (function () {
         _SD_BX + '.row > .sd-wrap > .sd-loop-area > .sd-wrap:not([data-sd-type="col"]):hover:not(.sd-selected) > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.35) !important; outline-offset:-1px !important; }',
         '.sd-ghost-note { font-weight:400; text-transform:none; letter-spacing:0; opacity:.85; }',
         '.sd-wrap.sd-loop-single > .sd-loop-area > .sd-loop-band { display:none; }',
+        // A classic theme hides its menu until its script has set it up once;
+        // a list drawn again after that would stay hidden here.
+        'ul.software_menu { visibility:visible !important; }',
         '.sd-loop-band .bi { font-size:.85rem; line-height:1; }',
         // One line whatever the width: a narrow loop area (a ticker, a sidebar
         // list) used to wrap the band into four lines over its content.
@@ -22337,7 +22340,7 @@ const StyleDesigner = (function () {
             __opt_in_label: _sdSiteWord('opt_in_label') || _sdT('Send me news and offers by e-mail'),
             __member_id_label: _sdSiteWord('member_id_label') || _sdT('Member ID'),
             // The member.
-            __username: 'alex', username: 'alex', account_id: '3',
+            __username: 'alex', username: 'alex', __user_username: 'alex', __user_badge_class: 'software_badge', account_id: '3',
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
@@ -53845,11 +53848,13 @@ const StyleDesigner = (function () {
     var SW_LOGIN_REGION_TOKEN_GROUPS = [
         { label: _sdT('Member (signed in)'), tokens: [
             ['__user_name',       _sdT('Name (full name, else the user name)')],
+            ['__user_username',   _sdT('User name')],
             ['__user_first_name', _sdT('First name (else the user name)')],
             ['__user_initials',   _sdT('Initials')],
             ['__user_email',      _sdT('Email')],
             ['__user_avatar_url', _sdT('Picture (their photo, else the picture of their initials)')],
-            ['__user_badge',      _sdT('Badge label')]
+            ['__user_badge',      _sdT('Badge label')],
+            ['__user_badge_class', _sdT('Badge classes (as the classic login region writes them)')]
         ]},
         { label: _sdT('More account details'), tokens: SW_MEMBER_ENTITY_TOKENS },
         { label: _sdT('Links (href)'), tokens: [
@@ -54311,7 +54316,8 @@ const StyleDesigner = (function () {
             ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
             ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
             ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+            ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+            ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__menu_item_url',           _sdT('Menu item address')]
@@ -79001,7 +79007,8 @@ const StyleDesigner = (function () {
                 ['__menu_item_rel',           _sdT('Menu item link relation (noopener or empty)')],
                 ['__menu_item_has_children',  _sdT('Has sub-items (1 or empty)')],
                 ['__menu_item_is_current',    _sdT('Links to the page shown (1 or empty)')],
-                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')]
+                ['__menu_item_holds_current', _sdT('Holds the item of the page shown (1 or empty)')],
+                ['__menu_item_class',         _sdT('Menu item classes (as the classic menu writes them)')]
             ]
         },
         'security.passkeys': {
@@ -79265,6 +79272,7 @@ const StyleDesigner = (function () {
         __menu_item_has_children: '',
         __menu_item_is_current: '',
         __menu_item_holds_current: '',
+        __menu_item_class: 'top_level',
         __folder_item_name:        _sdT('Example page'),
         __folder_item_key:         '',
         __folder_item_url:         '#',

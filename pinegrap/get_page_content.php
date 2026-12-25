@@ -1970,9 +1970,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (mysqli_num_rows($result) > 0) {
             $row = mysqli_fetch_assoc($result);
             $menu_id = $row['id'];
-            $menu_effect = $row['effect'];
-            $menu_first_level_popup_position = $row['first_level_popup_position'];
-            $menu_second_level_popup_position = $row['second_level_popup_position'];
             
             // The first item by id, among those the visitor sees, that links to this page:
             // it is marked as the current one and tells an accordion menu what to open.
@@ -1993,12 +1990,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
             // If this page is not being e-mailed and it is a pop-up menu, then initialize pop-up menu.
             if ($email == FALSE) {
-                if ($menu_effect == 'Pop-up') {
-                    $menu_content .= '<script>software.init_menu({name: "' . escape_javascript($menu_name) . '", effect: "popup", first_level_popup_position: "' . mb_strtolower($menu_first_level_popup_position) . '", second_level_popup_position: "' . mb_strtolower($menu_second_level_popup_position) . '"})</script>';
-                    
-                } else if ($menu_effect == 'Accordion') {
-                    $menu_content .= '<script>software.init_menu({name: "' . escape_javascript($menu_name) . '", effect: "accordion"})</script>';
-                }
+                $menu_content .= pg_menu_effect_script($row);
             }
             
             // if mode is edit, and user is at least a manager or if they have access to edit this menu, then add edit container
