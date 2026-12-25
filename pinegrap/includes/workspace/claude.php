@@ -2287,7 +2287,9 @@ Work through the queue:
           gift_card_email_body, gift_card_email_page_id, required_product_id,
           commissionable, commission_rate_limit (a percentage),
           order_receipt_bcc_email_address, email_page_id, email_bcc,
-          contact_group_id, submit_form, submit_form_custom_form_page_id,
+          contact_group_id (the group its buyer joins: when the order is paid
+          with access_when_paid on, else with the order), submit_form,
+          submit_form_custom_form_page_id,
           submit_form_create, submit_form_create_fields (the whole list of
           {form_field_id, value}), submit_form_update,
           submit_form_update_where_field, submit_form_update_where_value,

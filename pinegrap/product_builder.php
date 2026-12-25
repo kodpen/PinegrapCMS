@@ -6976,7 +6976,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             <div class="card-body">
                                 <div class="accordion" id="pg_pb_advanced">
 
-                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access')) ? ' open' : '') . '>
+                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access') or $v('contact_group_id')) ? ' open' : '') . '>
                                         <summary class="accordion-header"><i class="bi bi-person-badge me-3"></i>' . lang('Membership and access') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
                                                 <div class="row">
@@ -7033,8 +7033,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'id'    => 'access_when_paid',
                                                 'name'  => 'access_when_paid',
                                                 'label' => lang('Open when the order is paid'),
-                                                'help'  => lang('While an order waits for its payment, the membership days and the private access wait too; their days count from the payment. Off, they open with the order.'),
-                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access')) ? '' : 'd-none') : '') . '
+                                                'help'  => lang('While an order waits for its payment, the membership days, the private access and the contact group wait too; the days count from the payment. Off, they open with the order.'),
+                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access') || ((int) $v('contact_group_id') > 0)) ? '' : 'd-none') : '') . '
                                                 </div>
                                             </div>
                                     </details>
@@ -7145,7 +7145,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label class="form-label" for="contact_group_id">' . lang('Add to Contact Group') . '</label>
                                         <select class="form-control" id="contact_group_id" name="contact_group_id">
                                             <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Contact Group')))) . '-</option>' . select_contact_group($v('contact_group_id'), $user) . '
-                                        </select>
+                                        </select>' . (pg_schema_has('products', 'access_when_paid') ? '
+                                        <div class="form-text' . ((((int) $v('contact_group_id') > 0) && !$v('access_when_paid')) ? '' : ' d-none') . '" id="pg_pb_group_before_payment">' . lang('This group is joined before the payment') . '</div>' : '') . '
                                     </div>
                                     <div class="col-12 pg-field-span-3 my-3">
                                         <label for="reward_points" class="form-label">' . lang('Reward Points') . '</label>

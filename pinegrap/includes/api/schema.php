@@ -510,7 +510,7 @@ function api_schema() {
 				array('name' => 'order_receipt_bcc_email_address', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A page e-mailed to the customer after the order.'),
 				array('name' => 'email_bcc', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A blind copy of that page.'),
-				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins.'),
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins: when the order is paid with access_when_paid on, with the order when it is off.'),
 				array('name' => 'submit_form', 'in' => 'body', 'type' => 'bool'),
 				array('name' => 'submit_form_custom_form_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The custom form page a purchase writes to.'),
 				array('name' => 'submit_form_create', 'in' => 'body', 'type' => 'bool'),

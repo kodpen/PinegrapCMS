@@ -90,13 +90,21 @@ function _pg_offer_condition_types()
 }
 
 // The contact groups an offer can be for, by name, read once per request.
+// before_payment: a product on sale puts its buyer into the group with the
+// order, also one that is not paid yet.
 function _pg_offer_contact_groups()
 {
     static $cache = null;
     if ($cache === null) {
         $cache = array();
+        $early = pg_schema_has('products', 'access_when_paid')
+            ? array_map('intval', (array) db_values("SELECT DISTINCT contact_group_id FROM products WHERE (contact_group_id > 0) AND (access_when_paid = 0) AND (enabled = 1)"))
+            : array();
         foreach ((array) db_items("SELECT id, name FROM contact_groups ORDER BY name") as $row) {
-            $cache[] = array('id' => (int) $row['id'], 'name' => (string) $row['name']);
+            $cache[] = array(
+                'id'             => (int) $row['id'],
+                'name'           => (string) $row['name'],
+                'before_payment' => in_array((int) $row['id'], $early, true) && !pg_audience_group_is_dynamic($row['id']));
         }
     }
     return $cache;
