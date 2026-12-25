@@ -26,7 +26,7 @@ module: shipping_report
 | Customers, Value | 0.6 → 0.02 | 1.0 → 0.02 |
 | Customers, Rhythm | 0.5 → 0.5 | 21 to 41 → 0.8 |
 
-- "Shipped" and "Any" took 1.8 GB of PHP memory before, more than a usual `memory_limit`; now under 10,000 rows come back.
+- "Shipped" and "Any" took 1.8 GB of PHP memory before, more than a usual `memory_limit`; the page now peaks at 24 to 63 MB with 14 days, 118 MB with 93.
 - With 100 orders every screen takes 11 to 22 ms before and after.
 
 ## What stays slow, and what was tried?

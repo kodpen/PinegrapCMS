@@ -615,3 +615,44 @@ function test_list_table_counts_without_the_joins_of_the_names()
 	$rhythm = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_report.php');
 	pg_assert_contains("'count_from' => 'customer_rhythm',", $rhythm, 'the Rhythm list says its table');
 }
+
+// A list that does not name count_from sends the count it always sent. Only
+// the Rhythm list names it.
+function test_list_table_other_lists_count_as_before()
+{
+	$naming = array();
+
+	foreach (pg_test_php_files_of_lists() as $file) {
+		if (strpos((string) file_get_contents($file), "'count_from' =>") !== false) {
+			$naming[] = basename($file);
+		}
+	}
+
+	sort($naming);
+	pg_assert_same(array('customer_rhythm_report.php', 'list_table.php'), $naming, 'the driver and the one list');
+
+	$from = 'orders LEFT JOIN contacts ON contacts.id = orders.contact_id';
+	$plain = pg_list_table_source(array('from' => $from, 'id' => 'orders.id'));
+	$branches = pg_list_table_source(array('branches' => array(array('sql' => 'SELECT id FROM a', 'params' => array()), array('sql' => 'SELECT id FROM b', 'params' => array())), 'id' => 'id', 'count_from' => 'a'));
+
+	foreach (array(false, true) as $searched) {
+		pg_assert_same($from, pg_list_table_count_from($plain, $searched), 'its own FROM, searched or not');
+		pg_assert_same($branches['from'], pg_list_table_count_from($branches, $searched), 'a list of branches keeps its UNION');
+	}
+}
+
+/** The files a list source can stand in: the screens and includes/. */
+function pg_test_php_files_of_lists()
+{
+	$files = (array) glob(PG_FUNCTIONS_DIR . '/*.php');
+
+	foreach (array('fn', 'panel', 'erp', 'workspace', 'dashboard', 'settings', 'visitors') as $folder) {
+		foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/' . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+			if ($file->getExtension() === 'php') {
+				$files[] = $file->getPathname();
+			}
+		}
+	}
+
+	return $files;
+}
