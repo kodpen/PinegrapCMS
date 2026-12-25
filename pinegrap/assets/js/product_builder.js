@@ -4028,6 +4028,9 @@
             });
     }
 
+    /* The option lists of product_several.js add theirs the same way. */
+    window.pgProductAction = postAction;
+
     /* ---- inline "add option" on an attribute card */
 
     $(document).on('click', '.pg-pb-option-add-open', function () {
