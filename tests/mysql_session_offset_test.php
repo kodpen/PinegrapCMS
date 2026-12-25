@@ -52,9 +52,15 @@ function mysql_session_offset_test_run($zone, $now, $least, $most, $then = null)
 // MariaDB and MySQL 5.7 take -12:59 to +13:00, MySQL 8.0.19 -13:59 to +14:00.
 function test_mysql_session_offset_every_zone_through_a_year()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_country.php');
+
 	$past = array();
 
-	foreach (array_keys(pg_install_timezone_places('en')) as $zone) {
+	// An old name (US/Alaska) as this PHP knows it: a time zone database
+	// without the legacy links has only the current one.
+	$zones = array_unique(array_map('pg_timezone_canonical', array_keys(pg_install_timezone_places('en'))));
+
+	foreach ($zones as $zone) {
 		$object = new DateTimeZone($zone);
 
 		for ($month = 1; $month <= 12; $month++) {
