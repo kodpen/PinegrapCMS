@@ -822,6 +822,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
 
         if ($coll_choices !== null) {
+            // The list is cut at the most recent: the stored record stays a
+            // choice, or the save would empty the field.
+            $coll_choices = pg_coll_choices_with_held($coll_choices, $liveform->get_field_value($field['id']), function ($code) use ($coll_kind) {
+                return pg_coll_choice_label($coll_kind, $code);
+            });
             $options = ($field['type'] == 'pick list')
                 ? array(array('id' => $field['id'] . '_ref', 'label' => '', 'value' => '', 'default_selected' => 0))
                 : array();
