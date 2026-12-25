@@ -46,7 +46,7 @@ function test_order_page_offers_in_the_receipts_order()
 	pg_assert_same(array(6), pg_sw_list_order_applied_offer_ids(array($line(0, 6)), 0), 'free shipping alone');
 	pg_assert_same(array(1, 8, 2, 9), pg_sw_list_order_applied_offer_ids(array($line(1, 8), $line(2, 9)), 0), 'two recipients');
 	pg_assert_same(array(), pg_sw_list_order_applied_offer_ids(array($line(0), array('offer_id' => null, 'ship_to_offer_id' => null)), 0), 'none');
-	pg_assert_same(array(), pg_sw_list_order_applied_offers(0, 0), 'no order, no query');
+	pg_assert_same(array(), pg_sw_list_order_applied_offers(0), 'no order, no query');
 }
 
 // An offer that ended or was switched off after the purchase was applied to
@@ -76,6 +76,24 @@ function test_order_page_original_price_follows_the_receipt()
 		. ' echo json_encode(array(pg_sw_order_item_was_minor($cart, $line, "", "EUR"), pg_sw_order_item_was_minor($cart, $line, "EUR", "EUR"),'
 		. ' pg_sw_order_item_was_minor($cart, array("product_price" => 4000) + $line, "", "EUR")));';
 	pg_assert_same('[5000,5000,null]', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code))), 'struck through; the shop\'s own currency by name; never a price that is not higher');
+}
+
+// A "cheapest" result, whichever of its kinds, frees some pieces and spreads
+// them over the line: the list price is struck before the spread one, and the
+// offer is found by the line's offer_id, its kind never asked.
+function test_order_page_original_price_of_a_cheapest_result()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+	$recorded = array('price' => 1000, 'currency' => 'EUR');
+	foreach (array('cheapest' => 1, 'cheapest_each' => 2, 'cheapest_group' => 1, 'cheapest_group_each' => 2) as $target => $pieces) {
+		$action = array('discount_product_target' => $target);
+		$price = pg_offer_spread_unit_price(1000, 6, 0, pg_offer_action_discounted_units($action, 6, $pieces));
+		pg_assert_same($pieces === 2 ? 666 : 833, $price, $target);
+		$was = pg_order_line_original_from('complete', 1000, $price, $recorded, 'EUR');
+		pg_assert_same(1000, pg_order_line_was_minor_for((int) $was, $price, (int) $was > $price, false), $target . ': the list price is struck');
+	}
+	pg_assert_same(1000, pg_order_line_original_from('complete', 1000, 0, $recorded, 'EUR'), 'every piece free');
+	pg_assert_same(false, strpos(pg_test_function_source('pg_sw_order_item_was_minor') . pg_test_function_source('pg_sw_list_order_applied_offers'), 'discount_product_target'), 'the kind is not asked');
 }
 
 // The list, its row value and the flag, in the editor and on the page.

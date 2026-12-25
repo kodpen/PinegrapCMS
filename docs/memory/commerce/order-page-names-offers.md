@@ -15,9 +15,10 @@ module: widgets_lists_order
 
 ## What is the price before the offer?
 - `__item_original_price`, in the item loop and in `order.items`: the unit price the receipt strikes through (`pg_order_line_original()`, the price history at the order's time). Empty when no offer lowered the line, when no price is recorded for that time, and for an order kept in another currency than the shop's own: nothing is worked out.
+- A "cheapest" result spreads its free pieces over the line ([[offer-every-n-cheapest]]): the list price is struck before the spread one (6 at 10.00 with two free: 10.00, 6.66). The page never asks an offer's kind, so a new kind needs nothing here.
 
 ## Who sees it?
 - A new Order View widget and every design template, whose order pages open with the editor's starter; the templates' files hold nothing of it.
 - A page saved before keeps its output, the 0.00 row too: the owner selects the row and picks "There is a discount" in "Show only when", and takes the offers list from "Lists in a record".
 
-Related: docs/memory/commerce/order-event-names-day.md, docs/memory/designer/widget-lists-order.md, docs/memory/commerce/order-page-stored-figures.md
+Related: docs/memory/commerce/offer-every-n-cheapest.md, docs/memory/commerce/order-event-names-day.md, docs/memory/designer/widget-lists-order.md, docs/memory/commerce/order-page-stored-figures.md
