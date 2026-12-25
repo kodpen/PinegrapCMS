@@ -5,7 +5,7 @@ description: Decisions made, schema part 101 (2026-12-24), owner: a table the op
 
 ## Where are the rules and the other parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. It carries on schema part 28 (`decisions-made-schema-28.md`): what the open version gave up leaves the step that added it.
-- How it is done: `release/open-version-creates-last-shape.md`. Built by the plan `plans/open-version-final-shape.md`.
+- How it is done: `release/open-version-creates-last-shape.md`. Built by PRs #20119 (the fold of 28 tables) and #20351 (the test).
 
 ## In what shape does the open version create its tables? (owner, 2026-12-24, in the architect's window)
 - Owner (2026-12-24): "hatalı tablolar beta da yayınlanmış olsa dahi son güncel haline göre yapılandırılsın". A table whose shape was wrong is given its present shape, also where a beta build already carried the wrong one.

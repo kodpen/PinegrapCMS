@@ -19,7 +19,7 @@ priority: 6
 - Tax report: a row a name within each zone, with the sum as today.
 
 ## Which steps are there? (claim as `[plan:named-tax-parts] NT1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. NT1 waits for its turn on the migration file, after FS1 of `open-version-final-shape`, the schema step of `shop-prices-with-tax` and TE1 of `tax-exemption-certificates`.
+The plan's holder marks lines `free`; a line without the word waits. NT1 waits for its turn on the migration file, after the schema step of `shop-prices-with-tax` and TE1 of `tax-exemption-certificates`.
 
 - NT1 (S) The two tables and the module. The schema step, in `baseline.sql` too, rerun twice; the pure split with red tests first: two and three names, a product's own rate, rate 0, one minor unit that does not divide, a currency without cents.
 - NT2 (M) after NT1: the tax zone form and list, the zone's `taxes` on the API's tax zone routes, a `taxes` key in a region file's zone (`platform/install-region-files.md`). Screen check.
@@ -34,4 +34,4 @@ The plan's holder marks lines `free`; a line without the word waits. NT1 waits f
 - Tax on tax; a tax for some products of a zone only; taxes by county or city looked up from an address.
 - Names on the marketplace connectors' prices.
 
-Related: docs/memory/workflow/decisions-made-schema-103.md, docs/memory/plans/tax-exemption-certificates.md, docs/memory/plans/open-version-final-shape.md, docs/memory/platform/install-region-files.md
+Related: docs/memory/workflow/decisions-made-schema-103.md, docs/memory/plans/tax-exemption-certificates.md, docs/memory/platform/install-region-files.md
