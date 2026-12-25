@@ -447,6 +447,34 @@ function pg_catalog_group_role($display_type)
     return ($display_type == 'select') ? 'variant_set' : 'category';
 }
 
+// Takes the pictures whose file was deleted off the cards of a listing, so
+// they draw their icon. The File Manager is asked once for the groups, the
+// products and the open group together.
+function pg_catalog_items_pictures_shown(&$groups, &$products, &$current)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+    $items = pg_product_rows_pictures_shown(array_merge($groups, $products, is_array($current) ? array($current) : array()));
+
+    foreach ($items as &$item) {
+        if ($item['image_name'] === '') {
+            $item['image_url'] = '';
+        }
+    }
+
+    unset($item);
+
+    $products_from = count($groups);
+    $current_at = $products_from + count($products);
+
+    if (is_array($current)) {
+        $current = $items[$current_at];
+    }
+
+    $groups = array_slice($items, 0, $products_from);
+    $products = array_slice($items, $products_from, $current_at - $products_from);
+}
+
 // One group as the explorer draws it. Same envelope the folder rows use, so
 // selection, sorting, renaming and the clipboard need no special case.
 function pg_catalog_group_item($row)

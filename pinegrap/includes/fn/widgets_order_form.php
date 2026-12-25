@@ -633,9 +633,11 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
     $html = '';
     foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
     // The classic page adds the out-of-stock words of a product whose stock
-    // ran out, backordered or not.
+    // ran out, backordered or not. One that cannot be ordered and has none is
+    // called out of stock, as on its own page: its row has no box to tick.
     $out_of_stock = (!empty($p['inventory']) && (int)$p['inventory_quantity'] === 0
         && (string)$p['out_of_stock_message'] !== '<p></p>') ? (string)$p['out_of_stock_message'] : '';
+    if ($rf['order_form_unavailable'] && pg_civ_stock_note(true, $out_of_stock, '') === '') $out_of_stock = h(lang('Out of stock'));
     $html = _pg_sw_fill_tokens($html, array(
         '__id'                   => (string)$pid,
         '__name'                 => h((string)$p['name']),

@@ -2251,7 +2251,8 @@ function _pg_acct_staff_url($staff_page_id)
 // volunteer programmes: next shifts, shifts for them, documents,
 // pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
-// the account.volunteering list's rows). 'bookings': the booking lists' rows
+// the account.volunteering list's rows), 'volunteer_programmes' what its cards
+// say (pg_volunteer_account_programmes(), the opened section's lists). 'bookings': the booking lists' rows
 // (pg_booking_customer_view_rows()); 'subscriptions'
 // (pg_subscription_customer_view_rows()) and 'store_credit'
 // (pg_credit_account_view(): balance_info, cards) likewise.
@@ -2288,7 +2289,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
-                 'volunteering' => array(), 'requests_note' => '');
+                 'volunteering' => array(), 'volunteer_programmes' => array(), 'requests_note' => '');
     if (!$logged_in) return $out;
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
@@ -2327,8 +2328,9 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         if ($volunteer_ids) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
             $out['volunteering'] = pg_volunteer_account_views($volunteer_ids);
-            $out['sections']['volunteering'] = pg_volunteer_account_html($out['volunteering'],
+            $out['volunteer_programmes'] = pg_volunteer_account_programmes($out['volunteering'],
                 pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/'));
+            $out['sections']['volunteering'] = pg_volunteer_account_html($out['volunteer_programmes']);
             $out['flags']['has_volunteering'] = ($out['sections']['volunteering'] !== '');
         }
         // The member's support requests, each with its signed page link.
@@ -2345,7 +2347,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE " . pg_order_rights_orders_sql($viewer['id']) . " AND status IN ('complete', 'exported', 'cancelled')
+             WHERE " . pg_order_history_sql($viewer['id']) . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
             $view = _pg_acct_page_url(0, 'view order');
@@ -2515,8 +2517,9 @@ function pg_acct_place_bought_access(&$tree, $html)
  * action forms drawn by the section's own builder, with the form token),
  * the store credit on account.store_credit and its orders (the points
  * conversion form stays the section's own, store_credit_convert), the
- * tickets on account.tickets, the support requests on account.requests and
- * the referral programme on its values and account.referrals (the link box
+ * tickets on account.tickets, the support requests on account.requests,
+ * the volunteer programmes on their four lists
+ * (pg_volunteer_account_part()) and the referral programme on its values and account.referrals (the link box
  * with its Copy script stays the section's own, referral_link), in the
  * markup and words the sections print. Empty for any other section.
  *
@@ -2699,6 +2702,10 @@ function pg_acct_part($section)
                         $when('__request_last_answer', 'empty'))),
                 ), $tones('', '__request_state_label', '__request_tone', array('success', 'warning', 'secondary'))),
             )))));
+    }
+    if ($section === 'volunteering') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
+        return pg_volunteer_account_part();
     }
     if ($section === 'referral') {
         $if = function ($flag) {

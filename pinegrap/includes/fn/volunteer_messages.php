@@ -95,6 +95,25 @@ function pg_volunteer_message_channels($chosen, array $allowed, $phone, $email)
 }
 
 /**
+ * pg_volunteer_message_channels() for a volunteer as read with their
+ * contact: their mobile number and e-mail address decide what reaches them.
+ *
+ * @param array $person  call_channel, email_address, mobile_phone,
+ *                       home_country, business_country
+ * @param array $allowed the channels the programme lets the message use
+ * @return array channels, empty when nothing reaches the volunteer
+ */
+function pg_volunteer_person_channels(array $person, array $allowed)
+{
+    return pg_volunteer_message_channels(
+        (string) ($person['call_channel'] ?? ''),
+        $allowed,
+        pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person)) !== '',
+        validate_email_address((string) ($person['email_address'] ?? ''))
+    );
+}
+
+/**
  * The channels a reminder may go by: the programme's call channels, or
  * e-mail when it set none, since a reminder is no call. Pure.
  *
@@ -226,7 +245,7 @@ function _pg_volunteer_send(array $programme, array $shift, array $person, $kind
 {
     $email = (string) ($person['email_address'] ?? '');
     $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person));
-    $channels = pg_volunteer_message_channels((string) ($person['call_channel'] ?? ''), $allowed, $phone !== '', validate_email_address($email));
+    $channels = pg_volunteer_person_channels($person, $allowed);
     $message = pg_volunteer_message($programme['texts'], $kind, array('name' => (string) ($person['first_name'] ?? ''), 'programme' => $programme['name']));
     $when = pg_volunteer_shift_when($shift);
     $token = pg_volunteer_live_token($person, pg_encryption_key_own());
@@ -290,17 +309,19 @@ function pg_volunteer_shift_call_send(array $programme, array $shift, $now)
         return 0;
     }
 
+    $asked = 0;
+
     foreach ($ids as $id) {
-        pg_volunteer_send($programme, $shift, $people[$id], 'call', $programme['call_channels']);
+        $asked += (pg_volunteer_send($programme, $shift, $people[$id], 'call', $programme['call_channels']) !== '') ? 1 : 0;
     }
 
     // The first call of a shift tells that it is short of volunteers; a
     // later call for the same shift does not again.
     if (!json_decode((string) $before, true)) {
-        pg_volunteer_announce_unfilled($programme, $shift, count($ids));
+        pg_volunteer_announce_unfilled($programme, $shift, $asked);
     }
 
-    return count($ids);
+    return $asked;
 }
 
 /**

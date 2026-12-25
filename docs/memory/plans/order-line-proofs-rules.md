@@ -15,7 +15,8 @@ description: Plan order-line-proofs, the rules every step keeps: versions and st
 - At most 10 answers an hour for one line.
 
 ## When does a line wait, and what follows?
-- A line waits while its product is marked and no version is approved, or while its newest version is `sent` or `changes`. An order waits while a line of it does.
+- A line waits while it was sold as marked (`order_items.proof_required`, written when the order completes; owner, poll 514) and no version is approved, or while its newest version is `sent` or `changes`. An order waits while a line of it does. The product's mark of today is never read: lines from before the step never wait, and a changed switch touches new orders only.
+- A marked marketplace line that the marketplace reports as shipped no longer waits: what has been sent waits for nobody.
 - It is shown, never an order status: the badge on the orders list, View Order, the order view widget and the API's answer read one function.
 - A line that waits is not shipped: the shipping screens and the label doors refuse it and say why; who manages commerce may ship it all the same with a reason, written to the activity log.
 - An order with a marked line rings the bell for commerce staff when it completes ("A proof is to be sent").

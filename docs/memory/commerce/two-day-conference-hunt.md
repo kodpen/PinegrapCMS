@@ -27,7 +27,7 @@ module: event_tickets_page, event_check_in_list, order_completion
 - A record a product makes announces no `form.submitted`: no flow or webhook starts from it, only the campaign profile.
 - A session's time is the site's clock with no zone named; only calendar events give a file for a visitor's own zone.
 - The survey, the reminder and the tickets mail go to the buyer, not to each attendee. No report sums sales by product with tax.
-- A name on a placed order cannot be changed (#19161).
+- A name on a placed order is corrected on View Order (`order-line-answers-edit.md`).
 - Not walked: the reviewers' scoring, the early price's last minute, the member's price, a card payment, the ERP invoice, two telephones at the door, a mail server.
 
 Tests: `tests/event_tickets_page_test.php`, `tests/event_check_in_test.php`, `tests/order_completion_test.php`.

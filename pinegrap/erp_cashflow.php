@@ -140,6 +140,9 @@ if (($_GET['view'] ?? '') === 'forecast') {
 
 
     $notes = array(lang('Amounts past their date are counted as if they settled today. Draft invoices and cancelled documents are not counted.'));
+    if ($forecast['held'] > 0) {
+        $notes[] = lang(array('string' => '{var:1} that accounts already hold, not yet matched to an invoice, is taken off their oldest open invoices.', 'vars' => erp_money_out($forecast['held'])));
+    }
     if ($forecast['cheque_tills'] > 0) {
         $notes[] = lang('The tills the cheques and notes are kept in are left out of the cash today; the cheques and notes are counted on their due dates instead.');
     }

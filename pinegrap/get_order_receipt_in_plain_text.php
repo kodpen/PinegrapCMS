@@ -72,6 +72,9 @@ function get_order_receipt_in_plain_text_content($order_id)
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
+    // Whether the order's prices hold their tax: it is then said, not added.
+    $include_tax = pg_order_include_tax($order_id);
+
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
@@ -317,8 +320,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
                 $output_recurring_schedule = '';
                 
-                // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule
-                if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                // if the line's payment schedule is to be told, then output recurring schedule
+                if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                     $output_recurring_number_of_payments = '';
 
                     // if the number of payments is not 0, then show the number of payments
@@ -697,10 +700,10 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_tax = 0;
         }
         
-        $grand_total = $grand_total + $grand_tax;
+        $grand_total += $include_tax ? 0 : $grand_tax;
 
         $output_grand_tax =
-            lang('Tax') . ': ' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+            lang('Tax') . ': ' . pg_order_tax_words($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
     }
 
     // if there was at least one shipping recipient for this order, output grand shipping total
@@ -803,9 +806,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $payment_period['tax'] = 0;
                     }
                     
-                    $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                    $payment_period_total = $payment_period['subtotal'] + ($include_tax ? 0 : $payment_period['tax']);
 
-                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . pg_order_tax_words($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
                     
                 // else there is no tax to show, so just update total
                 } else {
@@ -1115,6 +1118,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .
-        $output_auto_registration;
+        $output_auto_registration .
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
 }
 ?>

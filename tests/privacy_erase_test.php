@@ -97,7 +97,7 @@ function test_privacy_erase_tables_are_pinned()
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
 			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_accounts' => 'anonymise',
-			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
+			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
 			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'record_imports' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
@@ -162,6 +162,8 @@ function test_privacy_erase_tables_are_pinned()
 				'account_address' => '', 'account_district' => '', 'account_city' => '', 'account_state' => '',
 				'account_postcode' => '',
 			),
+			'erp_cash_transactions' => array('account_title' => '{name}', 'account_tax_number' => ''),
+			'erp_cheques' => array('account_title' => '{name}', 'account_tax_number' => ''),
 			'erp_document_mails' => array('to_address' => '{token}', 'message' => ''),
 			'comments' => array('name' => '', 'created_user_id' => 0),
 			'prototype_comments' => array('author_name' => '{name}', 'user_id' => 0),
@@ -219,6 +221,8 @@ function test_privacy_erase_find_columns_are_pinned()
 			'erp_invoices' => array('account_id' => 'account_ids'),
 			'erp_quotes' => array('account_id' => 'account_ids'),
 			'erp_waybills' => array('account_id' => 'account_ids'),
+			'erp_cash_transactions' => array('account_id' => 'account_ids'),
+			'erp_cheques' => array('account_id' => 'account_ids'),
 			'erp_document_mails' => array('id' => 'document_mail_ids'),
 			'comments' => array('created_user_id' => 'user_ids'),
 			'prototype_comments' => $user,
@@ -457,7 +461,7 @@ function test_privacy_erase_audit_fields_are_pinned()
 	pg_assert_same(
 		array(
 			'user'         => array('user_username' => '{name}', 'user_email' => '{token}', 'user_password_hint' => '', 'user_google_id' => ''),
-			'order'        => $tables['orders']['fields'],
+			'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
 			'order_return' => $tables['order_returns']['fields'],
 			'contact'      => pg_privacy_erase_audit_fields()['contact'],
 			'person'       => array(),
@@ -800,4 +804,26 @@ function test_privacy_erase_screen_shows_open_requests()
 	pg_assert_contains("\$privacy_erase_result['status'] === 'request'", $screen, 'the status');
 	pg_assert_contains("pg_privacy_request_open_links(\$privacy_erase_result['requests'], time())", $screen, 'the links');
 	pg_assert_contains("lang('This person has an open privacy request. Answer or refuse it first, then erase.')", $screen, 'the warning');
+}
+
+// The scope reads the orders again for their accounting accounts; it asked
+// with a variable only pg_privacy_erase_order_ids() has, so the query ended
+// in "AND " and the screen stopped for everyone with an order.
+function test_privacy_erase_scope_names_the_orders_by_the_person()
+{
+	$where = pg_privacy_erase_named_orders_where(array('contact_ids' => array(7), 'emails' => array('dora@example.test'), 'meant' => null));
+
+	pg_assert_contains('contact_id', $where, 'an order of the contact');
+	pg_assert_contains('billing_email_address', $where, 'an order billed to the address');
+	pg_assert_same('', pg_privacy_erase_named_orders_where(array('contact_ids' => array(), 'emails' => array(), 'meant' => null)), 'an account alone names no order here');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	$from = strpos($source, 'function pg_privacy_erase_scope(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+
+	preg_match_all('/\$(\w+)/', $body, $used);
+	preg_match_all('/\$(\w+)\s*=(?!=)|(?:\bas|=>)\s+\$(\w+)\s*(?==>|\))/', $body, $set);
+	$known = array_merge($set[1], $set[2], array('found'));
+
+	pg_assert_same(array(), array_values(array_diff(array_unique($used[1]), $known)), 'every variable the scope reads is set in it');
 }

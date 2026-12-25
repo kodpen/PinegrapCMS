@@ -118,8 +118,9 @@ function pg_pick_location_of($stored)
 
 /**
  * The condition that an order's money does not keep it from being picked and
- * packed: it is paid, it has nothing to pay, or it is cash on delivery and
- * paid at the door (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
+ * packed: it is paid, it has nothing to pay, it is cash on delivery and
+ * paid at the door, or it stands on the customer's ERP account
+ * (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
  * (orders.gift_card_short). The waves, Pack and the units Pack counts as
  * held all read it. Each argument is read from the site when null.
  *
@@ -158,7 +159,7 @@ function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $han
 /**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
- * is complete or exported and paid, free or cash on delivery
+ * is complete or exported and paid, free, cash on delivery or on the ERP account
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here; an
  * address with nothing but advance orders of products not out yet is.
@@ -190,12 +191,16 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         ? "(SELECT MIN(map.account_id) FROM marketplace_order_map AS map WHERE map.order_id = orders.id)"
         : "0";
 
-    // An order with nothing to pay and an unpaid cash-on-delivery order count
-    // their ship-by day from the day they were placed.
+    // An order with nothing to pay, an unpaid cash-on-delivery order and one on
+    // the ERP account count their ship-by day from the day they were placed.
     $cod_on = pg_cod_event_on();
     $on_account_known = pg_schema_has('orders', 'erp_on_account');
-    $cod_columns = $cod_on ? "
-            " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
+    $sent_unpaid = array_merge(
+        $cod_on ? array(pg_order_is_cod_sql(true, $on_account_known)) : array(),
+        $on_account_known ? array(pg_order_on_account_sql(true)) : array()
+    );
+    $sent_unpaid_column = $sent_unpaid ? "
+            (" . implode(' OR ', $sent_unpaid) . ") AS sent_unpaid," : '';
 
     // Advance orders: an address whose every line still waits for its
     // product's day is not picked, though a scanned order (ids given) opens;
@@ -231,7 +236,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             orders.status,
             orders.paid_at,
             orders.order_date,
-            orders.total," . $cod_columns . "
+            orders.total," . $sent_unpaid_column . "
             orders.stock_location_id,
             shipping_methods.handle_days,
             shipping_methods.carrier,
@@ -284,7 +289,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             continue;
         }
 
-        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['cod']), $row['total']);
+        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['sent_unpaid']), $row['total']);
         // The query lets through only orders whose payment holds nothing back:
         // a bank transfer nobody knows of counts from the day it was placed.
         if ($payable_from <= 0) {

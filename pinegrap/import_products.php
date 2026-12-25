@@ -555,6 +555,9 @@ if (!$_POST) {
     $rows_cut = array();
     // The rows whose amounts were rounded, as the currency has no decimals.
     $rows_rounded = array();
+    // Rows left out for a third decimal in a currency counted in thousandths,
+    // each with the sentences of its cells, as HTML.
+    $rows_fractions = array();
     // The positions a cut cell is looked for in: every products column but
     // the name, which finds the product, and the submit form columns.
     $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
@@ -598,6 +601,15 @@ if (!$_POST) {
 
             if (($tax_rate_position !== false) && (pg_tax_rate_problem(pg_products_import_row_value($row, $tax_rate_position)) !== '')) {
                 $rows_tax_rate_not_valid[] = $row_label;
+                continue;
+            }
+
+            // Every such cell of the row at once, its market prices too.
+            $row_fractions = array_merge($row_read['fractions'] ?? array(),
+                pg_market_price_import_refusals($row, $market_price_positions, $market_price_markets, $prices_with_comma));
+
+            if ($row_fractions && (!$row_read['refused'] || !empty($row_read['fractions']))) {
+                $rows_fractions[] = $row_label . ' – ' . h(implode(' ', $row_fractions));
                 continue;
             }
 
@@ -698,7 +710,7 @@ if (!$_POST) {
             // The fixed prices by market: an empty cell leaves the market's
             // price as it is, 0 takes it off, a cell that is not an amount
             // leaves the row out.
-            $row_market_prices = pg_market_price_import_row($row, $market_price_positions);
+            $row_market_prices = pg_market_price_import_row($row, $market_price_positions, $market_price_markets, $prices_with_comma);
 
             if ($row_market_prices === false) {
                 $rows_not_amounts[] = $row_label;
@@ -1556,6 +1568,12 @@ if (!$_POST) {
         $rows_listed = implode(', ', array_slice($rows_price_too_large, 0, 50)) . ((count($rows_price_too_large) > 50) ? ', ...' : '');
         $price_top = h(pg_money_text(PG_PRODUCT_PRICE_MAX / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''));
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is too large (at most {var:1}): {var:2}.', 'vars' => array($price_top, $rows_listed))));
+    }
+
+    // Rows left out for a third decimal, a line each with its own sentences.
+    if ($rows_fractions) {
+        $rows_listed = implode('<br>', array_slice($rows_fractions, 0, 50)) . ((count($rows_fractions) > 50) ? '<br>...' : '');
+        $liveform_view_products->add_error(lang('These rows were not imported because an amount in them cannot be kept as it is written:') . '<br>' . $rows_listed);
     }
 
     // Rows imported with an amount rounded to a whole one.

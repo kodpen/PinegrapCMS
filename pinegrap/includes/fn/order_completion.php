@@ -2719,7 +2719,7 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         'calendar_event_recurrence_number' => $recurrence_number,
         'contact_id' => $contact_id));
 
-    $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
+    $reserved = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
 
     pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
         is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));
@@ -3492,6 +3492,22 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
 }
 
 /**
+ * A gift card's value as its e-mail writes it (^^amount^^): without a sign,
+ * and without its decimals when they are all 0.
+ *
+ * @param int $value minor units of the shop's own currency
+ * @return string
+ */
+function pg_gift_card_mail_amount($value)
+{
+    $value = (int) $value;
+
+    return ($value % 100 === 0)
+        ? pg_format_number($value / 100, 0)
+        : pg_format_number($value / 100, max(2, pg_money_decimals($value / 100, pg_shop_currency_code())));
+}
+
+/**
  * The balance, in base minor units, of a gift card an order issues: the
  * line's price, which is in the order's currency, at the order's rate
  * (pg_order_card_to_base()), so the card pays that price again in a cart of
@@ -3630,12 +3646,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             'data' => output_gift_card_code($code),
             'type' => '');
 
-        // We remove ".00" (",00") from the end of the value if it exists.
-        $gift_card_separators = pg_number_separators();
-
         $fields[] = array(
             'name' => 'amount',
-            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($value / 100, 2)),
+            'data' => pg_gift_card_mail_amount($value),
             'type' => '');
 
         $fields[] = array(
@@ -5082,6 +5095,19 @@ function pg_order_rights_orders_sql($user_id)
     return ($contact_id > 0)
         ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "')))"
         : $site;
+}
+
+/**
+ * The SQL condition on orders matching the account's order history, as My
+ * Account lists it and the storefront API answers it: the orders whose rights
+ * are the account's, placed ones only.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_order_history_sql($user_id)
+{
+    return "(" . pg_order_rights_orders_sql($user_id) . " AND (orders.status IN ('complete', 'exported', 'cancelled')))";
 }
 
 /**

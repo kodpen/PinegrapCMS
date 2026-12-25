@@ -13,7 +13,7 @@ description: Which names the designer's "Searchable fields" of a form data list 
 - The symptom (#19765, #19823): the choices were the form's fields only, and a change wrote the list again from the switches on the screen, so the reference code could not be chosen and was gone from a list that had it.
 
 ## For whom is a name searched?
-- A list searches a record's own columns only where it shows them. One pure function decides, `pg_sw_list_search_reads()`: a column is read when the rows show it to every visitor (the reference code also when the row's link carries it, which a readable address does not), or when the visitor may edit the form's records (`pg_sw_list_viewer_edits()`, the reader the viewer filter uses).
+- A list searches a record's own columns only where it shows them. One pure function decides, `pg_sw_list_search_reads()`: a column is read when the rows show it to every visitor (the reference code also when the row's link carries it, which a readable address does not), or when the visitor may edit the form's records (`pg_sw_can_edit_submitted_forms()`, which the classic list asks too: [[classic-form-list-search-record-columns]]).
 - A page in a private folder is no reason: who may open a page is not who may know the sender (architect, 2026-12-24).
 - A part of the row that a condition may leave out does not count as shown (`pg_sw_list_search_row_tokens()`).
 - A form's field marked office use only is searched only for those who may edit the records, shown or not. Any other field that is switched on is searched for everybody, also where the list does not show it: a wanted, common use, said under the switches.

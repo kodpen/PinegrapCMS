@@ -8,12 +8,12 @@ module: list_paging
 - One of these in `includes/fn/list_paging.php`; a search never writes a `LIKE` on `products.name` of its own. `tests/product_search_doors_test.php` lists every search and fails on a new one that does (#19411, #19412, #19413, #19580).
 - A list with a `'search' => array('columns' => …)`: `pg_product_search_columns()`.
 - A query built as text: `pg_product_search_sql($query, 'p')`, `'p'` being its name for the products table; a short list sorts by `pg_product_search_order_sql()` first, so the product a code names stands above parts of other codes.
-- A scan or a code that must be one product: `pg_product_search_whole_sql()`, the whole code, never a part of one (the till, `local_sale_find_product()`).
+- A scan or a code that must be one product: `pg_product_search_whole_sql()`, the whole code, never a part of one (the till, `local_sale_find_product()`; the stock screens, Pack and the stock count through `pg_whole_code_product()`).
 - A public search: `pg_product_search_columns('site')` and `('options')`, inside the caller's own rules for what a visitor sees.
 
 ## What does it look in?
 - Panel, ERP, API, assistant: ID / SKU (`products.name`), name (`short_description`), MPN, GTIN, `product_barcodes`.
-- Visitors (site search, the shop's box): their text columns, MPN, GTIN and the labels of the attribute options, so "TE540" finds the part with the option "Bosch TE-540". Never the barcodes: they are the shop's own.
+- Visitors (site search, the shop's box): their text columns, MPN, GTIN, the brand (a book's publisher, PR #20480) and the labels of the attribute options, so "TE540" finds the part with the option "Bosch TE-540". Never the barcodes: they are the shop's own.
 - A product switched off, in the Recycle Bin, in no group or in a closed group stays unfound by its codes too: the condition is only added beside the others.
 
 ## Are the words found in another order?

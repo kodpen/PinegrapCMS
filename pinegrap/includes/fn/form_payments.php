@@ -75,7 +75,8 @@ function pg_form_fee_settings_clean($raw)
  * null: the form asks for no payment (no fee product, or a product priced
  * 0). Otherwise array('ok', 'amount', 'product_id', 'offline', 'error'),
  * where a refused amount has ok false and error 'no_amount' (nothing
- * positive could be read), 'below_min' or 'above_max' (also a figure past
+ * positive could be read), 'fraction' (a third decimal in a currency counted
+ * in thousandths), 'below_min' or 'above_max' (also a figure past
  * PG_FORM_FEE_MAX, which no order can hold). A figure outside the
  * bounds is refused, never moved to the bound: the visitor sees what is
  * charged.
@@ -137,6 +138,8 @@ function pg_form_fee($settings, $values)
         $fee['error'] = 'above_max';
     } elseif ($amount <= 0) {
         $fee['error'] = 'no_amount';
+    } elseif (pg_money_thousandth_refusal('', $raw, pg_shop_currency_code()) !== '') {
+        $fee['error'] = 'fraction';
     } elseif ($clean['amount_min'] > 0 && $amount < $clean['amount_min']) {
         $fee['error'] = 'below_min';
     } elseif ($clean['amount_max'] > 0 && $amount > $clean['amount_max']) {
@@ -147,6 +150,49 @@ function pg_form_fee($settings, $values)
     }
 
     return $fee;
+}
+
+// A choice worth nothing: "0", "0,00", "0.00".
+function pg_form_fee_zero($value)
+{
+    return is_scalar($value) && (preg_match('/^0+([.,]0+)?\z/', trim((string) $value)) === 1);
+}
+
+/**
+ * Whether a form with a fee asks none for these answers. The amount comes from
+ * a field, and the form's own rules hid that field (a fee for a market, none
+ * for a street party), or the answer is one of the form's own choices worth 0.
+ * A figure a person types is another matter: an empty box or a typed 0 is
+ * refused by pg_form_fee(), or a fee would be lost unseen. Pure.
+ *
+ * @param array $settings pg_form_fee_settings_clean()
+ * @param array $fields   the form's fields (id, name, type)
+ * @param array $values   the answers by field id
+ * @param array $hidden   the fields a rule hid, by id
+ * @return bool
+ */
+function pg_form_fee_unasked($settings, $fields, $values, $hidden)
+{
+    if (($settings['amount_source'] ?? '') !== 'field') {
+        return false;
+    }
+
+    foreach ((array) $fields as $field) {
+        if ((string) $field['name'] !== (string) $settings['amount_field']) {
+            continue;
+        }
+
+        if (isset($hidden[$field['id']])) {
+            return true;
+        }
+
+        $value = $values[$field['id']] ?? '';
+        $value = (is_array($value) && (count($value) === 1)) ? reset($value) : $value;
+
+        return in_array((string) ($field['type'] ?? ''), array('pick list', 'radio button'), true) && pg_form_fee_zero($value);
+    }
+
+    return false;
 }
 
 /**
@@ -324,6 +370,22 @@ function pg_form_payment_order_write($record_id, $fee, $contact)
 }
 
 /**
+ * What orders.legal_acceptance of a fee order keeps: the language of the page
+ * the visitor sent the form or the booking from. The payment completes the
+ * order from its row (pg_order_complete_from_payment()), and the e-mails that
+ * waited for it are written in that language (pg_order_mail_lang()). No legal
+ * document is shown on such a page, so none is noted as accepted. Pure.
+ *
+ * @param string $language pg_tr_language(), '' for the site's own
+ * @param int    $at
+ * @return string|null JSON, null when there is nothing to keep
+ */
+function pg_form_payment_order_language($language, $at)
+{
+    return pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language);
+}
+
+/**
  * Writes a one-line fee order from pg_form_payment_order_columns(): the
  * incomplete order with a new reference code and its order_items line. A
  * booking's deposit order is written the same way.
@@ -343,6 +405,13 @@ function pg_form_payment_order_insert($columns)
 
     if (pg_schema_has('orders', 'type')) {
         $order['type'] = 'online';
+    }
+
+    $language = pg_schema_has('orders', 'legal_acceptance')
+        ? pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time()) : null;
+
+    if ($language !== null) {
+        $order['legal_acceptance'] = $language;
     }
 
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($order)) . ")
@@ -461,8 +530,8 @@ function pg_form_payment_state($row)
 
 /**
  * How a record's fee order ended, for a query over the forms table:
- * 'refunded' once the whole payment went back, with or without a
- * cancellation, 'cancelled' for a cancelled order whose money did not (or
+ * 'refunded' once the whole of what was paid went back, by the payment and
+ * by gift cards (pg_order_refund_state_sql()), with or without a cancellation, 'cancelled' for a cancelled order whose money did not (or
  * was never paid), '' for any other. forms.paid_at keeps the time the fee
  * was paid, so it says neither; an order that is restored reads '' again.
  * A part refunded leaves the fee paid. Pure; the caller checks
@@ -474,7 +543,7 @@ function pg_form_payment_state($row)
 function pg_form_payment_ended_sql($table = 'forms')
 {
     return "COALESCE((SELECT CASE"
-        . " WHEN (orders.refund_status = 'refunded') OR ((orders.total > 0) AND (orders.refunded_amount >= orders.total)) THEN 'refunded'"
+        . " WHEN " . pg_order_refund_state_sql(array('refunded_amount' => true, 'refund_status' => true, 'paid_at' => true, 'order_refunds' => true)) . " = 'refunded' THEN 'refunded'"
         . " WHEN orders.status = 'cancelled' THEN 'cancelled'"
         . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id), '')";
 }
