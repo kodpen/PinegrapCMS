@@ -72,11 +72,14 @@ function run_rows($sql)
 {
 	$GLOBALS['run_queries'][] = $sql;
 
-	if (preg_match('/^SELECT folder_id, folder_parent(, folder_access_control_type)? FROM folder$/', $sql)) {
+	if (preg_match('/^SELECT folder_id, folder_parent(, folder_access_control_type)? FROM folder$/', $sql, $match)) {
 		$rows = array();
 
 		foreach ($GLOBALS['run_folders'] as $id => $folder) {
-			$rows[] = array('folder_id' => (string) $id, 'folder_parent' => ($folder[0] === null) ? null : (string) $folder[0], 'folder_access_control_type' => $folder[1]);
+			// The access type's reader (its query names the type) looks the
+			// parent up as a key, which PHP 8.6 deprecates for null.
+			$parent = (($folder[0] === null) && !isset($match[1])) ? null : (string) $folder[0];
+			$rows[] = array('folder_id' => (string) $id, 'folder_parent' => $parent, 'folder_access_control_type' => $folder[1]);
 		}
 
 		return $rows;
