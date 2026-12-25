@@ -17,6 +17,7 @@ module: counter_sale
 - SMS and WhatsApp surveys after an order or an event ticket: `pg_feedback_record_facts()` gives no phone. The e-mail survey goes to the contact's address (`order-mails-contact-address.md`).
 - The flow boxes "Send an SMS" and "Send a WhatsApp message": `ws_step_sms_person()` finds no number and the run says why.
 - Marketing SMS consent: `pg_sms_checkout_order_sql()` passes counter sales over (`pg_counter_sale_left_out_sql()`), so the number written at the till is never taken for the one the customer's checkout answer was about, and İYS is not told of it.
+- The text about a moved or cancelled event (`pg_calendar_event_text_contact()`): the buyer is listed for staff to call.
 - Ad conversions: `pg_ad_conversion_order_sendable()`; a counter sale is sent without the person only (`api/ad-conversions-counter-sales.md`).
 
 ## Where may the number show?

@@ -10,7 +10,7 @@ module: calendar_event_notice
 - A change card approved in the Workspace mails nobody.
 
 ## Who gets the e-mail?
-- The owners of the orders that function counts: placed, not cancelled, not wholly returned and refunded, on a date not yet over. The address the order's other mails go to (`pg_order_mail_address()`), else its account's, never the cashier's of a counter sale; one message an address, however many orders and dates.
+- The owners of the orders that function counts: placed, not cancelled, not wholly returned and refunded, on a date not yet over. The address the order's other mails go to (`pg_order_mail_address()`), else its account's, never the cashier's of a counter sale; one message an address, however many orders and dates. An order with no address is told by text, or listed for staff to call: `event-changed-notice-sms.md`.
 - One removed date: that date's owners. A series that shares its places (all held on date 0): everyone, and only the missing date is named.
 
 ## When does nothing go out, switch on?
@@ -25,7 +25,7 @@ module: calendar_event_notice
 
 ## How is it sent?
 - With a scheduled job running every message is queued (`mail_outbox`). Without one, ten go out in the request and the rest wait in Communication › Sends; staff read how many wait.
-- The Site Log gets one line an action: how many were told, how many not (no address, or the mail server refused). A failure never stops the save.
+- The Site Log gets one line an action: how many were told by e-mail and by text, how many not (nothing to reach them by, or the mail server refused). A failure never stops the save.
 
 - Whom to refund after a delete: `order-screen-deleted-event.md`.
 
@@ -35,4 +35,4 @@ module: calendar_event_notice
 
 Tests: `tests/calendar_event_notice_test.php`.
 
-Related: docs/memory/commerce/event-changed-after-sale-hunt.md, docs/memory/commerce/event-tickets-page.md
+Related: docs/memory/commerce/event-changed-notice-sms.md, docs/memory/commerce/event-changed-after-sale-hunt.md, docs/memory/commerce/event-tickets-page.md

@@ -5,7 +5,8 @@
  * The e-mail to the people who reserved a calendar event when staff move it,
  * remove one of its dates or delete it, and ask for them to be told: what
  * was held is read before the change, compared with the event after it, and
- * each address gets one message about the dates it holds that changed.
+ * each address gets one message about the dates it holds that changed. Whose
+ * order has no address is told by text (calendar_event_text.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
 
 /** The most messages sent within the request when no scheduled job runs. */
 const PG_CALENDAR_EVENT_NOTICE_INLINE = 10;
@@ -164,15 +166,15 @@ function pg_calendar_event_notice_change(array $before, array $after, $number, $
 }
 
 /**
- * The people to tell, one entry an address however many orders and dates it
- * holds, the letters' case aside. The language is that of the newest order.
- * Pure.
+ * The people to tell, one entry an address, or a number where the order has
+ * no address, however many orders and dates it holds, the letters' case
+ * aside. The language is that of the newest order. Pure.
  *
- * @param array    $holders rows of order_id, recurrence_number, email, language
+ * @param array    $holders pg_calendar_event_notice_holders()
  * @param callable $change  function (int $number): array|null, the change of
  *                          one number (pg_calendar_event_notice_change())
- * @return array people (lists of email, language, orders, changes by number)
- *               and unreachable, the affected orders with no usable address
+ * @return array people (lists of email, number, language, orders, changes by
+ *               number) and unreachable, the affected rows nobody can be told by
  */
 function pg_calendar_event_notice_people(array $holders, $change)
 {
@@ -192,17 +194,15 @@ function pg_calendar_event_notice_people(array $holders, $change)
         }
 
         $order_id = (int) $holder['order_id'];
-        $email = (string) $holder['email'];
+        $key = pg_calendar_event_text_key($holder);
 
-        if ($email === '') {
-            $unreachable[$order_id] = true;
+        if ($key === '') {
+            $unreachable[] = $holder;
             continue;
         }
 
-        $key = mb_strtolower($email, 'UTF-8');
-
         if (!isset($people[$key])) {
-            $people[$key] = array('email' => $email, 'language' => '', 'orders' => array(), 'changes' => array());
+            $people[$key] = array('email' => (string) $holder['email'], 'number' => (string) ($holder['number'] ?? ''), 'language' => '', 'orders' => array(), 'changes' => array());
         }
 
         if (!$people[$key]['orders'] || ($order_id >= max($people[$key]['orders']))) {
@@ -221,7 +221,7 @@ function pg_calendar_event_notice_people(array $holders, $change)
         sort($people[$key]['orders']);
     }
 
-    return array('people' => array_values($people), 'unreachable' => count($unreachable));
+    return array('people' => array_values($people), 'unreachable' => $unreachable);
 }
 
 /**
@@ -235,9 +235,10 @@ function pg_calendar_event_notice_people(array $holders, $change)
  * @param string $date_format
  * @param string $time_format
  * @param bool   $times       write the times even where the event hides them
+ * @param int    $most        the most dates listed
  * @return string[]
  */
-function pg_calendar_event_notice_dates(array $windows, array $side, $whole, $date_format, $time_format, $times = false)
+function pg_calendar_event_notice_dates(array $windows, array $side, $whole, $date_format, $time_format, $times = false, $most = PG_CALENDAR_EVENT_NOTICE_DATES)
 {
     $event = function ($window) use ($side, $times) {
         return array(
@@ -249,17 +250,17 @@ function pg_calendar_event_notice_dates(array $windows, array $side, $whole, $da
         );
     };
 
-    if ($whole && (count($windows) > PG_CALENDAR_EVENT_NOTICE_DATES)) {
+    if ($whole && (count($windows) > $most)) {
         return array(pg_event_ticket_series_when($event(reset($windows)), $event(end($windows)), $date_format, $time_format));
     }
 
     $lines = array();
 
-    foreach (array_slice($windows, 0, PG_CALENDAR_EVENT_NOTICE_DATES) as $window) {
+    foreach (array_slice($windows, 0, $most) as $window) {
         $lines[] = pg_event_ticket_when($event($window), $date_format, $time_format);
     }
 
-    if (count($windows) > PG_CALENDAR_EVENT_NOTICE_DATES) {
+    if (count($windows) > $most) {
         $lines[] = '…';
     }
 
@@ -382,7 +383,8 @@ function pg_calendar_event_notice_side($event_id)
  * its account's, never a counter sale's: its user_id is the cashier.
  *
  * @param int $event_id
- * @return array rows of order_id, recurrence_number, email, language
+ * @return array rows of order_id, recurrence_number, email, language and what
+ *               pg_calendar_event_text_contacts() adds
  */
 function pg_calendar_event_notice_holders($event_id)
 {
@@ -418,7 +420,7 @@ function pg_calendar_event_notice_holders($event_id)
         );
     }
 
-    return $holders;
+    return pg_calendar_event_text_contacts($holders);
 }
 
 /**
@@ -442,19 +444,20 @@ function pg_calendar_event_notice_before($event_id, $asked)
 
 /**
  * Tells the people whose reserved dates changed since $before was read, one
- * message an address, and logs how many were told. With a scheduled job
+ * message a person, and logs how many were told. With a scheduled job
  * every message waits for it; without one a few go out in the request and
  * the rest wait in Communication › Sends. A failure is logged and never
  * reaches the change, which is already saved.
  *
  * @param array|null $before   pg_calendar_event_notice_before()
  * @param string     $log_user
- * @return array people (who had to be told), told, waiting (kept for a job
- *               that does not run) and failed
+ * @return array people (who had to be told), told (by e-mail), texted,
+ *               waiting (e-mails kept for a job that does not run), failed
+ *               and left (pg_calendar_event_text_left(), those staff have to call)
  */
 function pg_calendar_event_notice_send($before, $log_user)
 {
-    $result = array('people' => 0, 'told' => 0, 'waiting' => 0, 'failed' => 0);
+    $result = array('people' => 0, 'told' => 0, 'texted' => 0, 'waiting' => 0, 'failed' => 0, 'left' => array());
 
     if (!is_array($before)) {
         return $result;
@@ -470,38 +473,62 @@ function pg_calendar_event_notice_send($before, $log_user)
         $found = pg_calendar_event_notice_people($before['holders'], function ($number) use ($side, $after, $now) {
             return pg_calendar_event_notice_change($side, $after, $number, $now);
         });
-        $result['people'] = count($found['people']) + $found['unreachable'];
-        $result['failed'] = $found['unreachable'];
+        $result['failed'] = count(pg_calendar_event_text_left($found['unreachable']));
+        $result['people'] = count($found['people']) + $result['failed'];
+        $left = array_map('intval', array_column($found['unreachable'], 'order_id'));
         $job = pg_mail_job_alive();
+        $mails = 0;
 
-        foreach ($found['people'] as $i => $person) {
+        foreach ($found['people'] as $person) {
             try {
-                $went = pg_calendar_event_notice_deliver($person, $side, $after, $job, !$job && ($i >= PG_CALENDAR_EVENT_NOTICE_INLINE));
+                $mails += ($person['email'] !== '') ? 1 : 0;
+                $went = pg_calendar_event_notice_deliver($person, $side, $after, $job, !$job && ($mails > PG_CALENDAR_EVENT_NOTICE_INLINE));
             } catch (Throwable $error) {
                 error_log('Pinegrap event notice: ' . $error->getMessage());
                 $went = 'failed';
             }
 
             $result[$went]++;
+
+            if ($went === 'failed') {
+                $left = array_merge($left, $person['orders']);
+            }
         }
+
+        $result['left'] = pg_calendar_event_text_left_of($before['holders'], $left);
     } catch (Throwable $error) {
         error_log('Pinegrap event notice: ' . $error->getMessage());
-        $result['failed'] = max($result['failed'], $result['people'] - $result['told'] - $result['waiting'], 1);
+        $result['failed'] = max($result['failed'], $result['people'] - $result['told'] - $result['texted'] - $result['waiting'], 1);
         $result['people'] = max($result['people'], $result['failed']);
     } finally {
         pg_error_throws($throws);
     }
 
     if ($result['people'] > 0) {
-        $told = $result['told'] + $result['waiting'];
-
-        log_activity(lang(array(
-            'string' => 'Event ({var:1}): people who reserved told by e-mail: {var:2}, not told: {var:3}.',
-            'vars'   => array($before['side']['name'], $told, $result['failed']),
-        )), $log_user);
+        pg_calendar_event_notice_log($before['side']['name'], $result, $log_user);
     }
 
     return $result;
+}
+
+/**
+ * The Site Log line of a notice: how many were told, nobody by name.
+ *
+ * @param string $name     the event's name
+ * @param array  $result   told, texted, waiting and failed
+ * @param string $log_user
+ */
+function pg_calendar_event_notice_log($name, array $result, $log_user)
+{
+    $mailed = $result['told'] + $result['waiting'];
+
+    log_activity(lang(($result['texted'] > 0)
+        ? array(
+            'string' => 'Event ({var:1}): people who reserved told by e-mail: {var:2}, by text message: {var:3}, not told: {var:4}.',
+            'vars'   => array($name, $mailed, $result['texted'], $result['failed']))
+        : array(
+            'string' => 'Event ({var:1}): people who reserved told by e-mail: {var:2}, not told: {var:3}.',
+            'vars'   => array($name, $mailed, $result['failed']))), $log_user);
 }
 
 /**
@@ -512,15 +539,37 @@ function pg_calendar_event_notice_send($before, $log_user)
  * @param array $after   and after it
  * @param bool  $job     whether a scheduled job sends queued mail
  * @param bool  $wait    keep it for Communication › Sends instead of sending
- * @return string told, waiting or failed
+ * @return string told, texted, waiting or failed
  */
 function pg_calendar_event_notice_deliver(array $person, array $before, array $after, $job, $wait)
 {
-    return pg_calendar_event_notice_post($person['email'], $person['language'], function () use ($person, $before, $after) {
+    $read = function () use (&$before, &$after) {
         foreach (array('name', 'place') as $field) {
             $before[$field] = pg_calendar_event_notice_text($before[$field]);
             $after[$field] = pg_calendar_event_notice_text($after[$field]);
         }
+    };
+
+    if ($person['email'] === '') {
+        $until = 0;
+
+        foreach ($person['changes'] as $change) {
+            foreach (array_merge($change['was'], $change['now']) as $window) {
+                $until = max($until, $window[1]);
+            }
+        }
+
+        return pg_calendar_event_text_post($person['number'], $person['language'], function () use ($person, $read, &$before, &$after) {
+            $read();
+
+            return pg_calendar_event_text_changed(
+                ORGANIZATION_NAME, $before['name'], $person['changes'], $before, $after,
+                pg_sw_default_date_format('date'), pg_calendar_event_notice_time_format());
+        }, $until);
+    }
+
+    return pg_calendar_event_notice_post($person['email'], $person['language'], function () use ($person, $read, &$before, &$after) {
+        $read();
 
         return pg_calendar_event_notice_mail(
             $before['name'], $person['changes'], $before, $after, pg_calendar_event_notice_tickets($person['orders']),
@@ -608,7 +657,8 @@ function pg_calendar_event_notice_post($email, $language, $build, $job, $wait)
  * @param bool       $moved  whether a time or the place changed
  * @param bool       $asked  whether the people were to be told
  * @param array|null $sent   pg_calendar_event_notice_send()
- * @return array notices and warnings
+ * @return array notices, warnings and, where somebody was not told, left:
+ *               those the last warning is about (pg_calendar_event_text_left())
  */
 function pg_calendar_event_notice_words($places, $moved, $asked, $sent)
 {
@@ -626,7 +676,13 @@ function pg_calendar_event_notice_words($places, $moved, $asked, $sent)
         return $words;
     }
 
-    if ($sent['told'] > 0) {
+    $texted = (int) ($sent['texted'] ?? 0);
+
+    if (($sent['told'] > 0) && ($texted > 0)) {
+        $words['notices'][] = lang(array('string' => 'People who reserved told by e-mail: {var:1}, by text message: {var:2}. Refund their orders where needed.', 'vars' => array((int) $sent['told'], $texted)));
+    } elseif ($texted > 0) {
+        $words['notices'][] = lang(array('string' => 'People who reserved told by text message: {var:1}. Refund their orders where needed.', 'vars' => array($texted)));
+    } elseif ($sent['told'] > 0) {
         $words['notices'][] = lang(array('string' => 'People who reserved told by e-mail: {var:1}. Refund their orders where needed.', 'vars' => array((int) $sent['told'])));
     }
 
@@ -635,26 +691,36 @@ function pg_calendar_event_notice_words($places, $moved, $asked, $sent)
     }
 
     if ($sent['failed'] > 0) {
-        $words['warnings'][] = lang(array('string' => 'People who reserved that could not be told by e-mail: {var:1}. Write to them from their orders.', 'vars' => array((int) $sent['failed'])));
+        $words['warnings'][] = lang(array('string' => 'People who reserved that could not be told: {var:1}. Call them, or write to them from their orders.', 'vars' => array((int) $sent['failed'])));
+
+        if (!empty($sent['left'])) {
+            $words['left'] = $sent['left'];
+        }
     }
 
     return $words;
 }
 
 /**
- * Puts pg_calendar_event_notice_words() on a screen's messages.
+ * Puts pg_calendar_event_notice_words() on a screen's messages. Those who
+ * could not be told are listed under the last one with their phone numbers,
+ * for a user who may open orders; anybody else reads how many they are.
  *
- * @param liveform $liveform
- * @param array    $words
+ * @param liveform   $liveform
+ * @param array      $words
+ * @param array|null $user     validate_user()
  */
-function pg_calendar_event_notice_show($liveform, array $words)
+function pg_calendar_event_notice_show($liveform, array $words, $user = null)
 {
     foreach ($words['notices'] as $text) {
         $liveform->add_notice(h($text));
     }
 
-    foreach ($words['warnings'] as $text) {
-        $liveform->add_warning(h($text));
+    $list = pg_calendar_event_text_sees_phones($user) ? pg_calendar_event_text_left_html($words['left'] ?? array()) : '';
+    $last = count($words['warnings']) - 1;
+
+    foreach (array_values($words['warnings']) as $i => $text) {
+        $liveform->add_warning(h($text) . (($i === $last) ? $list : ''));
     }
 }
 
@@ -672,7 +738,7 @@ function pg_calendar_event_notice_show($liveform, array $words)
 function pg_calendar_event_notice_remove_question($name, $when, $places, array $request)
 {
     return pg_calendar_event_notice_question($name, $when, 'create', $request,
-        pg_calendar_event_reserved_text($places), pg_calendar_event_reserved_text($places, true),
+        pg_calendar_event_reserved_text($places), pg_calendar_event_reserved_text($places, true, pg_calendar_event_texts_on()),
         lang('Remove'), 'pg-button-danger');
 }
 

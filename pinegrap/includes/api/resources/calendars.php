@@ -251,6 +251,13 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 
 	}
 
+	// Only on the answer to a change that asked for them to be told.
+	if (isset($extras['reserved_told'])) {
+
+		$out['reserved_told'] = api_calendar_reserved_told_present($extras['reserved_told']);
+
+	}
+
 	return $out;
 
 }
@@ -517,7 +524,8 @@ function api_calendar_events_get_for($owner, $params) {
 }
 
 // What api_calendar_event_present() returns, declared for the OpenAPI document.
-// description is added by the single-event endpoint only.
+// description is added by the single-event endpoint only, reserved_told by a
+// change sent with notify_reserved.
 function api_calendar_event_schema() {
 
 	return array(
@@ -545,7 +553,36 @@ function api_calendar_event_schema() {
 		'created_at'        => 'datetime?',
 		'updated_at'        => 'datetime?',
 		'updated_at_unix'   => 'integer',
-		'description'       => 'string'
+		'description'       => 'string',
+		'reserved_told'     => 'CalendarReservedTold'
+	);
+
+}
+
+// How many of the people who reserved were told of a change, of
+// pg_calendar_event_notice_send(). Nobody is named and no number is answered:
+// whoever has to be called stands on the orders.
+function api_calendar_reserved_told_present($sent) {
+
+	return array(
+		'people'   => (int)$sent['people'],
+		'email'    => (int)$sent['told'],
+		'text'     => (int)$sent['texted'],
+		// E-mails kept in the queue of a site no scheduled job sends from.
+		'waiting'  => (int)$sent['waiting'],
+		'not_told' => (int)$sent['failed']
+	);
+
+}
+
+function api_calendar_reserved_told_schema() {
+
+	return array(
+		'people'   => 'integer',
+		'email'    => 'integer',
+		'text'     => 'integer',
+		'waiting'  => 'integer',
+		'not_told' => 'integer'
 	);
 
 }
@@ -916,7 +953,7 @@ function api_calendar_event_fields_in($params, $row = null) {
 
 }
 
-function api_calendar_event_answer($id, $status = 200) {
+function api_calendar_event_answer($id, $status = 200, $told = null) {
 
 	$id = (int)$id;
 
@@ -928,7 +965,15 @@ function api_calendar_event_answer($id, $status = 200) {
 
 	}
 
-	api_ok(api_calendar_event_present($row, api_calendar_event_extras(array($id)), true), $status);
+	$extras = api_calendar_event_extras(array($id));
+
+	if ($told !== null) {
+
+		$extras['reserved_told'] = $told;
+
+	}
+
+	api_ok(api_calendar_event_present($row, $extras, true), $status);
 
 }
 
@@ -1224,13 +1269,16 @@ function api_calendar_events_update($params) {
 		'vars'   => array(isset($set['name']) ? $set['name'] : (string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	$told = null;
+
 	if (!empty($set)) {
 
-		pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$told = !empty($params['notify_reserved']) ? $sent : null;
 
 	}
 
-	api_calendar_event_answer($id);
+	api_calendar_event_answer($id, 200, $told);
 
 }
 
@@ -1280,9 +1328,16 @@ function api_calendar_events_delete($params) {
 
 	pg_calendar_event_orders_kept((string)$row['name'], $reserved_orders, $app['owner']['username']);
 
-	pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	$answer = array('id' => $id, 'deleted' => true);
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	if (!empty($params['notify_reserved'])) {
+
+		$answer['reserved_told'] = api_calendar_reserved_told_present($sent);
+
+	}
+
+	api_ok($answer);
 
 }
 

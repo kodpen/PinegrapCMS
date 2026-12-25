@@ -12,7 +12,7 @@ module: calendar_event_back
 ## Who gets it?
 - Those who held a place when the date was cancelled. Remove keeps their order lines in `config_text`, row `event_date_gone_<event>_<date number>` (line ids and the time, no personal data), as `calendar_event_exceptions` holds only the event and the date number. Whoever gave the place back before the cancellation is not in it.
 - A date removed before this, or in a way that kept no row: those who hold a place now.
-- One message an address, in the language of the newest order. Nothing for a date already over.
+- One message an address, in the language of the newest order; by text where the order has no address (`event-changed-notice-sms.md`). Nothing for a date already over.
 
 ## What does it say of the reservation?
 - It gives nobody a place back. Each line has one state: still reserved; refunded; cancelled (an order cancelled with no refund made).

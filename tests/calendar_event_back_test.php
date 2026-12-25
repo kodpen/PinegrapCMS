@@ -63,7 +63,8 @@ function test_calendar_event_back_one_message_an_address()
 	), array('ana@example.com' => array(5 => 5)));
 
 	pg_assert_same(1, count($found['people']));
-	pg_assert_same(1, $found['unreachable']);
+	pg_assert_same(2, count($found['unreachable']));
+	pg_assert_same(2, pg_calendar_event_back_total($found), 'two lines of one order are one person');
 	pg_assert_same('de', $found['people'][0]['language'], "the newest order's language");
 	pg_assert_same(array(5), $found['people'][0]['other']);
 	pg_assert_same(array('number' => '1010', 'state' => 'held', 'places' => 1), $found['people'][0]['orders'][10]);

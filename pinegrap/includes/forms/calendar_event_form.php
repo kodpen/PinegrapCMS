@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
 
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
@@ -1275,7 +1276,9 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                 <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'notify_reserved', 'name' => 'notify_reserved', 'value' => '1', 'class' => 'no-bs', 'aria-describedby' => 'notify_reserved_help')) . '</div>
                                                 <label class="" for="notify_reserved">' . lang('Notify the people who reserved') . '</label>
                                             </div>
-                                            <div class="form-text" id="notify_reserved_help">' . h(lang(array('string' => 'Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.', 'vars' => array($places_reserved)))) . '</div>
+                                            <div class="form-text" id="notify_reserved_help">' . h(lang(array('string' => pg_calendar_event_texts_on()
+                                                ? 'Places reserved here: {var:1}. A message with the old and the new time and place goes out only when one of them changes: by e-mail, or by text message where the order has no e-mail address.'
+                                                : 'Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.', 'vars' => array($places_reserved)))) . '</div>
                                         </div>';
     }
 

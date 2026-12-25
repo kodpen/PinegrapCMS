@@ -1561,6 +1561,7 @@
     "Event": "Etkinlik",
     "Event (loop)": "Etkinlik (loop)",
     "Event ({var:1}) was deleted while these orders held places on it: {var:2}.": "Etkinlik ({var:1}) silindi; şu siparişlerin bu etkinlikte yeri vardı: {var:2}.",
+    "Event ({var:1}): people who reserved told by e-mail: {var:2}, by text message: {var:3}, not told: {var:4}.": "Etkinlik ({var:1}): rezervasyon yapanlardan e-postayla haber verilen: {var:2}, kısa mesajla: {var:3}, haber verilemeyen: {var:4}.",
     "Event ({var:1}): people who reserved told by e-mail: {var:2}, not told: {var:3}.": "Etkinlik ({var:1}): rezervasyon yapanlardan e-postayla haber verilen: {var:2}, haber verilemeyen: {var:3}.",
     "Event Action": "Etkinlik Eylemi",
     "Event Body": "Etkinlik Gövdesi",

@@ -764,10 +764,11 @@ function pg_calendar_event_places_sold($event_id)
  * deleted. Plain text.
  *
  * @param int  $places
- * @param bool $told   whether they are to be told by e-mail
+ * @param bool $told   whether they are to be told
+ * @param bool $texts  whether those without an address are told by text
  * @return string '' when nobody reserved
  */
-function pg_calendar_event_reserved_text($places, $told = false)
+function pg_calendar_event_reserved_text($places, $told = false, $texts = false)
 {
     if ((int) $places <= 0) {
         return '';
@@ -775,7 +776,9 @@ function pg_calendar_event_reserved_text($places, $told = false)
 
     if ($told) {
         return lang(array(
-            'string' => 'Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.',
+            'string' => $texts
+                ? 'Places reserved here: {var:1}. Those who reserved will be told by e-mail, or by text message where their order has no e-mail address. Refund their orders where needed.'
+                : 'Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.',
             'vars'   => array((int) $places)));
     }
 
