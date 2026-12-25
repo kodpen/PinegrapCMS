@@ -1,6 +1,6 @@
 ---
 name: shipping-method-choice-kept
-description: A shipping method the buyer chose is never changed for them: what the checkout does when another arrival date or address takes it away, which one is ticked by itself, and what a refused order's error says (#20715, #20825)
+description: A shipping method the buyer chose is never changed for them: what the checkout says when it is not offered any more, and which method is ticked by itself (#20715, #20825)
 module: shipping_method_choice
 ---
 
