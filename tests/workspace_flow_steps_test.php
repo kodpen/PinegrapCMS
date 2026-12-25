@@ -447,7 +447,8 @@ function test_workspace_flow_steps_change_record_by_value()
 	pg_assert_true(in_array('id', ws_step_kinds()['change']['texts'], true));
 	$run = ws_flow_steps_test_source('ws_step_run');
 	pg_assert_true(strpos($run, 'ws_step_change_id(') < strpos($run, 'ws_step_check('), 'read before the check');
-	pg_assert_contains('ws_step_change_id(', ws_flow_steps_test_source('ws_step_change_approved_write'));
+	pg_assert_contains('ws_step_change_config_now(', ws_flow_steps_test_source('ws_step_change_approved_write'));
+	pg_assert_contains('ws_step_change_id(', ws_flow_steps_test_source('ws_step_change_config_now'));
 	pg_assert_contains('ws_step_change_id(', ws_flow_steps_test_source('ws_flow_box_try'));
 	pg_assert_contains('$id_later', ws_flow_steps_test_source('ws_scheduled_action_input'));
 }
@@ -957,4 +958,30 @@ function test_workspace_flow_steps_change_ask_text()
 	pg_assert_contains("<\u{2060}#contact:4>", $text);
 	pg_assert_contains('started by Sam', ws_step_change_ask_text('x', 'Leads', 'Jane', 'Sam', 500));
 	pg_assert_true(mb_strlen(ws_step_change_ask_text(str_repeat('y', 900), 'Leads', 'Jane', '', 200)) <= 200);
+}
+
+// The channel is asked in the decision's words; the whole change is given to
+// the flow's owner alone, in their notice and on their card.
+function test_workspace_flow_steps_change_ask_says_no_more_than_the_decision()
+{
+	pg_assert_contains('ws_change_asked_said(', ws_flow_steps_test_source('ws_step_change_told'));
+
+	$ask = ws_flow_steps_test_source('ws_step_change_ask');
+	pg_assert_contains('ws_step_change_told($owner, $action)', $ask);
+	pg_assert_false(strpos($ask, 'ws_scheduled_action_text(') !== false, 'not the whole change');
+	pg_assert_false(strpos($ask, 'ws_scheduled_record_label(') !== false, 'nor the name of the record');
+	pg_assert_contains('ws_step_change_ask_said(ws_step_change_told($owner, $action)[\'text\']', ws_flow_steps_test_source('ws_flow_box_try'));
+
+	$whole = ws_flow_steps_test_source('ws_step_change_asked_whole');
+	pg_assert_contains("(int) \$approval['created_by'] !== (int) (\$viewer['id'] ?? 0)", $whole, 'the owner alone');
+	pg_assert_contains("(int) \$flow['owner_id'] !== (int) \$viewer['id']", $whole);
+	pg_assert_contains('ws_step_change_reach_check($viewer', $whole, 'with the rights they hold now');
+
+	pg_assert_same('', ws_step_change_asked_whole(array('id' => 5), array('id' => 1, 'created_by' => 6, 'closed_at' => 0)), 'nobody else');
+	pg_assert_same('', ws_step_change_asked_whole(array('id' => 0, 'guest_id' => 3), array('id' => 1, 'created_by' => 0, 'closed_at' => 0)), 'no guest');
+	pg_assert_same('', ws_step_change_asked_whole(array('id' => 5), array('id' => 1, 'created_by' => 5, 'closed_at' => 9)), 'nor once it is decided');
+
+	foreach (array('ws_approvals_map', 'ws_approval_inbox_describe') as $reader) {
+		pg_assert_contains('ws_step_change_asked_whole($viewer', pg_test_function_source($reader), $reader);
+	}
 }
