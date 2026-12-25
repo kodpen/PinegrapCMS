@@ -1078,6 +1078,68 @@ function api_webhook_given_up_note($url, $attempts, $error) {
 
 }
 
+// Gives up, without sending, the due rows whose claims alone have used up the
+// attempts: api_webhook_dispatch() counts an attempt in the claim, so a row
+// comes here when the outcome of its last attempt was never written (the
+// write failed, or the process ended during the send). The row is kept and
+// marked as any other given-up one, with its line in the activity log. The
+// subscription's status is left as the deliveries wrote it: nothing says the
+// receiver refused. A row whose subscription or chat target is gone is
+// dropped, as at delivery.
+function api_webhook_give_up_spent() {
+
+	$rows = db_items("SELECT id, webhook_id, attempts, next_attempt_at, last_error
+		FROM api_webhook_queue
+		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
+		  AND attempts >= '" . api_webhook_max_attempts() . "'
+		ORDER BY next_attempt_at ASC, id ASC
+		LIMIT 100");
+
+	foreach ((array)$rows as $row) {
+
+		$error = ((string)$row['last_error'] !== '')
+			? (string)$row['last_error']
+			: lang('The outcome of the last attempt was not recorded.');
+
+		if ((int)$row['webhook_id'] === 0) {
+
+			$note = pg_notify_given_up_note(pg_notify_row_target($row['id']), $row['attempts'], $error);
+
+		} else {
+
+			$hook = db_item("SELECT url, status FROM api_webhooks WHERE id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
+
+			$note = ($hook && ($hook['status'] !== 'disabled'))
+				? api_webhook_given_up_note($hook['url'], $row['attempts'], $error)
+				: '';
+
+		}
+
+		if ($note === '') {
+
+			db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+			continue;
+
+		}
+
+		// Only the run that marks the row writes its line.
+		$marked = db("UPDATE api_webhook_queue SET
+				next_attempt_at = 0,
+				last_error = '" . escape(substr($error, 0, 500)) . "'
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		if ($marked && (mysqli_affected_rows(db::$con) === 1)) {
+
+			log_activity($note, 'SYSTEM');
+
+		}
+
+	}
+
+}
+
 // The write a delivery's outcome makes to its subscription: 'active' with the
 // time of the success, or 'failing' after api_webhook_failing_after() attempts. A subscription
 // switched off while the delivery was on its way (Stop on the Events tab, a
@@ -1127,8 +1189,10 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 }
 
-// Send one queued row. Answers true when it is done with - delivered, or given
-// up on - and false when it is waiting for another attempt. $reached is set
+// Send one queued row, as it was read before its claim: the claim has already
+// counted this attempt, and the outcome writes that same number. Answers true
+// when it is done with - delivered, or given up on - and false when it is
+// waiting for another attempt. $reached is set
 // to whether the receiver took the row: false after a failed attempt, given
 // up or not, so the dispatcher can leave that receiver for the rest of its
 // run.
@@ -1278,6 +1342,8 @@ function api_webhook_dispatch($seconds = 20) {
 	// failed chat row the run leaves them all to its next pass.
 	$skip_chat = false;
 
+	api_webhook_give_up_spent();
+
 	while (microtime(true) < $deadline) {
 
 		$row = db_item(api_webhook_due_row_sql($skipped, $skip_chat));
@@ -1291,9 +1357,19 @@ function api_webhook_dispatch($seconds = 20) {
 		// Claimed before it is sent, so a second cron overlapping this one does
 		// not deliver the same row twice. The claim holds only while the row
 		// still has the time this run read: a run that read it too and claimed
-		// it first has moved it on, and this one leaves it.
-		db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120
-			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'");
+		// it first has moved it on, and this one leaves it. The attempt is
+		// counted here, before the send, so the limit holds when the outcome
+		// cannot be written or the process ends during the send.
+		$claimed = db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120, attempts = attempts + 1
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		// The same row would be read again at once.
+		if (!$claimed) {
+
+			break;
+
+		}
 
 		if (mysqli_affected_rows(db::$con) !== 1) {
 

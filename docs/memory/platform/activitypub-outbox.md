@@ -27,7 +27,7 @@ module: activitypub_outbox
 - A record's `published`: `activitypub-late-record-date.md`.
 
 ## How is it delivered?
-- `pg_ap_outbox_run()` in `job.php` after the mail queue: 25 due rows a tick, each claimed by moving `next_at`, signed by `pg_ap_sign()` and posted by `pg_ap_deliver()` through `pg_curl_run()` with `check_address`. 2xx sent; 4xx except 408/429 failed at once; anything else retried on the mail ladder (`pg_ap_backoff()` = `pg_mail_backoff()`), given up at the sixth attempt (`PG_AP_MAX_ATTEMPTS`). No key pair: retried until given up.
+- `pg_ap_outbox_run()` in `job.php` after the mail queue: 25 due rows a tick, each claimed (`next_at` moved, attempt counted), signed by `pg_ap_sign()` and posted by `pg_ap_deliver()` through `pg_curl_run()` with `check_address`. 2xx sent; 4xx except 408/429 failed at once; anything else retried on the mail ladder (`pg_ap_backoff()` = `pg_mail_backoff()`), given up at the sixth attempt (`PG_AP_MAX_ATTEMPTS`). No key pair: retried too.
 
 ## Where are the tests?
 - `tests/activitypub_outbox_test.php`: shapes, keys, sweep plan.
