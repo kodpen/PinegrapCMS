@@ -469,6 +469,9 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities, $reco
     }
 
     if ($refusal !== '') {
+        $refusal = lang(array(
+            'string' => 'Money was already taken from the gift card {var:1}, so these lines cannot be sent again. A refund of them that went out can be recorded.',
+            'vars'   => array(pg_gift_card_log_code($cards['used']['code']))));
         $cards = pg_order_refund_cards($order_id, $units, true);
     }
 

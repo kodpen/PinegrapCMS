@@ -800,7 +800,10 @@ function pg_payment_notify_unclear_refund($outcome, $unclear)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
 
     $said = ' ' . pg_staff_lang(function () {
-        return lang('A refund of this order got no clear answer before; this may be that one.') . ' ' . pg_order_refund_unclear_hint();
+        // Short: an alert is cut, and the button is what it is for.
+        return lang(array(
+            'string' => 'If this refund got no clear answer before: "{var:1}" > "{var:2}" on the order.',
+            'vars'   => array(lang('Refund'), pg_order_refund_record_label())));
     });
     $outcome['alert'] .= $said;
 
@@ -1237,9 +1240,9 @@ function pg_payment_callback_receive()
     // money pays another invoice, the line and the alert say which. After the
     // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
-        $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
         $outcome = pg_payment_notify_unclear_refund($outcome, pg_order_refund_unclear($order));
+        $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }
 
     foreach ($outcome['log'] as $line) {
