@@ -364,6 +364,7 @@ function test_cloudflare_files_every_writer_calls_it()
 		'includes/fn/feature_pages.php::pg_feature_pages_write' => $empty,
 		'includes/fn/figma_start.php::pg_figma_import_discard' => $empty,
 		'includes/fn/mail_settings.php::pg_mail_settings_dkim_generate' => 'the DKIM pair, written again in the same call',
+		'includes/fn/order_proofs.php::pg_order_proofs_delete_for_order' => 'a proof\'s own file, in a folder no visitor reaches',
 		'includes/fn/picture_drawing.php::pg_picture_drawing_forget' => $new,
 		'includes/fn/product_form_uploads.php::pg_pfu_copy_to_submission' => $attachment,
 		'includes/fn/product_form_uploads.php::pg_pfu_remove_files_where' => $attachment,
