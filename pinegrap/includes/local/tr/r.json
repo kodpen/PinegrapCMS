@@ -228,6 +228,7 @@
     "Read from where you left off": "Kaldığınız yerden okuyun",
     "Read from {var:1}": "{var:1} listesini oku",
     "Read from {var:1}.": "{var:1} sağlayıcısından okundu.",
+    "Read how a 3D drawing is made": "3D çizimin nasıl yapıldığını okudu",
     "Read it": "Oku",
     "Read it again and mark it reviewed on the Content review screen. Its review date was {{trigger.review_on}}.": "Yeniden okuyun ve İçerik gözden geçirme ekranında gözden geçirildi olarak işaretleyin. Gözden geçirme tarihi {{trigger.review_on}} idi.",
     "Read it together, then do the three small steps": "Birlikte okuyun, ardından üç küçük adımı yapın",

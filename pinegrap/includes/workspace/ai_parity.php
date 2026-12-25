@@ -124,7 +124,7 @@ function ws_ai_parity()
             'routes' => array('workspace.tables.*', 'workspace.table_rows.*', 'workspace.table_columns.*', 'workspace.table_shares.*'),
             'tools'  => array('search_records', 'read_record', 'propose_change'),
         ),
-        'canvas' => array('channel_tool' => 'canvas', 'label' => 'Canvas', 'area' => 'workspace', 'routes' => array('workspace.canvas.*', 'workspace.canvases.*', 'workspace.messages.canvas.*'), 'tools' => array('change_canvas', 'find_photos', 'edit_live_page', 'propose_change')),
+        'canvas' => array('channel_tool' => 'canvas', 'label' => 'Canvas', 'area' => 'workspace', 'routes' => array('workspace.canvas.*', 'workspace.canvases.*', 'workspace.messages.canvas.*'), 'tools' => array('change_canvas', 'draw_3d', 'find_photos', 'edit_live_page', 'propose_change')),
         'page' => array('channel_tool' => 'page', 'label' => 'Live page', 'area' => 'workspace'),
         'flows' => array(
             'label'  => 'Flows and their runs',

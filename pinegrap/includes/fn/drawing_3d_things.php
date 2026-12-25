@@ -320,6 +320,10 @@ function pg_image_editor_strings_drawing3d_things()
         'drawing3dAllGroups'   => lang('All groups'),
         'drawing3dMore'        => lang('More things'),
         'drawing3dAsk'         => lang('Ask the assistant for a scene'),
+        // A trailing space: the person writes on.
+        'drawing3dAskWords'    => lang('Draw a 3D scene on this canvas:') . ' ',
+        'assistDrawingFailed'  => lang('Not done: the 3D drawing could not be loaded.'),
+        'assistNoPlace'        => lang(array('string' => 'Not done: {var:1} has no place for it.', 'vars' => '{name}')),
         'drawing3dLoading'     => lang('Loading things…'),
         'drawing3dNone'        => lang('No things found.'),
         'drawing3dThingsError' => lang('3D things cannot be loaded for now. Try again later.'),
