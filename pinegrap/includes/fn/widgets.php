@@ -8280,6 +8280,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
     $discounted = get_discounted_product_prices();
     pg_market_prices_read($ids['product']);
     $groups     = $ids['product group'] ? _pg_sw_search_groups_read($ids['product group']) : null;
+    $preorders  = pg_preorder_labels($ids['product']);
 
     foreach ($rows as $i => $r) {
         if (!isset($r['item_id'])) continue;
@@ -8290,7 +8291,10 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         $rows[$i]['full_url'] = $host . $url;
         if ($r['type'] === 'product group') {
             $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
-        } elseif ($r['item_price'] !== null) {
+        } else {
+            $rows[$i]['preorder_label'] = (string)($preorders[$id] ?? '');
+        }
+        if ($r['type'] !== 'product group' && $r['item_price'] !== null) {
             $is_discounted = isset($discounted[$id]);
             $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
         }
@@ -8837,7 +8841,8 @@ function pg_sw_search_index_save_item($item, $timestamp)
 //   ^^__result_excerpt^^, ^^__result_type^^ (page | product | product group),
 //   ^^__result_type_label^^, ^^__result_image^^, ^^__result_price^^ (HTML),
 //   ^^__result_is_featured^^ ('1' or ''), ^^__result_number^^,
-//   ^^__result_section^^ (the search section the result links to, or '').
+//   ^^__result_section^^ (the search section the result links to, or ''),
+//   ^^__result_preorder_label^^ ("Pre-order, ships from <date>", or '').
 // Bindings: form action search_form, input value search_query, button action
 //   submit_search, section pagination; visibility (eo_visible_if) has_query,
 //   has_results, no_results, has_prev_page, has_next_page, has_more_pages;
@@ -8971,6 +8976,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
                 '__result_is_featured'  => $r['featured'],
                 '__result_number'       => (string)($offset + $i + 1),
                 '__result_section'      => isset($r['section']) ? (string)$r['section'] : '',
+                '__result_preorder_label' => (string)($r['preorder_label'] ?? ''),
             ), array('__result_price')) + $paging['tokens'];
             $row_flags = pg_sr_row_flags($r) + $flags;
             $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens(pg_sr_row_template($loop_nodes, $row_flags, $pagination_html), $values));
@@ -10235,9 +10241,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
     // The first recipient's own dates; $ship_to is the first of $st_addresses.
     $_st_first = reset($st_addresses);
-    if (is_array($_st_first) && pg_shipment_parcels_returned($_st_first['parcels'])) {
-        $ship_to = pg_sw_order_returned_recipient($ship_to);
-        $arrival_date_str = '';
+    if (is_array($_st_first)) {
+        $ship_to = pg_sw_order_recipient_days($ship_to, $_st_first);
+        if (empty($ship_to['arrival_date'])) $arrival_date_str = '';
     }
     // Format helper — same date logic as $order_date above, plus HH:MM
     // for events that have a real time component (cancellation, order
@@ -10598,7 +10604,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
-                if (pg_shipment_parcels_returned($st_parcels[(int)$_ov_st['id']] ?? array())) $_ov_st = pg_sw_order_returned_recipient($_ov_st);
+                $_ov_st = pg_sw_order_recipient_days($_ov_st, $st_addresses[(int)$_ov_st['id']] ?? array());
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }

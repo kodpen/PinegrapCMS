@@ -411,7 +411,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product',
 			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. permanent=true deletes it outright, which cannot be undone. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
 			'details' => 'permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
@@ -428,7 +428,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product, addressed as a POST',
 			'description' => 'The same deletion as DELETE /products/{id}, for clients and servers that cannot send DELETE. It has an address of its own because POST /products/{id} is already the update.',
 			'params'  => array(
@@ -781,7 +781,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_update',
 			'dry_run' => true,
-			'returns' => 'ProductGroup',
+			'returns' => 'ProductGroupUpdated',
 			'summary' => 'Change a product group',
 			'description' => 'The text a group is found by and the published switch. The tree itself - the parent and the order - is not writable here: it is the shop\'s own navigation, and moving a group from outside moves pages on a live site. Publishing is not one row either: it runs down to the child groups and the products in them, and the answer reports how many records it reached. A product that is also published in an enabled group elsewhere in the catalogue is left alone when unpublishing, exactly as on the group screen. A group in the Recycle Bin: 409 already_recycled.',
 			'params'  => array(

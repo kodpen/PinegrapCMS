@@ -5559,8 +5559,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
 
     // The screens the person who asked may open, to name as links
-    // (assistant_talk_screens.php): a request of a channel or a talk.
-    if (!$note && !$task && $asker) {
+    // (assistant_talk_screens.php).
+    if ($asker) {
         $tools[] = ws_talk_find_screen_tool($tool);
     }
 
@@ -6082,6 +6082,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         }
     }
 
+    // What the window lacks is not run either, whatever the model wrote
+    // (assistant_windows.php).
+    if (ws_assistant_window_refuses($name, ws_assistant_window_of($row))) {
+        return array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.');
+    }
+
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
@@ -6368,7 +6374,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_ai_reads_read($row, $asker, (array) $args);
 
         case 'find_screen':
-            return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
+            return ws_talk_find_screen_run($asker, (array) $args);
 
         case 'search_messages':
             return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');

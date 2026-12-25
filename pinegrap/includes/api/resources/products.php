@@ -2398,6 +2398,14 @@ function api_products_delete($params) {
 
 	}
 
+	// The subscriptions that go on renewing it: said in warnings, in a
+	// rehearsal too.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+	$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($id)), false);
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	if (!$permanent) {
 
 		if (!api_catalog_bin_ready()) {

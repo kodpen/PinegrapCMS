@@ -423,7 +423,7 @@ function erp_drawer_waybill($waybill_id)
         lang('Date') => h(prepare_form_data_for_output((string) $waybill['issue_date'], 'date')),
         lang('Shipment Date') => ((string) $waybill['ship_date'] > '0000-00-00') ? h(prepare_form_data_for_output((string) $waybill['ship_date'], 'date')) : '',
         lang('Carrier') => h(trim((string) $waybill['carrier_title'] . (((string) $waybill['carrier_vkn'] !== '') ? ' · ' . $waybill['carrier_vkn'] : ''))),
-        lang('Plate') => h((string) $waybill['plate']),
+        (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) => h((string) $waybill['plate']),
         lang('Order') => erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null, 'pg-link-body-emphasis'),
         lang('Invoice') => ($invoice_url !== '') ? '<a href="' . h($invoice_url) . '" class="pg-link-body-emphasis">' . (($invoice_state === 'draft') ? lang('Draft invoice') : h((string) ($waybill['invoice_number'] ?: ('#' . (int) $waybill['invoice_id'])))) . '</a>' : '',
     ));

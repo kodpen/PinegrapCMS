@@ -1185,7 +1185,7 @@ function ws_bulk_start($viewer, $change)
     $state['errors'] = array();
     $state['lines'] = array();
     $state['started_by'] = (int) $viewer['id'];
-    // The products on sale it switches off, for the sentence at its end.
+    // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
@@ -1579,7 +1579,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     // Kept as well for its card, which says it once it is applied.
     if (!empty($state['on_sale'])) {
-        $facts = pg_product_switched_off_facts($state['on_sale']);
+        $facts = ws_off_sale_bulk_after($spec, $state['on_sale']);
         $off_sale = ws_off_sale_said($facts);
 
         if ($off_sale !== '') {

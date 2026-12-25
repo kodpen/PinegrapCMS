@@ -706,6 +706,7 @@ if (!$_POST) {
             case 'delete':
                 $number_of_products = 0;
                 $number_of_components = 0;
+                $deleted_ids = array();
 
                 // To the Recycle Bin when the catalogue has one, the way the
                 // Catalog Manager deletes: a product deleted by mistake from
@@ -758,6 +759,7 @@ if (!$_POST) {
                     }
 
                     $number_of_products++;
+                    $deleted_ids[] = $product_id;
                 }
                 
                 // If at least one product was deleted, then log this information and output a notice.
@@ -781,6 +783,13 @@ if (!$_POST) {
 
                 if ($refusal !== '') {
                     $liveform->mark_error('bundle_component', h($refusal));
+                }
+
+                // The subscriptions that go on renewing the deleted products.
+                $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
+
+                if ($off_sale_warning !== '') {
+                    $liveform->add_warning($off_sale_warning);
                 }
                 
                 break;

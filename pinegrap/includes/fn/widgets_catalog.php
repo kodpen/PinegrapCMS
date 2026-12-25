@@ -4098,7 +4098,7 @@ function _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_nam
     // We alias them to underscore-suffixed names for cleaner PHP access.
     $fields = db_items(
         "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
-                size, maxlength, multiple, information, wysiwyg, contact_field
+                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
          FROM form_fields
          WHERE (product_id = '" . (int)$product_id . "') AND (form_type = 'product')
          ORDER BY sort_order ASC, id ASC"
@@ -4234,6 +4234,9 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 'cols'      => ($kind === 'textarea') ? max(1, (int)$f['cols_']) : 0,
                 'multiple'  => $multiple,
                 'options'   => array(),
+                // The types the field takes: an iPhone turns a HEIC photo into
+                // a JPEG for a box that asks for one.
+                'accept'    => ($kind === 'file') ? pg_pfu_accept_attribute(pg_pfu_rule_clean($f['rules'] ?? null)) : '',
                 'file'      => $kept ? $kept['name'] : '',
                 'file_size' => $kept ? $kept['size'] : '',
                 'file_url'  => $kept ? $kept['url'] : '',
@@ -4328,7 +4331,7 @@ function _pg_render_cart_item_form_html($order_item_id, $blocks, $cart_form_id =
                 $out .= '</div>';
             } elseif ($kind === 'file') {
                 $out .= '<input type="file" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
-                      . ' class="form-control"'
+                      . ' class="form-control"' . ((($f['accept'] ?? '') !== '') ? ' accept="' . h($f['accept']) . '"' : '')
                       . $form_attr . $req_attr . '>';
             } else {
                 $out .= '<input type="' . $f['type'] . '" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
@@ -8130,7 +8133,8 @@ function _pg_catalog_rss_product_columns()
             products.meta_description, products.price, products.image_name,
             products.timestamp, products.inventory, products.inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
-            products.google_product_category, products.selection_type";
+            products.google_product_category, products.selection_type"
+            . pg_preorder_select_sql('products', pg_product_preorder_ready());
 }
 
 // The feed's ORDER BY for the listing's own sort setting: 'created_at',
@@ -8459,7 +8463,10 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
         );
     }
+    // A pre-order goes out with its day, as in the shopping feeds.
+    $preorder_date = pg_preorder_active_date($product, pg_preorder_today());
     $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
+    if ($preorder_date !== '') $availability = 'preorder';
     $category = '';
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
@@ -8486,6 +8493,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $mpn . '
             ' . $product_type . '
             <g:availability>' . $availability . '</g:availability>
+            ' . (($preorder_date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($preorder_date)) . '</g:availability_date>' : '') . '
         </item>';
 }
 
@@ -8711,7 +8719,6 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // the product's group is its category (pg_product_jsonld_category()).
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
-    $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $description = pg_product_jsonld_description($product);
 
     $data = array(
@@ -8726,12 +8733,14 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
-    // who is not signed in (get_discounted_product_prices(false)).
+    // who is not signed in (get_discounted_product_prices(false)); in a
+    // market it is the market's, in its currency.
     $offer_ends = array();
     $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
     $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
-    $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
+    $price = pg_product_jsonld_price($product_id, isset($product['price']) ? $product['price'] : 0, $offer_price,
+        isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d'));
 
     // A donation with an open amount has no price to name: no offer, rather
     // than one of 0.00.
@@ -8739,15 +8748,10 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         $data['offers'] = array(
             '@type'           => 'Offer',
             'url'             => $canonical_url,
-            'priceCurrency'   => $currency_code,
-            'price'           => sprintf('%01.2f', $price_cents / 100),
+            'priceCurrency'   => $price['currency'],
+            'price'           => sprintf('%01.2f', $price['cents'] / 100),
             'itemCondition'   => 'https://schema.org/NewCondition',
-            'availability'    => pg_product_jsonld_availability(
-                isset($product['inventory']) ? $product['inventory'] : 0,
-                isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
-                isset($product['backorder']) ? $product['backorder'] : 0
-            ),
-        );
+        ) + pg_product_jsonld_stock($product, date('Y-m-d'));
 
         // Google's merchant listing facts ride on the offer (shipping cost and
         // time, return policy). Site-wide values from Settings; nothing is added
@@ -8776,8 +8780,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     return pg_product_jsonld_apply_parts($data, array(
         'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
         'category'          => pg_product_jsonld_category($product_id, $category_root),
-        'price_valid_until' => pg_product_jsonld_price_valid_until(isset($product['price']) ? $product['price'] : 0, $offer_price,
-            isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d')),
+        'price_valid_until' => $price['valid_until'],
     ));
 }
 

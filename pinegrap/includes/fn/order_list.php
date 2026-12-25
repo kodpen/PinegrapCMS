@@ -1297,13 +1297,18 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * An unpaid cash-on-delivery order is both awaiting payment, as its badge
  * says, and to ship (pg_order_payment_waits_sql()).
  *
+ * An address with only advance orders, whose products are not out yet, is not
+ * to ship: the pick waves and the automatic label leave it out by the same
+ * condition (pg_preorder_address_waits_sql()). An order with another address
+ * to send stays.
+ *
  * Two more codes no quick filter offers ask about the goods alone, whatever
  * the order's status and payment, for the advanced filter "Shipping Status":
  * 'unshipped' is the shipping half of To ship, 'sent' keeps the orders whose
  * every address is shipped, returned or delivered.
  *
  * @param string $quick        a code of pg_order_list_quick_filters()
- * @param string $today        Y-m-d; no filter reads it, a date proves nothing
+ * @param string $today        Y-m-d; To ship reads the pre-orders that wait by it
  * @param bool   $paid_known   orders.paid_at exists
  * @param bool   $status_ready shipping_tracking_numbers.status exists
  * @param bool|null $short_known orders.gift_card_short exists; null asks
@@ -1313,9 +1318,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  *                               the schema
  * @param bool|null $refunds_known order_refunds.notes and the returns exist;
  *                               null asks the schema for each
+ * @param bool|null $preorder_known pg_preorder_address_ready(), read when null
  * @return string '' for All or an unknown code
  */
-function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null)
+function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null, $preorder_known = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
@@ -1371,8 +1377,10 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         case 'to_ship':
             $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
             $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
+            $preorder_known = ($preorder_known === null) ? pg_preorder_address_ready() : (bool) $preorder_known;
+            $advance = $preorder_known ? ' AND NOT ' . pg_preorder_address_waits_sql($today, pg_order_item_active_sql('order_items'), 'a.ship_to_id') : '';
 
-            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known)) . " AND " . $unshipped . ")";
+            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known)) . " AND EXISTS (SELECT 1 " . $address . " AND " . $waits . $advance . "))";
 
         case 'unshipped':
             return "(" . $unshipped . ")";
@@ -1487,8 +1495,8 @@ function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_
 }
 
 /**
- * The orders to ship placed since a moment: how many and the oldest one's
- * date. The dashboard's greeting and its line of steps count with it, over
+ * The orders to ship placed since a moment: how many, and since when the one
+ * that waits longest does (an advance order from the day its product is out). The dashboard's greeting and its line of steps count with it, over
  * the orders pg_order_to_ship_list_url() lists.
  *
  * @param int $since Unix time
@@ -1496,7 +1504,8 @@ function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_
  */
 function pg_order_to_ship_since($since)
 {
-    $row = db_item("SELECT COUNT(*) AS n, MIN(orders.order_date) AS oldest
+    $now = time();
+    $row = db_item("SELECT COUNT(*) AS n, MIN(" . pg_preorder_order_waiting_since_sql((int) ceil(($now - (int) $since) / 86400), $now) . ") AS oldest
         FROM orders
         WHERE (orders.order_date >= " . (int) $since . ") AND " . pg_order_quick_to_ship_sql());
 

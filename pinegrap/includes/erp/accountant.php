@@ -601,7 +601,7 @@ function erp_accountant_collect($from, $to, $options = array())
     $sheets = array();
 
     $sheets['summary'] = array('title' => lang('Summary'), 'columns' => array(
-        array('label' => lang('Item'), 'type' => 'text', 'width' => 52),
+        array('label' => (lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), 'type' => 'text', 'width' => 52),
         array('label' => lang('Value'), 'type' => 'text', 'width' => 22),
     ), 'rows' => array(), 'filter' => false);
 

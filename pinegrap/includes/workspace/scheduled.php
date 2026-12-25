@@ -5876,8 +5876,21 @@ function ws_scheduled_change($viewer, $row, $action)
         $text = $said['text'];
     }
 
+    // A product taken off sale that goes on being sold: nobody is at the
+    // screen, so the run's line and the log say it. The log and a flow's box
+    // name the bundles; in a channel a tag does, which the plain text gives by
+    // its number.
+    $off_sale = ws_off_sale_facts_after($type, $change['action'], $record, $values, $done);
+    $goes_on = ws_off_sale_said($off_sale);
+
+    if ($goes_on !== '') {
+        $plain = pg_product_off_sale_sentence($off_sale, false);
+        $log .= '. ' . $plain;
+        $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = $said['body'];
+        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '');
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {

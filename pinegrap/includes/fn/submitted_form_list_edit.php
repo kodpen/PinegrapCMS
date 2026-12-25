@@ -188,7 +188,18 @@ function pg_submitted_form_quick_stored_fields($form_id, $page_id)
  */
 function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id)
 {
-    pg_send_custom_form_notifications($page_id, $form_id, $contact_id, true);
+    // Announced as a sent form is (custom_form.php), for the forms whose
+    // e-mails a completed record sends: a flow or webhook waiting for the
+    // form hears of a draft once it is finished.
+    if (pg_send_custom_form_notifications($page_id, $form_id, $contact_id, true)) {
+        pg_announce('form.submitted', array(
+            'id'             => (int) $form_id,
+            'form_id'        => (int) $page_id,
+            'form_name'      => (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
+            'reference_code' => (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $form_id . "'"),
+            'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null));
+    }
+
     pg_application_entry_record($page_id, $form_id);
 }
 

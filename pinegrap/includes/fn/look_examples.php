@@ -771,14 +771,14 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
 }
 
@@ -788,7 +788,8 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
- * ws_talk_piece_rows() and ws_talk_context_view(). The pictures and the
+ * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
+ * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
  *
  * @param int $now
@@ -876,8 +877,14 @@ function pg_look_examples_talk_samples($now)
         });
     }
 
+    // An answer its application's missing permission stopped, with the card
+    // that asks for it.
+    $stopped = $line(6, false, lang('I cannot see the orders yet: the permission is missing, and the card below asks for it.'), 30);
+    $stopped['permission'] = pg_look_examples_permission_card($now);
+
     $rest = $talk + array(
-        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
+        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
@@ -896,6 +903,28 @@ function pg_look_examples_talk_samples($now)
     );
 
     return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+}
+
+/**
+ * The card "Permission needed" of the sample talk, as
+ * ws_ai_permission_card() builds a real one: an application that lacks
+ * "Orders · Read only", seen by a person who may give it. Reads no
+ * application; the API's pure files alone name the permission.
+ *
+ * @param int $now
+ * @return array
+ */
+function pg_look_examples_permission_card($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('missing_permission');
+
+    $app = array('id' => 1, 'name' => 'Pinegrap AI', 'status' => 'active', 'owner_user_id' => 1, 'scopes' => array('products:read'));
+    $kept = array('scopes' => array('orders:read'), 'app_id' => 1, 'by' => 'ai', 'state' => 'asked', 'at' => $now);
+
+    return ws_ai_permission_card(5, $kept, $app, api_scope_groups(), true);
 }
 
 /**
