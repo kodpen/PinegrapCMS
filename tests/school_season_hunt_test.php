@@ -57,3 +57,8 @@ function test_the_scan_screens_read_a_gtin()
 	// The till looks among the products on sale and lets the seller pick.
 	pg_assert_contains('pg_barcode_scan_product($code, false)', school_season_body('includes/local_sale.php', 'local_sale_find_product'), 'the till keeps its own rule');
 }
+
+function test_a_visitor_finds_a_product_by_its_brand()
+{
+	pg_assert_true(in_array('p.brand', pg_product_search_columns('site', 'p', false), true), 'the shop and the site search');
+}
