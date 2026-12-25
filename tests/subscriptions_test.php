@@ -392,6 +392,8 @@ function test_subscription_checkout_card_step()
 	foreach (array('today' => array($today), 'later' => array($later), 'mixed' => array($plain, $free, $later, $today)) as $name => $lines) {
 		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'store', true, true), $name . ': the payment keeps the card');
 		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'store', false, true), $name);
+		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, '', false, true), $name . ': the service that charges runs no renewals');
+		pg_assert_same('pay', pg_subscription_checkout_card_step($lines, 'psp', false, true), $name . ': the service renews it');
 		pg_assert_same('save_card', pg_subscription_checkout_card_step($lines, 'store', true, false), $name . ': the card is saved alone');
 		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, 'store', false, false), $name . ': the driver cannot save a card');
 		pg_assert_same('no_renewal', pg_subscription_checkout_card_step($lines, '', true, false), $name . ': the store runs no renewals on it (iyzico with the switch off)');
@@ -399,6 +401,7 @@ function test_subscription_checkout_card_step()
 	}
 
 	pg_assert_same('pay', pg_subscription_checkout_card_step(array($plain), 'store', true, true));
+	pg_assert_same('pay', pg_subscription_checkout_card_step(array($plain), '', false, true), 'nothing to renew');
 
 	foreach (array(array($plain, $free), array(), null) as $lines) {
 		pg_assert_same('', pg_subscription_checkout_card_step($lines, 'store', true, false), 'nothing to charge now or later: no card is asked for');

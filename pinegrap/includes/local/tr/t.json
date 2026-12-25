@@ -12775,6 +12775,7 @@
     "This order was never placed, so a shipment cannot be recorded against it.": "Bu sipariş hiç verilmedi, bu yüzden ona gönderi kaydedilemez.",
     "This order was never placed, so there is nothing to refund.": "Bu sipariş hiç verilmedi, bu yüzden iade edilecek bir şey yok.",
     "This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.": "Bu sipariş kasada ödendi. Parayı orada, nakit olarak ya da kart cihazından geri verin, sonra buraya kaydedin.",
+    "This order was paid, but nothing charges the next payments of the subscription. Please collect them from the customer yourself.": "Bu sipariş ödendi, ancak aboneliğin sonraki ödemeleri kendiliğinden tahsil edilmez. Lütfen bu ödemeleri müşteriden kendiniz alın.",
     "This order was put on the customer's account; the invoice has no payment date until it is paid.": "Bu sipariş müşterinin cari hesabına yazıldı; fatura ödenene kadar ödeme tarihi taşımaz.",
     "This order would take your account past its credit limit; {var:1} of it is available. Please choose another payment method.": "Bu sipariş cari hesabınızı kredi limitinin üstüne çıkarır; limitin {var:1} kadarı kullanılabilir. Lütfen başka bir ödeme yöntemi seçin.",
     "This order's earlier sales invoice (ID: {var:1}) is no longer at Paraşüt, so it was left out.": "Bu siparişin önceki satış faturası (ID: {var:1}) artık Paraşüt'te yok; bu yüzden dikkate alınmadı.",

@@ -489,10 +489,12 @@ function pg_subscription_checkout_priced_lines($lines)
  * What a checkout asks of the chosen payment driver, so that the order's
  * subscriptions have a card to renew from:
  *
- *   pay         something is charged today; that payment keeps the card
+ *   pay         something is charged today; that payment keeps the card, or
+ *               the service that takes it runs the renewals
  *   save_card   nothing is charged today; the driver's save_card() keeps it
- *   no_renewal  nothing is charged today and the driver cannot keep a card
- *               without a payment: the subscriptions will not renew
+ *   no_renewal  the subscriptions will not renew: nothing is charged today
+ *               and the driver cannot keep a card without a payment, or the
+ *               service that charges today runs no renewals (no mode)
  *   ''          nothing is charged, today or later: nothing is asked
  *
  * Not asked for a legacy gateway: it has no driver and keeps its own
@@ -506,11 +508,13 @@ function pg_subscription_checkout_priced_lines($lines)
  */
 function pg_subscription_checkout_card_step($lines, $recurring_mode, $can_save_card, $charged_today)
 {
+    $priced = pg_subscription_checkout_priced_lines($lines) !== array();
+
     if ($charged_today) {
-        return 'pay';
+        return ($priced && ((string) $recurring_mode === '')) ? 'no_renewal' : 'pay';
     }
 
-    if (!pg_subscription_checkout_priced_lines($lines)) {
+    if (!$priced) {
         return '';
     }
 

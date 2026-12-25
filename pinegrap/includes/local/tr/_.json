@@ -3573,6 +3573,7 @@
     "{var:2} gives no answer about the renewal payment of subscription {var:1}. It may have been taken; nothing more is charged. Settle it on its page in Subscriptions: without an answer it ends {var:3} days after the charge.": "{var:2}, {var:1} aboneliğinin yenileme ödemesi için yanıt vermiyor. Para alınmış olabilir; yeni tahsilat yapılmıyor. Abonelikler ekranında sonuçlandırın: yanıt gelmezse abonelik tahsilattan {var:3} gün sonra biter.",
     "{var:2} waits for {var:1}.": "{var:2}, {var:1} kutusunu bekler.",
     "{var:2} was removed by {var:1}": "{var:1}, {var:2} kişisini çıkardı",
+    "{var:3} made no recurring profile for {var:2} in order number {var:1}, so the subscription will not renew. The recurring profile will need to be set up by hand in the control panel of {var:3}. The order was still accepted.": "{var:3}, {var:1} numaralı siparişteki {var:2} için yinelenen ödeme profili oluşturmadı; abonelik yenilenmeyecek. Profilin {var:3} kontrol panelinden elle kurulması gerekecek. Sipariş yine de kabul edildi.",
     "{var:4} of order ({var:1}) was sent back by {var:5}, asked for through the API by the application {var:2} (key {var:3}).": "({var:1}) numaralı siparişin {var:4} tutarı {var:5} ile geri gönderildi; API üzerinden {var:2} uygulaması (anahtar {var:3}) istedi.",
     "{var} (heading)": "{var} (başlık)",
     "{var} (legacy)": "{var} (eski)",
