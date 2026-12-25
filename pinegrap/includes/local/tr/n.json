@@ -3635,6 +3635,7 @@
     "Not fixed with one click: open its screen to settle it.": "Tek tıkla düzeltilmez: çözmek için ekranını açın.",
     "Not fixed with one click: open the setting to decide it.": "Tek tıkla düzeltilmez: karar vermek için ayarı açın.",
     "Not for an emergency": "Acil durumlar için değil",
+    "Not for customs duty, which is an ordinary expense or part of the goods' cost, nor for {var:1} that is not paid at the border but declared on the return (postponed accounting, reverse charge): entered here, it would be deducted without ever having been paid.": "Gümrük vergisi için değildir; o, olağan bir gider ya da malların maliyetinin parçasıdır. Gümrükte ödenmeyip beyannamede beyan edilen {var:1} için de değildir (ertelenmiş muhasebeleştirme, sorumlu sıfatıyla beyan): buraya girilirse hiç ödenmeden indirilmiş olur.",
     "Not for dark mode, use {var}": "Koyu modda çalışmaz, {var} kullanın",
     "Not for the collection: buy your ticket at the desk. For a ticketed exhibition on a weekend, book a timed entry so you do not wait.": "Koleksiyon için gerekmez: biletinizi danışmadan alın. Hafta sonu biletli bir sergi için beklememek adına saatli giriş ayırtın.",
     "Not for this site": "Bu site için değil",
