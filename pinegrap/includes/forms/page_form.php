@@ -3095,7 +3095,7 @@ function pg_page_form_share_image_row($stored, $page_id)
 
     if ((int) $page_id > 0) {
         $result = db_q(
-            "SELECT id, name, label, type, rss_field
+            "SELECT id, name, label, type, rss_field, office_use_only
             FROM form_fields
             WHERE page_id = ?
             ORDER BY sort_order ASC, id ASC",

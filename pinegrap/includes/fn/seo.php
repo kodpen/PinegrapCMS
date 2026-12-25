@@ -1733,18 +1733,20 @@ function pg_record_media_field_ids($fields)
  * chosen as the share image field comes first and is read once, by the
  * media rule. Nothing else is guessed: without either the default share
  * image applies. The og:image and the record's JSON-LD image are the first
- * picture this list gives.
+ * picture this list gives. A field for office use only is not read, chosen or
+ * not.
  *
  * @param mixed $configured_field_id custom_form_pages.share_image_field_id
- * @param array $fields              The form's fields in field order: id, type, rss_field
+ * @param array $fields              The form's fields in field order: id, type, rss_field, office_use_only
  * @return array List of array('id' => int, 'file_only' => bool)
  */
 function pg_record_share_image_sources($configured_field_id, $fields)
 {
     $configured_field_id = (int) $configured_field_id;
     $configured = 0;
+    $fields = pg_form_list_view_search_fields(is_array($fields) ? $fields : array(), false);
 
-    foreach ((is_array($fields) ? $fields : array()) as $field) {
+    foreach ($fields as $field) {
         if (($configured_field_id > 0) && ((int) ($field['id'] ?? 0) === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
             $configured = $configured_field_id;
         }
@@ -1859,7 +1861,7 @@ function pg_record_forms_sharing_default_image()
         }
 
         $fields = db_items(
-            "SELECT id, type, rss_field FROM form_fields
+            "SELECT id, type, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . (int) $form_page_id . "'");
 
         if (pg_record_share_image_uses_default($form['share_image_field_id'], $fields)) {
@@ -1942,7 +1944,7 @@ function pg_resolve_submitted_form_og_image($custom_form_page_id, $submitted_for
     }
 
     $fields = db_items(
-        "SELECT id, type, rss_field FROM form_fields
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $custom_form_page_id . "'
         ORDER BY sort_order ASC, id ASC");
 
@@ -2427,8 +2429,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 
 /**
  * The labels of a record's category field (form_fields.rss_field 'category',
- * the first by order), as its feed items name them (pg_sw_feed_categories():
- * a reference, product or page field by its record's label). An article's
+ * the first by order that visitors may read), as its feed items name them
+ * (pg_sw_feed_categories(): a reference, product or page field by its
+ * record's label). An article's
  * articleSection. Empty when the form has no such field or the record holds
  * nothing in it.
  *
@@ -2445,11 +2448,11 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
         return array();
     }
 
-    $field_id = (int) db_value(
-        "SELECT id FROM form_fields
+    $fields = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category'
-        ORDER BY sort_order ASC
-        LIMIT 1");
+        ORDER BY sort_order ASC"), 'category');
+    $field_id = (int) ($fields[0]['id'] ?? 0);
 
     if ($field_id <= 0) {
         return array();

@@ -1291,6 +1291,7 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
             page.page_folder AS custom_form_folder_id,
             form_fields.name AS attachment_field_name,
             form_fields.rss_field AS attachment_field_rss_field,
+            form_fields.office_use_only AS attachment_field_office_use_only,
             forms.id,
             forms.user_id AS submitter_user_id,
             forms.form_editor_user_id
@@ -1475,8 +1476,10 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
 {
     // The form's RSS media field counts as printed by every view of the
     // record: the software publishes that field's address as the record's
-    // picture (og:image, the feed's enclosure) wherever the record is shown.
-    $media = ((string) $submitted_form['attachment_field_rss_field'] === 'media');
+    // picture (og:image, the feed's enclosure) wherever the record is shown,
+    // unless the field is for office use only.
+    require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+    $media = pg_record_file_media_open($submitted_form['attachment_field_rss_field'], $submitted_form['attachment_field_office_use_only']);
     $prints = function ($layout) use ($media, $submitted_form) {
         return $media || (preg_match('/\^\^' . preg_quote((string) $submitted_form['attachment_field_name'], '/') . '\^\^/i', (string) $layout) != 0);
     };
