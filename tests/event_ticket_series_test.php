@@ -339,7 +339,9 @@ function test_event_ticket_series_order_line_names_the_whole_series()
 function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
 {
 	foreach (array('get_shopping_cart.php' => 2, 'get_order_preview.php' => 2, 'get_express_order.php' => 2, 'get_shipping_method.php' => 2, 'view_order.php' => 2,
-		'includes/fn/widgets_cart.php' => 2, 'includes/fn/widgets_entity_fields.php' => 1, 'includes/fn/widgets_order_told.php' => 1) as $file => $count) {
+		'includes/fn/widgets_cart.php' => 2, 'includes/fn/widgets_entity_fields.php' => 1, 'includes/fn/widgets_order_told.php' => 1,
+		// The receipts, the classic order page and Print Order ask through it.
+		'includes/fn/calendar_event_changed.php' => 1) as $file => $count) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($count, substr_count($source, 'pg_calendar_event_reserved('), $file);
 	}

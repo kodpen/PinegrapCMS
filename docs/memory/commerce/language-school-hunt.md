@@ -8,7 +8,7 @@ module: event_tickets, form_finish, courses_admin, course_blocks
 - The Online Courses template on a sandbox: English, złoty, Europe/Warsaw, dates day first. A placement test begun on a phone and finished later, and taken twice; two groups as calendar events of 24 evenings whose dates share their places; the last place, the waiting list, a student who stops in the third week; online lessons, homework and its answer; the door's list, the learners list.
 
 ## What was fixed (#20416)?
-- A place in a series with shared places was written with its first evening alone in the cart, at the checkout, on the order, in its e-mail and on View Order. Whoever joined in the third week read a day that had passed. `pg_calendar_event_reserved()` (`includes/fn/event_tickets.php`) gives the first and the last date, as the ticket does; an order line asks it, never `get_calendar_event()`.
+- A place in a series with shared places was written with its first evening alone in the cart, at the checkout, on the order, in its e-mail, on View Order and Print Order. Whoever joined in the third week read a day that had passed. `pg_calendar_event_reserved()` (`includes/fn/event_tickets.php`) gives the first and the last date, as the ticket does; an order line asks it, never `get_calendar_event()`.
 - A test finished in a second sitting said only "The form has been completed.", also at 20 % (`designer/custom-form-quiz.md`).
 - A test that was not passed never reached the bell or "Unread": the request ended before the row was written.
 - The learners list and its CSV named usernames (`course-learners.md`).
@@ -21,7 +21,6 @@ module: event_tickets, form_finish, courses_admin, course_blocks
 - Lessons in order and by day; a project with a file, the instructor's answer and its e-mail; tax and totals in złoty.
 
 ## What was left?
-- The classic receipts, the classic order page and Print Order still name the first evening alone: they read the event themselves.
 - A quiz has one pass mark: several levels by score need a form for each. A test passed in a second sitting does not show the form's confirmation.
 - The Submitted Forms list has no Quiz Score column; the export and the record have it.
 - An offline paid place cannot be given back in part: Record a Return takes shipped lines, the refund dialog a payment service. The way is a cancel and a new order, for a change of group too.
