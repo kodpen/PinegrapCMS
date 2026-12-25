@@ -374,7 +374,10 @@ if ((string) $statement['status'] === 'mapping') {
                 $action .= '<div class="pg-text-2" style="max-width:24rem">' . h(lang(array('string' => 'The books are locked up to {var:1}, so this line cannot be recorded. Set it aside, or ask whoever keeps the books to move the lock.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false)))) . '</div>';
             } elseif ($suggestion['account_id'] > 0) {
                 $suggested++;
-                $title = (string) db_value("SELECT title FROM erp_accounts WHERE id = '" . (int) $suggestion['account_id'] . "' LIMIT 1");
+                // The accounts of that name together, so the button says which one.
+                $labels = erp_account_list_labels((array) db_items("SELECT id, title, tax_number, city FROM erp_accounts
+                    WHERE title = (SELECT title FROM erp_accounts WHERE id = '" . (int) $suggestion['account_id'] . "')"));
+                $title = (string) ($labels[(int) $suggestion['account_id']] ?? '');
                 $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />',
                     '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record for {var:1}', 'vars' => $title))), 'btn-outline theme-success')
                     . '<div class="pg-text-2">' . h($suggestion['why']) . '</div>';
