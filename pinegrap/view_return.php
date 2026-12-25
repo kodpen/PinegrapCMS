@@ -789,7 +789,7 @@ if ($refund_plan !== null) {
                         <input type="hidden" name="refund_method" value="manual">';
 
     // Said only where there is payment money to give back another way.
-    if (!$by_driver && !$refund_plan['payment_waiting']) {
+    if (!$by_driver && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
         $output_methods .= '
                         <p class="small fg-secondary">' . h(!empty($state['counter'])
                             ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
@@ -809,6 +809,11 @@ if ($refund_plan !== null) {
                             : lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => array($refund_plan['erp']['invoice_number'])))) . '</p>';
     }
 
+    // Paid in part: the way to record the rest, when it did arrive.
+    $receipt_url = ($refund_plan['part'] !== null)
+        ? pg_order_part_payment_receipt_url(array('id' => (int) $return['order_id'], 'erp_invoice_id' => $refund_plan['part']['invoice_id']), array('left' => $refund_plan['part']['open']))
+        : '';
+
     // The amount is a text box: a number box drops a comma the browser does
     // not read as the decimal mark, so 5,00 would be sent as 500. The server
     // checks the figure and the most that can be given back.
@@ -822,9 +827,10 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong></div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . ($refund_plan['payment_waiting'] ? '
-                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan)) . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
-                    <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['gift_card_owed']))))) . '</p>' : '') . '
+                    </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
+                        . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
+                    <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
                         <input type="hidden" name="refunded_was" value="' . (int) $refund_plan['refunded'] . '" autocomplete="off">
@@ -839,7 +845,7 @@ if ($refund_plan !== null) {
                                 ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_reference', 'id' => 'refund_reference', 'maxlength' => '255', 'class' => 'form-control', 'autocomplete' => 'off')) . '
                             </div>
                         </div>
-                        <div class="form-text">' . h(lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.')) . '</div>
+                        <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
                         ' . $output_erp_note . '
                         <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h((pg_return_mail_context($return_id) === null)
                             ? lang('The refund will be made and the return marked as refunded.')

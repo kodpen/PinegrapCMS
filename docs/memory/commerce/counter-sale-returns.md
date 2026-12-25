@@ -20,7 +20,7 @@ module: returns
 ## How does the money go back?
 - As every return (`order-returns-refund.md`): given from the till or on the card terminal by hand, then recorded; no driver is offered.
 - With the ERP on, the refund opens the return invoice with the same lines, and View Order's "Record the refund" then opens Record a Payment: the operator picks the till, the date starts as today. The sale's own till is not preselected.
-- Never more than the receipts on the sale's invoice (`pg_return_counter_received()`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off or no invoice: the sale counts as paid.
+- Never more than the receipts on the sale's invoice less what is still owed for the goods kept (`return-refund-part-paid.md`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off or no invoice: the sale counts as paid.
 - Store credit goes to the buyer's account (`pg_return_customer_id()`), never to `orders.user_id`, who is the operator; a walk-in customer has none.
 - Stock moves only when the form says where the goods go (`order-returns-goods-into-stock.md`).
 

@@ -649,7 +649,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 				}
 
-				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
+				return $refuse(422, 'validation_failed', (!empty($plan['payment_waiting']) || !empty($plan['part'])) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
 
 			}
 

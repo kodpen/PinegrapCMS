@@ -5530,21 +5530,158 @@ function pg_return_counter_received(array $order)
         return null;
     }
 
-    return pg_order_erp_received((int) $order['id']);
+    return pg_return_received($order)['received'];
 }
 
 /**
- * The sentence for an order still waiting for its payment: on the return's
- * refund card, and the answer to a refund above the part already paid.
+ * What came in for an order by its ERP invoice, in minor units of the order's
+ * currency. A remainder the shop closed is no money: it is told apart. Money
+ * a return left on the invoice that was put on another one since came for
+ * this order all the same, so it is counted, up to what the returns took off.
+ *
+ * @param array $order orders row
+ * @return array received, closed (the remainder), returned (its return
+ *               invoices' total)
+ */
+function pg_return_received(array $order)
+{
+    $order_id = (int) $order['id'];
+    $invoice_id = (int) ($order['erp_invoice_id'] ?? 0);
+    $settled = pg_order_erp_received($order_id);
+
+    if (($invoice_id <= 0) || ($settled === 0 && !pg_order_erp_received_ready())) {
+        return array('received' => 0, 'closed' => 0, 'returned' => 0);
+    }
+
+    $closed = (int) db_value("SELECT COALESCE(SUM(erp_settlements.amount), 0) FROM erp_settlements
+        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
+        WHERE (erp_settlements.invoice_id = '" . $invoice_id . "') AND (erp_account_transactions.doc_type = 'remainder')");
+    $returned = pg_order_erp_returned($order_id);
+    $moved = (($returned > 0) && ($settled < (int) $order['total']) && pg_schema_has('erp_cash_transactions', 'order_id'))
+        ? (int) db_value(pg_return_moved_money_sql($order_id, $invoice_id)) : 0;
+
+    return array('received' => $settled - $closed + min($returned, max(0, $moved)), 'closed' => $closed, 'returned' => $returned);
+}
+
+/**
+ * The part of an order's receipts that no longer stands on its invoice: a
+ * receipt's amount less what is on this invoice and less what paid another
+ * one before the first return, which was never this order's money. Pure.
+ *
+ * @param int $order_id
+ * @param int $invoice_id
+ * @return string SQL
+ */
+function pg_return_moved_money_sql($order_id, $invoice_id)
+{
+    $order_id = (int) $order_id;
+    $invoice_id = (int) $invoice_id;
+
+    return "SELECT COALESCE(SUM(cash.amount - (
+            SELECT COALESCE(SUM(put.amount), 0) FROM erp_settlements put
+            WHERE (put.account_txn_id = entry.id)
+                AND ((put.invoice_id = '" . $invoice_id . "') OR (put.created_at < (
+                    SELECT MIN(back.created_at) FROM erp_invoices back
+                    WHERE (back.parent_invoice_id = '" . $invoice_id . "') AND (back.doc_type = 'return') AND (back.status <> 'cancelled'))))
+        )), 0)
+        FROM erp_cash_transactions cash
+        INNER JOIN erp_account_transactions entry ON (entry.doc_type = 'collection') AND (entry.doc_id = cash.id)
+        WHERE (cash.direction = 'in') AND (cash.doc_type = 'collection')
+            AND (cash.currency = (SELECT own.currency FROM erp_invoices own WHERE own.id = '" . $invoice_id . "'))
+            AND ((cash.order_id = '" . $order_id . "')
+                OR ((cash.order_id = 0) AND EXISTS (SELECT 1 FROM erp_settlements tie WHERE (tie.account_txn_id = entry.id) AND (tie.invoice_id = '" . $invoice_id . "'))))
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id))";
+}
+
+/**
+ * What came in for an order that is paid in part, or null when a return of it
+ * is not held to that: an order paid in full, one with no receipt in the
+ * books (the ERP off, no invoice, a transfer that has not arrived), one on
+ * the customer's account, whose return invoice is its credit, and a payment
+ * that is no transfer. A counter sale is held to it with no receipt too.
+ *
+ * @param array $order orders row
+ * @return array|null pg_return_received()
+ */
+function pg_return_part_received(array $order)
+{
+    $counter = pg_return_counter_received($order) !== null;
+
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED || ((int) ($order['erp_invoice_id'] ?? 0) <= 0) || ((int) $order['total'] <= 0)
+        || (!$counter && (((string) $order['payment_method'] !== 'Offline Payment') || ((int) ($order['erp_on_account'] ?? 0) === 1)))) {
+        return null;
+    }
+
+    $money = pg_return_received($order);
+    // Marked paid, the receipts are that payment and not the part the gift
+    // cards left short (pg_order_cod_remainder()).
+    $asked = (int) $order['total'] + ((!$counter && ((int) ($order['paid_at'] ?? 0) === 0)) ? max(0, (int) ($order['gift_card_short'] ?? 0)) : 0);
+
+    return (($money['received'] < $asked) && ($counter || ($money['received'] > 0))) ? $money : null;
+}
+
+/**
+ * The most a return of a partly paid order can give back: what was received,
+ * less what went back already and less what the goods kept come to. Payment
+ * money comes first, then what gift cards and store credit gave. Pure.
+ *
+ * @param array $order total, refunded_amount, gift_card_short
+ * @param array $money pg_return_received(), with gift_card (what gift cards
+ *                     and store credit gave) and gift_card_owed (what of it
+ *                     has not gone back)
+ * @param int   $value what the lines of this return and of the refunded ones
+ *                     before it come to, with what return invoices took off
+ * @return array remaining (payment money), gift_card_owed (what of it can go
+ *               back), gift_card_left (all of it that has not), received (gift
+ *               cards included), kept (what the goods kept come to), open
+ *               (what the invoice still asks for)
+ */
+function pg_return_refund_most(array $order, array $money, $value)
+{
+    $gift_card = max(0, (int) $money['gift_card']);
+    $gift_card_owed = max(0, (int) $money['gift_card_owed']);
+    $received = max(0, (int) $money['received']);
+    $closed = max(0, (int) $money['closed']);
+    $asked = (int) $order['total'] + max(0, (int) ($order['gift_card_short'] ?? 0));
+    $kept = max(0, $asked + $gift_card - $closed - max(0, (int) $value));
+    $payment = max(0, $received - max(0, (int) ($order['refunded_amount'] ?? 0)));
+    $most = max(0, $payment + $gift_card_owed - $kept);
+    $remaining = min($payment, $most);
+
+    return array(
+        'remaining'      => $remaining,
+        'gift_card_owed' => min($gift_card_owed, $most - $remaining),
+        'gift_card_left' => $gift_card_owed,
+        'received'       => $received + $gift_card,
+        'kept'           => $kept,
+        'open'           => max(0, $asked - $closed - $received - max(0, (int) $money['returned'])),
+    );
+}
+
+/**
+ * The sentence for an order still waiting for its payment, or paid in part:
+ * on the return's refund card, and the answer to a refund above the part
+ * already paid.
  *
  * @param array $plan pg_return_refund_plan()'s; its counter says the order is
  *                    a counter sale, which has no Payment Received button,
  *                    its on_account that it was put on the customer's
- *                    account, where a return invoice is the credit
+ *                    account, where a return invoice is the credit; its
+ *                    part names what was received and what is kept
  * @return string plain text
  */
 function pg_return_refund_waiting_text($plan = array())
 {
+    if (!empty($plan['part']) && ((int) $plan['part']['received'] > 0)) {
+        $most = (int) $plan['remaining'] + (int) $plan['gift_card_owed'];
+        $names = array(pg_return_money_text((int) $plan['part']['received'], $plan['order']), pg_return_money_text((int) $plan['part']['kept'], $plan['order']));
+
+        return (($most > 0)
+            ? lang(array('string' => '{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: at most {var:3} can be given back.', 'vars' => array_merge($names, array(pg_return_money_text($most, $plan['order'])))))
+            : lang(array('string' => '{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: there is no money to give back, so enter 0. The return invoice takes the goods off what is owed.', 'vars' => $names)))
+            . (((int) $plan['part']['open'] > 0) ? ' ' . lang('If the rest of the payment has arrived, record its receipt first.') : '');
+    }
+
     if (!empty($plan['on_account'])) {
         return ((int) ($plan['erp']['invoice_id'] ?? 0) > 0)
             ? lang(array('string' => 'This order stands on the customer\'s account and is not paid yet, so there is no money to give back: enter 0. The return invoice for {var:1} then takes the goods off the account.', 'vars' => array((string) $plan['erp']['invoice_number'])))
@@ -5578,8 +5715,10 @@ function pg_return_refund_waiting_text($plan = array())
  *                    give back), driver (key, '' when the money cannot be
  *                    sent back from here), driver_label, elsewhere (the
  *                    provider whose keys are gone, ''), estimate,
- *                    suggested, erp (invoice_id, invoice_number, quantities);
- *                    null when the order is gone
+ *                    suggested, part (null, or for an order paid in part
+ *                    received, kept and open of pg_return_refund_most(),
+ *                    with invoice_id), erp (invoice_id, invoice_number,
+ *                    quantities); null when the order is gone
  */
 function pg_return_refund_plan($return)
 {
@@ -5640,6 +5779,7 @@ function pg_return_refund_plan($return)
     $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
         (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']), $order['prices_include_tax'] ?? 0);
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
+    $part = null;
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
@@ -5673,6 +5813,36 @@ function pg_return_refund_plan($return)
                 }
             }
         }
+
+        // Paid in part: no more than came in beyond the goods that are kept.
+        $money = pg_return_part_received($order);
+
+        if ($money !== null) {
+            $back = pg_return_refunded_quantities((int) $order['id'], (int) $return['id']);
+
+            foreach ($quantities as $item_id => $count) {
+                $back[$item_id] = ($back[$item_id] ?? 0) + $count;
+            }
+
+            $value = erp_order_refund_value($source, $map, $back);
+
+            if ($value === null) {
+                $value = pg_return_refund_estimate($lines, $back, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
+                    (int) ($order['tax'] ?? 0), array(), $order['prices_include_tax'] ?? 0);
+            }
+
+            $money += array(
+                'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'")),
+                'gift_card_owed' => $gift_card_owed,
+            );
+            $part = pg_return_refund_most($order, $money, max($value, $money['returned']));
+            $remaining = $part['remaining'];
+            $gift_card_owed = $part['gift_card_owed'];
+            $part = array('invoice_id' => (int) $order['erp_invoice_id']) + $part;
+            $waiting = $waiting && ($money['received'] <= 0);
+            $driver = ($remaining > 0) ? $driver : '';
+            $definition = ($driver !== '') ? $definition : null;
+        }
     }
 
     return array(
@@ -5699,6 +5869,7 @@ function pg_return_refund_plan($return)
         // The form opens on the driver when there is one, which can give
         // back payment money alone.
         'suggested'        => min($estimate, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
+        'part'             => $part,
         'erp'          => $erp,
     );
 }
@@ -5767,12 +5938,13 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
 /**
  * Whether a refund gives back the last of an order's money: all the payment
  * money left and all of the gift card part still owed, so shipping or a fee
- * the shop keeps leaves the order open. Never while the payment has not
+ * the shop keeps leaves the order open, and so do goods kept of an order paid
+ * in part, whose price stays out of what is left. Never while the payment has not
  * arrived: the plan shows none of it as left then, and the sale stands. A
  * refund of 0 gives nothing back and completes nothing. Pure.
  *
  * @param array $plan  pg_return_refund_plan(), read before the refund:
- *                     remaining, gift_card_owed, payment_waiting
+ *                     remaining, gift_card_owed, payment_waiting, part
  * @param array $split pg_return_refund_split() of the refund
  * @return bool
  */
@@ -5781,6 +5953,7 @@ function pg_return_refund_completes_order($plan, $split)
     $given = (int) $split['payment'] + (int) $split['gift_card'];
 
     return empty($plan['payment_waiting'])
+        && empty($plan['part']['kept'])
         && ($given > 0)
         && ($given >= (int) $plan['remaining'] + (int) $plan['gift_card_owed']);
 }
@@ -5993,7 +6166,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $plan['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
-        return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+        return $fail(($plan['payment_waiting'] || ($plan['part'] !== null)) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
     // Money a return freed can pay a later invoice by now: given back as
