@@ -865,6 +865,7 @@ function api_schema() {
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'The whole list of its pictures, Files library names or urls, the cover first; empty takes them all away.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool', 'description' => 'Published. Changing this reaches the child groups and the products in them.')
 			)
 		),
@@ -887,6 +888,7 @@ function api_schema() {
 				array('name' => 'title',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'Its pictures, Files library names or urls, the cover first.'),
 				array('name' => 'meta_description',  'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'meta_keywords',     'in' => 'body', 'type' => 'string', 'max_length' => 2000),
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
@@ -941,6 +943,36 @@ function api_schema() {
 				array('name' => 'axes',              'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'In picker order; left out, read from the variants.'),
 				array('name' => 'price_rules',       'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'attribute' => 'string', 'mode' => 'string', 'options' => array(array('option_id' => 'integer', 'option' => 'string', 'amount' => 'integer', 'factor' => 'number', 'percent' => 'number'))), 'max_items' => 20, 'description' => 'One per attribute that moves the price: mode set (amount is the price), multiply (factor) or adjust (add amount, or percent).'),
 				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the unused SKU; a price left out comes from price_rules; attributes, by word or by id, hold one option of every attribute the set varies on, no two variants alike.')
+			)
+		),
+
+		array(
+			'id'      => 'product_groups.variant_sets_update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/product-groups/variant-sets/{id}',
+			'scope'   => 'products:write',
+			'handler' => 'api_product_groups_variant_sets_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
+			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => array('weight' => 'number?', 'length' => 'number?', 'width' => 'number?', 'height' => 'number?', 'weight_unit' => 'string', 'dimension_unit' => 'string'), 'warnings' => 'string[]'),
+			'summary' => 'Add variants or options to a variant set, or take variants out',
+			'description' => 'id is the set\'s product group. A new variant has one option of every attribute the set varies on, by word or id; an option the shop lacks is made. It takes over what the set\'s variants have alike. One taken out leaves the set only: the product, its stock, orders and listings stay. A clash with a variant of the set is refused by its SKU; a refusal changes nothing. At most 250 variants.',
+			'details' => 'A new option goes last in its attribute. An attribute the set does not vary on is refused; the attributes of a set are changed on the product screen. A variant without a price is priced by the price rules the set keeps, while more than half of its variants still follow them; otherwise it needs a price. What the variants of the set differ in (weight, tax rate, a custom form and the like) is not guessed: warnings names it, and weight, length, width and height can be sent for all the new variants. A variant that says nothing of its stock is out of stock when every variant of the set keeps one. It is on sale when the variants of the set are, has their shipping zones and shows the set\'s pictures without images of its own. A variant taken out can still be bought at its own address while it is on sale; at least one variant stays. measures gives the weight and sizes the new variants got, null when none was added. A group that is no variant set is 422, one in the Recycle Bin 409 already_recycled.',
+			'params'  => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'variants',       'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'description' => 'Variants to add; name is the SKU, price in minor units.'),
+				array('name' => 'remove',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Product ids to take out of the set.'),
+				array('name' => 'axes',           'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'Options to add to attributes of the set.'),
+				array('name' => 'weight',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',          'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit', 'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.')
 			)
 		),
 

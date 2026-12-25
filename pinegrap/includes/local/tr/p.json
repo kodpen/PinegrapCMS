@@ -3441,6 +3441,7 @@
     "Product {var:1} cannot go into a cart quote: it is not in the catalogue, is switched off or is a donation.": "{var:1} numaralı ürün sepet teklifine konamaz: katalogda değil, kapalı ya da bir bağış.",
     "Product {var:1} could not be read from the database: {var:2}": "{var:1} numaralı ürün veritabanından okunamadı: {var:2}",
     "Product {var:1} holds this SKU already.": "Bu stok kodu zaten {var:1} numaralı üründe.",
+    "Product {var:1} is not a variant of this set.": "{var:1} numaralı ürün bu setin varyantı değil.",
     "Product {var:1} was not found or is switched off.": "Ürün {var:1} bulunamadı veya kapalı.",
     "Product {var:1}: enter a whole quantity from 1 to {var:2}.": "Ürün {var:1}: 1 ile {var:2} arasında bir tam sayı adet girin.",
     "Product {var:1}: {var:2}": "Ürün {var:1}: {var:2}",
