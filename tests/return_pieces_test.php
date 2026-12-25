@@ -188,3 +188,14 @@ function test_return_pieces_the_designed_form_is_drawn()
 	pg_assert_same(0, substr_count($html, 'pieces[8]'), 'none on the line without a form');
 	pg_assert_contains('Name: Bo &amp; Co', $html, 'the texts, escaped once');
 }
+
+// A counter sale's stock is asked with the quantity the ticks stand for, as
+// the return is recorded with it.
+function test_return_pieces_the_ticks_count_for_the_stock_too()
+{
+	$body = pg_test_function_source('pg_return_staff_record');
+	$filled = strpos($body, 'pg_return_pieces_quantities(');
+
+	pg_assert_true($filled !== false, 'the ticks fill the quantity');
+	pg_assert_true($filled < strpos($body, 'pg_return_stock_short('), 'before the stock is asked');
+}
