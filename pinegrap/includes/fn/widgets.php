@@ -2587,6 +2587,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             $sf_in  = implode(',', $search_field_ids);
             // A typed backslash, % or _ is a plain character, not a LIKE escape.
             $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
+            // Dates are stored as 2027-03-04 and typed as the page prints them.
+            $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $search_query, pg_sw_default_date_format('date'));
             $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
