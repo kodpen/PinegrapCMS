@@ -121,6 +121,8 @@ if ($user['id'] == '') {
 
 pg_login_throttle_pass($shipworks_username);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
 switch ($_REQUEST['action'] ?? '') {
     case 'getmodule':
         print
@@ -168,6 +170,7 @@ switch ($_REQUEST['action'] ?? '') {
             LEFT JOIN orders ON ship_tos.order_id = orders.id
             WHERE
                 " . pg_order_to_ship_sql() . "
+                AND NOT " . pg_order_proof_waits_sql() . "
                 AND (orders.last_modified_timestamp > '$start_timestamp')");
 
         print
@@ -228,6 +231,7 @@ switch ($_REQUEST['action'] ?? '') {
             LEFT JOIN contacts ON orders.contact_id = contacts.id
             WHERE
                 " . pg_order_to_ship_sql() . "
+                AND NOT " . pg_order_proof_waits_sql() . "
                 AND (orders.last_modified_timestamp > '$start_timestamp')
             ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
@@ -620,6 +624,23 @@ switch ($_REQUEST['action'] ?? '') {
                     <Error>
                         <Code>6</Code>
                         <Description>A recipient could not be found for the order number (' . pg_product_feed_xml_text($requested_order_number) . '), so the shipment could not be updated.</Description>
+                    </Error>
+                </ShipWorks>';
+
+            exit();
+        }
+
+        // Goods whose proof the buyer has not approved are not in the feed, so
+        // one sent from an order downloaded earlier is refused with its reason.
+        $proof_lines = pg_order_proof_ship_lines($order_id, $ship_to_id);
+
+        if ($proof_lines) {
+            echo
+                '<?xml version="1.0" standalone="yes" ?>
+                <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
+                    <Error>
+                        <Code>8</Code>
+                        <Description>' . pg_product_feed_xml_text(pg_order_proof_ship_text($proof_lines)) . '</Description>
                     </Error>
                 </ShipWorks>';
 

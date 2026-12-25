@@ -905,6 +905,52 @@ function pg_user_form_stored_rights_digest($user_id)
 }
 
 /**
+ * The account fields of Edit User compared with what the form was drawn with.
+ *
+ * @return array field => kind (includes/fn/form_opened_values.php)
+ */
+function pg_user_form_opened_kinds()
+{
+    return array('username' => 'text', 'email' => 'text', 'password_hint' => 'text', 'home_page' => 'number', 'badge' => 'number', 'badge_label' => 'text');
+}
+
+/**
+ * Those fields as they are stored now.
+ *
+ * @param int $user_id
+ * @return array field => value
+ */
+function pg_user_form_opened_row($user_id)
+{
+    return (array) db_item(
+        "SELECT user_username AS username, user_email AS email, user_password_hint AS password_hint,
+            user_home AS home_page, user_badge AS badge, user_badge_label AS badge_label
+        FROM user WHERE user_id = '" . (int) $user_id . "'");
+}
+
+/**
+ * The posted account with every field nobody changed on the form holding
+ * what is stored now. A form without opened_values stays as posted.
+ *
+ * @param array $post
+ * @param array $stored pg_user_form_opened_row()
+ * @return array
+ */
+function pg_user_form_keep_unchanged($post, $stored)
+{
+    $kinds = pg_user_form_opened_kinds();
+    $values = array();
+
+    foreach (array_keys($kinds) as $field) {
+        $values[$field] = is_scalar($post[$field] ?? '') ? (string) ($post[$field] ?? '') : '';
+    }
+
+    $untouched = pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds);
+
+    return array_intersect_key($stored, array_flip($untouched)) + $post;
+}
+
+/**
  * The fields Edit User keeps as typed when its save is refused because the
  * account's rights changed meanwhile: none that gives a right, so the rights
  * drawn are the stored ones.
@@ -966,6 +1012,56 @@ function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
 }
 
 /**
+ * Whether a posted user form asked for other rights than the stored ones on a
+ * folder that keeps its own because the person saving may not open its files
+ * (pg_folders_right_refused_ids()). Asked before the save. A staff account's
+ * form has no folder rights, so it asks for none.
+ *
+ * @param int|string $user_id  0 for an account not made yet
+ * @param int $role  The role the user is saved with
+ * @param array $post  The posted form
+ * @param array|null $person  Who saves, as pg_file_open() takes one
+ * @return bool
+ */
+function pg_user_form_rights_left_out($user_id, $role, $post, $person = null)
+{
+    // The folder trees leave the Recycle Bin out, so nothing was asked there.
+    $refused = ($role == 3)
+        ? pg_folders_right_refused_ids(pg_user_form_written_folders(db_values("SELECT folder_id FROM folder"), pg_recycle_bin_folder_ids()), $person) : array();
+
+    if (!$refused) {
+        return false;
+    }
+
+    $stored = array();
+
+    foreach ((array) db_items("SELECT aclfolder_folder, aclfolder_rights, expiration_date FROM aclfolder
+        WHERE aclfolder_user = '" . (int) $user_id . "' AND aclfolder_rights > 0 AND aclfolder_folder IN (" . implode(',', $refused) . ")") as $row) {
+        $stored[(int) $row['aclfolder_folder']] = (int) $row['aclfolder_rights'] . ' ' . str_replace('0000-00-00', '', (string) $row['expiration_date']);
+    }
+
+    foreach ($refused as $folder_id) {
+        $asked = pg_user_form_folder_rights($post, $folder_id);
+
+        if (($asked['rights'] . ' ' . $asked['expiration_date']) !== ($stored[$folder_id] ?? '0 ')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The sentence for pg_user_form_rights_left_out(). It names no folder.
+ *
+ * @return string  Escaped HTML
+ */
+function pg_user_form_rights_left_out_warning()
+{
+    return h(lang('The access to folders that hold files you may not open was left as it is.'));
+}
+
+/**
  * Writes the access records a posted user form gives: the rights on every
  * folder and, for a user role (3), the common regions, shared components,
  * menus, contact groups (with manage contacts or e-mails), calendars (with
@@ -977,24 +1073,18 @@ function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
  * do the rights on a folder in the Recycle Bin: the folder trees leave it
  * out, and a restore brings the folder back with its rights. A staff account
  * keeps what tells it as the author of a deleted note's files
- * (PG_FILE_AUTHOR_KEPT): its screen shows no folder rights.
+ * (PG_FILE_AUTHOR_KEPT): its screen shows no folder rights. A folder a deleted
+ * note or conversation left behind is passed over unless the person saving may
+ * open its files (pg_folders_right_refused_ids()).
  *
  * @param int|string $user_id
  * @param int $role  The role the user is saved with
  * @param array $post  The posted form
  * @param bool $replace  The user existed before
+ * @param array|null $person  Who saves, as pg_file_open() takes one
  */
-function pg_user_form_save_access($user_id, $role, $post, $replace)
+function pg_user_form_save_access($user_id, $role, $post, $replace, $person = null)
 {
-    $bin_folder_ids = array_map('intval', pg_recycle_bin_folder_ids());
-
-    if ($replace) {
-        // Delete current access control records in order to add new ones.
-        db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
-            . ($bin_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $bin_folder_ids) . ")" : "")
-            . (($role != 3) ? " AND expiration_date <> '" . PG_FILE_AUTHOR_KEPT . "'" : ""), array((string) $user_id)) or output_error('Query failed.');
-    }
-
     // find all folders to write the access control list
     $folder_ids = array();
     $result = mysqli_query(db::$con, "SELECT folder_id FROM folder") or output_error('Query failed');
@@ -1003,7 +1093,16 @@ function pg_user_form_save_access($user_id, $role, $post, $replace)
         $folder_ids[] = (int) $row['folder_id'];
     }
 
-    foreach (pg_user_form_written_folders($folder_ids, $bin_folder_ids) as $folder_id) {
+    $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person));
+
+    if ($replace) {
+        // Delete current access control records in order to add new ones.
+        db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
+            . ($kept_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $kept_folder_ids) . ")" : "")
+            . (($role != 3) ? " AND expiration_date <> '" . PG_FILE_AUTHOR_KEPT . "'" : ""), array((string) $user_id)) or output_error('Query failed.');
+    }
+
+    foreach (pg_user_form_written_folders($folder_ids, $kept_folder_ids) as $folder_id) {
         $folder_rights = pg_user_form_folder_rights($post, $folder_id);
 
         db_q("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date) VALUES (?, ?, ?, ?)", array((string) $user_id, (string) $folder_id, (string) $folder_rights['rights'], (string) $folder_rights['expiration_date'])) or output_error('Query failed.');

@@ -137,6 +137,9 @@ function create_notification($row)
 	$out['bell'][] = array($row['action'], $row['title'], $row['form_id'], $row['order_id']);
 }
 
+// A shop that is off and holds nothing.
+function pg_shop_part_open($part, $on = null) { return ECOMMERCE; }
+
 require PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 
 foreach ($ask['announce'] as $event) {

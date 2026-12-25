@@ -896,7 +896,10 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         db::$con = $attempt[0];
         init_mysql_charset();
         @mysqli_query(db::$con, "SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
-        @mysqli_query(db::$con, "SET time_zone = '" . date('P') . "'");
+
+        if (function_exists('pg_site_session_zone_set')) {
+            pg_site_session_zone_set();
+        }
 
         return true;
     }

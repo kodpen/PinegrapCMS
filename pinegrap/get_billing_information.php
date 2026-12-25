@@ -117,6 +117,14 @@ function get_billing_information($properties) {
 
     $form = new liveform('billing_information');
 
+    // The tax-exempt box: ticked by a certificate, or taken off with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($order_id);
+
+    if (!empty($exempt_open['changed']) && $form->field_in_session('billing_first_name')) {
+        $form->assign_field_value('tax_exempt', $exempt_open['ticked']);
+    }
+
     // if form was not just filled out, get data from order in order to populate fields
     if ($form->field_in_session('billing_first_name') == false) {
         $query = "SELECT
@@ -446,17 +454,15 @@ function get_billing_information($properties) {
         
         // assume that the opt in field will not be displayed until we find out otherwise
         $output_opt_in = '';
-        $output_opt_in_displayed_value = 'false';
+        $output_opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && ($contact['opt_in'] != 0));
         
         // if contact cannot be found or if contact is opted out, we are going to display opt-in field
-        if ((!$contact['id']) || ($contact['opt_in'] == 0)) {
+        if ($output_opt_in_displayed_value === 'true') {
             $output_opt_in =
                 '<tr>
                     <td>&nbsp;</td>
                     <td>' . $form->output_field(array('type'=>'checkbox', 'name'=>'opt_in', 'id'=>'opt_in', 'value' => '1', 'checked'=>'checked', 'class'=>'software_input_checkbox')) . '<label for="opt_in"> ' . h(OPT_IN_LABEL) . '</label></td>
                 </tr>';
-            
-            $output_opt_in_displayed_value = 'true';
         }
 
         // The SMS box beside it, while SMS is on and the buyer has not said yes.
@@ -501,7 +507,7 @@ function get_billing_information($properties) {
         if (USER_LOGGED_IN and !$ghost) {
             // If tax exempt area is going to be outputted below this area,
             // then just output a little bottom margin.
-            if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+            if (!empty($exempt_open['shown'])) {
                 $output_margin_bottom = '.7em';
 
             // Otherwise the tax exempt area is not going to be outputted,
@@ -525,7 +531,7 @@ function get_billing_information($properties) {
         $output_tax_exempt = '';
         
         // if tax is on and tax-exempt is allowed, prepare tax-exempt checkbox
-        if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+        if (!empty($exempt_open['shown'])) {
             if (ECOMMERCE_TAX_EXEMPT_LABEL) {
                 $output_tax_exempt_label = ECOMMERCE_TAX_EXEMPT_LABEL;
             } else {
@@ -760,16 +766,9 @@ function get_billing_information($properties) {
 
         // If contact cannot be found or if contact is opted out,
         // we are going to display opt-in field.
-        if (!$contact['id'] || !$contact['opt_in']) {
-            $opt_in = true;
-            $opt_in_label = OPT_IN_LABEL;
-            $opt_in_displayed_value = 'true';
-
-        } else {
-            $opt_in = false;
-            $opt_in_label = '';
-            $opt_in_displayed_value = 'false';
-        }
+        $opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && $contact['opt_in']);
+        $opt_in = ($opt_in_displayed_value === 'true');
+        $opt_in_label = $opt_in ? OPT_IN_LABEL : '';
 
         // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
         $opt_in_sms = pg_consent_sms_checkout_shown($contact);
@@ -816,7 +815,7 @@ function get_billing_information($properties) {
         }
         
         // If tax is on and tax-exempt is allowed, prepare tax-exempt checkbox.
-        if (ECOMMERCE_TAX && ECOMMERCE_TAX_EXEMPT) {
+        if (!empty($exempt_open['shown'])) {
             $tax_exempt = true;
 
             if (ECOMMERCE_TAX_EXEMPT_LABEL != '') {
@@ -1138,6 +1137,8 @@ function get_billing_information($properties) {
         $output = pg_checkout_update_contact_marker($output);
 
     }
+
+    $output = pg_tax_exempt_box_finish($output, $exempt_open, $order_id);
 
     $form->remove();
 

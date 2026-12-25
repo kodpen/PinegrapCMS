@@ -269,6 +269,14 @@ function get_view_order_screen_body($properties)
         $output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);
     }
 
+    // The proofs of the order's lines, for the same reader as its returns.
+    $output_proofs = '';
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+        $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
+    }
+
     // prepare shipped quantity variables
     $shipped_quantities_exist = FALSE;
     $output_shipped_quantity_heading_cell = '';
@@ -1582,7 +1590,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $output . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_proofs . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -2518,7 +2526,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $content . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_proofs . $output_returns . '
             </div>';
 
     }

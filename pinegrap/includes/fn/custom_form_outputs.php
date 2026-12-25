@@ -251,6 +251,22 @@ function pg_cf_upload_folder($folder_id)
         return $picked;
     }
 
+    // The site's own language, not the visitor's, so there is one folder.
+    return pg_cf_private_folder(pg_log_lang(array('string' => 'Form uploads')), $folder_id);
+}
+
+/**
+ * The private folder of this name under the top folder, made on first use.
+ * One in the Recycle Bin is not taken.
+ *
+ * @param string $name
+ * @param int    $else the answer when there is no top folder or it cannot be
+ *                     made
+ * @return int
+ */
+function pg_cf_private_folder($name, $else = 0)
+{
+    $folder_id = (int) $else;
     $top = db_item("SELECT folder_id, folder_level FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     $top_id = is_array($top) ? (int) ($top['folder_id'] ?? 0) : 0;
 
@@ -258,8 +274,13 @@ function pg_cf_upload_folder($folder_id)
         return $folder_id;
     }
 
-    // The site's own language, not the visitor's, so there is one folder.
-    $name = pg_log_lang(array('string' => 'Form uploads'));
+    $rows = array();
+
+    foreach ((array) db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $row) {
+        $rows[(int) $row['folder_id']] = $row;
+    }
+
+    $bin_id = (int) pg_recycle_bin_folder_id();
 
     foreach ((array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . $top_id . "' AND folder_name = '" . e($name) . "' AND folder_access_control_type = 'private' ORDER BY folder_id") as $found) {
         if (!pg_folder_in_bin_chain($rows, (int) $found, $bin_id)) {

@@ -118,6 +118,30 @@ function test_order_search_own_payment_number()
 	}
 }
 
+// What stands on the paper a customer still has: the order's reference code,
+// the number of its invoice, its return or its delivery note.
+function test_order_search_own_paper()
+{
+	foreach (array('DPECULATWQ', 'dpeculatwq', ' 5HLJ6C0IEH ') as $query) {
+		foreach (order_search_own_test_sql($query) as $box => $sql) {
+			pg_assert_contains("orders.reference_code = '" . strtoupper(trim($query)) . "'", $sql, $query . ', ' . $box);
+		}
+	}
+
+	foreach (array('DPECULATW', 'DPECULATWQX', 'Ada Moss 1', 'ada@mail.c') as $query) {
+		pg_assert_true(strpos(pg_order_search_own_sql($query), 'reference_code') === false, $query . ' is no reference code');
+	}
+
+	$sql = pg_order_search_papers_sql('PGF2025000000004');
+	pg_assert_contains("SELECT erp_invoices.order_id FROM erp_invoices WHERE (erp_invoices.order_id > 0) AND ((erp_invoices.full_number = 'PGF2025000000004') OR (erp_invoices.gib_number = 'PGF2025000000004'))", $sql, 'the invoice');
+	pg_assert_contains("SELECT erp_waybills.order_id FROM erp_waybills WHERE (erp_waybills.order_id > 0) AND (erp_waybills.full_number = 'PGF2025000000004')", $sql, 'the delivery note');
+	pg_assert_contains("erp_invoices.full_number = 'INV-2025/12'", pg_order_search_papers_sql(' INV-2025/12 '), 'a number with its signs');
+
+	foreach (array('', '1004', 'moss', 'Ada 12', 'ada1@example.com', "INV'12", '100%A1', array('A1')) as $query) {
+		pg_assert_same('', pg_order_search_papers_sql($query), 'no paper number');
+	}
+}
+
 // The search never widens what a reader finds: the same scope is appended.
 function test_order_search_own_scope()
 {

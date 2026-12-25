@@ -33,9 +33,7 @@ if (pg_post_body_discarded()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('order_id', 'order_number', 'ship_to_id', 'reason', 'note', 'notify'));

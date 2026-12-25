@@ -286,7 +286,7 @@ function ws_mail_suggest_bounced($addresses)
 
     $out = array();
 
-    foreach ((array) db_values("SELECT address FROM mail_bounces WHERE suppressed = 1 AND address IN (" . pg_mail_bounce_in_list($spellings) . ")") as $address) {
+    foreach ((array) db_values("SELECT address FROM mail_bounces WHERE suppressed = 1 AND " . pg_mail_bounce_address_sql($spellings)) as $address) {
         foreach ($given[pg_mail_bounce_address((string) $address)] ?? array() as $original) {
             $out[mb_strtolower($original, 'UTF-8')] = true;
         }

@@ -1016,6 +1016,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
 
     $page_id = _pg_sa_page_id();
     _pg_op_page_settings($page_id, $cfg);
+    pg_checkout_page_drawn_note('order_preview', $page_id);
     if (!function_exists('get_order_preview')) require_once(PG_FUNCTIONS_DIR . '/get_order_preview.php');
     $posted = pg_op_posted_method(new liveform('order_preview'));
     $d = get_order_preview(array('page_id' => $page_id, 'device_type' => '', 'layout_data_only' => true));
