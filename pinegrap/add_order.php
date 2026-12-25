@@ -185,7 +185,10 @@ if ($request === 'search_customers') {
    GET: the whole screen state, and the recent sales drawer
    --------------------------------------------------------- */
 if ($request === 'state') {
-    add_order_json(local_sale_payload($user, local_sale_ok(), true));
+    // A screen whose cart was completed while its line was down is shown the
+    // sale, not an empty cart.
+    $finished = local_sale_finished(is_scalar($_GET['cart_id'] ?? null) ? (int) $_GET['cart_id'] : 0);
+    add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
 if ($request === 'recent') {
@@ -273,6 +276,7 @@ if ($action !== '') {
         case 'complete':
         case 'complete_order':
             $res = local_sale_complete($user, array(
+                'cart_id' => (int) ($_POST['cart_id'] ?? 0),
                 'pay_method' => (string) ($_POST['pay_method'] ?? ''),
                 'pay_till' => (int) ($_POST['pay_till'] ?? 0),
                 'received' => (int) ($_POST['received'] ?? 0),

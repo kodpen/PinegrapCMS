@@ -169,7 +169,7 @@ function pg_profile_flow_event_person_sql($email, $contact_id)
     $or = array();
 
     if ((string) $email !== '') {
-        $or[] = "r.email_address = '" . e((string) $email) . "'";
+        $or[] = pg_email_address_sql('r.email_address', $email);
     }
 
     if ((int) $contact_id > 0) {

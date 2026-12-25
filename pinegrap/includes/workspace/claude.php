@@ -2262,7 +2262,8 @@ Work through the queue:
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
           without it ships to every zone), options (the whole list of
-          {attribute_id, option_id}, one per attribute), compare_at_price
+          {attribute_id, option_id}, one per attribute, or a row for each
+          option of an attribute marked several), compare_at_price
           (minor units, the "was" price; 0 takes it off), market_prices (an
           object of market id => minor units, only the markets to change; null
           takes one off), address (the last part of its page's address, which

@@ -155,6 +155,8 @@ function pg_sw_list_cart_sources()
                 array('__field_file_image', lang('Preview of the current file (an image\'s address, or empty)')),
                 array('__field_file_remove', lang('Name of the Remove check of the current file')),
                 array('__field_accept', lang('The file types an upload takes, for its accept attribute')),
+                array('__field_file_takes', lang('Types and largest size an upload takes, in words')),
+                array('__field_file_box', lang('What the browser checks a chosen file by')),
                 array('__field_control_required', lang('The control is required (1 or empty; not with a kept file)')),
                 array('__field_error', lang('Message of the last save')),
             ),
@@ -326,6 +328,8 @@ function pg_sw_list_cart_form_rows($items)
                     '__field_file_image'   => isset($f['file_image_url']) ? (string)$f['file_image_url'] : '',
                     '__field_file_remove'  => isset($f['file_remove']) ? (string)$f['file_remove'] : '',
                     '__field_accept'           => (string)($f['accept'] ?? ''),
+                    '__field_file_takes'       => (string)($f['file_takes'] ?? ''),
+                    '__field_file_box'         => (string)($f['file_box'] ?? ''),
                     '__field_control_required' => !empty($f['control_required']) ? '1' : '',
                     '__field_error'        => isset($f['error']) ? (string)$f['error'] : '',
                 );

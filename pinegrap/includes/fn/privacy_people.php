@@ -472,7 +472,7 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
     );
-    $own = array_map('mb_strtolower', array_map('strval', $meant['own'] ?? array()));
+    $own = pg_email_spellings($meant['own'] ?? array());
     $name_first = !empty(pg_privacy_address_owners()[$table]['name_first']);
     $ids = array();
     $left = array();

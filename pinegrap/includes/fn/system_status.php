@@ -1802,7 +1802,7 @@ function pg_write_permission_repair()
     $failed = array();
 
     foreach ($todo as $item) {
-        @chmod($item['path'], $item['mode']);
+        function_exists('chmod') && @chmod($item['path'], $item['mode']);
 
         clearstatcache(true, $item['path']);
 

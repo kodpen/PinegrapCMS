@@ -2060,7 +2060,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         // A 24 megapixel photo takes a couple of seconds to resample, and the
         // picker sends a whole selection in one request. The default 30
         // seconds is a page that dies half way through the third file.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $image_report = pg_process_image_file($file_path, array(
             'max_dimension' => $image_settings['product_max_dimension'],

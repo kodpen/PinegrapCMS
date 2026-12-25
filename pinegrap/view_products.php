@@ -201,6 +201,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
         output_error(lang('Query failed.'));
     }
 
+    // The views of what runs out leave out what lies closed to sale.
+    $output_closed_note = '';
+
+    if (in_array($filter, array('low_stock_products', 'out_of_stock_products'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $output_closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_closed_note = ($output_closed_note !== '') ? '<p class="form-text">' . h($output_closed_note) . '</p>' : '';
+    }
+
     // The bulk actions sit in the list's selection bar, which shows while
     // rows are selected, and post the selection to edit_products.php, which
     // reads it with the list's own query and rights. Modify Selected first
@@ -242,6 +251,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                         </form>',
                     ),
                 )) . '
+                ' . $output_closed_note . '
                 <form name="form" id="view_products_form" action="edit_products.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="action">

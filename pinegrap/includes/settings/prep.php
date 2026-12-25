@@ -636,7 +636,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $erp_overdue_notify_default_recipient = (string) (($row['ecommerce_email_address'] ?? '') !== '' ? $row['ecommerce_email_address'] : ($row['email_address'] ?? ''));
     $output_erp_overdue_hours = '';
     for ($erp_overdue_hour = 0; $erp_overdue_hour < 24; $erp_overdue_hour++) {
-        $output_erp_overdue_hours .= '<option value="' . $erp_overdue_hour . '"' . (($erp_overdue_hour === $erp_overdue_notify_hour) ? ' selected="selected"' : '') . '>' . sprintf('%02d:00', $erp_overdue_hour) . '</option>';
+        $output_erp_overdue_hours .= '<option value="' . $erp_overdue_hour . '"' . (($erp_overdue_hour === $erp_overdue_notify_hour) ? ' selected="selected"' : '') . '>' . pg_form_output_time(sprintf('%02d:00', $erp_overdue_hour)) . '</option>';
     }
     // A device notification needs the site's push keys; without them the
     // switch is kept but the person is told what is missing.

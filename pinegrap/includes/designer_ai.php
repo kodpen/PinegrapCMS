@@ -3943,7 +3943,7 @@ function pg_design_ai_ask($user, $args, $line = null)
     $usage = ($agent === 'ai') ? pg_design_ai_usage() : null;
 
     if (pg_design_ai_usage_spent($usage)) {
-        $at = ((int) $usage['today']['resets_at'] > 0) ? date('H:i', (int) $usage['today']['resets_at']) : '00:00';
+        $at = ((int) $usage['today']['resets_at'] > 0) ? pg_short_time_text((int) $usage['today']['resets_at'], 'time') : pg_form_output_time('00:00');
 
         return $fail(lang(array('string' => 'Today’s allowance is used up. It starts again at {var:1}. What was done so far is kept: write “Go on” then.', 'vars' => $at)));
     }

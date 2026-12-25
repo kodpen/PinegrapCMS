@@ -732,11 +732,11 @@ function mailchimp_sync_orders() {
         // Otherwise there is no account, so look for orders by email address. A counter sale
         // keeps no address of its own: its contact's stands for it.
         } else {
-            $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
+            $sql_filter = pg_email_address_sql('billing_email_address', $order['billing_email_address']);
 
             if (pg_schema_has('orders', 'type')) {
                 $sql_filter = "(($sql_filter) OR ((orders.type = 'local') AND (orders.contact_id IN (
-                    SELECT id FROM contacts WHERE email_address = '" . e($order['billing_email_address']) . "'))))";
+                    SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $order['billing_email_address']) . "))))";
             }
         }
 

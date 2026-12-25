@@ -28,7 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * What the answer route returns: the request, how concluding the
  * discussion went (asked false when conclude was not sent), and the notice
- * an answer's @herkes carries (ws_everyone_app_notice(), null when none).
+ * an answer's @herkes carries (ws_everyone_app_notice(), null when none)
+ * and the one for applications it mentions that were not told
+ * (ws_api_mention_notice()).
  *
  * @return array
  */
@@ -38,6 +40,7 @@ function ws_api_agent_answer_schema()
         'conclude' => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
         'offer'    => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
         'everyone_notice' => 'string?',
+        'mention_notice' => 'string?',
     );
 }
 
@@ -930,7 +933,7 @@ function ws_api_agent_request_answer($params)
 
     $now = time();
     $reply_id = 0;
-    $everyone = array('everyone_notice' => null);
+    $everyone = array('everyone_notice' => null, 'mention_notice' => null);
 
     if (empty($params['no_answer'])) {
         // A wake made in no channel: the agent writes where it needs with
@@ -988,7 +991,7 @@ function ws_api_agent_request_answer($params)
         }
 
         $reply_id = (int) $sent['message_id'];
-        $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent);
+        $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent) + ws_api_mention_notice($sent);
 
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
 

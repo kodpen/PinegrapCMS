@@ -91,6 +91,16 @@ function test_membership_link_same_number_on_the_accounts_contact()
 	pg_assert_same('2027-06-01', $answer['expiration_date']);
 }
 
+// Staff cleared the number of a person who left and the end date stayed.
+function test_membership_link_counts_no_old_date_of_an_account_without_a_number()
+{
+	$answer = pg_test_membership_link(
+		pg_test_membership_link_account(array('expiration_date' => '2028-01-01')),
+		array(pg_test_membership_link_contact()));
+
+	pg_assert_same('2027-06-01', $answer['expiration_date']);
+}
+
 function test_membership_link_takes_the_longest_of_several_contacts()
 {
 	$answer = pg_test_membership_link(pg_test_membership_link_account(array('contact_id' => 0)), array(
@@ -105,7 +115,9 @@ function test_membership_link_end_date()
 {
 	pg_assert_same('2027-06-01', pg_membership_link_end('', '0000-00-00', '2027-06-01'), 'a blank date without a number is no end');
 	pg_assert_same('2027-06-01', pg_membership_link_end('', '2026-01-01', '2027-06-01'));
-	pg_assert_same('2028-01-01', pg_membership_link_end('', '2028-01-01', '2027-06-01'), 'the later one stays');
+	pg_assert_same('2027-06-01', pg_membership_link_end('', '2028-01-01', '2027-06-01'), 'an old date without a number is no membership');
+	pg_assert_same('2027-06-01', pg_membership_link_end(' ', '2028-01-01', '2027-06-01'), 'a blank number is none');
+	pg_assert_same('2028-01-01', pg_membership_link_end('M-100', '2028-01-01', '2027-06-01'), 'with a number the later one stays');
 	pg_assert_same('0000-00-00', pg_membership_link_end('', '2028-01-01', '0000-00-00'), 'lifetime wins');
 	pg_assert_same('0000-00-00', pg_membership_link_end('', '2028-01-01', ''), 'a blank end is lifetime');
 	pg_assert_same('0000-00-00', pg_membership_link_end('M-100', '0000-00-00', '2027-06-01'), 'the account is a lifetime member');

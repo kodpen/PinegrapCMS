@@ -14,8 +14,8 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - `tests/bundled_library_php85_test.php` checks the guards, canonical casts and that write-first order; an update that breaks one fails it.
 
 ## Where may it write at runtime?
-- Everything it writes (`fontCache`, `tempDir`) goes under `data/cache/dompdf/`, NEVER into `includes/` — `includes/` is part of the integrity hash.
-- Same reason applies to any embedded library: one that writes into `includes/` at runtime shows as "tampered" every hour.
+- Everything it writes (`fontDir`, `fontCache`, `tempDir`) goes under `data/cache/dompdf/`, never into `includes/`. `pg_pdf_options()` sets all three and is the only place that makes a `Dompdf\Options`: `pdf-template-fonts.md`.
+- Why: `includes/` may be closed to PHP, and an update replaces it. The hourly integrity check does not report such a file: it compares only the files its reference names, and an extra file is not one of them (tried 2026-12-25).
 
 ## Why does erp_invoice_pdf() strip comments and put a meta first?
 - dompdf re-parses HTML with libxml and reads any text before the charset meta as Latin-1.

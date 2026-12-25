@@ -306,6 +306,7 @@ function ws_ai_parity_writes()
             'product_groups.products'            => 'propose_change:product_group',
             'product_groups.delete'              => 'propose_change:product_group',
             'product_groups.variant_sets_create' => 'propose_change:variant_set',
+            'product_groups.variant_sets_update' => 'propose_change:variant_set',
             'product_attributes.create'          => 'propose_change:product_attribute',
             'product_attributes.update'          => 'propose_change:product_attribute',
             'product_attributes.delete'          => 'propose_change:product_attribute',

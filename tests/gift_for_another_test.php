@@ -65,7 +65,7 @@ function test_gift_for_another_packing_slip_prints_the_shipping_form()
 {
 	$source = gift_for_another_source('print_packing_slip.php');
 
-	pg_assert_contains("pg_recipient_answers_html(pg_recipient_answers_rows(\$ship_to['id']))", $source);
+	pg_assert_contains("pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows(\$ship_to['id']), \$sees_orders))", $source);
 	pg_assert_contains("' . \$output_ship_to_answers . '", $source);
 }
 

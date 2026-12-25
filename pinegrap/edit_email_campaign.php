@@ -20,6 +20,7 @@ include('init.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(dirname(__FILE__) . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
@@ -70,12 +71,15 @@ if ($_POST) {
         // the status and the start time only; the form below is not posted.
         if (isset($_POST['held_answer'])) {
             $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
-            $held_subject = (string) db_value("SELECT subject FROM email_campaigns WHERE id = '" . $id . "'");
+            $held_campaign = db_item("SELECT id, subject, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'");
+            $held_subject = (string) $held_campaign['subject'];
 
             include_once('liveform.class.php');
             $edit_liveform = new liveform('edit_email_campaign');
 
-            if (!pg_email_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+            if (($held_answer === 'send') && (pg_email_campaign_sender_refusal($user['id'], $held_campaign) !== '')) {
+                $edit_liveform->add_warning(h(pg_email_campaign_sender_refused_text()));
+            } elseif (!pg_email_campaign_held_answer($id, $held_answer, $user['id'], time())) {
                 $edit_liveform->add_warning(lang('Nothing was changed: the campaign is no longer paused.'));
             } elseif ($held_answer === 'send') {
                 log_activity(lang(array('string' => 'campaign (subject: {var:1}) was released to be sent now', 'vars' => array($held_subject))), $_SESSION['sessionusername']);
@@ -274,11 +278,13 @@ if (!$_POST || $refusals) {
         ));
     }
 
-    // A campaign held for being more than a day late asks what to do with it.
+    // A campaign held for its scheduler's right, or for being more than a day
+    // late, asks what to do with it.
     $held = pg_email_campaign_held(array('id' => $id, 'type' => $type, 'status' => $status, 'start_time' => $start_time), time());
 
     if ($held !== null) {
-        $output_button_bar .= pg_campaign_held_card('edit_email_campaign.php', $id, $held);
+        $output_button_bar .= pg_campaign_held_card('edit_email_campaign.php', $id, $held,
+            pg_email_campaign_sender_refusal($user['id'], db_item("SELECT id, created_user_id, page_id, action, action_item_id FROM email_campaigns WHERE id = '" . $id . "'")) === '');
     }
 
     // A completed campaign is shown with its values as text.
@@ -348,7 +354,7 @@ if (!$_POST || $refusals) {
         
         $output_status_options = '<option value="ready"' . $ready_status . '>' . h(get_email_campaign_status_name('ready')) . '</option>';
         
-        $output_status_options .= '<option value="paused"' . $paused_status . '>' . lang('Paused') . '</option>';
+        $output_status_options .= '<option value="paused"' . $paused_status . '>' . h(isset($held['reason']) ? lang('On hold') : lang('Paused')) . '</option>';
         
         $output_status_options .= '<option value="cancelled"' . $cancelled_status . '>' . lang('Cancelled') . '</option>';
         
@@ -747,7 +753,7 @@ if (!$_POST || $refusals) {
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
     if (($type == 'manual') && ($status == 'paused') && ($new_status != 'paused')) {
-        pg_campaign_held_bell_clear('email', $id);
+        pg_email_campaign_held_clear($id);
     }
     
     log_activity(lang(array('string'=>'campaign (subject: {var:1}) was modified','vars'=>$subject)), $_SESSION['sessionusername']);

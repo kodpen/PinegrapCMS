@@ -419,7 +419,7 @@ function pg_maintenance_job_ca_bundle()
 function pg_maintenance_job_database_deep()
 {
     if (function_exists('set_time_limit')) { // disable_functions on some hosts
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     return pg_maintenance_database_job_result(check_and_repair_database_tables(true));
@@ -500,7 +500,7 @@ function pg_maintenance_job_database_fix()
     }
 
     if (function_exists('set_time_limit')) { // disable_functions on some hosts
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     // A sweep already running answers with the cached report: only the

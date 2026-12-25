@@ -32,4 +32,4 @@ module: bookings
 - Status moves: `pg_booking_can_move()`; cancelled, no_show, done are final; nothing goes back to `held`.
 
 ## How does the manage link work?
-- `pg_booking_manage_token($id, $end_at, ENCRYPTION_KEY)` = HMAC, so a later mail draws the same link from the row; a moved booking (new `end_at`) gets a new link and its hash must be stored again. `pg_booking_manage_token_valid()` compares with `hash_equals()` and stops after `end_at`.
+- `pg_booking_manage_token($id, $manage_token, ENCRYPTION_KEY)` = HMAC, so every mail draws the same link from the row, before and after a move; it stops after `end_at`. How it is given and when it changes: [[booking-link-lasts]].

@@ -63,8 +63,8 @@ function pg_explorer_handle_zip_create($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('You do not have access to modify this folder.')));
     }
 
-    @set_time_limit(600);
-    @ini_set('memory_limit', '-1');
+    pg_time_limit(600);
+    @pg_ini_set('memory_limit', '-1');
 
     // The archive is an ordinary file in the folder, so it downloads,
     // moves and deletes like everything else the manager holds.
@@ -232,7 +232,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang(array('string' => 'The file does not exist on the file system ({var:1}).', 'vars' => $file['name']))));
     }
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $zip = new ZipArchive();
 

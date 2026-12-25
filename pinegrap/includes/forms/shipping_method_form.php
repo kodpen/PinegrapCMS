@@ -556,10 +556,18 @@ function pg_shipping_method_service_field($ready, $stored)
         $options .= '</optgroup>';
     }
 
+    // Where the rates of the carriers the picker names are for.
+    $carriers = array();
+
+    foreach (array_merge(array($choices['extra']), ...array_values($choices['groups'])) as $service) {
+        $carriers[(string) strstr($service, '_', true)] = true;
+    }
+
     return '<div class="col-12 md:col-6 my-3">
                                             <label for="service" class="form-label">' . lang('Service') . '</label>
                                             <select id="service" name="service" class="form-control">' . $options . '</select>
                                             <div class="form-text">' . lang('Service for Real-Time Rate & Delivery') . '</div>
+                                            ' . pg_carrier_rate_place_html(array_map('strval', array_keys($carriers)), 'mt-2 mb-0') . '
                                         </div>';
 }
 

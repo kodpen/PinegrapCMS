@@ -26,6 +26,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     define('PG_FUNCTIONS_DIR', dirname(__FILE__));
 }
+// A PHP setting and the time limit, where the host disabled the function, and
+// what the bundled libraries call without asking.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/library_functions.php');
 // The sign-in primitives (token verify / revoke, user row load) are shared
 // with get_file.php, which never loads this file - see the header of:
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
@@ -365,6 +369,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_lengths.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_switches.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_file.php');
@@ -465,6 +471,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_copy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_change.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_pictures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/text_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tree_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/graph_canvas.php');
@@ -482,6 +490,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_checkout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_eu_rates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_tax_inside.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_oss_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');

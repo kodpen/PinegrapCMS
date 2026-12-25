@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 /** The room a request that loads the Workspace, the API or the job needs. */
 define('PG_MEMORY_LIMIT_HEAVY', 268435456);
 
@@ -82,7 +84,7 @@ function pg_memory_limit_raise($bytes = PG_MEMORY_LIMIT_HEAVY)
     }
 
     if (function_exists('ini_set')) {
-        @ini_set('memory_limit', (string) (int) $bytes);
+        @pg_ini_set('memory_limit', (string) (int) $bytes);
     }
 
     $now = pg_memory_limit_now();

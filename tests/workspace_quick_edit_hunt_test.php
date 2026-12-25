@@ -126,3 +126,44 @@ function test_workspace_quick_edit_decision_of_an_account_is_its_tag()
 	pg_assert_false(strpos($body, 'Phone') !== false, 'its values are not');
 	pg_assert_contains('Price', ws_quick_edit_decision_body('product', '<#product:7>', array('Price: “1” → “2”')), 'a product\'s stay');
 }
+
+// What the writer has to say beside a change (a parcel kept, cancelled dates
+// that take place again, where a cancelled order's units went) reaches the
+// drawer, the commands and the decision, as an applied card's does.
+function test_workspace_quick_edit_says_what_the_writer_kept()
+{
+	pg_assert_same(array(), ws_change_notice_lines(array('ok' => true)));
+	pg_assert_same(array(), ws_change_notice_lines(array('ok' => true, 'notice' => '')));
+	pg_assert_same(array('One was kept.', 'Two went back.'), ws_change_notice_lines(array('notice' => "One was kept.\n\nTwo went back. ")));
+
+	$read = function ($file) {
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	};
+	$save = $read('quick_edit.php');
+	pg_assert_contains('$warnings = array_merge($warnings, ws_change_notice_lines($done));', $save);
+	pg_assert_contains('$body .= $warnings ?', $save, 'the decision');
+	pg_assert_contains("'warnings' => \$warnings, 'decision_id'", $save, 'the answer');
+	pg_assert_contains("'warnings' => \$saved['warnings']", $read('actions.php'), 'the drawer');
+	pg_assert_same(2, substr_count($read('commands.php'), "'warnings' => \$saved['warnings']"), 'the product and the order commands');
+
+	foreach (array('changes.php', 'scheduled.php', 'agent_tiers.php', 'bulk.php') as $file) {
+		pg_assert_contains('ws_change_notice_lines($done)', $read($file), $file);
+	}
+
+	pg_assert_contains('(result.command.warnings || []).forEach(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the command\'s answer');
+}
+
+function test_workspace_quick_edit_drawer_draws_the_lines_of_a_save()
+{
+	$sale = array('pieces' => array(array('text' => 'Still sold.')));
+	$cases = array(null, new stdClass(), array('warnings' => array()), array('warnings' => array('One.', 'Two.')), array('warnings' => array('One.'), 'off_sale' => $sale), array('off_sale' => $sale));
+	$result = workspace_quick_edit_hunt_test_node(workspace_quick_edit_hunt_test_js('quickEditSaid')
+		. "\nconsole.log(JSON.stringify(" . json_encode($cases) . '.map(quickEditSaid)));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array(), array(), array(array('text' => 'One.'), array('text' => 'Two.')), array(array('text' => 'One.'), $sale), array($sale)), $result);
+	pg_assert_contains('reopen(quickEditSaid(saved));', workspace_quick_edit_hunt_test_js('quickEditSection'));
+}

@@ -2202,7 +2202,7 @@ function ws_command_run_recap($viewer, $channel, $rest, $options)
     }
 
     if (function_exists('set_time_limit') && defined('WS_AI_CALL_TIMEOUT')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $recap = ws_recap_ai($viewer, $channel, $since_id);
@@ -4630,7 +4630,7 @@ function ws_command_event_span($data)
         return ws_day_words($data['start']) . (($data['end'] !== $data['start']) ? ' – ' . ws_day_words($data['end']) : '');
     }
 
-    return ws_day_words($data['start']) . ' ' . $data['start_time'] . '–' . $data['end_time']
+    return ws_day_words($data['start']) . ' ' . pg_form_output_time($data['start_time']) . '–' . pg_form_output_time($data['end_time'])
         . (($data['end'] !== $data['start']) ? ' (' . ws_day_words($data['end']) . ')' : '');
 }
 
@@ -4956,7 +4956,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**
@@ -5079,7 +5079,7 @@ function ws_command_tracking($viewer, $channel, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**

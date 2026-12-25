@@ -1911,6 +1911,34 @@ function pg_product_form_answer_row(array $field, $order_id, $order_item_id, $qu
 }
 
 /**
+ * SQL for the question a form_data answer was given to: the field's label,
+ * '' when the field is gone. The caller aliases it.
+ *
+ * @return string
+ */
+function pg_form_data_label_sql()
+{
+    return "COALESCE((SELECT form_fields.label FROM form_fields"
+        . " WHERE form_fields.id = form_data.form_field_id LIMIT 1), '')";
+}
+
+/**
+ * What an answer is headed with on the staff's screens and papers: the
+ * question as the customer read it, without a colon of its own; the field's
+ * name in words when the field is gone or has no label. Plain text.
+ *
+ * @param string|null $label pg_form_data_label_sql()
+ * @param string      $name  the stored name of the field
+ * @return string
+ */
+function pg_form_answer_question($label, $name)
+{
+    $label = rtrim(trim((string) $label), ": \t");
+
+    return ($label !== '') ? $label : ucfirst(str_replace('_', ' ', trim((string) $name)));
+}
+
+/**
  * SQL for a form_data answer's name: the stored name, or the field's name
  * when the stored one is empty (designer cart answers saved before the cart
  * wrote it), or '' when the field is gone. The caller aliases it.
@@ -3343,8 +3371,8 @@ function get_login_region_content($login_region_id)
         $login_region_footer = $row['logged_in_footer'];
         $output_badge = '';
         // Get badge info for user.
-        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $badge = $row['badge'];
         $badge_label = $row['badge_label'];
@@ -4704,7 +4732,7 @@ function pg_filter_viewer_account()
 {
     $account = array('id' => 0, 'email_address' => '');
     if (isset($_SESSION['sessionusername']) == true) {
-        $result = db_q("SELECT user_id, user_email FROM user WHERE user_username = ?", array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $result = db_q("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         if (is_array($row)) {
             $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);

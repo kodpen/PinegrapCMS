@@ -644,7 +644,7 @@ function pg_membership_activation_answer_out()
         session_write_close();
     }
 
-    ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('fastcgi_finish_request')) {
         fastcgi_finish_request();

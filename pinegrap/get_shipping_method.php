@@ -340,7 +340,7 @@ function get_shipping_method_content($properties) {
                 $discounted = TRUE;
             }
             
-            $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
+            $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
             
             // prepare output for this product
             $output_products .=
@@ -1077,7 +1077,7 @@ function get_shipping_method_content($properties) {
                 $item['discounted'] = true;
             }
 
-            $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
+            $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
 
             $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
 

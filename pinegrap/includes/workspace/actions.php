@@ -2320,7 +2320,7 @@ function ws_handle_action($action, $request)
             }
 
             // A large sheet takes a few seconds to rewrite.
-            @set_time_limit(120);
+            pg_time_limit(120);
 
             $changes = (pg_office_kind($message['file_name']) === 'docx') ? ($request['paragraphs'] ?? null) : ($request['cells'] ?? null);
             $edited = ws_file_office_edited($message, $changes, (string) ($request['office_version'] ?? ''));
@@ -2367,7 +2367,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('Only an .xls file is saved as a copy here.'));
             }
 
-            @set_time_limit(120);
+            pg_time_limit(120);
 
             $target = tempnam(sys_get_temp_dir(), 'pg_xls_copy_');
             // The writer makes the archive itself: an empty file left in its
@@ -2785,7 +2785,7 @@ function ws_handle_action($action, $request)
             }
 
             if (function_exists('set_time_limit')) {
-                @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+                pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
             }
 
             $recap = ws_recap_ai($viewer, $channel, max(0, (int) ($request['since_id'] ?? 0)));
@@ -3143,10 +3143,10 @@ function ws_handle_action($action, $request)
                 ws_flow_mention_after_send($viewer, $channel, $result['message_id'], $body);
             }
 
-            // Applications it mentions that may not read the channel, and
-            // assistants not asked while "May use assistants" is off: a line
-            // for the writer alone (ws_message_writer_notice()).
-            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked),
+            // Applications it mentions that were not told, and assistants
+            // not asked while "May use assistants" is off: a line for the
+            // writer alone (ws_message_writer_notice()).
+            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked, $result['apps_untold'] ?? array()),
                 'memory_ask' => $held ? ws_talk_memory_cards($held, $channel, $result['message_id']) : array()));
 
         case 'ws_edit':
@@ -3174,7 +3174,7 @@ function ws_handle_action($action, $request)
 
             $payload = ws_message_payloads($viewer, array($edited));
 
-            return ws_action_ok(array('message' => $payload[0], 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent']), 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked)));
+            return ws_action_ok(array('message' => $payload[0], 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent']), 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked, $result['apps_untold'] ?? array())));
 
         // The writer's edit box of a message that asked an agent is open,
         // or they typed (beat), or they closed it unsaved (release): the
@@ -5932,7 +5932,7 @@ function ws_handle_action($action, $request)
                 return $error;
             }
 
-            return ws_action_ok(array('lines' => $saved['lines'], 'decision_id' => $saved['decision_id'], 'off_sale' => $saved['off_sale']));
+            return ws_action_ok(array('lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'decision_id' => $saved['decision_id'], 'off_sale' => $saved['off_sale']));
 
         // A new product or product group from the drawer's new mode
         // (quick_edit.php): off sale unless ticked, kept as an applied

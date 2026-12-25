@@ -10,9 +10,12 @@
  *   values, SKU, price, stock) and/or a picture. One "Default Title" variant
  *   is a simple product, more are a variable one (its options as the variant
  *   set's attributes). Items go to the product writer (write_product.php),
- *   in the shape the WooCommerce reader gives it.
+ *   in the shape the WooCommerce reader gives it. The columns were renamed
+ *   ("Handle" is "URL handle", "Variant Taxable" is "Charge tax"); both
+ *   spellings are read.
  * - customers: one contact per row, its default address as the business
- *   address, "Accepts Email Marketing" as opt_in, tags as contact groups
+ *   address, "Accepts Email Marketing" as opt_in, "Accepts SMS Marketing" as
+ *   sms_opt_in for the Phone column's number, tags as contact groups
  *   (write_contact.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -60,6 +63,37 @@ function pg_import_shopify_file_kind($header)
 }
 
 /**
+ * The products headings (lower case) by the names this reader reads, the
+ * ones Shopify wrote before it renamed them. A heading that was not renamed
+ * stays. Pure.
+ *
+ * @param string[] $header
+ * @return string[]
+ */
+function pg_import_shopify_columns($header)
+{
+    if (!in_array('url handle', $header, true)) {
+        return str_replace('variant barcodes', 'variant barcode', $header);
+    }
+
+    $names = array(
+        'url handle' => 'handle', 'description' => 'body (html)', 'published on online store' => 'published',
+        'sku' => 'variant sku', 'barcode' => 'variant barcode', 'barcodes' => 'variant barcode', 'variant barcodes' => 'variant barcode',
+        'price' => 'variant price', 'compare-at price' => 'variant compare at price',
+        'charge tax' => 'variant taxable', 'tax code' => 'variant tax code',
+        'inventory tracker' => 'variant inventory tracker', 'inventory quantity' => 'variant inventory qty',
+        'continue selling when out of stock' => 'variant inventory policy',
+        'weight value (grams)' => 'variant grams', 'requires shipping' => 'variant requires shipping',
+        'fulfillment service' => 'variant fulfillment service',
+        'product image url' => 'image src', 'variant image url' => 'variant image',
+    );
+
+    return array_map(function ($name) use ($names) {
+        return $names[$name] ?? $name;
+    }, $header);
+}
+
+/**
  * @param string $file
  * @return array the cursor
  */
@@ -80,6 +114,7 @@ function pg_import_shopify_open($file)
     $cursor['header'] = array_map(function ($cell) {
         return mb_strtolower(trim((string) $cell));
     }, (array) fgetcsv($handle, 0, $cursor['separator'], '"', '\\'));
+    $cursor['header'] = pg_import_shopify_columns($cursor['header']);
     $cursor['kind'] = pg_import_shopify_file_kind($cursor['header']);
     $cursor['offset'] = ($cursor['kind'] !== '') ? (int) ftell($handle) : -1;
 
@@ -209,6 +244,63 @@ function pg_import_shopify_yes($cell)
 }
 
 /**
+ * A yes/no column of a row: null when the file has no such column, what
+ * Shopify takes an empty (or unreadable) cell for when it says nothing. Pure.
+ *
+ * @param array     $row
+ * @param string    $column
+ * @param bool|null $empty
+ * @return bool|null
+ */
+function pg_import_shopify_flag($row, $column, $empty)
+{
+    if (!array_key_exists($column, $row)) {
+        return null;
+    }
+
+    if (in_array(mb_strtolower(trim((string) $row[$column])), array('no', 'false', '0', 'n'), true)) {
+        return false;
+    }
+
+    return pg_import_shopify_yes($row[$column]) ? true : $empty;
+}
+
+/**
+ * What a variant row says of tax, shipping and selling past its stock. An
+ * empty cell is a yes for tax and shipping, as Shopify reads it, but on a
+ * gift card, which starts untaxed and unshipped here, it says nothing. Pure.
+ *
+ * @param array $row
+ * @param bool  $gift_card
+ * @return array{taxable:bool|null,shippable:bool|null,backorder:bool|null,tax_class:string}
+ */
+function pg_import_shopify_sale($row, $gift_card)
+{
+    return array(
+        'taxable'   => pg_import_shopify_flag($row, 'variant taxable', $gift_card ? null : true),
+        'shippable' => pg_import_shopify_flag($row, 'variant requires shipping', $gift_card ? null : true),
+        'backorder' => array_key_exists('variant inventory policy', $row) ? (mb_strtolower($row['variant inventory policy']) === 'continue') : null,
+        'tax_class' => (string) ($row['variant tax code'] ?? ''),
+    );
+}
+
+/**
+ * The first barcode of a cell: "gtin:00012345678905; INTERNAL-1" holds
+ * several, each with its type in front when it has one, and a backslash
+ * before a ";" or ":" that belongs to the code. Pure.
+ *
+ * @param string $cell
+ * @return string
+ */
+function pg_import_shopify_barcode($cell)
+{
+    $first = preg_split('/(?<!\\\\);/', (string) $cell)[0];
+    $first = preg_replace('/^\s*[a-z]+\s*(?<!\\\\):/i', '', $first);
+
+    return trim(preg_replace('/\\\\(.)/', '$1', ltrim($first, " '")));
+}
+
+/**
  * The price and compare-at price of a row in minor units: the compare-at
  * price only when above the price. 'refused' names a cell that is not an
  * amount. Pure but for the price reader's file.
@@ -291,6 +383,7 @@ function pg_import_shopify_product($rows)
     $title = ($first['title'] ?? '') !== '' ? $first['title'] : $handle;
     $status = mb_strtolower((string) ($first['status'] ?? ''));
 
+    $gift_card = pg_import_shopify_yes($first['gift card'] ?? '') || (($first['variant fulfillment service'] ?? '') === 'gift_card');
     $axes = array();
 
     for ($number = 1; $number <= 3; $number++) {
@@ -303,7 +396,7 @@ function pg_import_shopify_product($rows)
 
     $images = array();
     $variants = array();
-    $notes = array();
+    $uncounted = false;
 
     foreach ($rows as $index => $row) {
         if ((string) ($row['image src'] ?? '') !== '') {
@@ -332,10 +425,16 @@ function pg_import_shopify_product($rows)
             'compare_at' => $money['compare_at'],
             'stock'      => pg_import_shopify_stock($row),
             'weight'     => pg_import_shopify_weight($row),
+            'barcode'    => pg_import_shopify_barcode($row['variant barcode'] ?? ''),
             'images'     => (($row['variant image'] ?? '') !== '') ? array($row['variant image']) : array(),
             'options'    => $options,
             'error'      => '',
-        );
+        ) + pg_import_shopify_sale($row, $gift_card);
+
+        // Shopify writes no count for a shop with more than one location.
+        if (((string) ($row['variant inventory tracker'] ?? '') !== '') && ($variant['stock'] === null)) {
+            $uncounted = true;
+        }
 
         if ($money['refused'] !== '') {
             $variant['error'] = $money['refused'];
@@ -358,7 +457,7 @@ function pg_import_shopify_product($rows)
         'source_type' => $simple ? 'simple' : 'variable',
         'sku'         => $base['sku'],
         'name'        => $title,
-        'enabled'     => pg_import_shopify_yes($first['published'] ?? '') && in_array($status, array('', 'active'), true),
+        'enabled'     => (pg_import_shopify_flag($first, 'published', true) !== false) && in_array($status, array('', 'active'), true),
         'description' => (string) ($first['body (html)'] ?? ''),
         'details'     => '',
         'keywords'    => implode(', ', array_filter(array_map('trim', explode(',', (string) ($first['tags'] ?? ''))), 'strlen')),
@@ -368,11 +467,16 @@ function pg_import_shopify_product($rows)
         'compare_at'  => $base['compare_at'],
         'stock'       => $base['stock'],
         'weight'      => $base['weight'],
+        'barcode'     => (string) ($base['barcode'] ?? ''),
+        'brand'       => (string) ($first['vendor'] ?? ''),
+        'title'       => (string) ($first['seo title'] ?? ''),
+        'meta_description' => (string) ($first['seo description'] ?? ''),
+        'gift_card'   => $gift_card,
         'axes'        => array(),
         'variants'    => array(),
-        'notes'       => array(),
+        'notes'       => $uncounted ? array(lang('The file carries no stock count for it, as the old shop has more than one location: its stock is not tracked until you enter it.')) : array(),
         'error'       => '',
-    );
+    ) + array_intersect_key($base, array_flip(array('taxable', 'shippable', 'backorder', 'tax_class')));
 
     if ($simple || !$variants) {
         $data['error'] = $base['error'];
@@ -398,8 +502,9 @@ function pg_import_shopify_product($rows)
 }
 
 /**
- * The contact item of a customers row. Shopify writes the customer id with
- * a leading apostrophe so spreadsheets keep it as text. Pure.
+ * The contact item of a customers row. The customer id, and a phone number
+ * where a spreadsheet would read a sum, carries a leading apostrophe that
+ * keeps it as text. Pure.
  *
  * @param array $row
  * @param int   $line
@@ -435,14 +540,16 @@ function pg_import_shopify_customer($row, $line)
             'business_state'     => $cell('default address province code', 'province code'),
             'business_country'   => $cell('default address country code', 'country code'),
             'business_zip_code'  => $cell('default address zip', 'zip'),
-            'business_phone'     => $cell('default address phone', 'phone'),
-            'mobile_phone'       => (string) ($row['phone'] ?? ''),
+            'business_phone'     => ltrim($cell('default address phone', 'phone'), "'"),
+            'mobile_phone'       => ltrim((string) ($row['phone'] ?? ''), "'"),
             'description'        => (string) ($row['note'] ?? ''),
             // Both spellings: "Accepts Email Marketing" (2023 on) and the
             // older "Accepts Marketing"; null in a file with neither.
             'opt_in'             => (isset($row['accepts email marketing']) || isset($row['accepts marketing']))
                 ? pg_import_shopify_yes($cell('accepts email marketing', 'accepts marketing')) : null,
             'opt_out'            => pg_import_contact_unsubscribed($cell('accepts email marketing', 'accepts marketing')),
+            // Null for an empty cell, another word or a file without it.
+            'sms_opt_in'         => pg_opt_in_answer($row['accepts sms marketing'] ?? ''),
             'tags'               => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
         ),
     );

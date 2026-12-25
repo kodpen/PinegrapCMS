@@ -16,9 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
  
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');

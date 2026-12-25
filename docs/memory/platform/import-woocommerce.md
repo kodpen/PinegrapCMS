@@ -8,13 +8,14 @@ module: importers
 - Reader `includes/import/woocommerce.php`, writer `includes/import/write_product.php` (kind `product`, shared with the Shopify reader). Tests: `tests/import_woocommerce_test.php` on `tests/fixtures/import/woocommerce.csv`. Framework: `import-framework.md`.
 
 ## How is the file read?
-- `pg_import_woocommerce_open()` reads the header (lower case, BOM dropped, separator by `pg_csv_read_separator()`) and makes one pass: for every variable parent its keys (`id:<ID>` and the SKU in lower case) and, for every parent reference, the byte offsets of its variation rows. Variations may stand anywhere; the cursor holds the offsets.
+- `pg_import_woocommerce_open()` reads the header (lower case, any language: `import-woocommerce-headings.md`; BOM dropped, separator by `pg_csv_read_separator()`) and makes one pass: for every variable parent its keys (`id:<ID>` and the SKU in lower case) and, for every parent reference, the byte offsets of its variation rows. Variations may stand anywhere; the cursor holds the offsets.
 - `_next()` gives one item per product: a variation of a parent in the file is read with it and passed over; one whose parent is missing is an item that fails ("Its parent product … is not in the file"). Grouped and external products are items the writer skips. Type flags: `import-woocommerce-type-and-sale.md`.
 - Key `woo:product:<ID>`, else `woo:sku:<sku>`, else `woo:line:<n>`.
 
 ## Which cells go where?
 - SKU → `products.name` (empty: `woo-<ID>`; a variation: parent SKU + `-<ID>`), Name → `short_description`, Description → `full_description`, Short description → `details` (both through `pg_sanitize_rich_text()` staff and the editor's input prep), Tags → `keywords`, Published `1` → enabled, the weight and size columns → pounds and inches by the unit in their heading (`import-measures.md`).
 - Prices through `pg_products_import_price_cents()`: a sale price is the price and a higher regular price the compare-at price on its days; a cell that is not an amount fails the product, or leaves that variation out with a note. A variation without its own price takes the parent's.
+- Tax, gift cards, shipping, brand, barcode, search texts: `import-product-kinds.md`.
 - Stock: a `Stock` figure tracks it (negative is 0); empty with `In stock?` 0 tracks 0; otherwise untracked.
 - Categories (`A > B, C`, `\,` a comma in a name) → browse groups found by name (short description or name) under their parent, else made with `pg_catalog_group_create()`, starting at the mapped `product_group` (else the top). A simple product is filed in each category's last group (none: the mapped group).
 

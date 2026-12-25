@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 
 /**
  * The quick edit fields: the status (the screen's Convert Complete and
@@ -185,19 +186,28 @@ function pg_submitted_form_quick_stored_fields($form_id, $page_id)
  * @param int $page_id    the custom form
  * @param int $form_id    forms.id
  * @param int $contact_id forms.contact_id
+ * @param array|null $finish pg_form_finish(), null when it was not the sender
+ *                           who finished it, or not for the first time
  */
-function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id)
+function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id, $finish = null)
 {
+    $finish = ($finish !== null) ? $finish : pg_form_finish_staff_fee($page_id, $form_id, $contact_id);
+    $contact_id = ($finish !== null) ? $finish['contact_id'] : $contact_id;
+    $address_held = ($finish !== null) && ($finish['outcome'] !== '');
+
     // Announced as a sent form is (custom_form.php), for the forms whose
     // e-mails a completed record sends: a flow or webhook waiting for the
     // form hears of a draft once it is finished.
-    if (pg_send_custom_form_notifications($page_id, $form_id, $contact_id, true)) {
+    $sent = ($finish !== null) ? pg_form_finish_send($page_id, $form_id, $finish) : pg_send_custom_form_notifications($page_id, $form_id, $contact_id, true);
+
+    if ($sent) {
         pg_announce('form.submitted', array(
             'id'             => (int) $form_id,
             'form_id'        => (int) $page_id,
             'form_name'      => (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
             'reference_code' => (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $form_id . "'"),
-            'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null));
+            'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+            'address_held'   => (bool) $address_held), array('listeners' => !$address_held));
     }
 
     pg_application_entry_record($page_id, $form_id);
@@ -248,6 +258,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
     }
 
     pg_record_revision_after($id, $revision_before, (string) $source, (int) $user_id);
+    pg_form_status_keep($id, (string) ($form['reference_code'] ?? db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'")), 0, 1);
     pg_submitted_form_completed_actions((int) $form['page_id'], $id, (int) ($form['contact_id'] ?? 0));
 
     return '';
@@ -261,7 +272,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
  */
 function pg_submitted_form_quick_editor($username)
 {
-    $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array((string) $username));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE " . pg_email_address_sql('user_username', $username));
     $editor = $result ? mysqli_fetch_assoc($result) : null;
 
     return ($editor && ((int) $editor['user_id'] > 0)) ? $editor : null;
@@ -375,6 +386,10 @@ function pg_submitted_form_quick_write(array $user, $id, $field, $value)
         }
 
         pg_record_revision_after($id, $revision_before, 'edit', (int) $user['id']);
+
+        if ($field === 'status') {
+            pg_form_status_keep($id, (string) $form['reference_code'], 1, 0);
+        }
 
         // A record of a form that is no collection has no revision, which
         // keeps the name of one taken off the site.
@@ -507,10 +522,10 @@ function pg_submitted_form_bulk_apply(array $user, array $ids, $field, $value)
 {
     // Completing records sends their e-mails, which can outlast the browser's
     // wait and one request's time limit: the run goes on to the last record.
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     return pg_submitted_form_bulk_run($ids, function ($id) use ($user, $field, $value) {
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         return pg_submitted_form_quick_write($user, $id, $field, $value);
     });

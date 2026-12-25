@@ -22,7 +22,7 @@ module: market_cart
 - #12360 added the last three: the preview kept the old market, and a method's cost was converted and rounded again.
 - A line's struck price is `pg_market_cart_line_list()`: the product's price as the cart charges it, printed only when the line is below it (#18483). The Cart Link widget syncs the cart to the visitor's market before its subtotal.
 - `pg_order_display_begin()` also sets a display for an order with `market_id` in the base currency (rate 1, base symbol), so a total is never rounded again by the market's rule.
-- The express order script gets rate 1 and the display's symbol while a display is in force.
+- The express order scripts (classic and widget) take rate 1 while a display is in force.
 
 ## When is the rate fixed?
 - `submit_order.php` calls `pg_market_cart_seal()` before the payment (not on a payment's return): `charged_rate` from the rate the lines were priced at in that request.

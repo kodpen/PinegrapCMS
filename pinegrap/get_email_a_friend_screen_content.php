@@ -103,8 +103,8 @@ function get_email_a_friend_screen_content($properties)
         // if the user is logged in, then prefill e-mail address
         if (isset($_SESSION['sessionusername']) == true) {
             // get email address for user
-            $query = "SELECT user_email FROM user WHERE user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+            $query = "SELECT user_email FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
             
             // prefill field

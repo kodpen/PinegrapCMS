@@ -1098,7 +1098,7 @@ function ws_note_versions($viewer, $note)
             'id'         => (int) $row['id'],
             'title'      => (string) $row['title'],
             'saved'      => ws_time_label($row['saved_at']),
-            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y H:i', (int) $row['saved_at']) : '',
+            'saved_full' => ((int) $row['saved_at'] > 0) ? date('d.m.Y ' . pg_time_format_code(), (int) $row['saved_at']) : '',
             'by'         => $people[(int) $row['saved_by']] ?? null,
             // The application whose key saved this state; null: the person.
             'app'        => $app,

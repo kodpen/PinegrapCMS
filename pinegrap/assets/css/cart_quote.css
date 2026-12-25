@@ -66,6 +66,14 @@ body.pg-cart-quote {
   font-size: .8125rem;
 }
 
+/* The page's own words may be English on a page read from right to left: each
+   takes the direction of its first letter and keeps its side. */
+[dir="rtl"] .pg-cart-quote-card :is(p, .alert) {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+  unicode-bidi: plaintext;
+}
+
 /* On a phone the six columns of an ERP quote (erp_quote.php) do not fit side
    by side: each line stands as its name and its figures under it, so the
    line totals are read before the signature without scrolling sideways. */

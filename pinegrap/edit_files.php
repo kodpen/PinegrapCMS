@@ -16,11 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// Increase limits so image optimization can run for a while.
-ini_set('max_execution_time', '9999');
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// Increase limits so image optimization can run for a while.
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('memory_limit', '-1');
 
 include_once('liveform.class.php');
 // The screen the form is posted from: the design files list, the only one

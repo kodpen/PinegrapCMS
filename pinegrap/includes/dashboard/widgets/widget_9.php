@@ -598,24 +598,32 @@ function pg_dashboard_ops_stock_counts()
  * The shop's stock now: products tracked with the pieces under them, their
  * value at the current price and the products out of stock. One aggregate,
  * read by dashboard widget 3 and the new dashboard's Stock part, so both
- * show the same figures.
+ * show the same figures. The value counts the pieces at locations closed to
+ * sale too; the pieces are the ones for sale.
  *
- * @return array products, pieces, value (minor units), out
+ * @return array pg_dashboard_stock_summary_from_row()
  */
 function pg_dashboard_stock_summary()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
     // The out of stock count is not filtered on inventory, so it agrees with
     // the lane above and the products list's own filter. Products in the
     // Recycle Bin are left out, as the products list leaves them out.
+    //
+    // A bundle's stock is worked out from its parts: counted as well, the
+    // bottles of a case would be in the pieces and the value twice.
+    $counted = 'products.inventory = 1' . (pg_bundles_ready() ? ' AND products.bundle = 0' : '');
+
     return pg_dashboard_stock_summary_from_row(db_item(
         "SELECT
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN 1 ELSE 0 END), 0) AS product_count,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
             COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
-    ));
+    ), pg_stock_closed_sum());
 }
 
 /**
@@ -623,17 +631,23 @@ function pg_dashboard_stock_summary()
  * value is in minor units, rounded rather than cut. Pure.
  *
  * @param array|false|null $row
- * @return array products, pieces, value, out
+ * @param array            $closed pg_stock_closed_sum()
+ * @return array products, pieces (for sale), value (all of it), out,
+ *               closed_pieces, closed_value (the part of value that is
+ *               closed to sale)
  */
-function pg_dashboard_stock_summary_from_row($row)
+function pg_dashboard_stock_summary_from_row($row, array $closed = array())
 {
     $row = is_array($row) ? $row : array();
+    $closed_value = (int) ($closed['value'] ?? 0);
 
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => (int) round((float) ($row['stock_value'] ?? 0)),
+        'value'    => (int) round((float) ($row['stock_value'] ?? 0)) + $closed_value,
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
+        'closed_pieces' => (int) ($closed['pieces'] ?? 0),
+        'closed_value'  => $closed_value,
     );
 }
 
@@ -729,6 +743,10 @@ function pg_dashboard_ops_stock()
 
     if ($output_rows === '') {
         $output_rows = pg_widget_empty('bi-check2-circle', lang('Every product is in stock.'), 'good');
+    } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_rows .= ($closed_note !== '') ? '<div class="pg-text-meta px-5 py-3">' . h($closed_note) . '</div>' : '';
     }
 
     $sub = ($low_count > 0)

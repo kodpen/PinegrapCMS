@@ -1215,8 +1215,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
             LEFT JOIN contacts ON user.user_contact = contacts.id
 
-            WHERE user.user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $contact = mysqli_fetch_assoc($result);
     }
     $office_use_only_target_options = array();
@@ -1752,15 +1752,15 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                     'required' => $required
                 );
                 $output_kept_file = '';
+                // The types and the size beside the box, and in it for the
+                // browser: the picker offers only the types the field takes.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                $file_takes = ($form_type == 'product') ? pg_file_box_for_rule($field['rules'] ?? null) : pg_file_box_for_field($page_id, $field['id']);
+                $file_attributes += pg_file_box_attributes($file_takes, $html_field_name);
                 // A product form in a cart shows the file the line's answer
-                // keeps (a save without a new file keeps it) and offers only
-                // the types the field takes.
+                // keeps (a save without a new file keeps it).
                 if ($form_type == 'product') {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-                    $accept = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
-                    if ($accept !== '') {
-                        $file_attributes['accept'] = $accept;
-                    }
                     if ($order_item_id) {
                         $output_kept_file = pg_pfu_kept_file_html(pg_pfu_stored_file($order_item_id, $quantity_number, $field['id']), $html_field_name, OUTPUT_PATH);
                         // A kept file answers a required field already.
@@ -1773,7 +1773,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
                         <td style="vertical-align: top; ' . $output_label_column_width . '">' . h($field['label']) . '</td>
 
-                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . '</td>
+                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . pg_file_box_line_html($file_takes, $html_field_name) . '</td>
 
                     </tr>';
                 $form_info['file_upload_exists'] = true;
@@ -2138,7 +2138,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     }
     return $content;
 }
-// get the table rows of content for a submitted product form but do not use data from form fields (e.g. label) because they might not exist
+// get the table rows of content for a submitted product form from its answers alone, because the form fields might not exist; the label is read where it does
 function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
@@ -2152,6 +2152,8 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
             " . pg_pfu_order_file_name_sql() . " AS file_name,
 
             " . pg_form_data_name_sql() . " AS name,
+
+            " . pg_form_data_label_sql() . " AS label,
 
             type,
 
@@ -2219,7 +2221,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         $output_form_data_rows .= '<tr>
 
-                <td style="vertical-align: top">' . h($form_data_item['name']) . ':</td>
+                <td style="vertical-align: top">' . h(pg_form_answer_question($form_data_item['label'], $form_data_item['name'])) . ':</td>
 
                 <td style="vertical-align: top">' . $output_data . '</td>
 
@@ -2721,6 +2723,8 @@ function get_submitted_form_content_without_form_fields($properties)
 
             name,
 
+            " . pg_form_data_label_sql() . " AS label,
+
             type,
 
             count(*) as number_of_values
@@ -2774,7 +2778,7 @@ function get_submitted_form_content_without_form_fields($properties)
         }
         $output_rows .= '<tr>
 
-                <td style="vertical-align: top">' . h($form_data_item['name']) . ':</td>
+                <td style="vertical-align: top">' . h(pg_form_answer_question($form_data_item['label'], $form_data_item['name'])) . ':</td>
 
                 <td style="vertical-align: top">' . $output_data . '</td>
 

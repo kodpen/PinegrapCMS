@@ -178,7 +178,7 @@ function test_address_confirmation_leaves_the_others_of_the_address()
 
 	pg_assert_contains("pg_eap_confirm(\$pg_eap_link['o'], \$pg_eap_link['n'], \$pg_eap_contact_id)", $page, 'the page names the contact');
 	pg_assert_contains('$ids = pg_contacts_going_along(', $proof, 'who goes along');
-	pg_assert_contains("WHERE (email_address = '\" . e(\$old) . \"') AND (id IN (\" . implode(', ', \$ids) . \"))\"", $proof, 'the write');
+	pg_assert_contains("WHERE (\" . pg_email_address_sql('email_address', \$old) . \") AND (id IN (\" . implode(', ', \$ids) . \"))\"", $proof, 'the write');
 	pg_assert_contains('$audit_before = array_intersect_key(pg_audit_fetch_by(\'contacts\', \'email_address\', $old), array_flip($ids));', $proof, 'the audit lines');
 }
 

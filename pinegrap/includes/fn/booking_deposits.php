@@ -437,7 +437,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     $id = (int) $before['id'];
-    $after = db_item("SELECT status, end_at, user_id, source FROM bookings WHERE id = '$id' LIMIT 1");
+    $after = db_item("SELECT status, user_id, source FROM bookings WHERE id = '$id' LIMIT 1");
     $status = $after ? (string) $after['status'] : '';
     $event = pg_booking_deposit_event((string) $before['status'], $status);
 
@@ -449,11 +449,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     if ($event === 'created') {
-        $token = pg_booking_manage_token($id, (int) $after['end_at'], pg_booking_key());
-
-        if ($token !== '') {
-            db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', $token), $id));
-        }
+        pg_booking_manage_give($id);
 
         if (function_exists('pg_booking_created')) {
             pg_booking_created($id, $status);

@@ -730,6 +730,8 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
+    $body = implode("\n", array_merge(array($body), ws_change_notice_lines($done)));
+
     // The undo took a product off sale: where it goes on being sold.
     $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done));
 

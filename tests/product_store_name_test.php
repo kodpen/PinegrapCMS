@@ -102,9 +102,17 @@ function test_product_pair_name()
 	pg_assert_same('Blue shirt', pg_product_pair_name(' ', 'Blue shirt'));
 	pg_assert_same('0 - 0', pg_product_pair_name('0', '0'), 'a zero is a name');
 
-	foreach (array('express_order.php', 'shipping.php', 'edit_featured_and_new_items.php', 'add_cart_quote.php') as $file) {
+	// Express Order and the shipping methods name a refused product through
+	// pg_shipping_refused_names().
+	foreach (array(
+		'express_order.php' => 'pg_shipping_refused_names(',
+		'shipping.php' => 'pg_shipping_refused_names(',
+		'includes/fn/shipping_forced_methods.php' => 'pg_product_pair_name(',
+		'edit_featured_and_new_items.php' => 'pg_product_pair_name(',
+		'add_cart_quote.php' => 'pg_product_pair_name(',
+	) as $file => $call) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains('pg_product_pair_name(', $source, $file);
+		pg_assert_contains($call, $source, $file);
 		pg_assert_false(strpos($source, "' - ' . \$item['short_description']") !== false, $file . ' joins no empty name');
 	}
 }

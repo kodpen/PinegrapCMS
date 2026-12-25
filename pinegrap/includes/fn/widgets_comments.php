@@ -6040,7 +6040,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
         // The sample account of a Preview watches nothing.
         if ($signed_in && !$as['sample']) {
-            $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || (email_address = '" . e($proven_email) . "')" : '');
+            $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || " . pg_email_address_sql('email_address', $proven_email) : '');
             $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
             // A submitter who is mailed anyway is not asked to watch, as on
@@ -6349,7 +6349,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $cancel = ($field('publish_cancel') === '1');
         } else {
             $publish = $settings['auto_publish'] ? 'now' : 'manual';
-            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y g:i A', time() + 3600);
+            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y ' . pg_time_format_code(), time() + 3600);
             $cancel = true;
         }
 

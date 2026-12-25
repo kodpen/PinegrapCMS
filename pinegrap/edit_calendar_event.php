@@ -675,7 +675,7 @@ if (!$_POST) {
         // Those who reserved the event before it moved.
         $reserved_words = pg_calendar_event_notice_words(
             $places_reserved,
-            $when_and_where !== pg_calendar_event_when_and_where($liveform->get_field_value('id')),
+            pg_calendar_event_moved($when_and_where, pg_calendar_event_when_and_where($liveform->get_field_value('id'))),
             $notify_reserved,
             pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername']));
 

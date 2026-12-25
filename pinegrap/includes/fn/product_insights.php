@@ -576,6 +576,26 @@ function pg_product_insights_returns($product_id, $window)
 }
 
 /**
+ * What the returns pg_product_insights_returns() counts brought back, of the
+ * ones whose goods were received.
+ *
+ * @param int   $product_id
+ * @param array $window
+ * @param bool  $costs  the person may see costs
+ * @return array pg_return_goods_fold(), array() without returns
+ */
+function pg_product_insights_goods($product_id, $window, $costs)
+{
+    if (!function_exists('pg_returns_ready') || !pg_returns_ready()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
+
+    return pg_return_goods_figures(0, $costs, pg_product_insights_sales_where($product_id, (int) $window['start']));
+}
+
+/**
  * The carts holding a line of the product: incomplete orders, but for a
  * counter sale left open at the till (orders.type = 'local'), which is the
  * till's cart, as pg_abandoned_order_lines_sql() rules. Pure.
@@ -804,9 +824,10 @@ function pg_product_insights_margin_shown($user)
  * @param array      $carts     pg_product_insights_carts()
  * @param array      $interest  pg_product_insights_interest()
  * @param int        $now
+ * @param array      $goods     pg_return_goods_fold(): what those returns brought back
  * @return array
  */
-function pg_product_insights_figures($window, $sales, $last_sale, $views, $returns, $margin, $carts, $interest, $now)
+function pg_product_insights_figures($window, $sales, $last_sale, $views, $returns, $margin, $carts, $interest, $now, $goods = array())
 {
     $before = $sales['before'];
     $view_count = $views['views'];
@@ -828,6 +849,10 @@ function pg_product_insights_figures($window, $sales, $last_sale, $views, $retur
             'views' => ($view_count === null) ? null : pg_product_insights_change($view_count, $views['before']),
         ),
     );
+
+    if (!empty($goods['came'])) {
+        $figures['goods'] = $goods;
+    }
 
     if ($margin !== false) {
         $figures['margin'] = is_array($margin) ? $margin['margin'] : null;
@@ -874,7 +899,8 @@ function pg_product_insights_read($product_id, $period, $margin, $now)
         $margin ? pg_product_insights_margin($product_id, $window) : false,
         pg_product_insights_carts($product_id, $window, $now),
         pg_product_insights_interest($product_id),
-        $now
+        $now,
+        pg_product_insights_goods($product_id, $window, $margin)
     );
 }
 
@@ -1023,6 +1049,11 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
     if ($figures['returns'] !== null) {
         $cells .= pg_figure_grid_cell(lang('Returns'), h(lang(array('string' => '{var:1} units', 'vars' => array(pg_format_number((int) $figures['returns'], 0))))),
             ($figures['returns_share'] !== null) ? lang(array('string' => '{var:1}% of units sold', 'vars' => array(pg_format_number($figures['returns_share'], 1)))) : '');
+    }
+
+    if (!empty($figures['goods'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
+        $cells .= pg_return_goods_cells($figures['goods'], array_key_exists('margin', $figures), $symbol);
     }
 
     if (array_key_exists('margin', $figures) && ($figures['margin'] !== null)) {

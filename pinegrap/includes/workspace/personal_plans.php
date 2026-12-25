@@ -1066,7 +1066,7 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
 
     $when = ((int) $plan['all_day'] === 1)
         ? ws_day_label(date('Y-m-d', (int) $plan['starts_at']))
-        : ws_day_label(date('Y-m-d', (int) $plan['starts_at'])) . ' ' . date('H:i', (int) $plan['starts_at']);
+        : ws_day_label(date('Y-m-d', (int) $plan['starts_at'])) . ' ' . pg_short_time_text((int) $plan['starts_at'], 'time');
 
     return array(
         'title' => lang(array('string' => 'Reminder: {var:1}', 'vars' => mb_substr((string) $plan['title'], 0, 150))),

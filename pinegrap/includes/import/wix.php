@@ -18,8 +18,8 @@
  *   weight carries no unit: the import's plan step asks it.
  * - the contacts export: no help page lists its headings, so the plan step
  *   pairs each contact part with a column, guessed from the headings; the
- *   e-mail subscription status is the consent and the labels the tags
- *   (write_contact.php).
+ *   e-mail and SMS subscription statuses are the consents and the labels the
+ *   tags (write_contact.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -165,6 +165,7 @@ function pg_import_wix_contact_parts()
         'business_country'   => lang('Country'),
         'description'        => lang('Notes'),
         'opt_in'             => lang('E-mail subscription status'),
+        'sms_opt_in'         => lang('SMS subscription status'),
         'tags'               => lang('Labels'),
     );
 }
@@ -181,6 +182,7 @@ function pg_import_wix_contact_guess($cells)
 {
     $tests = array(
         'opt_in'             => '/^emailsubscri(ber|ption)status$|^emailmarketingstatus$/',
+        'sms_opt_in'         => '/^smssubscri(ber|ption)status$|^smsmarketingstatus$/',
         'email_address'      => '/^e?mail(address)?\d*(value)?$/',
         'first_name'         => '/^(firstname|givenname)$/',
         'last_name'          => '/^(lastname|familyname|surname)$/',

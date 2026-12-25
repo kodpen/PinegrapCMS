@@ -99,7 +99,7 @@ if ($import_ajax) {
     session_write_close();
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $import_step = (string) ($_POST['step'] ?? '');
@@ -242,17 +242,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($screen_url);
         }
 
-        $handle = fopen($upload['tmp_name'], 'rb');
-        $head = ($handle !== false) ? (string) fread($handle, 8192) : '';
-
-        if ($handle !== false) {
-            fclose($handle);
-        }
-
-        $kind = pg_import_detect_kind($head);
+        $detected = pg_import_detect_file($upload['tmp_name']);
+        $kind = $detected['kind'];
 
         if ($kind === '') {
-            $liveform->mark_error('file', h(lang('The file is not an export this screen knows: a WordPress or Squarespace site export (XML), a WooCommerce, Shopify, Squarespace, Webflow or Wix products CSV, a Shopify or Squarespace customers CSV, a Wix contacts CSV, a Webflow or Wix collection CSV, or a Webflow 301 redirects CSV.')));
+            $liveform->mark_error('file', h($detected['refusal']));
             go($screen_url);
         }
 
@@ -274,7 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (function_exists('set_time_limit')) {
-            @set_time_limit(60);
+            pg_time_limit(60);
         }
 
         pg_import_dry_run($new_id, 20);
@@ -608,15 +602,23 @@ if ($import === null) {
             </tr>';
         }
 
+        $counted = '';
+
+        foreach (pg_import_report_counted((array) $import['report']) as $sentence) {
+            $counted .= '<p' . (($lines === '') ? ' class="mb-0"' : '') . '>' . h($sentence) . '</p>';
+        }
+
         if ($lines !== '') {
             $more = (int) ($import['report']['more'] ?? 0);
-            $main .= $card(lang('Notes, skipped and failed'), '<div class="table-responsive"><table class="table"><thead><tr>
+            $main .= $card(lang('Notes, skipped and failed'), $counted . '<div class="table-responsive"><table class="table"><thead><tr>
                 <th scope="col">' . h(lang('Result')) . '</th>
                 <th scope="col">' . h(lang('Kind')) . '</th>
                 <th scope="col">' . h((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item'))) . '</th>
                 <th scope="col">' . h(lang('Why')) . '</th>
             </tr></thead><tbody>' . $lines . '</tbody></table></div>'
                 . (($more > 0) ? '<p class="mb-0">' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($more, 0))))) . '</p>' : ''));
+        } elseif ($counted !== '') {
+            $main .= $card(lang('Notes, skipped and failed'), $counted);
         }
 
         if (pg_import_undo_open($status, $import['finished_at'], time())) {
