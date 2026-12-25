@@ -2963,7 +2963,7 @@
     "Rows in the list": "Listedeki satır sayısı",
     "Rows marked tax exempt that made no contact: {var:1}": "Vergiden muaf işaretli olup kişi oluşturmayan satırlar: {var:1}",
     "Rows meet": "Satırların uyacağı",
-    "Rows of a contact, user, key code or submitted form import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Yarıda kesilen kişi, kullanıcı, anahtar kodu ya da gönderilen form içe aktarmasının satırları, devam edebilsin diye; yalnızca başlatan kişiye sunulur ve silme işlemi bunlara da ulaşır",
+    "Rows of a contact, user, key code, submitted form or product import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Yarıda kesilen kişi, kullanıcı, anahtar kodu, gönderilen form ya da ürün içe aktarmasının satırları, devam edebilsin diye; yalnızca başlatan kişiye sunulur ve silme işlemi bunlara da ulaşır",
     "Rows of a table were read.": "Bir tablonun satırları okundu.",
     "Rows of imports that were cut off (number of imports)": "Yarıda kesilen içe aktarmaların satırları (içe aktarma sayısı)",
     "Rows of the shown record": "Gösterilen kaydın satırları",

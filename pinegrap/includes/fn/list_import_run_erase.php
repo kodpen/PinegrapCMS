@@ -132,8 +132,9 @@ function pg_list_run_erase_files($token, array $emails)
     $rows_path = pg_list_run_path($token, 'rows');
     $log_path = pg_list_run_path($token, 'log');
     $done = pg_list_run_read($log_path)['done'];
-    // A list of codes is about nobody: only a row that names the address goes.
-    $people = ((pg_list_run_head($token)['kind'] ?? '') !== 'key_codes');
+    // Codes and products are about nobody: only a row that names the address
+    // goes.
+    $people = !in_array(pg_list_run_head($token)['kind'] ?? '', array('key_codes', 'products'), true);
     $rows = @fopen($rows_path . '.new', 'wb');
     $log = @fopen($log_path . '.new', 'wb');
     $written = $rows && $log;
@@ -164,6 +165,13 @@ function pg_list_run_erase_files($token, array $emails)
             || (($entry[0] === '>') && ($entry[1] === 'problems') && (isset($gone[$entry[2][0]]) || pg_list_run_row_of(array($entry[2][1]), $emails)))
             || (($entry[0] === '=') && ($entry[1] === 'doing') && pg_list_run_row_of(pg_list_run_texts($entry), $emails))) {
             continue;
+        }
+
+        // What a done row added to the result, less the texts that name them.
+        if (isset($entry[1]) && ($entry[0] === 'd') && pg_list_run_row_of(pg_list_run_texts($entry[1]), $emails)) {
+            $text = pg_list_run_line(array('d', array_values(array_filter($entry[1], function ($change) use ($emails) {
+                return !pg_list_run_row_of(pg_list_run_texts($change), $emails);
+            })))) . "\n";
         }
 
         $written = $written && pg_stream_write_all($log, $text);
