@@ -17,7 +17,7 @@ description: Inputs of a collection's fields by kind (C3, C3b, C3c): number, ima
 - `pg_coll_check_field()` after a field's own checks, in `custom_form.php` (site) and `pg_submitted_form_check_field()` (panel add and edit), kinds from `pg_coll_field_kinds()`.
 - Number: [[collection-number-as-typed]]; exponents and over 30 characters are refused, so C4 can sort the stored text as a number.
 - Image: the file name's extension (`pg_coll_image_name_ok()`).
-- Reference, product, page: every value (one, comma-joined from a text box, or a list) must be one of `pg_coll_kind_options()` (`pg_coll_reference_ok()`), so one the visitor may not see is refused. The panel asks for one older than the 500 by itself (`pg_coll_choice_label()`) and keeps a stored one drawn; one that is gone must be replaced on Edit.
+- Reference, product, page: every value (one, comma-joined from a text box, or a list) must be one of `pg_coll_choices_asked()`: the list and an older one asked for by itself ([[reference-label-by-id]]); one that is gone must be replaced on Edit.
 
 ## What is not drawn yet?
 - Text box references stay text. Product / page tokens on a detail page come from the `__ref` binding (C4b1, `collection-references.md`).

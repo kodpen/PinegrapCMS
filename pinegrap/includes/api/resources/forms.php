@@ -1737,7 +1737,7 @@ function api_form_submission_update($params) {
 
 		$fields = pg_submitted_form_fields((int)$row['page_id']);
 
-		$choices = api_form_answer_choices((int)$row['page_id'], $fields);
+		$choices = api_form_answer_choices((int)$row['page_id'], $fields, $params['values']);
 
 		$answers = api_form_submission_answers($params['values'], $fields, $choices, null, $uploads, $removed);
 
@@ -1825,7 +1825,7 @@ function api_form_submission_update($params) {
 	// screen checks them; a number is stored the screen's way.
 	if ($answers) {
 
-		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_kind_options');
+		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_choices_asked');
 
 		if (!is_array($answers)) {
 
@@ -2588,8 +2588,9 @@ function api_form_unsendable_field_types() {
 // The option values each choice field of a form takes, field id => list:
 // the options drawn for it (form_field_options), except a collection's
 // reference, product or page field, which offers the records, products or
-// pages of its kind instead (api_form_kind_choices()).
-function api_form_answer_choices($page_id, $fields) {
+// pages of its kind instead (api_form_kind_choices()): the newest, and an
+// older one $items, the {name, value} objects sent, name.
+function api_form_answer_choices($page_id, $fields, $items = array()) {
 
 	$choices = array();
 
@@ -2601,18 +2602,49 @@ function api_form_answer_choices($page_id, $fields) {
 
 	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$page_id) : array();
 
-	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_kind_options');
+	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_choices_asked', api_form_sent_values($items, $fields));
+
+}
+
+// The values sent for each field, field id => list, as they came: what is no
+// {name, value} object is refused later (api_form_submission_answers()). Pure.
+function api_form_sent_values($items, $fields) {
+
+	$sent = array();
+
+	foreach ((array)$items as $item) {
+
+		if (!api_form_value_item_ok($item) || !isset($item['value'])) {
+
+			continue;
+
+		}
+
+		foreach ($fields as $field) {
+
+			if ((string)$field['name'] === trim((string)$item['name'])) {
+
+				$sent[(int)$field['id']][] = (string)$item['value'];
+
+			}
+
+		}
+
+	}
+
+	return $sent;
 
 }
 
 // $choices with the choice fields that have a reference, product or page kind
 // offering what their kind offers, as the site form and the submission
 // screens draw them (pg_cf_reference_choices_for()): the keys of
-// $options_of($kind) as strings (a record's reference code, a product id, a
-// page id). A kind whose list is null (a reference whose form is gone) keeps
-// the drawn options. Pure: $kinds is pg_coll_field_kinds(), $options_of
-// pg_coll_kind_options().
-function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
+// $options_of($kind, the field's values in $sent) as strings (a record's
+// reference code, a product id, a page id). A kind whose list is null (a
+// reference whose form is gone) keeps the drawn options. Pure: $kinds is
+// pg_coll_field_kinds(), $options_of pg_coll_choices_asked(), $sent
+// api_form_sent_values().
+function api_form_kind_choices($choices, $fields, $kinds, $options_of, $sent = array()) {
 
 	foreach ($fields as $field) {
 
@@ -2624,7 +2656,7 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 
 		}
 
-		$options = call_user_func($options_of, $kinds[$key]);
+		$options = call_user_func($options_of, $kinds[$key], isset($sent[$key]) ? $sent[$key] : array());
 
 		if (is_array($options)) {
 
@@ -2641,11 +2673,11 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 // The answers of an update held to what a collection field's kind takes, as
 // the Edit Submitted Form screen holds them (pg_coll_check_field()): a
 // number is stored as pg_coll_number_value() writes it, a duration as
-// pg_duration_read() does, a reference, product or page names one of what its kind offers ($options_of($kind), null when
-// its form is gone: not checked), in a text box too. An empty answer passes.
+// pg_duration_read() does, a reference, product or page names one of what its kind offers ($options_of($kind, the answer),
+// null when its form is gone: not checked), in a text box too. An empty answer passes.
 // Returns the answers, or the refusal as a string. The create holds them in
 // the same check through its live form. Pure: $kinds is pg_coll_field_kinds(),
-// $options_of pg_coll_kind_options().
+// $options_of pg_coll_choices_asked().
 function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 
 	foreach ($fields as $field) {
@@ -2688,7 +2720,7 @@ function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 
 		} elseif (in_array($kind, array('reference', 'product', 'page'), true)) {
 
-			$options = call_user_func($options_of, $kinds[$key]);
+			$options = call_user_func($options_of, $kinds[$key], $answers[$key]);
 
 			if (is_array($options) && !pg_coll_reference_ok($answers[$key], $options)) {
 
@@ -3495,7 +3527,7 @@ function api_form_submission_create($params) {
 
 	$fields = pg_submitted_form_fields($id);
 
-	$choices = api_form_answer_choices($id, $fields);
+	$choices = api_form_answer_choices($id, $fields, isset($params['values']) ? $params['values'] : array());
 
 	$uploads = array();
 
