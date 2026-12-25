@@ -11,7 +11,7 @@ module: form_reference_titles
 
 ## When is the stored code printed instead?
 - The function does not know who reads the text (a visitor or staff), so it tells only what everyone may open (`pg_form_reference_label()`, `includes/fn/form_reference_titles.php`):
-  - record: Complete, and shown by its form's public record page under that page's filters (`pg_ap_record_page()`, `pg_sw_record_passes_filters()`), or, without a designed one, by a public classic form item view page; a draft, a deleted record or a form whose only record pages are not public keeps the code;
+  - record: Complete, and among what a form that points at it offers a visitor who is not signed in (`pg_reference_shown_sql()`, `designer/reference-choices-for-visitors.md`): any public record view shows it under its filters; a draft, a deleted record or a form whose only record pages are not public keeps the code;
   - record of a form with no record page of any kind (topics, branches): its title (`collection-references.md` has the reason);
   - product: enabled and out of the recycle bin, read by id;
   - page: in a public folder that is neither archived, binned nor the drafts.

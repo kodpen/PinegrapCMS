@@ -229,7 +229,8 @@ function test_record_view_filters_every_reader_passes_the_status_rule()
 			pg_assert_same(1, preg_match('/pg_sw_record_(view|draw)_complete_only\(/', $line), $file->getFilename() . ': ' . trim($line));
 		}
 	}
-	pg_assert_same(9, $calls, 'the readers of the state');
+	pg_assert_same(8, $calls, 'the readers of the state');
+	pg_assert_contains('AND forms.complete = 1 AND $shown', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php'), 'the title of a stored choice asks it in its own query');
 }
 
 // The SEO pass and the canvas pick a Complete record; the Preview draws

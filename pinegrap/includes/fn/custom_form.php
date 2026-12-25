@@ -3551,7 +3551,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
     }
 
     if (isset($tree['children']) && is_array($tree['children'])) {
-        $tree['children'] = pg_cf_reference_choice_nodes($tree['children'], $map);
+        $tree['children'] = pg_cf_reference_choice_nodes(pg_cf_reference_sign_in_nodes($tree['children'], $map), $map);
 
         // Office-use-only fields never appear on the public form. Dropping
         // just the input would leave its label and an empty Bootstrap block
@@ -3645,15 +3645,62 @@ function pg_cf_reference_choices_for($row)
 }
 
 /**
+ * The sign-in line of a reference field that has nothing to offer, as a list
+ * of one node, or an empty list (pg_reference_sign_in_hint()). A field for
+ * the office is not drawn for a visitor; choices given with the row name no
+ * site to sign in to.
+ *
+ * @param array $row     form_fields row (pg_cf_field_map())
+ * @param array $choices what the field offers
+ * @return array
+ */
+function pg_cf_reference_sign_in_node($row, $choices)
+{
+    $html = (!empty($row['office_use_only']) || isset($row['reference_options'])) ? '' : pg_reference_sign_in_hint((int)$row['reference_page_id'], $choices);
+    return ($html === '') ? array() : array(array('type' => 'content', 'children' => array(),
+        'props' => array('contentType' => 'custom_html', 'html' => $html)));
+}
+
+/**
+ * The children of one element with the sign-in line after each reference
+ * pick list or text box that has nothing to offer; a radio button or check
+ * box group gets it where its options would be
+ * (pg_cf_reference_choice_nodes()).
+ *
+ * @param array $children
+ * @param array $map pg_cf_field_map()
+ * @return array
+ */
+function pg_cf_reference_sign_in_nodes($children, $map)
+{
+    $out = array();
+    foreach ($children as $child) {
+        $out[] = $child;
+        $tag = (is_array($child) && isset($child['type']) && $child['type'] === 'semantic' && isset($child['props']['tag']))
+            ? strtolower((string)$child['props']['tag']) : '';
+        if ($tag !== 'select' && $tag !== 'input') continue;
+        $attrs = _pg_cf_node_attrs($child);
+        if (in_array(isset($attrs['type']) ? strtolower($attrs['type']) : '', array('radio', 'checkbox'), true)) continue;
+        $key = mb_strtolower(pg_cf_clean_field_name(isset($attrs['name']) ? $attrs['name'] : ''), 'UTF-8');
+        if ($key === '' || !isset($map[$key]['type']) || !in_array((string)$map[$key]['type'], array('pick list', 'text box'), true)
+            || empty($map[$key]['reference_page_id'])
+            || pg_coll_field_kind(isset($map[$key]['collection_kind']) ? $map[$key]['collection_kind'] : '', (string)$map[$key]['type']) !== 'reference') continue;
+        foreach (pg_cf_reference_sign_in_node($map[$key], (array)pg_cf_reference_choices_for($map[$key])) as $node) $out[] = $node;
+    }
+    return $out;
+}
+
+/**
  * The children of one element with each reference radio button or check
  * box group drawn from the records it may point at: the group's first
  * option (the box, or the wrapper holding only the box and its label, or
  * the box and the label right after it) is repeated once per record, in
  * place of every option the designer drew; the box carries the record's
  * code, its label the record's label, and each box an id of its own the
- * label points at. A group whose form has no records keeps no option: a
+ * label points at. A group with nothing to offer keeps no option: a
  * drawn value is not a record and the server refuses it
- * (pg_coll_check_field()). Name, checked state and the rest are settled
+ * (pg_coll_check_field()); the sign-in line stands in its place where a
+ * sign-in could give one (pg_cf_reference_sign_in_node()). Name, checked state and the rest are settled
  * by pg_cf_apply_field_bindings() afterwards.
  *
  * @param array $children
@@ -3739,6 +3786,7 @@ function pg_cf_reference_choice_nodes($children, $map)
                 $new[] = $node;
             }
         }
+        if (!$choices) $new = pg_cf_reference_sign_in_node($map[$key], $choices);
         $replace[$first['from']] = $new;
         foreach ($found as $unit) {
             for ($j = $unit['from']; $j <= $unit['to']; $j++) $skip[$j] = true;

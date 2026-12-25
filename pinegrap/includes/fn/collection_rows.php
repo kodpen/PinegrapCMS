@@ -1353,10 +1353,11 @@ function pg_coll_rows_site_config($spec, $rows, $errors)
  * @param array  $field  id, label (already in the visitor's language)
  * @param array  $config pg_coll_rows_site_config()
  * @param string $posted the list as posted before a refusal, else ''
+ * @param string $hint   the sign-in line of a row's reference field, HTML
  * @return string HTML
  */
 /* @pg-site-output */
-function pg_coll_rows_site_markup($field, $config, $posted)
+function pg_coll_rows_site_markup($field, $config, $posted, $hint = '')
 {
     $id = (int)$field['id'];
 
@@ -1376,6 +1377,7 @@ function pg_coll_rows_site_markup($field, $config, $posted)
         . ' data-pg-rows="' . h((string)json_encode($config, $flags)) . '"'
         . ' data-pg-rows-words="' . h((string)json_encode(pg_coll_rows_editor_words(), $flags)) . '"></div>'
         . '<input type="hidden" name="rows_' . $id . '" value="' . h((string)$posted) . '" data-pg-rows-value>'
+        . $hint
         . $tags
         . '</div>';
 }
@@ -1429,8 +1431,15 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
         }
     }
 
+    $hint = '';
+    foreach ($spec['fields'] as $field) {
+        if ($hint === '' && isset($field['choices']) && (string)$field['collection_kind'] === 'reference') {
+            $hint = pg_reference_sign_in_hint($field['reference_page_id'], $field['choices']);
+        }
+    }
+
     $label = function_exists('pg_tr_label') ? pg_tr_label((string)$row['label']) : (string)$row['label'];
-    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json);
+    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json, $hint);
 }
 
 /**

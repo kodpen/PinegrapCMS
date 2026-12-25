@@ -3171,7 +3171,8 @@ const StyleDesigner = (function () {
                           '<option value="0">' + esc(_sdT('— Choose a form —')) + '</option>' +
                           _swFormOptions(parseInt(rec.ref || 0, 10) || 0) +
                       '</select>' +
-                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.')))
+                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.'))) +
+                      _cfHint(esc(_sdT('A visitor is offered the records that a record view they may open shows; a form without a record view offers all its records. If the field is required and nothing is left to choose, the visitor cannot send the form.')))
                     : '') +
                 // A rows field keeps its rows as records of another
                 // collection, never of this form (pg_coll_rows_spec()).
