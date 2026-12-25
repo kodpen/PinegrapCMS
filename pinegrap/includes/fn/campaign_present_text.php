@@ -298,7 +298,7 @@ function pg_campaign_present_action_data(array $row)
     if ($action === 'order_review_request') {
         $order_number = db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'");
         $detail_page = (string) pg_sw_catalog_detail_page_name(0);
-        $targets = ($order_number && ($detail_page !== '')) ? pg_review_request_targets((int) $row['order_id']) : array();
+        $targets = ($order_number && ($detail_page !== '')) ? pg_review_request_targets_left((int) $row['order_id'], pg_review_request_targets((int) $row['order_id'])) : array();
         $links = pg_review_request_links($targets, $detail_page);
 
         return $links ? array(

@@ -6757,6 +6757,7 @@
     "The message was deleted.": "Se eliminó el mensaje.",
     "The message was not found.": "No se encontró el mensaje.",
     "The message was not sent: it was to go before an event that has begun.": "El mensaje no se envió: debía salir antes de un evento que ya ha empezado.",
+    "The message was not sent: the customer has already reviewed everything it asks about.": "El mensaje no se envió: el cliente ya ha reseñado todo aquello por lo que pregunta.",
     "The message was posted.": "Se publicó el mensaje.",
     "The message was sent.": "Se envió el mensaje.",
     "The message will be deleted from the queue and not sent.": "El mensaje se eliminará de la cola y no se enviará.",

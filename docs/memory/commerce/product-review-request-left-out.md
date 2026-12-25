@@ -21,7 +21,7 @@ module: reviews
 ## When is it asked?
 - At the start, `pg_review_request_start()`. Nothing left makes no campaign row, so a later shipment of the order may still ask.
 - At sending: `email_campaign_job.php` calls `pg_review_requests_close_reviewed()`, which cancels a due request whose items are all reviewed; the present text (`core/campaign-waiting-present-text.md`) lists only what is left. "Send Campaign" in the panel closes such a request too and says why.
-- A waiting request changed by hand, or one whose profile is off, keeps the links it was made with while one item is left. A mail that went out keeps its links; its page is unchanged.
+- A waiting request changed by hand, or one whose profile is off, keeps the links it was made with while one item is left; so does one sent by hand from the panel before the job or a preview wrote its present text. A mail that went out keeps its links; its page is unchanged.
 
 ## Where does it not apply?
 - The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item as before.
