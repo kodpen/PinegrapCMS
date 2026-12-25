@@ -263,7 +263,7 @@ function ws_wtable_home_choices($viewer, $channels = null)
 {
     $out = array();
 
-    foreach (!ws_wtable_home_ready() ? array() : (is_array($channels) ? $channels : ws_channels_for($viewer)) as $channel) {
+    foreach (!ws_wtable_home_ready() ? array() : (is_array($channels) ? $channels : ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP)) as $channel) {
         if (in_array((string) $channel['kind'], ws_wtable_home_kinds(), true) && empty($channel['archived'])) {
             $out[] = array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'kind' => (string) $channel['kind']);
         }

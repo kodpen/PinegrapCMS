@@ -147,6 +147,21 @@ function ws_messages_newer_count($channel_id, $last_id, $most = 1)
 }
 
 /**
+ * Whether the channel holds a message before a given one, in the version of
+ * the conversation it is in now.
+ *
+ * @param int $channel_id
+ * @param int $first_id
+ * @return bool
+ */
+function ws_messages_has_older($channel_id, $first_id)
+{
+    return (int) db_value("SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id < '" . (int) $first_id . "' AND id > '" . ws_channel_floor($channel_id) . "'
+        LIMIT 1") > 0;
+}
+
+/**
  * The messages around one, as the screen opens on it: up to the newest one
  * when WS_MESSAGES_SINCE_MAX or fewer lie between, else the messages around
  * it alone. The screen then holds a window of the conversation and reads on
@@ -371,14 +386,17 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     // The people the reader mentioned in their own messages who are not in
     // the channel: the screen offers to invite them.
-    foreach ($rows as $row) {
-        if (($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']) && ((int) $row['deleted_at'] === 0)
-            && (strpos((string) $row['body'], '<@user:') !== false)) {
-            $outside = ws_message_mentions_outside($viewer, $row);
+    $mentioning = array_filter($rows, function ($row) use ($viewer) {
+        return ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']) && ((int) $row['deleted_at'] === 0)
+            && (strpos((string) $row['body'], '<@user:') !== false);
+    });
+    $inside = ws_message_mentions_inside($mentioning);
 
-            if (!empty($outside)) {
-                $extra['outside'][(int) $row['id']] = array_values(ws_people($outside));
-            }
+    foreach ($mentioning as $row) {
+        $outside = ws_message_mentions_outside($viewer, $row, $inside);
+
+        if (!empty($outside)) {
+            $extra['outside'][(int) $row['id']] = array_values(ws_people($outside));
         }
     }
 
@@ -1867,11 +1885,14 @@ function ws_channel_can_invite($viewer, $channel)
  * somebody who could bring them in. In a private channel the mention has not
  * reached them at all.
  *
- * @param array $viewer
- * @param array $message
+ * @param array      $viewer
+ * @param array      $message
+ * @param array|null $inside  ws_message_mentions_inside() of the messages this
+ *                            one is among, when the caller read it; null asks
+ *                            each person's membership
  * @return int[]
  */
-function ws_message_mentions_outside($viewer, $message)
+function ws_message_mentions_outside($viewer, $message, $inside = null)
 {
     $channel = ws_channel($message['channel_id']);
 
@@ -1888,12 +1909,46 @@ function ws_message_mentions_outside($viewer, $message)
             continue;
         }
 
-        if (ws_is_team_member($user_id) && !ws_channel_membership($channel['id'], $user_id)) {
+        $is_inside = is_array($inside) ? isset($inside[(int) $channel['id']][$user_id]) : (bool) ws_channel_membership($channel['id'], $user_id);
+
+        if (ws_is_team_member($user_id) && !$is_inside) {
             $out[$user_id] = $user_id;
         }
     }
 
     return array_values($out);
+}
+
+/**
+ * Which of the people some messages mention are in the channel each message
+ * is in, in one query.
+ *
+ * @param array[] $messages ws_messages rows
+ * @return array channel id => (user id => true)
+ */
+function ws_message_mentions_inside($messages)
+{
+    $channels = array();
+    $people = array();
+    $out = array();
+
+    foreach ((array) $messages as $message) {
+        foreach (ws_tokens($message['body']) as $token) {
+            if (($token['type'] === 'user') && ((int) $token['id'] > 0)) {
+                $channels[(int) $message['channel_id']] = (int) $message['channel_id'];
+                $people[(int) $token['id']] = (int) $token['id'];
+            }
+        }
+    }
+
+    if (!empty($people)) {
+        foreach ((array) db_items("SELECT channel_id, user_id FROM ws_channel_members
+            WHERE channel_id IN (" . implode(',', $channels) . ") AND user_id IN (" . implode(',', $people) . ")") as $row) {
+            $out[(int) $row['channel_id']][(int) $row['user_id']] = true;
+        }
+    }
+
+    return $out;
 }
 
 /**
