@@ -205,10 +205,13 @@ function day($days) { return date('Y-m-d', strtotime(($days < 0 ? '' : '+') . $d
 // mug (15). Bought today, so the access ends in 60 days.
 function shop(array $order = array())
 {
-	db::$con = new \PDO('sqlite::memory:');
+	// PHP 8.4 gives SQLite a class of its own; 8.5 warns of the older names.
+	$sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$function = ($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	db::$con = new $sqlite('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	db::$con->sqliteCreateFunction('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
-	db::$con->sqliteCreateFunction('CONCAT', function () { return implode('', func_get_args()); });
+	db::$con->$function('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
+	db::$con->$function('CONCAT', function () { return implode('', func_get_args()); });
 	db::$log = db::$locks = db::$asked = db::$answer = array();
 	db::$busy = '';
 	db::$meanwhile = null;
