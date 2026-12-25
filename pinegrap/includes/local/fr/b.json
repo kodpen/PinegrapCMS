@@ -508,6 +508,8 @@
     "Before/After": "Avant/Après",
     "Before: {var:1}, now: {var:2}": "Avant : {var:1}, maintenant : {var:2}",
     "Begin": "Commencer",
+    "Begin Again": "Recommencer",
+    "Begin Again: every row is imported anew with the choices you made now, also the ones that are done.": "Recommencer : chaque ligne est importée à nouveau avec les choix d’aujourd’hui, y compris celles déjà faites.",
     "Begin checkout": "Début de validation de commande",
     "Beginner": "Débutant",
     "Behind": "En retard",

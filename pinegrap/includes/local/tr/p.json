@@ -1272,6 +1272,8 @@
     "Personal data inventory, retention rules and requests": "Kişisel veri envanteri, saklama kuralları ve başvurular",
     "Personal data protection (KVKK and GDPR)": "Kişisel verilerin korunması (KVKK ve GDPR)",
     "Personal data summary": "Kişisel veri özeti",
+    "Personal data was erased on this site after the import began, so this row was not imported.": "İçe aktarma başladıktan sonra bu sitede kişisel veri silindi, bu yüzden bu satır içe aktarılmadı.",
+    "Personal data was erased on this site while the import ran, so it stopped at the row it had reached. Go on with it from the import screen.": "İçe aktarma sürerken bu sitede kişisel veri silindi; içe aktarma geldiği satırda durdu. İçe aktarma ekranından devam edin.",
     "Personal plans made for a customer": "Bir müşteri için yapılan kişisel planlar",
     "Personal training": "Kişisel antrenman",
     "Personal training session": "Kişisel antrenman seansı",

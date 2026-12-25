@@ -122,7 +122,7 @@ function test_import_screens_ask_before_the_contact_is_written()
 	foreach (array('import_contacts.php', 'import_users.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		$asked = strpos($source, 'pg_contact_import_hold_refusal(');
-		pg_assert_true(($asked !== false) && ($asked < strpos($source, 'INSERT INTO contacts (')), $file);
+		pg_assert_true(($asked !== false) && ($asked < strpos($source, ($file === 'import_contacts.php') ? '$add_contact($row, $line, $row_opt_in);' : 'INSERT INTO contacts (')), $file);
 		pg_assert_contains("['held']", $source, $file . ' counts it');
 	}
 }

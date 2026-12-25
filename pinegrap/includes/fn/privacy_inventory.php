@@ -110,6 +110,7 @@ function pg_privacy_inventory_retentions()
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
+        'list_imports'     => 'Cut-off imports: 7 days after the last row',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -293,6 +294,10 @@ function pg_privacy_inventory()
         'record_imports' => array('categories' => array('identity', 'contact', 'address', 'messages'), 'subjects' => array('customer', 'visitor', 'applicant'),
             'purpose' => 'Files that undo an import of corrected form records; read by whoever may edit the form\'s records, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('record_imports', 'form_submissions'),
             'files' => 'pg_record_import_files_kept'),
+        // Files in data/list_imports, not a table.
+        'list_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'visitor', 'staff'),
+            'purpose' => 'Rows of a contact or user import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
+            'files' => 'pg_list_run_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
 
@@ -490,6 +495,7 @@ function pg_privacy_inventory_counts()
 
         if (isset($line['files'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
             $counts[$table]['records'] = (int) $line['files']();
             continue;
         }

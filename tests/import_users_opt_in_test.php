@@ -91,7 +91,7 @@ function test_import_users_writes_the_answer()
 	pg_assert_true(($kept !== false) && ($kept > $insert), 'a yes does not undo a refusal');
 	pg_assert_true(($consent !== false) && ($consent > $kept), 'the switch writes a consent record, after that check');
 	pg_assert_true(strpos($source, '$refuse_address($email_address, 0)') > $skipped, 'a no counts also on a row that is skipped');
-	pg_assert_contains("pg_audit_record_many('create', 'contacts'", $source, 'the audit trail names who made the contacts');
+	pg_assert_contains('pg_list_run_audit($run);', $source, 'the audit trail names who made the contacts');
 }
 
 // One rule, one switch, one script and one result on both screens.

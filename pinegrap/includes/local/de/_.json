@@ -1777,6 +1777,7 @@
     "{var:1} is back at its place.": "{var:1} ist wieder an seinem Platz.",
     "{var:1} is back in stock": "{var:1} ist wieder auf Lager",
     "{var:1} is behind by {var:2} %, and the difference is unlikely to be chance.": "{var:1} liegt um {var:2} % zurück, und der Unterschied ist wahrscheinlich kein Zufall.",
+    "{var:1} is being imported at this moment: {var:2} of {var:3} rows are done.": "{var:1} wird gerade importiert: {var:2} von {var:3} Zeilen sind erledigt.",
     "{var:1} is below the smallest accepted value.": "{var:1} liegt unter dem kleinsten erlaubten Wert.",
     "{var:1} is blocked.": "{var:1} ist gesperrt.",
     "{var:1} is blocked; what the site kept of it has been deleted.": "{var:1} ist gesperrt; was die Website davon gespeichert hatte, wurde gelöscht.",

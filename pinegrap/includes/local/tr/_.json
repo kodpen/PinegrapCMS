@@ -1797,6 +1797,7 @@
     "{var:1} is back at its place.": "{var:1} yerine geri döndü.",
     "{var:1} is back in stock": "{var:1} yeniden stokta",
     "{var:1} is behind by {var:2} %, and the difference is unlikely to be chance.": "{var:1} %{var:2} geride ve farkın tesadüf olması pek olası değil.",
+    "{var:1} is being imported at this moment: {var:2} of {var:3} rows are done.": "{var:1} şu anda içe aktarılıyor: {var:3} satırın {var:2} tanesi tamam.",
     "{var:1} is below the smallest accepted value.": "{var:1} kabul edilen en küçük değerin altında.",
     "{var:1} is blocked.": "{var:1} engellendi.",
     "{var:1} is blocked; what the site kept of it has been deleted.": "{var:1} engellendi; sitede ondan kalanlar silindi.",
