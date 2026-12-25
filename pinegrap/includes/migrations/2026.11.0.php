@@ -376,7 +376,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
-	upgrade_2026_11_0_form_gives_waiting();     // 11.0.391
+	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 
 }
 
@@ -13544,7 +13544,7 @@ function upgrade_2026_11_0_address_columns_exact() {
 
 }
 
-// 11.0.391 - What a form with a fee gives waits for its payment on the record:
+// 11.0.390 - What a form with a fee gives waits for its payment on the record:
 // forms.gives_waiting, JSON of setting ids, days and flags as they stood at
 // the send, NULL while nothing waits (includes/fn/form_gives.php). It is
 // written at the send and emptied by the payment. The records there are keep
