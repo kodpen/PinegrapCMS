@@ -17,7 +17,7 @@ module: file_box, product_form_uploads
 ## What does the browser refuse?
 - `assets/js/pg_file_box.js`, printed only where a box carries `data-pg-file-box` (types, max, total, the translated sentences; `pg_file_box_inject()` in `get_page_content.php`). Type, size, HEIC in a picture box, and the files of the form together over the request's limit.
 - The text is an `invalid-feedback` with `role="alert"` before the line, named in `aria-describedby`, with "Remove the file" under it. It stands outside a wrapper a theme's script puts round the input (the shipped classic theme puts it inside a button).
-- The form waits: a `novalidate` form through `setCustomValidity()` (its own script lists it with the other fields), any other through the script's submit listener. `formnovalidate` buttons pass.
+- The form waits: a `novalidate` form through `setCustomValidity()` (its own script lists it with the other fields), any other through the script's submit listener, whatever the button: the cart's Update and Checkout carry `formnovalidate` and still send the file.
 - Help only: no server check was changed, and without scripts the line still stands.
 
 ## What may a designer do with the line?

@@ -85,7 +85,7 @@
         var node = box;
         var i;
 
-        for (i = 0; node && i < 5; i++, node = node.parentElement) {
+        for (i = 0; node && node !== box.form && i < 8; i++, node = node.parentElement) {
             if (node.nextElementSibling && ids.indexOf(node.nextElementSibling.id) >= 0) {
                 node.insertAdjacentElement('afterend', el);
                 return;
@@ -214,12 +214,14 @@
     });
 
     // Before the form's own listeners and the line "It is being sent". A form
-    // of the form widgets stops itself and lists its other fields too.
+    // of the form widgets stops itself and lists its other fields too. The
+    // cart's Update and Checkout carry formnovalidate, as a required field
+    // must not hold them back, and send the file all the same: they wait.
     document.addEventListener('submit', function (e) {
         var form = e.target;
         var bad;
 
-        if (!form || !form.elements || form.hasAttribute('data-pg-validated') || (e.submitter && e.submitter.hasAttribute('formnovalidate'))) {
+        if (!form || !form.elements || form.hasAttribute('data-pg-validated')) {
             return;
         }
         bad = boxes(form, null).filter(function (box) { return box.pgFileRefused && !box.disabled; })[0];

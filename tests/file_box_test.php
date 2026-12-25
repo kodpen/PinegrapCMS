@@ -255,7 +255,7 @@ const box = id => {
 const a = box('a'), z = box('z');
 const put = (b, name, size) => { b.files = name ? [{ name, size }] : []; heard.change({ target: b }); };
 const said = b => { const f = byId[b.id + '-feedback']; return f ? f.textContent : ''; };
-const send = () => { let held = false; heard.submit({ target: form, preventDefault() { held = true; }, stopImmediatePropagation() {} }); return held; };
+const send = () => { let held = false; heard.submit({ target: form, submitter: { hasAttribute: n => n === 'formnovalidate' }, preventDefault() { held = true; }, stopImmediatePropagation() {} }); return held; };
 const r = {};
 put(a, 'work.psd', 10); r.type = said(a); r.role = byId['a-feedback'].getAttribute('role'); r.order = a.cell.kids.map(k => k.id || 'wrap').join(); r.names = a.getAttribute('aria-describedby'); r.held = send(); r.focus = focused === a;
 put(a, 'IMG.HEIC', 10); r.heic = said(a);
@@ -277,7 +277,7 @@ JS;
 	pg_assert_same('alert', $r['role'], 'a screen reader says it');
 	pg_assert_same('wrap,a-feedback,a-remove,a-takes', $r['order'], 'outside the wrapper a theme puts round the box');
 	pg_assert_same('a-takes a-feedback', $r['names']);
-	pg_assert_true($r['held'] && $r['focus'], 'the form waits at the box');
+	pg_assert_true($r['held'] && $r['focus'], 'the form waits at the box, for the cart\'s formnovalidate buttons too');
 	pg_assert_contains('IMG.HEIC is a HEIC photo', $r['heic']);
 	pg_assert_contains('big.PDF is larger than', $r['size']);
 	pg_assert_same('', $r['ok'], 'the limit itself is taken');
