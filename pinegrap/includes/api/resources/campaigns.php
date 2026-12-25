@@ -1040,7 +1040,27 @@ function api_campaigns_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'campaign', array('contact_group_ids' => $checked['included'], 'excluded_contact_group_ids' => $checked['excluded']));
+	// Counted only for a rehearsal, which writes nothing: the real call picks
+	// the recipients below, and refuses when there are none.
+	if (api_dry_run_requested()) {
+
+		$total = pg_email_campaign_recipient_count($owner, $checked);
+
+		if ($total === 0) {
+
+			api_fail_validation(pg_email_campaign_nobody_to_send_to(), 'contact_group_ids');
+
+		}
+
+		$picked_later = array_intersect(array_map('intval', array_merge($checked['included'], $checked['excluded'])), pg_audience_dynamic_group_ids());
+
+		api_dry_run_stop('created', 'campaign', array(
+			'contact_group_ids'          => $checked['included'],
+			'excluded_contact_group_ids' => $checked['excluded'],
+			'recipients'                 => ($total === null) ? null : array('total' => $total, 'estimate' => (bool)$picked_later)
+		));
+
+	}
 
 	$made = pg_email_campaign_text_create($owner, $checked);
 

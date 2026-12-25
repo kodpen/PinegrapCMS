@@ -451,6 +451,16 @@ function pg_email_campaign_recipient_count($user, $checked)
 }
 
 /**
+ * Why a checked campaign is not made when its groups give no address.
+ *
+ * @return string plain text
+ */
+function pg_email_campaign_nobody_to_send_to()
+{
+    return lang('The contact groups chosen hold no address this campaign may go to.');
+}
+
+/**
  * Makes the campaign pg_email_campaign_text_check() found right: picks its
  * recipients, then writes it paused.
  *
@@ -464,7 +474,7 @@ function pg_email_campaign_text_create($user, $checked)
     $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], pg_email_campaign_checked_groups($checked), $checked['entered']);
 
     if (is_array($picked) && empty($picked['recipients'])) {
-        return array('id' => 0, 'error' => lang('The contact groups chosen hold no address this campaign may go to.'), 'failed' => false);
+        return array('id' => 0, 'error' => pg_email_campaign_nobody_to_send_to(), 'failed' => false);
     }
 
     $id = is_array($picked) ? pg_email_campaign_insert($checked['values'], $picked, (int) $user['id']) : 0;
