@@ -522,13 +522,36 @@ function pg_profile_flow_followers_drain()
  * upgrade lock is, since sites may share one software directory. A PHP file
  * that exits first, so the web server never serves what it holds.
  *
+ * An installation that finishes in one request has no DB_DATABASE yet, as
+ * data/config.php is written on the way, and leaves its mark under the
+ * database's name alone; the site then reads that file.
+ *
  * @return string
  */
 function pg_profile_flow_switch_file()
 {
-    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $folder = PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_';
 
-    return PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_' . md5($database) . '.php';
+    if (!defined('DB_DATABASE')) {
+        return $folder . md5((string) db_value("SELECT DATABASE()")) . '.php';
+    }
+
+    return pg_profile_flow_switch_newer($folder . md5(DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '')) . '.php', $folder . md5(DB_DATABASE) . '.php');
+}
+
+/**
+ * The file a site's state is read from: its own, unless an installation left
+ * a newer one (a reinstallation finds the file of the site before it).
+ *
+ * @param string $own
+ * @param string $installed
+ * @return string
+ */
+function pg_profile_flow_switch_newer($own, $installed)
+{
+    clearstatcache();
+
+    return (is_file($installed) && (!is_file($own) || (filemtime($installed) > filemtime($own)))) ? $installed : $own;
 }
 
 /**
@@ -671,15 +694,52 @@ function pg_profile_flow_switch_mark_new_site($now)
 }
 
 /**
+ * Whether a profile is the "Order Shipped" e-mail the installer writes, as it
+ * wrote it: the values of pg_install_order_shipped_profile() in an offered
+ * language. The body is left out, as its lines grew between betas, and so is
+ * the sender, which follows the site's name and address. Pure but for lang().
+ *
+ * @param array $profile email_campaign_profiles row
+ * @return bool
+ */
+function pg_profile_flow_installer_made($profile)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+
+    if ((string) ($profile['action'] ?? '') !== 'order_shipped') {
+        return false;
+    }
+
+    $left_out = array_flip(array('body', 'from_name', 'from_email_address', 'reply_email_address'));
+
+    foreach (array_keys(pg_software_languages()) as $language) {
+        $same = true;
+
+        foreach (array_diff_key(pg_install_order_shipped_profile($language, '', ''), $left_out) as $column => $value) {
+            $same = $same && isset($profile[$column]) && ((string) $profile[$column] === (string) $value);
+        }
+
+        if ($same) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Whether a site is one installed from a beta whose installer wrote its
- * shipping e-mail above the mark: a new installation, every profile made by
- * the installer (within the hour a design template may take), and one of
- * them above the mark and not yet a flow. Pure.
+ * shipping e-mail above the mark, with every profile still as the
+ * installation left it. The installer's e-mail is the last profile an
+ * installation writes, so a higher id is a person's, and so is a profile made
+ * later than the hour a design template may take. A profile whose two times
+ * differ was changed since; the starter's rows get theirs from two statements
+ * and may be a second apart. One profile a person made or changed is enough
+ * for a no, as the mark covers them all. Pure but for lang().
  *
  * @param int     $installed_at when the site was installed, 0 for a site
  *                              that is not a new installation
- * @param array[] $profiles     email_campaign_profiles rows: id,
- *                              created_timestamp
+ * @param array[] $profiles     email_campaign_profiles rows
  * @param int     $ceiling      the mark's ceiling, 0 without a mark
  * @param int[]   $switched     head id => flow id
  * @return bool
@@ -690,43 +750,55 @@ function pg_profile_flow_switch_beta_site($installed_at, $profiles, $ceiling, $s
         return false;
     }
 
-    $above = false;
+    $last = null;
 
     foreach ((array) $profiles as $profile) {
-        if ((int) $profile['created_timestamp'] > (int) $installed_at + 3600) {
+        $created = (int) $profile['created_timestamp'];
+
+        if (($created > (int) $installed_at + 3600) || ((int) $profile['last_modified_timestamp'] > $created + 1)) {
             return false;
         }
 
-        $above = $above || (((int) $profile['id'] > (int) $ceiling) && !isset($switched[(int) $profile['id']]));
+        if (($last === null) || ((int) $profile['id'] > (int) $last['id'])) {
+            $last = $profile;
+        }
     }
 
-    return $above;
+    return ($last !== null) && ((int) $last['id'] > (int) $ceiling) && !isset($switched[(int) $last['id']])
+        && pg_profile_flow_installer_made($last);
 }
 
 /**
  * The update step's part for a site installed from a beta
  * (pg_profile_flow_switch_beta_site()): the installer's mark, written late.
  * Its people have seen the profile, so the report and the bell tell them
- * where it went. A second run finds the profile under the mark.
+ * where it went. A second run finds the profile under the mark. A site whose
+ * shop is switched off ships nothing and is left alone.
  *
  * @param int $now
  * @return array marked (bool), error ('' or why it could not be marked)
  */
 function pg_profile_flow_switch_mark_beta_site($now)
 {
+    $none = array('marked' => false, 'error' => '');
+
+    if ((int) db_value("SELECT ecommerce FROM config LIMIT 1") !== 1) {
+        return $none;
+    }
+
     $state = pg_profile_flow_switch_state();
     $switched = pg_profile_flow_switched();
-    $profiles = db_items("SELECT id, created_timestamp FROM email_campaign_profiles");
+    $profiles = db_items("SELECT * FROM email_campaign_profiles");
+    $profiles = is_array($profiles) ? $profiles : array();
     $installed_at = (int) db_value("SELECT value FROM config_text WHERE name = '" . e(pg_session_new_installation_name()) . "'");
 
-    if (!pg_profile_flow_switch_beta_site($installed_at, is_array($profiles) ? $profiles : array(), (int) ($state['ceiling'] ?? 0), $switched)) {
-        return array('marked' => false, 'error' => '');
+    if (!pg_profile_flow_switch_beta_site($installed_at, $profiles, (int) ($state['ceiling'] ?? 0), $switched)) {
+        return $none;
     }
 
     $due = array('switched' => $switched) + pg_profile_flow_switch_due(max(array_map('intval', array_column($profiles, 'id'))), $now);
 
-    return pg_profile_flow_switch_write($due) ? array('marked' => true, 'error' => '')
-        : array('marked' => false, 'error' => 'data/ cannot be written');
+    return pg_profile_flow_switch_write($due) ? array('marked' => true) + $none : array('error' => 'data/ cannot be written') + $none;
 }
 
 /**

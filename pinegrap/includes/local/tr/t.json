@@ -9429,6 +9429,7 @@
     "The shipping address fields have been updated with": "Gönderim adresi alanları şu şekilde güncellendi:",
     "The shipping address step for this recipient": "Bu alıcının teslimat adresi adımı",
     "The shipping company, or the store itself when its own vehicle delivers.": "Kargo firması ya da kendi aracıyla teslim ediyorsa mağazanın kendisi.",
+    "The shipping e-mail written at the installation becomes an automation flow at the general job's next run.": "Kurulumda yazılan kargo e-postası, genel görevin bir sonraki çalışmasında bir otomasyon akışına dönüşür.",
     "The shipping label of order {var:1} is kept with the order. Print it below or on the order screen.": "{var:1} numaralı siparişin kargo etiketi siparişle birlikte saklandı. Aşağıdan ya da sipariş ekranından yazdırın.",
     "The shipping label was cancelled.": "Kargo etiketi iptal edildi.",
     "The shipping label was created. Tracking number: {var:1}": "Kargo etiketi oluşturuldu. Takip numarası: {var:1}",
