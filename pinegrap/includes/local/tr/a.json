@@ -5850,6 +5850,7 @@
     "Add the key to your authenticator app by hand (Google Authenticator, Aegis, 1Password, Microsoft Authenticator), then enter the code it shows.": "Anahtarı doğrulama uygulamanıza (Google Authenticator, Aegis, 1Password, Microsoft Authenticator) elle ekleyin, sonra uygulamanın gösterdiği kodu girin.",
     "Add the line": "Satırı ekleyin",
     "Add the lines that match no record": "Hiçbir kayıtla eşleşmeyen satırları ekle",
+    "Add the link": "Bağlantıyı ekle",
     "Add the list of {var}": "{var} listesini ekle",
     "Add the loop-guard text to its requests": "İsteklerine döngü koruma metnini ekle",
     "Add the next page": "Sonraki sayfayı ekle",

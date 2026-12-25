@@ -3241,6 +3241,47 @@ function pg_account_email_has_link($body, $token)
     return (bool)preg_match('/[?&;]k=' . preg_quote($token, '/') . '(?![A-Za-z0-9])/', $body);
 }
 
+// Whether the layout of an Account E-mail widget carries the link that
+// confirms the address ('__confirm_address_url') in a welcome e-mail: bound
+// to an element, or written as ^^token^^ in a text or an attribute, in a part
+// the welcome draws. A part under another condition, the main loop and a
+// condition that only asks about the link carry nothing. The designer's line
+// asks the same rule: _swAccountEmailLayoutConfirms() in
+// style_designer.src.js; tests/fixtures/designer/account_email_confirm_layouts.json
+// holds both to one table.
+function pg_account_email_layout_confirms($node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    $token = '__confirm_address_url';
+    foreach ($node['children'] as $child) {
+        if (!is_array($child)) continue;
+        if (isset($child['type']) && $child['type'] === 'loop_area' && !pg_sw_list_is_sourced($child)) continue;
+        $props = (isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $binds = (isset($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
+        if (!empty($binds['eo_visible_if']) && !in_array($binds['eo_visible_if'], array('is_welcome', 'can_confirm_address'), true)) continue;
+        foreach (array_merge(array('eo_visible_if'), pg_sw_cond_names()) as $name) unset($binds[$name]);
+        if (in_array($token, $binds, true)) return true;
+        $props['_bindings'] = $binds;
+        $written = false;
+        array_walk_recursive($props, function ($value) use ($token, &$written) {
+            if (is_string($value) && strpos($value, '^^' . $token . '^^') !== false) $written = true;
+        });
+        if ($written || pg_account_email_layout_confirms($child)) return true;
+    }
+    return false;
+}
+
+// Whether a welcome e-mail is kept out of the failure log and the failure
+// notice: a link was made ($token) and the drawn body holds its token in any
+// form, wherever on the page it stands, or the widget's layout carries the
+// link ($layout, pg_account_email_layout_confirms()).
+function pg_account_email_confirm_secret($body, $layout, $token)
+{
+    $token = is_scalar($token) ? (string)$token : '';
+    if ($token === '') return false;
+    return $layout || (is_string($body) && strpos($body, $token) !== false);
+}
+
 // The subject and the drawn page of an account's e-mail, both in the
 // language of the account ($role, pg_outside_mail_account_lang()). $subject is
 // the widget's own, $fallback (a lang() text) stands in for an empty one.
@@ -3288,18 +3329,20 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
     $to = is_array($user) ? (string)$user['user_email'] : '';
     if ($to === '') return false;
 
-    $draw = function ($link) use ($user, $user_id, $set) {
-        return pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id, 'set_password_url' => $link),
+    // The widget notes in $layout that its layout carries the link.
+    $layout = new \ArrayObject();
+    $draw = function ($link) use ($user, $user_id, $set, $layout) {
+        return pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id, 'set_password_url' => $link, 'layout' => $layout),
             $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
     $token = (pg_confirm_address_account($user_id) !== null) ? pg_password_reset_new_token() : null;
     list($subject, $body) = $draw(($token !== null) ? pg_confirm_address_link($token['token'], false) : '');
-    $linked = ($token !== null) && pg_account_email_has_link($body, $token['token']);
-    if ($linked && !pg_confirm_address_store($user_id, $token['hash'])) {
+    $secret = ($token !== null) && pg_account_email_confirm_secret($body, !empty($layout['confirms']), $token['token']);
+    if ($token !== null && pg_account_email_has_link($body, $token['token']) && !pg_confirm_address_store($user_id, $token['hash'])) {
         list($subject, $body) = $draw('');
-        $linked = false;
+        $secret = false;
     }
 
     return email(array(
@@ -3311,7 +3354,7 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         'body'               => $body,
         'queue'              => true,
         // A live link: kept out of the failure log and the failure notice.
-        'secret'             => $linked));
+        'secret'             => $secret));
 }
 
 // What a session list calls an auth_tokens row: the browser and system of a
@@ -3402,6 +3445,8 @@ function _render_system_widget_account_email($tree_json, $widget_id, $cfg = arra
 
     $ctx  = pg_sw_render_context();
     $acct = (!empty($ctx['email']) && isset($ctx['account_email']) && is_array($ctx['account_email'])) ? $ctx['account_email'] : null;
+    // What the sender of a welcome asks (pg_account_email_send_welcome()).
+    if (isset($acct['layout']) && $acct['layout'] instanceof \ArrayObject && pg_account_email_layout_confirms($tree)) $acct['layout']['confirms'] = true;
 
     $kind   = '';
     $member = array();
