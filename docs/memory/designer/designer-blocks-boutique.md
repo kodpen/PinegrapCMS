@@ -1,6 +1,6 @@
 ---
 name: designer-blocks-boutique
-description: Boutique block family (boutique-, own group): edit hero with a picture stack and a numbered index, gift wrapping, ring size guide with a line to check the scale; Store and general blocks placed instead; test
+description: Boutique block family (boutique-, own group): edit hero with a picture stack and a numbered index, gift wrapping, ring size guide; test
 ---
 
 ## Where does it live?
