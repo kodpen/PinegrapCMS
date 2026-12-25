@@ -6917,6 +6917,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
         $_civ_var_more = pg_product_more_images(array_keys($_civ_var_covers));
         $_civ_var_covers = pg_product_rows_pictures_shown($_civ_var_covers, 'image_name', $_civ_var_more);
+        foreach (is_array($_civ_var_rows) ? $_civ_var_rows : array() as $_vi => $_vr) {
+            $_civ_var_rows[$_vi]['product_image'] = $_civ_var_covers[(int)$_vr['product_id']]['image_name'];
+        }
         if (is_array($_civ_var_rows)) {
             pg_market_prices_read(array_unique(array_column($_civ_var_rows, 'product_id')));
             foreach ($_civ_var_rows as $_vr) {
@@ -6948,7 +6951,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     $_p_oos         = ($_p_oos_notice && !$_p_back) ? 1 : 0;
                     // Drawn by a script when the variant is picked, so with its
                     // version here: the page's output does not reach it.
-                    $_p_image_url   = pg_file_page_address($_civ_var_covers[$_pid]['image_name'], $base_path);
+                    $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:

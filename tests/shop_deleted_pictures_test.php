@@ -191,6 +191,7 @@ function test_shop_deleted_pictures_pages_ask_before_they_draw()
 		array('includes/fn/widgets_catalog.php', '$products = pg_shop_rows_pictures($products);', "pg_product_picture_url(\$p['image_name'] ?? '', \$base_path)", 2),
 		array('includes/fn/widgets_catalog.php', "\$children = pg_shop_rows_pictures(\$children, '');", "pg_product_picture_url(\$cg['image_name'] ?? '', \$base_path)", 1),
 		array('includes/fn/widgets_catalog.php', '$rows = pg_shop_rows_pictures($rows);', '_civ_normalize_xsell_item(array(', 1),
+		array('includes/fn/widgets_catalog.php', "\$_civ_var_rows[\$_vi]['product_image'] = \$_civ_var_covers[(int)\$_vr['product_id']]['image_name'];", "pg_file_page_address((string)\$_vr['product_image'], \$base_path)", 1),
 		array('includes/fn/widgets_lists_cart.php', "pg_shop_rows_pictures(\$rows, 'product_id')", "pg_product_picture_url(\$r['image_name'], \$base)", 1),
 		array('includes/fn/widgets_lists_product.php', "pg_shop_rows_pictures(\$parts, 'product_id')", 'pg_sw_list_product_bundle_rows($bundles[$pid]', 1),
 		array('includes/fn/widgets_order_form.php', 'return pg_shop_rows_pictures(db_items(', "pg_product_picture_url(\$p['image_name'], PATH)", 1),
