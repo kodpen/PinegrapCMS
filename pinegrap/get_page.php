@@ -570,7 +570,7 @@ case 'membership':
 			date('Y-m-d'));
 		if ($membership_refusal === 'member_id')
 		{
-			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
+			output_error(pg_membership_page_no_member_message(pg_url_with_send_to(pg_membership_entrance_url(), pg_visitor_return_url())), 403);
 		}
 		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
 		{
