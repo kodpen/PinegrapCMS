@@ -1192,9 +1192,10 @@ function bs6_scope_kind($path)
 		return 'site';
 	}
 
-	// The Legacy design converter writes Bootstrap 5.3.8 site markup only;
-	// the Assistant's browser check presses the controls of that markup.
-	if ($path === 'includes/fn/legacy_bootstrap.php' || $path === 'assets/js/designer_ai_check.js') {
+	// The Legacy design converter writes Bootstrap 5.3.8 site markup only, and
+	// a moved design's widget layouts the markup of the classic regions; the
+	// Assistant's browser check presses the controls of that markup.
+	if (in_array($path, array('includes/fn/legacy_bootstrap.php', 'includes/fn/legacy_region_starters.php', 'assets/js/designer_ai_check.js'), true)) {
 		return 'site';
 	}
 
