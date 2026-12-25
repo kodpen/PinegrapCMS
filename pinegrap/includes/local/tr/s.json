@@ -805,6 +805,7 @@
     "Scheduled campaigns": "Zamanlanmış kampanyalar",
     "Scheduled campaigns that are put on hold at their hour if the account is still disabled then: {var:1}.": "Saati geldiğinde hesap hâlâ devre dışıysa beklemeye alınacak zamanlanmış kampanyalar: {var:1}.",
     "Scheduled flow": "Zamanlanmış akış",
+    "Scheduled for": "Planlanan zaman",
     "Scheduled for {var:1}. Only you see it until then.": "{var:1} için zamanlandı. O zamana kadar yalnız siz görürsünüz.",
     "Scheduled for {var:1}: “{var:2}”. Only you see it until it is posted.": "{var:1} için zamanlandı: “{var:2}”. Gönderilene kadar yalnızca siz görürsünüz.",
     "Scheduled job": "Zamanlanmış görev",
