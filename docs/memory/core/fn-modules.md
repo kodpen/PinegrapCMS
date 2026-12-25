@@ -782,6 +782,7 @@ description: Generated from the module field of the memory files: each includes/
 - `record_old_file`: [[record-old-file-address]]
 - `record_revisions`: [[collection-history]], [[collection-revisions]], [[collection-revisions-hunt]]
 - `record_sender`: [[record-address-change-sender]]
+- `record_sender_leave`: [[record-leaves-its-account-whole]]
 - `record_site_link`: [[record-write-site-link]], [[town-hall-week-hunt]]
 - `record_video_update`: [[record-update-time-and-video]], [[record-update-time-and-video-by-hand]]
 - `reference_choice_status`: [[reference-choices-for-visitors]]
