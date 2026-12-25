@@ -1,0 +1,23 @@
+---
+name: erasure-imports
+description: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision]
+---
+
+## What does an erasure do with the source keys?
+- Architect (2026-12-25): a source key of the person's contact or account in `import_items` becomes a one-way hash keyed with the site's `ENCRYPTION_KEY` (`erased:` and 64 hex characters, `pg_import_erased_key()`); the row stays. The importer looks for the key and for the hash.
+- The rows are found by the contact or account they made (`idx_item`) and by the keys that are an address (`<shop>:email:<address>`).
+- The hash is also kept as a row of import 0, which neither Undo nor the 30-day sweep of `import_items` touches: the same file is refused for that row later too. A key that is only a line number (`<shop>:line:<n>`) gets no such row: the line of another file is somebody else's.
+
+## What does the import say of such a row?
+- It is skipped, on the check before the import and in the report, with "Not imported: the personal data of this row's person was erased on this site." The line carries neither name nor address: "Deleted customer" and the hash.
+- Nothing else is read from the row: no consent is written and no tax exemption is listed.
+
+## What happens to the files?
+- Architect (2026-12-25): the uploaded file of a finished (done or failed) import that holds the person goes with the erasure, and so does the place it kept (`data/temp/import_<id>.json`); the import's own result rows stay. Without the file the import can still be undone.
+- A file holds the person when it made their contact or account, when its report names them, or when one of their addresses stands in it (read in pieces of 1 MB).
+- The file of an import still running, or checked and not started, stays: it is listed under "Where the name may still stand" with the day it goes by itself (30 days after the end; 7 days after the upload).
+
+## Where is it?
+- `includes/fn/privacy_imports.php`; entries `import_items` and `import_files` of `pg_privacy_erase_tables()`, kinds `import_files_running` and `import_files_waiting` of `pg_privacy_names_left_kinds()`.
+
+Related: docs/memory/core/privacy-copied-texts.md, docs/memory/core/personal-data-erasure.md
