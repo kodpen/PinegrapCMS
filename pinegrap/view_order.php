@@ -2607,7 +2607,7 @@ if (!$_POST) {
         foreach ($cancel_effects as $cancel_effect) {
             $cancel_effect_links = '';
             foreach ($cancel_effect['links'] ?? array() as $cancel_effect_link) {
-                $cancel_effect_links .= ' <a class="text-reset text-break" href="' . h($cancel_effect_link['href']) . '" onclick="bootstrap.Dialog.getInstance(this.closest(\'dialog\')).hide()">' . h($cancel_effect_link['text']) . '</a>';
+                $cancel_effect_links .= ' <a class="text-break" href="' . h($cancel_effect_link['href']) . '" onclick="bootstrap.Dialog.getInstance(this.closest(\'dialog\')).hide()">' . h($cancel_effect_link['text']) . '</a>';
             }
             $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . $cancel_effect_links . '</span></li>';
         }
