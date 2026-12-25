@@ -7159,6 +7159,7 @@
     "Already on file": "Déjà enregistré",
     "Already on the order": "Déjà sur la commande",
     "Already queued.": "Déjà en file.",
+    "Already refunded": "Déjà remboursé",
     "Already registered": "Déjà inscrit",
     "Already sent: {var:1}. Recipients waiting: {var:2}.": "Déjà envoyés : {var:1}. Destinataires en attente : {var:2}.",
     "Already settled": "Déjà réglé",

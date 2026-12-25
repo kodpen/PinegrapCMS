@@ -3770,6 +3770,7 @@
     "Not selling": "Hors vente",
     "Not sent": "Non envoyé",
     "Not sent from {var:1}: {var:2}": "Non envoyé depuis {var:1} : {var:2}",
+    "Not sent yet": "Pas encore expédié",
     "Not sent. It is switched on under {var:1}.": "Non envoyé. Cela s’active sous {var:1}.",
     "Not sent. The e-mail is back in its form as a draft.": "Non envoyé. L’e-mail est de retour dans son formulaire comme brouillon.",
     "Not sent: the address bounced or complained.": "Non envoyé : l’adresse a rejeté un e-mail ou s’est plainte.",
