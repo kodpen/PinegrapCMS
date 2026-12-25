@@ -127,6 +127,67 @@ function test_form_finish_asks_the_fee_only_of_the_sender_and_once()
 	pg_assert_contains("pg_form_payment_open(", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php'));
 }
 
+// pg_form_finish_check() and pg_form_finish() of a record that was sent once
+// and lost its unpaid order when its account left it.
+function _form_finish_open_load()
+{
+	if (function_exists('PgFormFinishOpen\\pg_form_finish')) {
+		return;
+	}
+
+	eval('namespace PgFormFinishOpen;
+		const USER_EMAIL_ADDRESS = "marie@example.fr";
+		function pg_audit_ready() { return true; }
+		function pg_form_finish_was_given($id, $code) { return $GLOBALS["_finish"]["given"]; }
+		function pg_form_finish_fee_open($id, $code) { return $GLOBALS["_finish"]["open"]; }
+		function pg_form_finish_settings($page_id) { return array("enabled" => 1, "membership" => 1, "membership_days" => 30); }
+		function pg_form_finish_fee($liveform, $page_id, $values, $named) { return $GLOBALS["_finish"]["fee"]; }
+		function pg_cf_quiz_stored_values($fields, $rows) { return array("5" => "marie@example.fr"); }
+		function db_items($sql) { return array(); }
+		function db_value($sql) { return ""; }
+		function db_item($sql) { return array("reference_code" => "AB12", "submitted_timestamp" => 1, "contact_id" => 80); }
+		function pg_user_has_panel_access() { return true; }
+		function pg_form_status_keep($id, $code, $before, $after) { $GLOBALS["_finish"]["kept"][] = array($id, $before, $after); }
+		' . pg_test_function_source('pg_form_finish_check') . pg_test_function_source('pg_form_finish'));
+}
+
+function test_form_finish_asks_a_new_account_for_the_fee_its_record_lost()
+{
+	_form_finish_open_load();
+	$form = new class { public function check_form_errors() { return false; } public function add_error($text) { throw new Exception($text); } };
+	$fields = array(array('id' => '5', 'name' => 'E-mail', 'type' => 'email address', 'contact_field' => 'email_address', 'office_use_only' => '0'));
+	$fee = array('ok' => true, 'amount' => 4500, 'product_id' => 3, 'offline' => 0, 'error' => '');
+	$check = function ($given, $open, $fee) use ($form, $fields) {
+		$GLOBALS['_finish'] = array('given' => $given, 'open' => $open, 'fee' => $fee, 'kept' => array());
+
+		return \PgFormFinishOpen\pg_form_finish_check($form, array('page_id' => 4, 'id' => 31, 'reference_code' => 'AB12', 'user_id' => 8), $fields, array(), array());
+	};
+
+	pg_assert_same(null, $check(true, false, $fee), 'a second finish asks nothing');
+	pg_assert_same(null, $check(true, true, null), 'nor one whose answers owe nothing');
+	pg_assert_same($fee, $check(false, false, $fee)['fee'], 'a first finish asks as before');
+	pg_assert_false(isset($check(false, false, $fee)['fee_email']));
+
+	$owed = $check(true, true, $fee);
+	pg_assert_same(array($fee, 'marie@example.fr'), array($owed['fee'], $owed['fee_email']));
+	pg_assert_same(array('contact_id' => 80, 'email' => 'marie@example.fr', 'key_code' => '', 'fee' => $fee, 'outcome' => ''), \PgFormFinishOpen\pg_form_finish(4, 31, $owed), 'the fee alone: what the form gives was given');
+	pg_assert_same(array(array(31, 0, 1)), $GLOBALS['_finish']['kept']);
+
+	pg_assert_contains('pg_form_finish_fee_open(', pg_test_function_source('pg_form_finish_staff_fee'), 'staff who finish it write the unpaid order');
+}
+
+// The new account pays an order written with its own billing details.
+function test_form_finish_the_new_order_is_the_new_accounts()
+{
+	$columns = pg_form_payment_order_columns(array('ok' => true, 'amount' => 4500, 'product_id' => 3, 'offline' => 0),
+		pg_form_payment_contact(array('id' => 80, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'home_address_1' => '4 rue de la Paix', 'home_city' => 'Paris', 'home_country' => 'France'), 'marie@example.fr', 8), 'Fee', 'EUR', false);
+
+	pg_assert_same(array(8, 80, 'Marie', 'Paris', 'France', 'marie@example.fr', 'EUR'), array($columns['order']['user_id'], $columns['order']['contact_id'], $columns['order']['billing_first_name'],
+		$columns['order']['billing_city'], $columns['order']['billing_country'], $columns['order']['billing_email_address'], $columns['order']['currency_code']));
+	pg_assert_contains("(int) USER_ID, \$address)", pg_test_function_source('pg_form_finish_pay'), 'for the account that finishes');
+	pg_assert_contains('SELECT order_id FROM forms', pg_test_function_source('pg_form_payment_order_write'), 'an order is handed on only while the record names it');
+}
+
 function test_form_finish_an_amount_is_refused_in_the_words_of_submit()
 {
 	pg_assert_same(lang('The amount is below the minimum.'), pg_form_payment_amount_message('below_min'));

@@ -629,11 +629,11 @@ $mn_contact_fields = function ($prefix) use ($row, $col, $field, $input) {
         $col(array($field($prefix . '-phone', lang('Phone'), $input($prefix . '-phone', 'tel', 'phone', 'tel', true, array('contact_field' => 'mobile_phone')))), '6'),
     ), '3');
 };
-// Two dates, never before today.
+// Two dates, never before today, nor the second before the first.
 $mn_date_fields = function ($prefix, $from = 'arrival_date', $to = 'departure_date', $from_label = '', $to_label = '') use ($row, $col, $field, $input, $mn_not_before_today) {
     return $row(array(
         $col(array($field($prefix . '-from', $from_label !== '' ? $from_label : lang('Arrival'), $input($prefix . '-from', 'date', $from, 'off', true, $mn_not_before_today))), '6'),
-        $col(array($field($prefix . '-to', $to_label !== '' ? $to_label : lang('Departure'), $input($prefix . '-to', 'date', $to, 'off', true, $mn_not_before_today))), '6'),
+        $col(array($field($prefix . '-to', $to_label !== '' ? $to_label : lang('Departure'), $input($prefix . '-to', 'date', $to, 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => $from, 'same_day' => true)))))), '6'),
     ), '3');
 };
 // The end of a form: the consent with the privacy link, the CAPTCHA, the

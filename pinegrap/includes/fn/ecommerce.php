@@ -992,9 +992,13 @@ function pg_cart_remove_line($order_item_id)
 // remembers the refusal for the rest of the order.
 //
 // $ship_to_id is 0 when the site does not ship or ships to one address.
+// $gift_lines carries the paid lines gifts were taken from through one pass of
+// apply_offers_to_cart(): cart line id => the line as it stood before its first
+// gift, and the gifts since. A row holds one unit price, which does not say
+// which pieces an earlier gift took.
 // Returns false only when nothing could be done, so the caller can fall back
 // to asking.
-function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
+function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, &$gift_lines = array())
 {
     $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
     if (!$order_id) {
@@ -1048,8 +1052,8 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
     // instead of adding the same thing twice.
     //
     // The line's own offer action tells whether its unit price is an average:
-    // "the cheapest item is free" and an earlier gift discount only some of
-    // the units and spread that over the line.
+    // "the cheapest item is free" discounts only some of the units and spreads
+    // that over the line.
     $paid_order_item = pg_market_cart_offer_row(db_item("SELECT
 
             order_items.id,
@@ -1059,8 +1063,6 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
             order_items.price,
 
             order_items.discounted_by_offer,
-
-            offer_actions.type AS line_offer_action_type,
 
             offer_actions.discount_product_target,
 
@@ -1088,23 +1090,33 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
         // The gift is the action's quantity, not the whole line: the other
         // units keep the price they stand at, and a gift never raises that
         // price. That price is the line's unit price, unless the line already
-        // carries a partly discounted unit spread over it (the cheapest item,
-        // an earlier gift): then the paid units stand at the list price, or
-        // the member's agreed price, and the gift is taken off the line's
-        // total at that price (pg_offer_gift_line_unit_price()).
-        $paid_unit_price = (int) $paid_order_item['price'];
-        $covered_units = 0;
-        $covered_unit_price = 0;
-        if (($paid_order_item['discounted_by_offer'] == 1)
-            && (($paid_order_item['line_offer_action_type'] == 'add product') || (pg_offer_action_target($paid_order_item) == 'cheapest'))) {
-            $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
-            $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) pg_cart_line_price($paid_order_item['id'], $member_prices[(int) $action['add_product_product_id']]['price']) : (int) $action['product_price'];
-            if ($paid_order_item['line_offer_action_type'] != 'add product') {
+        // carries a partly discounted unit spread over it (the cheapest item):
+        // then the paid units stand at the list price, or the member's agreed
+        // price, and the gift is taken off the line's total at that price
+        // (pg_offer_gift_line_unit_price()). A further gift is worked out with
+        // the ones before it from the line as it stood before the first, so
+        // no piece is given twice (pg_offer_gifts_line_unit_price()).
+        $line_id = (int) $paid_order_item['id'];
+        if (!isset($gift_lines[$line_id])) {
+            $paid_unit_price = (int) $paid_order_item['price'];
+            $covered_units = 0;
+            $covered_unit_price = 0;
+            if (($paid_order_item['discounted_by_offer'] == 1) && (pg_offer_action_target($paid_order_item) == 'cheapest')) {
+                $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
+                $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) pg_cart_line_price($paid_order_item['id'], $member_prices[(int) $action['add_product_product_id']]['price']) : (int) $action['product_price'];
                 $covered_unit_price = pg_offer_product_discount_price($action['product_price'], $paid_order_item['discount_product_amount'], $paid_order_item['discount_product_percentage'], pg_market_cart_step());
                 $covered_units = pg_offer_covered_units($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $covered_unit_price);
             }
+            $gift_lines[$line_id] = array(
+                'unit_price'         => $paid_order_item['price'],
+                'quantity'           => $paid_order_item['quantity'],
+                'paid_unit_price'    => $paid_unit_price,
+                'covered_units'      => $covered_units,
+                'covered_unit_price' => $covered_unit_price,
+                'gifts'              => array());
         }
-        $line_price = pg_offer_gift_line_unit_price($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $discounted_price, $action['add_product_quantity'], pg_market_cart_step(), $covered_units, $covered_unit_price);
+        $gift_lines[$line_id]['gifts'][] = array('units' => $action['add_product_quantity'], 'unit_price' => $discounted_price);
+        $line_price = pg_offer_gifts_line_unit_price($gift_lines[$line_id], $gift_lines[$line_id]['gifts'], pg_market_cart_step());
         db("UPDATE order_items
 
             SET
@@ -6949,14 +6961,78 @@ function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_p
     if ($gift_units <= 0) {
         return (int) round((float) $line_unit_price);
     }
-    $full_units = min($gift_units, $quantity - min($quantity, max(0, (int) $covered_units)));
-    $line_total = ((float) $line_unit_price * $quantity)
-        - ($full_units * ((float) $paid_unit_price - round($gift_unit_price)))
-        - (($gift_units - $full_units) * max(0, (float) $covered_unit_price - round($gift_unit_price)));
-    if ($line_total < 0) {
-        $line_total = 0;
+    $taken = pg_offer_take_pieces(pg_offer_line_pieces($quantity, $paid_unit_price, $covered_units, $covered_unit_price), $gift_units, $gift_unit_price);
+    return pg_offer_unit_price_down(max(0, ((float) $line_unit_price * $quantity) - $taken['off']) / $quantity, $step);
+}
+
+// The pieces of a cart line by the price they stand at: $covered_units at
+// $covered_unit_price, the others at $paid_unit_price. Pure.
+function pg_offer_line_pieces($quantity, $paid_unit_price, $covered_units = 0, $covered_unit_price = 0)
+{
+    $quantity = max(0, (int) $quantity);
+    $covered_units = min($quantity, max(0, (int) $covered_units));
+    return array(
+        array('units' => $quantity - $covered_units, 'price' => (float) $paid_unit_price),
+        array('units' => $covered_units, 'price' => (float) $covered_unit_price));
+}
+
+// Take $units pieces of a line at $unit_price each: the dearest pieces first,
+// each once, and only for what is still paid on it, so a piece that already
+// stands at or below $unit_price gives nothing. Answers the pieces as they
+// then stand ('pieces') and what came off the line in all ('off'). Pure.
+function pg_offer_take_pieces($pieces, $units, $unit_price)
+{
+    usort($pieces, function ($a, $b) {
+        return $b['price'] <=> $a['price'];
+    });
+    $units = max(0, (int) $units);
+    $unit_price = round((float) $unit_price);
+    $left = array();
+    $off = 0;
+    foreach ($pieces as $piece) {
+        $taken = min($units, $piece['units']);
+        $units -= $taken;
+        if ($taken > 0) {
+            $price = min($piece['price'], $unit_price);
+            $off += $taken * ($piece['price'] - $price);
+            $left[] = array('units' => $taken, 'price' => $price);
+        }
+        if ($piece['units'] > $taken) {
+            $left[] = array('units' => $piece['units'] - $taken, 'price' => $piece['price']);
+        }
     }
-    return pg_offer_unit_price_down($line_total / $quantity, $step);
+    return array('pieces' => $left, 'off' => $off);
+}
+
+// The unit price of a paid cart line all of $gifts ('units', 'unit_price') are
+// taken from. $line is the line before the first of them: 'unit_price',
+// 'quantity', 'paid_unit_price', 'covered_units', 'covered_unit_price' as in
+// pg_offer_gift_line_unit_price(), which answers for a single gift. Several
+// gifts share the line's pieces (pg_offer_take_pieces()): one that finds no
+// full-price piece left takes a discounted one for what is still paid on it.
+// They are taken cheapest first, whatever order the offers were walked in, so
+// the rounding of each spread falls the same way too. Pure.
+function pg_offer_gifts_line_unit_price($line, $gifts, $step = 1)
+{
+    $gifts = array_values($gifts);
+    if (count($gifts) == 1) {
+        return pg_offer_gift_line_unit_price($line['unit_price'], $line['quantity'], $line['paid_unit_price'], $gifts[0]['unit_price'], $gifts[0]['units'], $step, $line['covered_units'], $line['covered_unit_price']);
+    }
+    $quantity = (int) $line['quantity'];
+    $unit_price = (int) round((float) $line['unit_price']);
+    if ($quantity <= 0) {
+        return $unit_price;
+    }
+    usort($gifts, function ($a, $b) {
+        return array((float) $a['unit_price'], (int) $b['units']) <=> array((float) $b['unit_price'], (int) $a['units']);
+    });
+    $pieces = pg_offer_line_pieces($quantity, $line['paid_unit_price'], $line['covered_units'], $line['covered_unit_price']);
+    foreach ($gifts as $gift) {
+        $taken = pg_offer_take_pieces($pieces, $gift['units'], $gift['unit_price']);
+        $pieces = $taken['pieces'];
+        $unit_price = pg_offer_unit_price_down(max(0, ($unit_price * $quantity) - $taken['off']) / $quantity, $step);
+    }
+    return $unit_price;
 }
 
 // How many units of a line stand at $covered_unit_price, out of the line's
@@ -8950,6 +9026,8 @@ function apply_offers_to_cart()
     // pending offers are offers that add product(s) that are ready for the customer to select to add them to the order
     $pending_offers = array();
     $discounted_ship_tos = array();
+    // the paid lines gifts are taken from in this pass (apply_offer_gift_to_cart())
+    $gift_lines = array();
     // loop through the offers in order prepare to apply offers that discount order, add product, and/or discount shipping
     foreach ($offers as $offer) {
         // loop through the offers actions for this offer, in order to prepare to apply offers
@@ -9014,7 +9092,7 @@ function apply_offers_to_cart()
                                         $gift_ship_to_id = get_ship_to_id_for_offer_gift($offer['id']);
                                     }
                                     if ((!$gift_needs_recipient || $gift_ship_to_id)
-                                        && (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $gift_ship_to_id) == true)) {
+                                        && (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $gift_ship_to_id, $gift_lines) == true)) {
                                         // placed
                                     } else {
                                         // if this offer has not been added as a pending offer yet, then prepare array
@@ -9085,7 +9163,7 @@ function apply_offers_to_cart()
                                         // qualified for this one - so the gift is
                                         // placed rather than offered.
                                         if (mysqli_num_rows($result) == 0) {
-                                            if (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $ship_to['id']) == false) {
+                                            if (apply_offer_gift_to_cart($offer['id'], $offer_action['id'], $ship_to['id'], $gift_lines) == false) {
                                                 // if this offer has not been added as a pending offer yet, then prepare array
                                                 if (isset($pending_offers[$offer['id']]) == false) {
                                                     $pending_offers[$offer['id']] = $offer;
@@ -10317,8 +10395,9 @@ function initialize_order()
             // user/contact info for order. Both sides are numbers: a user with no
             // contact has USER_CONTACT_ID null where the row holds 0, and compared
             // as text the order was rewritten (with '', warning 1366) on every change.
-            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
+            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID)) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_payment_order_unlock((int) $_SESSION['ecommerce']['order_id']);
                 pg_cart_saved_remember();
             }
         }
