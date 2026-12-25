@@ -6,11 +6,11 @@ module: turning_object
 
 ## What is it?
 - Page Design Studio, Components tab › Content, after Video: one picture that holds a thing drawn from all sides (`lamp-turn36.webp`: 36 square views, six a row), one view shown at a time, turned by a drag or the arrow keys.
-- Its Options section "Turning object": "Picture" with Select, "Alternative text", the switch "Turn once when it comes into view" (off). Not "Object": that text is an artwork in the Turkish file.
+- Its Options section "Turning object": "Picture" with Select, "Alternative text", the switch "Turn once when it comes into view" (off).
 
 ## What does the file's name say?
 - It ends in `-turn` and the number of views, 8 to 72, then `.webp`, `.png`, `.jpg` or `.jpeg`; Files' `[1]` before the type is allowed. Columns are the square root of the views rounded up, filled row by row (12: 4 × 3, 24: 5 × 5, 30: 6 × 5).
-- The rule stands once, in `includes/fn/turning_object.php`: `pg_turning_object_file_name($stem, $views, $extension)` names a file (the drawing's switch calls it), `pg_turning_object_set($name)` reads one, `pg_turning_object_where()` is its files query. Twin in the editor: `_sdTurnSet()`; `tests/turning_object_test.php` compares them.
+- The rule stands once, in `includes/fn/turning_object.php`: `pg_turning_object_file_name($stem, $views, $extension)` names a file (the drawing's switch calls it), `pg_turning_object_set($name)` reads one, `pg_turning_object_where()` is its files query. Twin in the editor: `_sdTurnSet()`.
 - The module is not in the list of `functions.php`: its callers `require_once` it.
 
 ## What is written?
@@ -20,7 +20,7 @@ module: turning_object
 - A content role is not offered the picture: the save keeps the stored box, whose columns belong to the old file.
 
 ## What does the script do?
-- `assets/js/pg_turning_object.js`, added by `pg_turning_object_inject()` in `get_page_content.php` to a page with the marker, by its row of `_SD_PAGE_SCRIPTS` to the Preview, never to the canvas or an e-mail. Under 3 KB without comments.
+- `assets/js/pg_turning_object.js`, added by `pg_turning_object_inject()` in `get_page_content.php` to a page with the marker, by its row of `_SD_PAGE_SCRIPTS` to the Preview, never to the canvas or an e-mail. Cost (measured 1 time, 2026-12-25, 24 on a page): one query however many, 200 bytes of HTML each, a script of 1.6 KB gzipped.
 - It gives the box `role="slider"`, a tab stop, the picture's alt as its name, minimum, maximum, value and the angle ("70°") as its text. The role is not in the markup: without the script nothing could be moved.
 - One box width is one turn. `touch-action: pan-y pinch-zoom` leaves a vertical swipe and two fingers to the page. Arrows go one view, Home and End to the ends; with Alt, Ctrl or Cmd the key stays the browser's.
 - Drags and keys do not reach a carousel around the box. A box added later (a pop-up's content) is bound by a `MutationObserver`.
