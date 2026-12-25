@@ -6490,25 +6490,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     // back; a return reopened later does not give them back.
     pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
-    // A product whose whole ordered quantity is now refunded loses that
-    // order's review from its rating (pg_review_purchase_stands_sql()).
-    $returned_products = array();
-
-    foreach ((array) $return['items'] as $item) {
-        $returned_products[] = isset($item['product_id']) ? (int) $item['product_id'] : 0;
-    }
-
-    pg_review_refresh_products($returned_products);
-
-    // Nothing of the order left with the customer: no purchase stands, so
-    // the review request still waiting to go out is cancelled, as a
-    // cancellation cancels it (process_order_cancellation()).
-    if (pg_return_order_fully_refunded($return['order_id'])) {
-        pg_review_request_cancel($return['order_id']);
-
-        // A delivery survey still waiting is not sent either.
-        pg_feedback_cancel_record('order', $return['order_id']);
-    }
+    // The ratings, the review request and the delivery survey.
+    pg_review_order_refunded($return['order_id']);
 
     $release();
 
@@ -6593,12 +6576,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 }
 
 /**
- * Whether refunded returns gave back every unit of an order: each line's
- * quantity is covered by what its refunded returns took back. A line no
- * return can reach (a download, a line sent to no address) keeps the
- * purchase. Pure.
+ * Whether refunds gave back every unit of an order: each line's quantity is
+ * covered by what was refunded of it. A line nothing refunded (a download no
+ * return can reach) keeps the purchase. Pure.
  *
- * @param array $lines each: quantity, refunded (units of refunded returns)
+ * @param array $lines each: quantity, refunded (units)
  * @return bool false for an order without lines
  */
 function pg_return_order_refunded_whole($lines)
@@ -6623,7 +6605,7 @@ function pg_return_order_refunded_whole($lines)
 }
 
 /**
- * Whether refunded returns gave back every unit of an order
+ * Whether refunds, of returns and by lines, gave back every unit of an order
  * (pg_return_order_refunded_whole()), read from its lines; the review rating
  * reads a purchase the same way (pg_review_purchase_stands_sql()).
  *
@@ -6632,13 +6614,16 @@ function pg_return_order_refunded_whole($lines)
  */
 function pg_return_order_fully_refunded($order_id)
 {
+    $refunded = pg_order_line_given_back_sql('order_items');
+
+    if ($refunded === '') {
+        return false;
+    }
+
     $lines = db_items(
         "SELECT
             order_items.quantity,
-            (SELECT COALESCE(SUM(order_return_items.quantity), 0)
-                FROM order_return_items
-                JOIN order_returns ON order_returns.id = order_return_items.return_id
-                WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0)) AS refunded
+            " . $refunded . " AS refunded
         FROM order_items
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.saved_for_later = 0)");
 
