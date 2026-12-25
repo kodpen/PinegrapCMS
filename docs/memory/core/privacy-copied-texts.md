@@ -1,0 +1,28 @@
+---
+name: privacy-copied-texts
+description: Personal data erasure and the texts the software copied by itself (a payment's words from the bank line, site log, product audit lines, import reports), the card "Where the name may still stand"
+---
+
+## Which copied texts lose the name?
+- Architect (2026-12-25): the erasure replaces the name in the texts the system copied by itself; the bank's own statement line and what a person typed stay, and the result screen names every kind it left with a link to each record. The erasure is not finished until those are looked at.
+- `includes/fn/privacy_copied_texts.php`, entries `erp_bank_cash`, `erp_bank_ledger`, `site_log`, `product_audit`, `import_reports` of `pg_privacy_erase_tables()`; computed by `pg_privacy_copied_scope()` before anything is written.
+
+## How is a text tied to the person?
+- Never by the name alone: somebody else may have it.
+- A payment or collection of their current account whose description is, byte for byte, the bank line of the same till, day and amount. Its words go whole ("Bank statement line"): a bank cuts, turns and transliterates names. The account movement and the `erp.receipt.*` line of the ERP audit trail follow it. A movement typed by hand and matched to a line later stays.
+- A site log line: the ERP audit trail's changed line has the same sentence within two seconds, or an audit line of their contact or account was written by the same user within two seconds and the line holds the name.
+- An audit line of a product they sold to the store (purchase order or purchase invoice of their account), unless a namesake's account sold it too.
+- A line of an import's report: their address stands in it, or its key made their contact. A running import is left and listed.
+
+## Which names are looked for?
+- The contacts' names, those their audit lines kept (merged, corrected), the accounts' titles now and before; the name on the bill only when these say nothing. Turkish letters, case and the last name first are matched, whole words only.
+- A name of one word is looked for in the person's own records alone; the screen says so.
+
+## What is "Where the name may still stand"?
+- `pg_privacy_names_left()` (`includes/fn/privacy_names_left.php`), one list for the erase screen (dry run and result), the Answer tab of a privacy request, and the erasure's audit line (`names_left`: kinds, counts and ids, no name). A new kind is a row of `pg_privacy_names_left_kinds()`.
+- On the person's own records one word of the name is enough, elsewhere the whole name counts. At most 2,000 rows a kind are read ("+" after the count) and 100 linked. With the ERP switched off its kinds are counted, not linked.
+
+## What does a paper print for an erased person?
+- Nothing where the e-mail address was: `pg_privacy_shown_address()` in every PDF, print, label and e-document. A new paper that reads `erp_accounts.email`, `account_email` or `billing_email_address` asks it (`tests/privacy_paper_address_test.php`).
+
+Related: docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-bank-statement-lines.md
