@@ -2713,7 +2713,7 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         'calendar_event_recurrence_number' => $recurrence_number,
         'contact_id' => $contact_id));
 
-    $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
+    $reserved = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
 
     pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
         is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));

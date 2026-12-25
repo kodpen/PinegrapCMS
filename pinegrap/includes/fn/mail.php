@@ -1880,7 +1880,7 @@ function pg_auto_campaigns_write($properties)
             // The start or the end of the reserved date of the event.
             case 'calendar_event_start_time':
             case 'calendar_event_end_time':
-                $base_timestamp = pg_calendar_event_base_time(get_calendar_event($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
+                $base_timestamp = pg_calendar_event_base_time(pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
                 break;
         }
         // Set start timestamp differently based on the period.
