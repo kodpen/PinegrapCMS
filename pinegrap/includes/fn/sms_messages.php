@@ -769,26 +769,34 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
 }
 
 /**
- * The shipped message's carrier, tracking numbers and first tracking link
- * for an address's numbers, shared by the text and the WhatsApp message.
+ * The shipped message's carrier, tracking numbers and tracking link for an
+ * address's numbers, shared by the text and the WhatsApp message. The link
+ * and the carrier are those of the number handed over first.
  *
  * @param int      $ship_to_id
- * @param string[] $numbers the address's numbers as stored
+ * @param string[] $numbers the address's numbers as stored, a new one first
  * @return array carrier, tracking_number, tracking_url
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
     $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
-    $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
+    $numbers = array_values(array_map('strtolower', array_map('strval', (array) $numbers)));
     $first = null;
+    $first_place = null;
     $listed = array();
 
     foreach (pg_shipment_rows($ship_to_id) as $row) {
-        if (in_array(strtolower((string) $row['number']), $numbers, true)) {
+        $place = array_search(strtolower((string) $row['number']), $numbers, true);
+
+        if ($place !== false) {
             $view = pg_shipment_view($row, $method, $default);
             $listed[] = $view['number'];
-            $first = ($first === null) ? $view : $first;
+
+            if (($first_place === null) || ($place < $first_place)) {
+                $first = $view;
+                $first_place = $place;
+            }
         }
     }
 

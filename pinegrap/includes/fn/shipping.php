@@ -1514,16 +1514,21 @@ function pg_shipment_numbers_with_carrier($numbers, $carrier)
 /**
  * The mail-merge fields the order_shipped and order_delivered e-mails offer:
  * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once),
- * ^^tracking_url^^ (the first parcel that has a link: one link is what an
- * href can hold) and ^^recipient_names^^. Always all four, empty when nothing
+ * ^^tracking_url^^ (one link is what an href can hold: the first parcel that
+ * has one, or, when the message is about new numbers, the first of those: the
+ * others were told before) and ^^recipient_names^^. Always all four, empty when nothing
  * is known, so a [[...||...]] conditional falls to its else part.
  *
  * @param  array  $views           rows of pg_shipment_view()
  * @param  string $recipient_names pg_shipment_recipient_names()
+ * @param  array  $new_numbers     the numbers this message tells about, if any
  * @return array list of name, data
  */
-function pg_shipment_merge_fields($views, $recipient_names = '')
+function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array())
 {
+    $new_numbers = array_map(function ($number) {
+        return strtolower(trim((string) $number));
+    }, (array) $new_numbers);
     $numbers = array();
     $carriers = array();
     $url = '';
@@ -1542,7 +1547,7 @@ function pg_shipment_merge_fields($views, $recipient_names = '')
             $carriers[] = $carrier;
         }
 
-        if (($url === '') && !empty($view['url'])) {
+        if (($url === '') && !empty($view['url']) && (!$new_numbers || in_array(strtolower($number), $new_numbers, true))) {
             $url = (string) $view['url'];
         }
     }
@@ -1688,7 +1693,7 @@ function pg_shipment_recipient_names($ship_to_ids)
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
  */
-function pg_shipment_mail_fields($ship_to_ids)
+function pg_shipment_mail_fields($ship_to_ids, $new_numbers = array())
 {
     $default = pg_shipping_default_carrier();
     $views = array();
@@ -1699,7 +1704,7 @@ function pg_shipment_mail_fields($ship_to_ids)
         }
     }
 
-    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids));
+    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers);
 }
 
 /**
