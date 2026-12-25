@@ -186,6 +186,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps = array_keys(approved_columns_test_steps());
 	$steps[] = 'upgrade_2026_11_0_order_contact_index';
 	$steps[] = 'upgrade_2026_11_0_campaign_action_text';
+	$steps[] = 'upgrade_2026_11_0_campaign_base_text';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -295,6 +296,35 @@ function test_approved_columns_campaign_action_becomes_text()
 	$campaigns = approved_columns_test_baseline('email_campaigns');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT 'calendar_event_reserved'", $profiles['action'], 'baseline, profiles');
 	pg_assert_same("varchar(40) NOT NULL DEFAULT ''", $campaigns['action'], 'baseline, campaigns');
+}
+
+function test_approved_columns_campaign_base_becomes_text()
+{
+	$step = 'upgrade_2026_11_0_campaign_base_text';
+	$column = function ($type) {
+		return array('email_campaign_profiles' => array('schedule_base' => array('Field' => 'schedule_base', 'Collation' => 'utf8mb4_unicode_ci', 'Null' => 'NO', 'Type' => $type, 'Default' => 'action')));
+	};
+	$list = $column("enum('action','calendar_event_start_time')");
+	$answer = approved_columns_test_run($step, $list);
+
+	pg_assert_same(array("ALTER TABLE `email_campaign_profiles` MODIFY `schedule_base` VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'action'"), $answer['writes'][0], 'its default and collation kept, no row written');
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, $list, true);
+	pg_assert_same(array(array(), true), array($answer['writes'][0], $answer['paused'][0]), 'a spent pass leaves the change to the next one');
+
+	$answer = approved_columns_test_run($step, $column('varchar(40)'), true);
+	pg_assert_same(array(array(), false), array($answer['writes'][0], $answer['paused'][0]), 'a text column is not waited for');
+
+	pg_assert_same("varchar(40) NOT NULL DEFAULT 'action'", approved_columns_test_baseline('email_campaign_profiles')['schedule_base'], 'baseline');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_same(1, substr_count($source, "'schedule_base', \"VARCHAR"), 'one step changes the column');
+	pg_assert_false(strpos($source, "'schedule_base', \"ENUM") !== false, 'no step makes it a list again');
+
+	foreach (array_keys(pg_email_campaign_profile_schedule_bases()) as $base) {
+		pg_assert_true(strlen($base) <= 40, $base . ' fits the column');
+	}
 }
 
 // The whole list of steps runs again on an open version. A step that adds a

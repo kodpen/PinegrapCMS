@@ -44,10 +44,11 @@ $room_featured_choices = array(lang('Yes'), lang('No'));
 
 // A link to a template page that sends values of the record it is drawn
 // in: $params maps the address name to the field it takes (the renderer's
-// __page_link).
-$room_page_link = function ($page_key, $params) {
+// __page_link), $texts to a fixed text.
+$room_page_link = function ($page_key, $params, $texts = array()) {
     $list = array();
     foreach ($params as $name => $token) $list[] = array('name' => $name, 'token' => $token);
+    foreach ($texts as $name => $text) $list[] = array('name' => $name, 'text' => $text);
     return array(
         '_bindings'   => array('href' => '__page_link'),
         '_bindParams' => array('href' => array('page_id' => '{{tab:' . $page_key . '}}', 'params' => $list)),
@@ -167,7 +168,8 @@ $room_pages[] = array(
         'share_image_field'    => 'photo_1',
     ),
     'tree'    => $staff_page(array(
-        $page_header(lang('New Room'), lang('Add the room with its photos and rate; it appears in the list as soon as you send it. Mark it featured from the room\'s Edit button.')),
+        $page_header(lang('New Room'), lang('Add the room with its photos and rate; it appears in the list as soon as you send it. Mark it featured from the room\'s Edit button.')
+            . ' ' . lang('Add its name to "Room choice" on the booking form too, so that guests can ask for it.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -301,7 +303,9 @@ $room_widgets = array(
 $room_sample_key = 'superior';
 $room_sample = $rooms[$room_sample_key];
 $room_plan_cards = array();
-foreach (array_keys($rate_plans) as $plan_key) $room_plan_cards[] = $plan_card($plan_key);
+foreach ($rate_plans as $plan_key => $plan) {
+    $room_plan_cards[] = $plan_card($plan_key, $room_page_link('book', array('room' => 'name'), array('plan' => $plan['title'])));
+}
 $room_widgets['room_detail'] = array(
     'page'   => 'room',
     'slug'   => lang('form-detail'),
@@ -357,8 +361,8 @@ $room_widgets['room_detail'] = array(
                     ), '', '8'),
                     $col(array($room_aside($room_sample_key)), '', '4'),
                 ), '4', '', 'g-lg-5 mb-5'),
-                // The board plans: each opens the booking request with the
-                // plan chosen.
+                // The board plans: each opens the booking request with this
+                // room and the plan chosen.
                 $el('section', '', lang('Rates and Board'), array(
                     $section_header(lang('Rates and Board'), lang('Choose how you eat'), lang('See the rates'), '{{page:rates}}'),
                     $row($room_plan_cards, '4'),

@@ -316,3 +316,246 @@ function test_workspace_change_names_bulk_card_and_decision()
 	pg_assert_contains("'record_label' => \$sees ? \$bulk['summary'] : ''", pg_test_function_source('ws_changes_map'));
 	pg_assert_contains("(int) \$state['total']),", pg_test_function_source('ws_bulk_finish'));
 }
+
+// A user's change as a channel reads it: the address by its label alone, old
+// and new, the role named; in the person's own talk both with their values.
+function test_workspace_change_names_decision_names_no_address()
+{
+	$types = ws_change_types();
+	$fields = array(
+		array('name' => 'role', 'from' => 3, 'to' => 2),
+		array('name' => 'email', 'from' => 'ayse.old@example.com', 'to' => 'ayse.new@example.org'),
+	);
+	$record = array('id' => 9, 'user_username' => 'ayse', 'user_email' => 'ayse.old@example.com', 'user_role' => 3);
+	$values = array_column($fields, 'to', 'name');
+	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('E-mail')));
+	$said = array(
+		'a proposal'                     => ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true))['body'],
+		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['body'],
+		'a scheduled action\'s run line' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['text'],
+	);
+
+	foreach ($said as $where => $text) {
+		pg_assert_contains($changed, $text, $where . ' says the address was changed');
+		pg_assert_contains(ws_change_show('user', 'role', 2, 120), $text, $where . ' names the role');
+		pg_assert_false(strpos($text, 'example.') !== false, $where . ' holds no address, old or new');
+		pg_assert_false(strpos($text, '@') !== false, $where . ' holds no part of one');
+	}
+
+	// The webhook, the lists, search, the export and an assistant read the
+	// message's body; no one of them reads the change's fields beside it.
+	$plain = ws_plain_text(array(), $said['a proposal'], null, false, true);
+	pg_assert_contains($changed, $plain);
+	pg_assert_false(strpos($plain, '@') !== false, 'the text a webhook is sent');
+
+	$alone = array(array('name' => 'email', 'from' => '', 'to' => 'ayse.new@example.org'));
+	$first = ws_change_decision_text($types, 'user', 'update', $alone, array_column($alone, 'to', 'name'), array('id' => 9), 9, array('ok' => true));
+	pg_assert_same(array($changed), $first['lines'], 'a first address is one line as well');
+
+	$own = array(
+		ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), '', true, true)['body'],
+		ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true, true)['body'],
+	);
+
+	foreach ($own as $body) {
+		pg_assert_contains('“ayse.old@example.com” → “ayse.new@example.org”', $body, 'the person\'s own talk keeps the values');
+	}
+}
+
+// Every field of a user a change may write is either said or on the list of
+// those named without a value: a new one is decided here.
+function test_workspace_change_names_every_user_field_is_decided()
+{
+	pg_assert_same(array('role', 'email'), array_keys(ws_change_types()['user']['fields']));
+	pg_assert_same(array('email'), ws_change_decision_unsaid('user'));
+	pg_assert_same(array(), ws_change_decision_unsaid('stock'));
+
+	foreach (array('ws_change_apply', 'ws_scheduled_change') as $door) {
+		pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source($door), $door . ' gives the values to the person\'s own talk alone');
+	}
+
+	foreach (array('channel_export.php', 'notify.php', 'palette.php', 'search_words.php', 'search_ai.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), 'ws_ai_changes') !== false, $file . ' reads the message, not the change');
+	}
+}
+
+// A submitted form as ws_change_record() reads it: its answers by field name
+// and what each field is.
+function _workspace_change_names_form()
+{
+	$answers = array('phone' => '0532 000 11 22', 'address' => 'Old Street 1', 'colour' => 'Red', 'remark' => 'old remark', 'sign' => 'a', 'photo' => 'b', 'lost' => 'c');
+
+	return array(
+		'id'             => 12,
+		'reference_code' => 'QWERTY',
+		'complete'       => '0',
+		'__answers'      => $answers,
+		'__answer_kinds' => array(
+			'phone'   => array('id' => 1, 'type' => 'text box', 'label' => 'Phone number:', 'staff' => false),
+			'address' => array('id' => 2, 'type' => 'text area', 'label' => '', 'staff' => false),
+			'colour'  => array('id' => 3, 'type' => 'text box', 'label' => 'Colour', 'staff' => false),
+			'remark'  => array('id' => 4, 'type' => 'text box', 'label' => 'Credit risk', 'staff' => true),
+			'sign'    => array('id' => 5, 'type' => 'signature', 'label' => 'Your signature', 'staff' => false),
+			'photo'   => array('id' => 6, 'type' => 'file upload', 'label' => 'Your photo', 'staff' => false),
+		),
+	);
+}
+
+// A decision about a submitted form names the answers that changed by their
+// field, counts the ones not named, and holds no answer, old or new.
+function test_workspace_change_names_form_answers_by_their_field()
+{
+	$types = ws_change_types();
+	$record = _workspace_change_names_form();
+	$to = array('phone' => '0532 999 88 77', 'address' => 'New Street 2', 'remark' => 'new remark') + $record['__answers'];
+	$fields = array(
+		array('name' => 'complete', 'from' => false, 'to' => true),
+		array('name' => 'answers', 'from' => $record['__answers'], 'to' => $to),
+	);
+	$values = array('complete' => true, 'answers' => $to);
+	$texts = array(
+		'a proposal'                     => ws_change_decision_text($types, 'form', 'update', $fields, $values, $record, 12, array('ok' => true))['body'],
+		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'form', 'update', $fields, $values, $record, 12, array('ok' => true), 'Nightly', '', true)['body'],
+		'a scheduled action\'s run line' => ws_scheduled_change_said($types, 'form', 'update', $fields, $values, $record, 12, array('ok' => true), 'Nightly', '', true)['text'],
+	);
+	$named = lang(array('string' => '{var:1}, and {var:2} more', 'vars' => array('Phone number, address', 1)));
+
+	foreach ($texts as $where => $text) {
+		pg_assert_contains(lang(array('string' => '{var:1}: changed', 'vars' => $named)), $text, $where . ' names the fields and counts the staff\'s own');
+		pg_assert_contains(lang('Complete') . ': “' . ws_change_show('form', 'complete', false, 120), $text, $where . ' keeps the value of Complete');
+		pg_assert_false(strpos($text, 'Colour') !== false, $where . ' leaves out an answer that stayed');
+
+		foreach (array('0532', 'Street', 'Red', 'remark', 'Credit risk') as $value) {
+			pg_assert_false(strpos($text, $value) !== false, $where . ' does not hold ' . $value);
+		}
+	}
+
+	// None of the changed ones is named: they are counted alone. One the
+	// form has no field for any more is counted too.
+	$hidden = array('sign' => 'x', 'photo' => 'y', 'lost' => 'z') + $record['__answers'];
+	$line = ws_change_decision_text($types, 'form', 'update', array(array('name' => 'answers', 'from' => $record['__answers'], 'to' => $hidden)), array('answers' => $hidden), $record, 12, array('ok' => true))['lines'];
+	pg_assert_same(array(lang('Answers') . ': ' . lang(array('string' => '{var:1} changed', 'vars' => 3))), $line);
+
+	$own = ws_change_decision_text($types, 'form', 'update', $fields, $values, $record, 12, array('ok' => true), '', true, true)['body'];
+	pg_assert_contains('0532 999 88 77', $own, 'the person\'s own talk keeps the answers');
+}
+
+// A new and a deleted submitted form are told by the record alone.
+function test_workspace_change_names_new_and_deleted_form_by_the_record_alone()
+{
+	$types = ws_change_types();
+	$record = _workspace_change_names_form();
+	$new = array(
+		array('name' => 'form_id', 'from' => null, 'to' => 7),
+		array('name' => 'complete', 'from' => null, 'to' => true),
+		array('name' => 'answers', 'from' => null, 'to' => array('phone' => '0532 000 11 22')),
+	);
+	$held = array(
+		array('name' => 'complete', 'from' => true, 'to' => null),
+		array('name' => 'answers', 'from' => $record['__answers'], 'to' => null),
+	);
+
+	$made = ws_change_decision_text($types, 'form', 'create', $new, array_column($new, 'to', 'name'), null, 12, array('ok' => true, 'id' => 12));
+	pg_assert_same(array(), $made['lines']);
+	pg_assert_contains('<#form:12>', $made['body']);
+
+	$gone = ws_change_decision_text($types, 'form', 'delete', $held, array(), $record, 12, array('ok' => true));
+	pg_assert_same(array(), $gone['lines']);
+	pg_assert_same(lang(array('string' => '{var:1} was deleted on Claude\'s proposal.', 'vars' => $types['form']['label'] . ' #12')), $gone['body']);
+
+	$nightly = ws_scheduled_change_said($types, 'form', 'delete', $held, array(), $record, 12, array('ok' => true), 'Nightly', '', true);
+	pg_assert_false(strpos($nightly['body'] . $nightly['text'], 'QWERTY') !== false, 'a scheduled action says the same');
+	pg_assert_same($types['form']['label'] . ' #12', ws_change_undo_name($types['form'], 'form', 'delete', array(), $record, 12, '', true), 'and so does an undo');
+
+	$own = ws_change_decision_text($types, 'form', 'delete', $held, array(), $record, 12, array('ok' => true), '', true, true)['body'];
+	pg_assert_contains('QWERTY', $own);
+	pg_assert_contains('Old Street 1', $own);
+
+	// A new record an assistant's job writes is one as well.
+	pg_assert_same('', ws_change_decision_says('record_new', 'answers', 'create'));
+	pg_assert_same('value', ws_change_decision_says('record_new', 'answers', 'create', true, true));
+}
+
+// A setting that holds a person's address or number says that it changed; a
+// campaign's sender is on the campaign itself and stays.
+function test_workspace_change_names_settings_that_hold_an_address()
+{
+	// The shop's kinds are not offered without the shop: read as they stand.
+	$types = array('product' => array('label' => 'Product', 'tag' => 'product', 'names' => array('name'), 'fields' => array(
+		'brand'                           => array('text', 100, 'Brand', 'brand'),
+		'order_receipt_bcc_email_address' => array('email', 100, 'Order Receipt BCC', 'a'),
+		'email_bcc'                       => array('email', 100, 'BCC', 'b'),
+	)));
+
+	foreach (array('order_receipt_bcc_email_address', 'email_bcc') as $name) {
+		$fields = array(
+			array('name' => $name, 'from' => 'old.box@example.com', 'to' => 'new.box@example.org'),
+			array('name' => 'brand', 'from' => 'Acme', 'to' => 'Globex'),
+		);
+		$body = ws_change_decision_text($types, 'product', 'update', $fields, array_column($fields, 'to', 'name'), array('id' => 4, 'name' => 'Cable'), 4, array('ok' => true))['body'];
+
+		pg_assert_contains(lang(array('string' => '{var:1}: changed', 'vars' => ws_change_field($types['product'], $name)[2])), $body);
+		pg_assert_contains('“Acme” → “Globex”', $body, 'the other fields keep their values');
+		pg_assert_false(strpos($body, 'example.') !== false, $name);
+
+		$bulk = array('type' => 'product', 'action' => 'update', 'operation' => 'set', 'field' => $name, 'fields' => array($name), 'value' => 'new.box@example.org',
+			'scope' => 'search', 'search' => 'Cable', 'only_empty' => '');
+		pg_assert_false(strpos(ws_bulk_summary($bulk, 12), 'example.') !== false, 'a bulk change of it neither');
+		pg_assert_contains('new.box@example.org', ws_bulk_summary($bulk, 12, true), 'its card keeps the value for who reads values');
+	}
+
+	pg_assert_same('label', ws_change_decision_says('form_new', 'notify_email', 'create'));
+	pg_assert_same('', ws_change_decision_says('form_new', 'notify_email', 'delete'), 'a deleted one has nothing that changed');
+	pg_assert_same('label', ws_change_decision_says('shipping_method', 'carrier_tax_number', 'update'));
+	pg_assert_same('', ws_change_decision_says('order', 'address_id', 'ship'));
+
+	foreach (array('from_name', 'from_email', 'reply_to', 'subject') as $name) {
+		pg_assert_same('value', ws_change_decision_says('campaign', $name, 'update'), 'campaign ' . $name);
+	}
+
+	// A verified address is an address whole: its record goes by its number.
+	$kind = array('verified_address' => array('label' => 'Verified Shipping Address', 'tag' => '', 'names' => array('company', 'address_1'), 'fields' => array(
+		'address_1' => array('text', 100, 'Address 1', 'address_1'), 'city' => array('text', 100, 'City', 'city'))));
+	$fields = array(array('name' => 'address_1', 'from' => 'Old Street 1', 'to' => 'New Street 2'));
+	$address = array('id' => 5, 'company' => '', 'address_1' => 'Old Street 1', 'city' => 'Bursa');
+
+	foreach (array('create', 'update', 'delete') as $action) {
+		$body = ws_change_decision_text($kind, 'verified_address', $action, $fields, ($action === 'delete') ? array() : array('address_1' => 'New Street 2'), $address, 5, array('ok' => true))['body'];
+		pg_assert_contains('Verified Shipping Address #5', $body, $action);
+		pg_assert_false(strpos($body, 'Street') !== false, $action);
+	}
+}
+
+// Every e-mail field a change may write is decided: one that is added later
+// and named nowhere fails here.
+function test_workspace_change_names_every_address_field_is_decided()
+{
+	$types = pg_test_ws_change_types() + ws_change_types();
+	$found = 0;
+
+	foreach ($types as $type => $kind) {
+		foreach (array('fields', 'create', 'update', 'members', 'ship') as $group) {
+			foreach ($kind[$group] ?? array() as $name => $field) {
+				if ($field[0] !== 'email') {
+					continue;
+				}
+
+				$found++;
+
+				foreach (array('create', 'update', 'delete') as $action) {
+					pg_assert_false(ws_change_decision_says($type, $name, $action) === 'value', $type . '.' . $name . ' on ' . $action);
+				}
+			}
+		}
+	}
+
+	pg_assert_true($found > 5, 'the fields were read');
+}
+
+// What a person saves in the record drawer is told by the same rule.
+function test_workspace_change_names_drawer_decision_asks_the_same_rule()
+{
+	foreach (array('ws_quick_edit_save', 'ws_quick_create_save', 'ws_change_decision_text', 'ws_change_decision_changed', 'ws_change_asked_said') as $writer) {
+		pg_assert_contains('ws_change_decision_says(', pg_test_function_source($writer), $writer);
+	}
+}

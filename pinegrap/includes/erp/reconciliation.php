@@ -346,6 +346,7 @@ function erp_reconciliation_data($account_id, $options)
         'logo_data_uri' => $logo['data_uri'],
     );
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     $account = array(
         'title' => (string) $account_row['title'],
@@ -360,6 +361,7 @@ function erp_reconciliation_data($account_id, $options)
         'email' => (string) $account_row['email'],
     );
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     // ----------------------------------------------------------- the balance
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
@@ -412,6 +414,9 @@ function erp_reconciliation_data($account_id, $options)
         $opening = (int) $last_folded['running_balance'];
         $rows = array_slice($rows, $folded);
     }
+
+    // The letter leaves the store: a reason staff typed stays in the books.
+    $rows = erp_outsider_statement_rows($rows);
 
     $movements = array();
     $base_currency = erp_base_currency();

@@ -609,6 +609,24 @@ function pg_return_window($dates, $today)
 }
 
 /**
+ * The dates pg_return_window() reads for an address that got a part of its
+ * goods and waits for the rest: the period runs from the last part, so the
+ * arrival of the first is no known delivery, and the rest cannot have come
+ * before today. Pure.
+ *
+ * @param array  $dates pg_return_window()'s
+ * @param string $today Y-m-d in the site's time zone
+ * @return array
+ */
+function pg_return_dates_part_sent($dates, $today)
+{
+    $dates['delivered'] = '';
+    $dates['delivery_date'] = max(pg_return_date($dates['delivery_date'] ?? ''), pg_return_date($today));
+
+    return $dates;
+}
+
+/**
  * Whether a return came in time, as the panel's side column and the external
  * API's OrderReturn read it: the delivery's window (pg_return_window(), as the
  * delivery is known today) and the request's own day. A delivery date learned
@@ -1322,13 +1340,17 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 
     $arrived = pg_return_parcel_delivery($arrivals);
 
-    $window = pg_return_window(array(
+    $dates = array(
         'delivered'        => $arrived['delivered'],
         'parcel_delivered' => $arrived['latest'],
         'ship_date'        => ($sale !== null) ? $sale['ship_date'] : (string) $ship_to['ship_date'],
         'delivery_date'    => ($sale !== null) ? $sale['delivery_date'] : (string) $ship_to['delivery_date'],
         'parcel_sent'      => ($sent_at > 0) ? date('Y-m-d', $sent_at) : '',
-    ), $today);
+    );
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $window = pg_return_window(pg_ship_to_part_sent($order_id, $ship_to_id) ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
         'ship_to'    => array(
@@ -2079,6 +2101,22 @@ function pg_return_panel_badge_class($status)
 }
 
 /**
+ * Whether a return marked as refunded gave no money back: its order was put
+ * on the customer's account, a refund of 0 was recorded and none was made on
+ * the order screen. The return invoice is its credit. Pure.
+ *
+ * @param array $return order_returns row
+ * @param array $order  orders row: erp_on_account, refunded_amount
+ * @return bool
+ */
+function pg_return_without_money($return, $order)
+{
+    return ((string) ($return['status'] ?? '') === 'refunded')
+        && ((string) ($return['refund_method'] ?? '') === 'manual') && ((int) ($return['refund_amount'] ?? 0) === 0)
+        && ((int) ($order['erp_on_account'] ?? 0) === 1) && ((int) ($order['refunded_amount'] ?? 0) === 0);
+}
+
+/**
  * One return as the customer reads it: labels instead of codes, dates as the
  * page shows them, the carrier by its name, and what the customer may still
  * do about it.
@@ -2186,10 +2224,17 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     // A request with an active carrier return label offers its download,
     // whatever the setting: staff made the label for the customer to print.
     $labelled = pg_shipment_label_labelled_returns($order_id);
-    $order_open = pg_return_refund_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'"));
+    $order = (array) db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
+    $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
 
     foreach (pg_returns_of_order($order_id) as $return) {
         $return['items'] = pg_return_pieces_lines($return['items']);
+
+        // "Money refunded" would be told to someone who never paid.
+        if (pg_return_without_money($return, $order)) {
+            $return['status'] = 'closed';
+        }
+
         $shown = pg_return_present($return, $enabled, $format);
 
         // Read once, and only for a return without a code.
@@ -4849,11 +4894,19 @@ function pg_return_counter_received(array $order)
  * refund card, and the answer to a refund above the part already paid.
  *
  * @param array $plan pg_return_refund_plan()'s; its counter says the order is
- *                    a counter sale, which has no Payment Received button
+ *                    a counter sale, which has no Payment Received button,
+ *                    its on_account that it was put on the customer's
+ *                    account, where a return invoice is the credit
  * @return string plain text
  */
 function pg_return_refund_waiting_text($plan = array())
 {
+    if (!empty($plan['on_account'])) {
+        return ((int) ($plan['erp']['invoice_id'] ?? 0) > 0)
+            ? lang(array('string' => 'This order stands on the customer\'s account and is not paid yet, so there is no money to give back: enter 0. The return invoice for {var:1} then takes the goods off the account.', 'vars' => array((string) $plan['erp']['invoice_number'])))
+            : lang('This order stands on the customer\'s account and is not paid yet, so there is no money to give back. Issue its invoice first, then enter 0 here: the return invoice takes the goods off the account.');
+    }
+
     if (!empty($plan['counter'])) {
         return lang('No payment is recorded for this counter sale, so there is no money to give back: enter 0. If the customer has paid, record the receipt on its invoice first.');
     }
@@ -4873,7 +4926,8 @@ function pg_return_refund_waiting_text($plan = array())
  *                    charged_currency),
  *                    refunded, remaining (payment money not refunded yet,
  *                    0 while the payment has not arrived), payment_waiting,
- *                    counter (a counter sale),
+ *                    counter (a counter sale), on_account (put on the
+ *                    customer's account, with the ERP on),
  *                    gift_card_owed (what gift cards and store credit paid
  *                    that is not given back yet), credit_remaining (the two
  *                    together: what store credit or a recorded refund can
@@ -4990,6 +5044,7 @@ function pg_return_refund_plan($return)
         'remaining'        => $remaining,
         'payment_waiting'  => $waiting,
         'counter'          => ((string) ($order['type'] ?? '') === 'local'),
+        'on_account'       => ((int) ($order['erp_on_account'] ?? 0) === 1) && defined('ERP_ENABLED') && ERP_ENABLED,
         'gift_card_owed'   => $gift_card_owed,
         'credit_remaining' => $remaining + $gift_card_owed,
         'driver'           => $driver,

@@ -7,7 +7,7 @@ description: Claude's halves of the talk tools (PP18): POST …/document (write_
 - In a person's talk: a document card (`write_document`), the work list under an answer (a row per tool call) and a report's link button (a `read_report` row). Claude's answers had none of them (`plans/pinegrap-ai-claude-parity-steps-5.md`, PP18).
 
 ## Which routes does Claude have now?
-- `includes/workspace/api_claude_talk.php`, rows in `ws_claude_api_routes()`; Claude's key and the asker's own session (`ws_api_claude_session_routes()`), not MCP, `dry_run`, only for an open request of a talk (`ws_api_claude_talk_request()`, 409 otherwise).
+- `includes/workspace/api_claude_talk.php`, rows in `ws_claude_api_routes()`; Claude's key and the asker's own session (`ws_api_claude_session_routes()`), not MCP, `dry_run`, only for an open request of a talk (`ws_api_claude_talk_request()`, 409 otherwise); `document` serves a channel's request too (`assistant-channel-made-cards.md`).
 - `POST /workspace/claude/requests/{id}/document` (title ≤ 120, text ≤ 20,000): `ws_talk_document_write()`, the same work file, plus the "Wrote a document" row.
 - `POST /workspace/claude/requests/{id}/work` (steps, ≤ 10 a call): each `{kind, ok, report, page_id, from, to}` becomes the row of a Pinegrap AI tool (`ws_claude_talk_work_kinds()`: read → read_record, search → search_records, report → read_report, proposal → propose_change), so the rows read alike.
 

@@ -928,6 +928,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     ));
     _pg_sa_state_controls($tree, $values['business_state'], isset($place['states'][$values['business_country']])
         ? $place['states'][$values['business_country']] : array(), 'business_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['business_country'], $place['zip'], true), 'business_zip_code');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
     $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
@@ -1324,6 +1325,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     ));
     _pg_sa_state_controls($tree, $values['state'], isset($place['states'][$values['country']])
         ? $place['states'][$values['country']] : array());
+    _pg_sa_zip_control($tree, in_array((string)$values['country'], $place['zip'], true));
     if ($type_on) _pg_acct_check_value($tree, 'address_type', $type_value);
     else          _pg_member_drop_control($tree, 'address_type');
 
@@ -2243,7 +2245,9 @@ function _pg_acct_staff_url($staff_page_id)
 // account.referrals (pg_referral_account_shown()); section requests (the member's support requests, each linking
 // to its signed page, pg_support_request_account_html()) with flag
 // has_requests, the same rows feeding the list account.requests
-// (pg_support_request_account_shown()); section volunteering (the member's
+// (pg_support_request_account_shown()), 'requests_note' the sentence over them
+// while the member's address is not proven and the rows have no link
+// (pg_support_request_account_unlink()); section volunteering (the member's
 // volunteer programmes: next shifts, shifts for them, documents,
 // pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
@@ -2284,7 +2288,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
-                 'volunteering' => array());
+                 'volunteering' => array(), 'requests_note' => '');
     if (!$logged_in) return $out;
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
@@ -2332,6 +2336,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $requests = pg_support_request_account($viewer['id']);
         $out['sections']['requests'] = $requests['section'];
         $out['flags']['has_requests'] = $requests['has'];
+        $out['requests_note'] = $requests['note'];
     }
 
     if ($shop && $viewer['id'] > 0) {

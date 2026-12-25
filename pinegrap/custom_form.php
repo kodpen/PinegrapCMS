@@ -361,7 +361,7 @@ if (
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
 // A reference takes the records the form offered this visitor.
-$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0), array(), $liveform);
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default
@@ -1650,6 +1650,7 @@ if ($liveform->check_form_errors() == false) {
         'form_name'      => $form_name,
         'reference_code' => $reference_code,
         'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        'source'         => 'site',
         // Whoever listens writes nothing to the sender either; a flow's
         // boxes ask ws_flow_address_held_line().
         'address_held'   => ($form_address_outcome !== '')
@@ -1673,6 +1674,9 @@ if ($liveform->check_form_errors() == false) {
     if ($form_fee !== null) {
         pg_form_payment_start((int) $_POST['page_id'], (int) $form_id, $reference_code, $form_fee, (int) $contact_id, $submitter_email_address, (int) $user_id, $send_to);
     }
+
+    // Staff find the record in the bell, a quiz that was not passed too.
+    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
 
     // A quiz that was not passed: back to the form with a notice.
     if (!$quiz_passed) {
@@ -1748,11 +1752,6 @@ if ($liveform->check_form_errors() == false) {
 
         header('Location: ' . $url);
     }
-    //create Submit form notification.
-    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
-
-    
-
 
 // else an error does exist
 } else {

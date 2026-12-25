@@ -11,7 +11,8 @@
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address [decision: here]
 - address-book-remove-asks.md: The Address Book's Remove link asks before it deletes: a dialog on the page, the server's own question page for an old or designed link, deletion by POST only, and a notice that names the address
-- address-shared-once.md: An address an erasure has once found shared stays shared for the personal data requests after it - the mark on the erasure's audit line, who reads it, how long it lasts [decision: here]
+- address-columns-joined-exactly.md: A query that puts two e-mail address columns together (contact groups, surveys, MailChimp opt-outs, campaign figures) compares them exactly: pg_email_address_columns_sql()
+- address-shared-once.md: An address or phone number once shared stays shared for later personal data requests - the marks an erasure or a contact that leaves writes in the audit trail, how long they last [decision: here]
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
 - affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused and what is shortened
@@ -78,6 +79,7 @@
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
 - built-in-text-settings-save.md: A settings form that draws a built-in text (SMS Messages, Type Label) and stores it empty while untouched - what the save compares with after the panel changed its language
 - campaign-bcc-copy.md: A campaign e-mail's BCC (campaign BCC field, flow e-mail box Sender BCC) gets its own message: no personal unsubscribe link, no web version link, no List-Unsubscribe headers [decision: here]
+- campaign-profile-event-end.md: A campaign profile of a reserved calendar event can count from the event's end (schedule_base calendar_event_end_time): all-day, series, no end, a moved end, and what becomes a flow
 - campaign-profile-flow-chain-stays.md: When the converter keeps a whole campaign profile chain as profiles: fields, page, limits, an off follower, far reservations, a send time before the action, a cut text, a refused publish
 - campaign-profile-flow-converter.md: Campaign profiles into flows, the converter and dry-run report (MA9d, #9458): profile to boxes, when a chain stays, owner, limits, tools/campaign_profile_flow_report.php
 - campaign-profile-flow-dry-run.md: The dry-run report of turning e-mail campaign profiles into flows (MA9a, #9077): what it lists per chain and per profile left, where it is shown, the starting sites' profiles by hand
@@ -155,7 +157,7 @@
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
 - css-bundles.md: The panel stylesheet served minified from one or more sources (pg_css_bundles(), tools/build_css.php, tools/css_minify.php): what the minifier keeps, src mode, private label, how it was proved equal
 - csv-escape-argument.md: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '"' and escape '\\': PHP 8.4 deprecates leaving the escape out; why '\\' and not '', and the test that holds it
-- csv-export-trailing-backslash.md: My Campaign Profiles > Export writes each row with pg_csv_export_line(), so a cell ending in a backslash re-imports without eating the next profile (#14067)
+- csv-export-trailing-backslash.md: My Campaign Profiles > Export and the Forms export write each row with pg_csv_export_line(), so a cell ending in a backslash re-imports without eating the next one (#14067, #20437)
 - csv-exports.md: Panel CSV exports start with pg_csv_download_start() (UTF-8 charset and byte order mark) and stamp times with pg_csv_export_time() (site clock); pg_csv_open() steps over the mark on import
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
 - csv-formula-guard.md: A cell that a spreadsheet program could read as a formula is exported as text (pg_csv_formula_guard()); pg_csv_formula_unguard() undoes it on import; which cells
@@ -163,6 +165,7 @@
 - csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
+- currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
@@ -224,6 +227,7 @@
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
+- form-item-view-offered-fields.md: A visitor's save from a form item view page writes the fields the page offers, and how those are worked out
 - form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
@@ -316,7 +320,7 @@
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
 - names-in-order-third-round.md: Names in the language's order: Entries tab categories, Save to Files folders, pick lists, price rule categories, default sharing image forms; sender name of application programme e-mails
 - new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
-- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 and the mark contacts.opt_in_unasked where nobody was asked (no refusal of the address), else the opt-out of the address kept [decision: decisions-made-product-136.md, decisions-made-product-321.md, decisions-made-product-324.md, decisions-made-product-325.md, decisions-made-schema-91.md]
+- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 and the mark contacts.opt_in_unasked where nobody was asked (no refusal of the address), else the opt-out of the address kept [decision: decisions-made-product-136.md, decisions-made-product-321.md, decisions-made-product-324.md, decisions-made-product-325.md, decisions-made-product-357.md, decisions-made-schema-91.md]
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - no-spaces-letters-hunt.md: Bug hunt of a site in Japanese, Chinese, Korean or Thai (2026-12-24): texts without spaces or Latin letters in search, mail, exports, Enter while composing; fixed, clean, left
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
@@ -411,7 +415,7 @@
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions
 - privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer [decision: decisions-made-product-142.md]
 - privacy-inventory.md: Personal data inventory (privacy_inventory.php): the catalogue beside the erase table list, live counts, transfers from the registry rows' country and data, the tests
-- privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays
+- privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays [decision: decisions-made-product-350.md]
 - privacy-request-answer.md: "Prepare the answer", the Answer tab of a privacy request's drawer (KV4b, #10894): four numbered steps, the gather (export counts or erase dry run), the kind's text, Send / Erase and send [decision: decisions-made-product-143.md]
 - privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link [decision: decisions-made-product-165.md, decisions-made-product-95.md]
 - privacy-request-form.md: A person's own privacy request (P10, P10b, #10921): privacy_request.php, off for visitors by default, always from My Account; 48-hour proof link; 5 an address an hour; the switch
@@ -429,13 +433,16 @@
 - qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
 - reader-language.md: The language a text somebody else reads is written in: pg_site_lang() outside the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang() for staff; the 2026-12-23 hunt
+- record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import [decision: here]
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
 - record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else [decision: here]
+- record-leaves-its-account-whole.md: "This account no longer sees the record": what goes with the record (contact, followers, support request, unpaid fee order, IP address), what stays, the order of the steps, a part that fails [decision: here]
 - records-restored-from-bin-hunt.md: Bug hunt (2026-12-22, #18188) of what a record gets back from a Recycle Bin: rights on a folder, a design restored twice, a drag out, a file's own name; what read clean, what was left [decision: decisions-made-product-292.md]
 - recycle-bin-offline.md: Everything inside the Recycle Bin folder is offline for visitors, whatever the access type a binned folder carries itself
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
 - recycle-bin-restore-order.md: File Manager Restore of several items: an item goes back into its own folder whatever order they were sent in; a restored folder brings its pages' binned styles
 - recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
+- refusal-outlives-contact.md: A marketing refusal belongs to the address, not to the contact: what the three imports ask before they opt anybody in, which answers count, when a file's yes counts over an earlier file's no
 - refused-form-reason.md: Which reason a refused form or sign-in gives (server could not keep the session, no cookie, session ended), how a full or unwritable session folder is found, and where the administrator reads it
 - registration-gate-form-submitter.md: The registration folder gate in get_page.php lets a visitor without a session reach a custom form's confirmation page with the code of a form this session submitted (PR #4959, bug #4804)
 - remembered-sign-in-refusals.md: The one decision that refuses a remembered device (software[auth] token): disabled, blocked member, required two-step missing; asked by initialize_user() and get_file.php alike (#11454)
@@ -464,6 +471,7 @@
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-row-kind.md: auth_tokens.kind (11.0.352): which code reads only website sessions (kind web), which reads every row of the person, how each works before the upgrade step, what the customer sign-in step finds
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
+- shared-phone-number-tick.md: Records that carry only a phone number several people have, in a personal data export or erasure - their own tick, when it appears, what goes by it, what the lookup costs
 - sign-in-account-field.md: The account box of the sign-in forms: a text field labelled "Email or username", its attributes, a page's own layout file, Forgot password, the scripts' shared sign_in.js
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
@@ -518,7 +526,8 @@
 - typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words [decision: here]
 - unspaced-text.md: Chinese, Japanese, Thai and Korean texts: how the site search looks inside a run without blanks, word counts, short searches, CSV code pages, full-width typing, Enter in an input method
 - unsubscribe-old-link.md: An e-mail's preferences link opens the whole page only for the contact it was sent to: how it is signed, who builds it, the unsubscribe card in every other case, what the card may do and never tells [decision: decisions-made-product-304.md]
-- user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651) [decision: here]
+- user-delete-question.md: What the question before a user is deleted or disabled names - subscriptions, store credit, points, records still on the site; for disabling also flows, messages, applications, bookings (#19651) [decision: here]
+- user-delete-shown-records.md: How the question before a user is deleted counts the person's submitted form records the site still shows, where its link goes, shown_records in the API (#20400)
 - user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]

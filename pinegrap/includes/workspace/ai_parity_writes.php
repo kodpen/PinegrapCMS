@@ -363,6 +363,7 @@ function ws_ai_parity_writes()
             'store.countries.create'             => 'propose_change:country',
             'store.countries.update'             => 'propose_change:country',
             'store.countries.delete'             => 'propose_change:country',
+            'store.countries.add_states'         => 'owed:the ready list of a country\'s states added at once',
             'store.states.create'                => 'propose_change:state',
             'store.states.update'                => 'propose_change:state',
             'store.states.delete'                => 'propose_change:state',

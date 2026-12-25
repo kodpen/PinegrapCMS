@@ -21,9 +21,10 @@ description: What the open version adds is written in its last shape in the step
 - The PR body names both runs and the `[SCHEME]` item, if any; a fold that changes no end state names none.
 
 ## What watches it?
-- `tools/check_migration_shape.php` (plan `open-version-final-shape`, step FS2), run by CI: it reads the open version's migration file and refuses a later step that adds or retypes something on a table the version creates unless the creating step already holds it.
-- Until it has landed `tests/migration_shape_test.php` keeps it for `2026.11.0.php` (PR #20119): it fails with the table, the column or index and the reason (missing, other shape, dropped, unread).
-- Both read through `tools/migration_shape_rules.php`: `migration_shape_events()` follows the steps in call order through loops, `list()`, closures and written-out ALTERs; `migration_shape_findings()` names what a creating step lacks, with both lines. "unread" means the source does not show the value: write it plainly.
+- `tests/migration_shape_test.php`, run by CI with the other tests (`php tools/test.php migration_shape`; PRs #20119, #20351); there is no separate tool. It reads `2026.11.0.php` and fails when a later step adds, retypes or drops something on a table the version creates that the creating step does not already show.
+- Its message (`migration_shape_message()`) names the table, the column or index, the reason (missing, other shape, dropped, unread), both lines and what to move where.
+- It reads through `tools/migration_shape_rules.php`: `migration_shape_events()` follows the steps in call order through loops, `list()`, closures and written-out ALTERs; `migration_shape_findings()` names what a creating step lacks. "unread" means the source does not show the value: write it plainly.
+- The next open version gets the test for its own file when it adds its first table.
 
 ## Which column looks like a retype and is none?
 - `user.user_email_verified_at` (11.0.324): added with the default 1 and set to the default 0 by the same step, so accounts there at the upgrade read 1 and later ones 0 (`core/account-email-proven.md`). Added with 0 at once, every old account would read "not proven". A second statement inside the adding step is no later change.

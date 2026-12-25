@@ -31,7 +31,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
 
 ## What does the audit trail keep?
-- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token, ids, counts under `deleted` / `anonymised`; no address or name, no line per row (tested).
+- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts; no address or name. Read by `refusal-outlives-contact.md`.
 - Earlier lines about the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time and action stay.
 
 ## Not reached?

@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+
 /**
  * The quick edit fields. The name's length is the screen's input limit; a
  * blank rate is 0, as on the screen.
@@ -84,6 +86,7 @@ function pg_zone_list_sql($id = 0)
             zones.secondary_weight_rate,
             zones.item_rate,
             (SELECT COUNT(*) FROM zones_countries_xref WHERE zones_countries_xref.zone_id = zones.id) AS country_count,
+            " . pg_zone_served_sql() . " AS served,
             user.user_username AS user,
             zones.timestamp
         FROM zones
@@ -128,10 +131,15 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
 
     // A zone with no country matches no address, whatever states it lists;
     // the pill has a line of its own under the name, as on the shipping
-    // methods list.
-    $output_no_member = (isset($zone['country_count']) && ((int) $zone['country_count'] === 0))
-        ? pg_zone_no_country_pill(pg_zone_form_no_member_text())
-        : '';
+    // methods list. One reason at a time: a method is asked for once the
+    // zone has a country, and only while the store ships.
+    $output_no_member = '';
+
+    if (isset($zone['country_count']) && ((int) $zone['country_count'] === 0)) {
+        $output_no_member = pg_zone_no_country_pill(pg_zone_form_no_member_text());
+    } elseif (isset($zone['served']) && !$zone['served'] && pg_product_list_ships()) {
+        $output_no_member = pg_zone_no_method_pill();
+    }
 
     $cells = array(
         'name' => pg_list_cell('<a href="edit_zone.php?id=' . $id . '" data-pg-open>' . h($zone['name']) . '</a>' . $output_no_member, 'align-middle', $attributes('name', array('data-pg-sort-value' => (string) $zone['name']))),

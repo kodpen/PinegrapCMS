@@ -37,7 +37,7 @@ function test_submitter_email_match_helper_is_shared()
 // strings, and every watcher lookup by address skips a blank address.
 function test_submitter_email_match_endpoints_use_helper()
 {
-	$files = array('includes/forms/submitted_form_form.php' => 1, 'get_file.php' => 3, 'add_comment.php' => 1);
+	$files = array('includes/forms/submitted_form_form.php' => 1, 'add_comment.php' => 1);
 
 	foreach ($files as $file => $count) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
@@ -49,16 +49,25 @@ function test_submitter_email_match_endpoints_use_helper()
 	}
 }
 
+// The two lookups get_file.php's answer makes by address, and the visitor a
+// classic list's filters compare with (includes/fn/file_open.php).
+function test_submitter_email_match_file_open()
+{
+	$proven = "pg_proven_email_address(\$viewer['id'], \$viewer['row']['email_address'])";
+
+	pg_assert_contains('pg_email_address_matches(' . $proven, pg_test_function_source('pg_file_open_record_address'), 'the submitter');
+	pg_assert_contains("OR ((\" . pg_email_address_sql('email_address', " . $proven . ") . \") AND (email_address != ''))", pg_test_function_source('pg_file_open_record_watched'), 'a watcher, never by a blank address');
+	pg_assert_contains("'email_address' => " . $proven, pg_test_function_source('pg_file_open_list_shows'), 'a list\'s filters');
+}
+
 // Every reader that ties a record to the member by address asks whether the
 // account has proven it: the count is the submitter check plus the watcher
-// lookups of the file (in get_file.php also the visitor a classic list's
-// filters compare with), and none reads the stored address on its own.
+// lookups of the file, and none reads the stored address on its own.
 function test_submitter_email_match_readers_ask_proven_address()
 {
 	$proven = '/pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)/';
 	$files = array(
 		'includes/forms/submitted_form_form.php' => 2,
-		'get_file.php' => 7,
 		'add_comment.php' => 2,
 		'add_or_remove_watcher.php' => 6,
 		'get_form_list_view.php' => 2,

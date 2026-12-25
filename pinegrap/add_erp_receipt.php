@@ -123,7 +123,11 @@ if ($preset_refusal !== '') {
         $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('add_erp_receipt.php', $back_order_id), get_token_field());
     }
 
-    $preset_currency = ($preset_invoice !== null) ? erp_fx_money_currency($preset_invoice) : erp_base_currency();
+    // Without an invoice the form starts in the account's own currency; an
+    // amount the address brought is in the currency it came with.
+    $preset_currency = ($preset_invoice !== null)
+        ? erp_fx_money_currency($preset_invoice)
+        : erp_fx_account_currency(($preset_amount > 0) ? 0 : $preset_account_id);
 
     if (($preset_invoice === null) && !$is_collection && ($back_order_id > 0) && ($preset_amount_currency !== '')) {
         $preset_currency = $preset_amount_currency;
@@ -203,10 +207,14 @@ if ($preset_refusal !== '') {
 
     $account_options = array();
     $account_options[lang('Choose an account')] = '';
+    $offered_currencies = $fx_on ? array_values(erp_fx_currency_options()) : array();
 
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
     // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    $account_currencies = array();
+
     foreach (erp_accounts(array('status' => 'active')) as $account) {
+        $account_currencies[(string) (int) $account['id']] = erp_fx_start_currency($account['currency'], $offered_currencies, erp_base_currency());
         $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
     }
 
@@ -380,6 +388,7 @@ if ($preset_refusal !== '') {
                                     : $liveform->output_field(array(
                                         'type' => 'select', 'id' => 'currency', 'name' => 'currency',
                                         'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
+                                <script type="application/json" id="erp_receipt_account_currencies">' . json_encode((object) $account_currencies, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                                 <div class="form-text">' . lang('Has to match the till and, when one is chosen, the invoice.') . '</div>') . '
                             </div>
                             <div class="col-12 md:col-3 my-3">
@@ -408,6 +417,7 @@ if ($preset_refusal !== '') {
                                 ' . $liveform->output_field(array(
                                     'type' => 'text', 'id' => 'description', 'name' => 'description',
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                <div class="form-text">' . lang('The customer or supplier reads this on their statement.') . '</div>
                             </div>
                         </div>
                     </div>
@@ -516,6 +526,27 @@ if ($preset_refusal !== '') {
     if (currency) {
         currency.addEventListener("change", function () {
             document.getElementById("erp_receipt_currency_label").textContent = currency.value;
+        });
+    }
+
+    // The currency follows the account picked, until one is picked by hand or
+    // an amount is typed, which is in the currency shown.
+    var kept = document.getElementById("erp_receipt_account_currencies");
+    if (currency && kept && window.jQuery) {
+        var accountCurrencies = JSON.parse(kept.textContent || "{}");
+        var byHand = false;
+        currency.addEventListener("change", function (event) {
+            byHand = byHand || !event.erpFollows;
+        });
+        window.jQuery(document).on("change", "#account_id", function () {
+            var code = accountCurrencies[this.value];
+            if (byHand || !code || (code === currency.value) || (document.getElementById("amount").value.trim() !== "")) {
+                return;
+            }
+            var follows = new Event("change", { bubbles: true });
+            follows.erpFollows = true;
+            currency.value = code;
+            currency.dispatchEvent(follows);
         });
     }
 

@@ -170,6 +170,20 @@ function test_workspace_flow_quick_js_only_when()
 	}
 }
 
+// A value that is one of a few is compared with one of them, never searched.
+function test_workspace_flow_quick_js_only_when_one_of_a_few()
+{
+	$out = workspace_flow_quick_js_test_run('var S = { fields: [{ key: "trigger.source", type: "text", label: "From", values: { site: "Sent on the site", order: "Made by an order" } }] };
+		return [Q.opsFor(S.fields[0]), Q.onlyWhen(C, S, [{ field: "trigger.source", op: "neq", value: "order" }, { field: "trigger.source", op: "contains", value: "or" }, { field: "trigger.source", op: "eq", value: "" }])];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('eq', 'neq', 'empty', 'not_empty'), $out[0]);
+	pg_assert_same(array(array('field' => 'trigger.source', 'op' => 'neq', 'value' => 'order')), $out[1]);
+}
+
 // The choices: an event start names its event, another start box keeps
 // what is set, no start gives nothing.
 function test_workspace_flow_quick_js_choices()

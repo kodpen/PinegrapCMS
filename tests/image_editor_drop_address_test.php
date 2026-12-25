@@ -146,9 +146,9 @@ function test_image_editor_site_file_refusals()
 	$start = strpos($src, 'function pg_image_editor_action_site_file(');
 	$body = substr($src, $start);
 
-	// The gates of Import's own lists, then the conversation's readers.
+	// The gates of Import's own lists, then who may open the file.
 	foreach (array('get_folders_that_user_has_access_to(', 'pg_image_editor_closed_folder_ids()', 'pg_image_editor_sticker_where(', 'pg_image_editor_sound_where(',
-		'pg_image_editor_sticker_rows(', 'pg_image_editor_sound_rows(', 'pg_picture_tr_hidden_sql(', 'pg_image_editor_workspace_closed(', 'pg_chat_attachment_files_refused(') as $gate) {
+		'pg_image_editor_sticker_rows(', 'pg_image_editor_sound_rows(', 'pg_picture_tr_hidden_sql(', 'pg_file_refused(') as $gate) {
 		pg_assert_contains($gate, $body, 'the action keeps ' . $gate);
 	}
 

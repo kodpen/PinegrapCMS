@@ -21,7 +21,7 @@ module: country_states, install_region
 ## What are the code and the name?
 - Code: what an address of the country holds and prints (SP, RM, 東京都, Dubai), not the ISO number; Romania's is the ISO letters (CJ, B). A renamed state keeps the data's code (Mexico City: D.F.).
 - Name: the country's own, with the Latin form in brackets: "東京都 (Tokyo)", "دبي (Dubai)". `pg_state_name_parts()` reads the two; brackets after a Latin name ("Virgin Islands (US)") are part of it.
-- Either name finds the state: `pg_state_name_is()` (address book, profile, checkout, `erp_state_code()`), its twins `named()` in `pg_sa_state_script()` and `pg_addr_suggest_script()`. An order's zone goes by the code alone.
+- Either name finds the state: `pg_state_name_is()` (address book, profile, checkout, `erp_state_code()`), its twins `named()` in `pg_sa_state_script()` and `pg_addr_suggest_script()`. An order's zone is found the same way (`ui/states-add-listed.md`).
 - An address in Latin letters prints the Latin name (`pg_state_in_script()`); else one picked prefecture turned it into the Japanese order.
 
 ## In which order does a pick list stand?
@@ -32,7 +32,7 @@ module: country_states, install_region
 
 ## What about zones, and a running site?
 - No zone names the new states: one that lists the country alone covers the whole country (`commerce/zone-whole-country.md`).
-- A running site gets nothing from an update, and no row of its list is renamed.
+- A running site gets nothing from an update, and no row of its list is renamed; it takes a list by a press (`ui/states-add-listed.md`).
 
 ## How was it checked?
 - `tests/country_states_test.php`, `tests/install_region_*_test.php`.

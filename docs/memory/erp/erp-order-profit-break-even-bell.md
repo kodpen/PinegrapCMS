@@ -6,7 +6,7 @@ description: Break-even price per product and channel and the "Sold at a loss" b
 ## How is the break-even price worked out?
 - `erp_order_profit_break_even()` (`includes/erp/order_profit.php`), on a product by channel group of `erp_profitability_report()` over the last 90 days (`erp_profitability_break_evens()`), whatever period the screen shows.
 - Product cost, shipping and other costs are a cost per unit; payment fees and marketplace deductions a share of revenue. Price = unit cost / (1 − share − margin), rounded up to a whole minor unit (`erp_kurus_up()` in money.php). Without tax, like revenue.
-- With a target margin set (`erp_profitability_target()`) a second price reaches it. No sales in the 90 days: no price. Unit cost 0 or below: 0. Share plus margin of 100% or more: null ("Out of reach").
+- With a target margin set (`erp_profitability_target()`) a second price reaches it. No sales in the 90 days: no price. Cost not known: no price. Unit cost 0 or below: 0. Share plus margin of 100% or more: null ("Out of reach").
 - Shown only: no price is ever changed from it (owner, 2026-11-20, channel message 10092).
 
 ## Where is it shown?

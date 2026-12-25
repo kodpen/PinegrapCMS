@@ -197,6 +197,20 @@ function ws_wtable_length($text)
 }
 
 /**
+ * How a record link is typed by hand, with a kind the column takes. Pure but
+ * for lang().
+ *
+ * @param array $options the column's options
+ * @return string
+ */
+function ws_wtable_link_hint($options)
+{
+    $kinds = array_values((array) ($options['kinds'] ?? array()));
+
+    return lang(array('string' => 'kind:id, such as {var:1}', 'vars' => (($kinds && !in_array('contact', $kinds, true)) ? $kinds[0] : 'contact') . ':12'));
+}
+
+/**
  * The options of a column of a type, checked and given their defaults.
  *
  * number: decimals (0-6, default 0). money: currency (three capitals, ''

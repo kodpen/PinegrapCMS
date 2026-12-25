@@ -68,6 +68,8 @@ function insert_id() { global $pg_unasked_db; return $pg_unasked_db->lastInsertI
 function output_error($message) { exit($message); }
 function pg_schema_has($table, $column = '') { global $pg_unasked_input; return ($table === 'contacts') && ($column === 'opt_in_unasked') && $pg_unasked_input['ready']; }
 function pg_audit_ready() { return false; }
+function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
+function pg_privacy_person_token($email) { return ''; }
 function pg_audit_fetch_by($table, $column, $value) { return array(4 => array(), 9 => array()); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_audit_record($action, $table, $id) { }
@@ -104,6 +106,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 // The other writers, out of the modules they are in.
 foreach (array(
