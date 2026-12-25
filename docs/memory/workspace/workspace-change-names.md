@@ -4,7 +4,8 @@ description: What a change card and its decision call their record: a booking's 
 ---
 
 ## Which decisions leave values out?
-- `ws_change_decision_private()`: contact, booking and current account (its tax number, phone and credit limit; PR #17623), an account being its tag. Every member of the channel reads the decision. A contact is its tag; a booking its number, service, time and staff member (`ws_assist_up_record_label()`), else "Booking #12", its status and what a move changed (`ws_change_decision_open()`). Before PR #17566 the customer's e-mail address and phone were posted (#17543).
+- The rule: what a channel is told about a change never holds more than each of its readers could open on the record itself.
+- `ws_change_decision_private()`: contact, booking and current account (its tax number, phone and credit limit; PR #17623), an account being its tag. Every member of the channel reads the decision. A contact is its tag; a booking its number, service, time and staff member (`ws_assist_up_record_label()`), else "Booking #12", its status and what a move changed (`ws_change_decision_open()`).
 - A decision names no person's address: a user's changed e-mail reads "E-mail: changed" (`ws_change_decision_unsaid()`), in a scheduled action's message and run line too; the role keeps its values, and so does all in the person's own talk with an assistant (`$own`). A new `user` field is decided there (architect, 2026-12-25, PR #20413).
 
 ## How is a record without a tag named in the decision?
