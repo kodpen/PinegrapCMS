@@ -169,10 +169,12 @@ function test_custom_form_rules_sync_and_site_check()
 	pg_assert_true(strpos($site, 'pg_cf_check_rules(') > strpos($site, 'validate_date('), 'after the type checks');
 }
 
-// Staff paths are exempt: the panel edit, and the collection check it shares.
+// Staff paths are exempt: the panel edit (a visitor's edit on a record page
+// is held: submitted_form_site_rules_test.php), and the collection check.
 function test_custom_form_rules_staff_paths_exempt()
 {
-	pg_assert_true(strpos(_test_cf_rules_source('includes/forms/submitted_form_form.php'), 'pg_cf_check_rules') === false, 'panel edit');
+	pg_assert_true(strpos(_test_cf_rules_source('edit_submitted_form.php'), 'pg_cf_check_rules(') === false, 'panel edit');
+	pg_assert_same(1, substr_count(_test_cf_rules_source('edit_submitted_form.php'), 'pg_submitted_form_check_visitor_rules('), 'a visitor\'s edit alone');
 	$coll = _test_cf_rules_source('includes/fn/collections.php');
 	$start = strpos($coll, 'function pg_coll_check_field(');
 	pg_assert_true($start !== false, 'pg_coll_check_field() exists');

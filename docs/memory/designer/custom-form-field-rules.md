@@ -14,11 +14,12 @@ module: custom_form
 - Designer rows in the Form Field panel: "Not before today" (switch, `<input type="date">` only) and "Require this field if" (condition rows, `custom-form-condition-rows.md`). Helpers `_cfRulesOf()`, `_cfWriteRules()` (an empty `_cf` is removed: PHP round-trip trap).
 
 ## Where is it checked?
-- Site submissions only: `custom_form.php` selects `rules` (probed with `pg_schema_has()`) and calls `pg_cf_check_rules($liveform, $field, $fields, $action == 'submit')` after the type, pattern and collection checks.
+- Site submissions: `custom_form.php` selects `rules` (probed with `pg_schema_has()`) and calls `pg_cf_check_rules($liveform, $field, $fields, $action == 'submit')` after the type, pattern and collection checks.
 - `pg_cf_rule_verdict($rules, $value, $other, $today, $submit)` (pure): `min_date` refuses an ISO date before `$today` whenever given (saved for later too); an empty value passes. `required_when` requires only on submit, when the rule holds (`pg_cf_rule_holds()`; `$other` from `pg_cf_rule_answers()`).
 - Today is `pg_cf_rules_today()` = `date('Y-m-d')` in the default zone init.php sets from `TIMEZONE`.
 - Message: the field's own `validation_message`, else "{var:1} cannot be before today." / "{var:1} is required.".
-- Staff paths are exempt: `submitted_form_form.php`, `pg_coll_check_field()`, API and MCP never call it, so staff can record yesterday's booking. A test guards this.
+- A visitor's edit on a record page (`edit_submitted_form.php`) too, by `pg_submitted_form_check_visitor_rules()` (PR #20383): `core/form-item-view-edit-access.md`.
+- Staff paths are exempt (the panel edit, the record's form editor, API, MCP): staff can record yesterday's booking. A test guards this.
 
 ## And in the browser?
 - `pg_cf_apply_field_bindings()`: a day picker with `min_date` gets `min` = today; a field with `required_when` (not always required, not a box of a group, not rich text) gets `data-pg-required-when` = the other field's id (its posted name, `id` or `id[]`) and `data-pg-required-answers` (JSON), or `data-pg-required-rule` for a rule of conditions (`pg_cf_rule_attrs()`).
@@ -26,7 +27,7 @@ module: custom_form
 - A cached page may carry yesterday's `min`; the server refuses anyway.
 
 ## Templates?
-- Cafe: reservation date (`cf-res-date`) and catering date (`cf-quote-date`) `min_date`; the catering address `required_when` and `shown_when` delivery = `lang('Delivered to us')` (the radio's own value). Clinic: preferred date (`cl-appt-date`); the policy number (`cl-appt-policy`) `shown_when` insurance = Private insurance ([[design-template-form-fees]]). Set at install; installed sites get no data step (the operator turns them on in the designer). Fixes #3572 items 1, 3, 4.
+- Cafe: reservation date (`cf-res-date`) and catering date (`cf-quote-date`) `min_date`; the catering address `required_when` and `shown_when` delivery = `lang('Delivered to us')` (the radio's own value). Clinic: preferred date (`cl-appt-date`); the policy number (`cl-appt-policy`) `shown_when` insurance = Private insurance ([[design-template-form-fees]]). Set at install; installed sites get no data step.
 
 ## Tests?
 - `tests/custom_form_rules_test.php`: cleaning, JSON, today boundary and zone, several answers, missing/renamed field, the migration step, derivation from controls, sync and site check sources, staff exemption, browser side, templates.

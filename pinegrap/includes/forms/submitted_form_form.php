@@ -1608,6 +1608,60 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
 }
 
 /**
+ * Holds a visitor's edit from a form item view page to the form's visitor
+ * rules, "Not before today" and "Require this field if", as the site form
+ * holds the submission (pg_cf_check_rules()). A day the edit leaves as it is
+ * stored may have gone by since, unless a draft is sent with it now. Office
+ * use only fields, questions the rules hide and fields the page does not draw
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $field      form_fields row: id, name, label, type, rules,
+ *                           office_use_only, validation_message
+ * @param array  $fields     every field row of the form
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param bool   $drawn      whether the post carries the field
+ * @param bool   $submit     false when the visitor saves for later
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $answers, $stored, $hidden, $drawn, $submit, $completing)
+{
+    $id = (string) $field['id'];
+
+    if (!$drawn || isset($hidden[$id]) || !empty($field['office_use_only'])) {
+        return;
+    }
+
+    $rules = pg_cf_rules_clean($field['rules'] ?? '', (string) $field['type']);
+    $given = $answers[$id] ?? '';
+
+    if (isset($rules['min_date']) && !$completing && is_string($given)
+        && (prepare_form_data_for_input($given, 'date') === ($stored[$id] ?? ''))) {
+        unset($rules['min_date']);
+    }
+
+    pg_cf_check_rules($liveform, array('rules' => $rules) + $field, $fields, $submit, function ($row) use ($answers) {
+        return $answers[(string) $row['id']] ?? '';
+    });
+}
+
+/**
+ * The answers a submission has stored, as the form's rules read them: field
+ * id => value, a file by its id.
+ *
+ * @param int   $form_id forms.id
+ * @param array $fields  form_fields rows: id, type, rules
+ * @return array
+ */
+function pg_submitted_form_rule_stored($form_id, $fields)
+{
+    return pg_cf_quiz_stored_values($fields, (array) db_items(
+        "SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id"), true);
+}
+
+/**
  * The values of a field's option list (form_field_options), for
  * pg_submitted_form_check_site_rules().
  *
