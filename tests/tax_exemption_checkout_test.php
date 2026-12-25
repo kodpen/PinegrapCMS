@@ -263,6 +263,15 @@ function test_exempt_checkout_address_moves_to_the_certificates_place()
 	pg_assert_same(array('', 1), array($ran[2]['answer'], $ran[2]['flag']), 'nobody was asked: the certificate answers');
 	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 7.25, 725)), $ran[2]['lines']);
 
+	// The page comes back for another reason, sent whole or only updated.
+	foreach (array(array(array('settle')), array()) as $between) {
+		$steps = array_merge(array(array('open', $elsewhere), array('post', '')), $between, array(array('open'), array('drawn', true), array('open'), array('post', '1')));
+		$ran = array_slice(exempt_checkout_test_run($case + array('steps' => $steps)), -4);
+		pg_assert_same(array(true, '1', true), $ran[0]['answer'], 'the box is told to be ticked');
+		pg_assert_same(array(true, '1', false), $ran[2]['answer'], 'once');
+		pg_assert_same(1, $ran[3]['flag']);
+	}
+
 	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open', $elsewhere), array('open'))));
 	pg_assert_same(array(true, '1', true), $ran[1]['answer'], 'the next page offers it, ticked');
 

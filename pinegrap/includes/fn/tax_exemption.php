@@ -425,6 +425,13 @@ function pg_checkout_exempt_open($order_id, $form = null, $write = true)
         $open['changed'] = true;
     }
 
+    // Exempt by the certificate since a page without the box was sent: the
+    // form holds no answer, so its box is told to be ticked.
+    if (($open['ticked'] === '1') && $reaches && (($mark['by'] ?? '') === 'certificate') && (($mark['box'] ?? true) === false)) {
+        pg_checkout_exempt_mark($order_id, array('box' => true) + array_diff_key($mark, array('offered' => true)));
+        $open['changed'] = true;
+    }
+
     $unanswered = ($mark === null) || ((int) $mark['contact_id'] !== $exemption['contact_id']) || (($mark['offered'] ?? true) === false);
 
     if (($open['ticked'] !== '') || !$exemption['live'] || !$unanswered) {
