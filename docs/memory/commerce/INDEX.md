@@ -995,6 +995,7 @@
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
 - refund-money-off-other-invoice.md: "A confirmed refund takes its money off the other ERP invoice it paid: what is lowered, a closed period, the note on the invoice and the account, the order's step, the API field (#19909)" [decision: here]
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
+- removal-firm-hunt.md: Bug hunt of a removal firm (2026-12-25, #20537), from the price request to the signed quote, the hired boxes and an office move billed in three parts: what was fixed, clean, left
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - return-fit-for-sale-boxes.md: The "Fit for sale" boxes of a return and of a counter sale's return are read as typed: "1,5" is refused and its box marked, "1.250" is 1250 where the site groups that way
@@ -1068,6 +1069,8 @@
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
 - shop-own-tax-rate.md: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976)
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
+- shop-return-period.md: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count [decision: here]
+- shop-return-shipping-payer.md: Who pays for sending returned goods back: one function (country, day asked, reason), the shop's fault, countries whose law decides, where the buyer reads it, OrderReturn.return_shipping_paid_by [decision: here]
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
@@ -1184,6 +1187,7 @@
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean
 - theatre-season-hunt.md: Bug hunt of a theatre's season (2026-12-25, #20494): performances, Friends, gift tickets, a school paying by transfer, an evening moved and one cancelled, the door, the month's end
 - three-decimal-currencies.md: The seven currencies counted in thousandths (BHD, IQD, JOD, KWD, LYD, OMR, TND) keep amounts to two decimals, print three (1.250) and refuse a typed third decimal other than 0 [decision: here]
+- three-decimal-typed-doors.md: Where 1.255 typed in dinars is refused by name beside the panel forms (product file, refunds, bulk prices, form fee, flows, supplier feed), and how a feed's 1.250 is read
 - tiktok-orders-hunt.md: Bug hunt of TikTok Shop orders and shipment (December 2026, #15027): what was fixed, what read clean, what was left
 - tiktok-shop-categories.md: TikTok Shop categories and attributes on the Listings view: a shop's tree under tiktok:<region>, v2 or v1 by market, unusable leaves left out, sales attributes as variant rows
 - tiktok-shop-connection.md: TikTok Shop marketplace accounts: the tiktok_shop connect provider (service ID, own authorize page and token address), the signed call, shop and warehouse selects
