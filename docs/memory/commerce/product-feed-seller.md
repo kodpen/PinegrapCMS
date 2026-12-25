@@ -7,7 +7,7 @@ description: Product feeds, Seller name and Seller website left empty in Site Se
 - Seller name: the organization's name. Seller website: the site's address. `pg_product_feed_seller_fallback()` reads both and `pg_product_feed_settings_options($settings, $fallback)` puts them in at every build, for the rows and for the XML feed's head.
 - A typed value is kept and wins. Each box falls back alone.
 - With no Seller name and no organization's name an OpenAI feed is refused with `no_seller_name`.
-- Why (#20954): the screen showed the name filled in while the build read the empty setting, so a feed switched on elsewhere was refused.
+- Why: the screen showed the name filled in while the build read the empty setting, so a feed switched on elsewhere was refused.
 
 ## What do the two boxes show?
 - Only what is stored. The fallback is the box's placeholder and one line under the group Seller says it, so a save of the pane stores nothing nobody typed.
