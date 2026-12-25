@@ -101,7 +101,7 @@ function test_lone_box_people_trail_line()
 	$query = preg_replace('/\s+/', ' ', pg_audit_retention_delete_query(200, 100, 10));
 	pg_assert_contains("AND NOT ((entity_type = 'ticked_consent') AND ( EXISTS (SELECT 1 FROM forms WHERE forms.id = audit_log.entity_id) OR EXISTS (SELECT 1 FROM consent_log WHERE consent_log.source = CONCAT('form:', audit_log.entity_id)) ))", $query, 'half of the proof outlives the years');
 	pg_assert_contains('pg_lone_box_forget($scope);', pg_test_function_source('pg_privacy_erase'), 'an erasure takes it away');
-	pg_assert_contains("DELETE FROM audit_log WHERE (entity_type = 'ticked_consent')", pg_test_function_source('pg_lone_box_forget'));
+	pg_assert_contains("DELETE FROM audit_log WHERE (entity_type = 'ticked_consent')", pg_test_function_source('_pg_lone_box_forget'));
 }
 
 // Staff's own address and browser are not the person's.

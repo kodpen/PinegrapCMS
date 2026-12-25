@@ -140,6 +140,7 @@
     "Undone: {var:1} is marked as it was before.": "Geri alındı: {var:1} önceki işaretine döndü.",
     "Undone: {var:1}, which {var:2} added, was taken away.": "Geri alındı: {var:2} tarafından eklenen {var:1} kaldırıldı.",
     "Undyed Wool Tote": "Boyasız Yün Çanta",
+    "Unfinished erasures": "Bitmemiş silmeler",
     "Unfold": "Genişlet",
     "Unfold all": "Tümünü aç",
     "Unfold line": "Satırı aç",

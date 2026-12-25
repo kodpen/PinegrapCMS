@@ -461,7 +461,7 @@ function test_privacy_rule_tiktok_shop_orders()
 	pg_assert_same(str_replace("'amazon'", "'tiktok_shop'", $amazon['scope']), $tiktok['scope'], 'only the provider differs');
 
 	$one = pg_test_function_source('pg_privacy_rule_one');
-	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply);", $one, 'held back and anonymised as an Amazon order');
+	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply, \$work);", $one, 'held back and anonymised as an Amazon order');
 	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now, 'tiktok_shop');", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
 	pg_assert_contains("'tiktok_shop_orders'", pg_test_function_source('_pg_privacy_rule_where'), 'the order field set is read');
 }

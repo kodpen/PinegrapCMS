@@ -133,7 +133,9 @@ function test_consent_erasure_is_written_after_the_engine()
 {
 	$erase = pg_test_function_source('pg_privacy_erase');
 
-	pg_assert_true(strpos($erase, 'pg_privacy_erase_run($scope, true)') < strpos($erase, 'pg_consent_log_erasure($scope, $marks)'));
+	pg_assert_contains('$work->steps = pg_privacy_erase_steps($scope, $marks);', $erase);
+	pg_assert_contains('pg_consent_log_erasure($scope, $marks);', pg_test_function_source('pg_privacy_erase_steps'));
+	pg_assert_false(isset(pg_privacy_erase_tables()['consent_log']['last']), 'the log is through before the steps, which run before the entries marked 3');
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php'), 'pg_consent_log_erasure(') !== false);
 	pg_assert_false(strpos(pg_test_function_source('pg_privacy_erase_run'), 'pg_consent_log_erasure(') !== false);
 }

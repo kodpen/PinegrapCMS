@@ -1159,6 +1159,7 @@
     "general job ended the pre-order of {var:1} product(s)": "genel görev {var:1} ürünün ön satışını bitirdi",
     "general job ended the undo of {var:1} imported item(s) older than 30 days": "genel görev, 30 günden eski {var:1} içe aktarılmış öğenin geri alınabilirliğini sonlandırdı",
     "general job found {var:1} new delivery problem(s)": "genel iş {var:1} yeni teslimat sorunu buldu",
+    "general job left {var:1} records past their period unfinished (retention rule: {var:2}); the next pass goes on with them. Sections that could not be erased: {var:3}": "genel görev süresi dolmuş {var:1} kaydı bitiremedi (saklama kuralı: {var:2}); sonraki geçiş bunlarla devam eder. Silinemeyen bölümler: {var:3}",
     "general job made {var:1} WebP image copies ahead of visitors": "genel görev ziyaretçilerden önce {var:1} WebP görsel kopyası oluşturdu",
     "general job made {var:1} panel thumbnails ahead of the File Manager": "genel görev Dosya Yöneticisi'nden önce {var:1} panel küçük resmi oluşturdu",
     "general job moved {var:1} file(s) to the object store ({var:2})": "genel görev {var:1} dosyayı nesne deposuna taşıdı ({var:2})",

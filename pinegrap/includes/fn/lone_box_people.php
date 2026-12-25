@@ -502,12 +502,25 @@ function pg_lone_box_aside(array $user, array $fields)
 /**
  * Takes an erased person's lines out of the trail: they are found by the
  * submissions erased and by the consent lines of the person's tokens, and
- * the proof they were half of is no longer needed.
+ * the proof they were half of is no longer needed. A step of the erasure: one
+ * that fails leaves it to be finished.
  *
- * @param array $scope pg_privacy_erase_scope()
+ * @param array $scope pg_privacy_erase_scope(), work
  * @return void
  */
 function pg_lone_box_forget(array $scope)
+{
+    pg_privacy_erase_guard($scope['work'] ?? pg_privacy_erase_work(), 'consent_log', function () use ($scope) {
+        _pg_lone_box_forget($scope);
+    });
+}
+
+/**
+ * The statements of pg_lone_box_forget().
+ *
+ * @param array $scope
+ */
+function _pg_lone_box_forget(array $scope)
 {
     $form_ids = array_map('intval', (array) ($scope['form_ids'] ?? array()));
     $tokens = array_filter((array) ($scope['tokens'] ?? array()), 'pg_privacy_is_person_token');

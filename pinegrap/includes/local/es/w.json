@@ -1505,6 +1505,7 @@
     "What is converted": "Qué se convierte",
     "What is done": "Qué se hace",
     "What is done next, by how the action went: tell somebody when a check failed, start another scheduled action when it went well. They run in their order.": "Lo que se hace después, según cómo fue la acción: avisar a alguien cuando falló una comprobación, iniciar otra acción programada cuando fue bien. Se ejecutan en su orden.",
+    "What is done stays done; finishing the erasure goes on with what is left.": "Lo hecho queda hecho; al terminar el borrado se sigue con lo que falta.",
     "What is done stays. The records left wait for the next run.": "Lo hecho se conserva. Los registros restantes esperan a la próxima ejecución.",
     "What is erased": "Qué se borra",
     "What is for sale: units at a location closed to sale are not counted.": "Lo que está a la venta: las unidades de una ubicación cerrada a la venta no se cuentan.",
