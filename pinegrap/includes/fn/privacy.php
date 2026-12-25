@@ -2601,7 +2601,7 @@ function pg_privacy_erase_erp_audit_fields()
         'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
         'invoice' => $tables['erp_invoices']['fields'],
         'waybill' => $tables['erp_waybills']['fields'],
-        'quote'   => array('signer_name' => '{name}'),
+        'quote'   => array('signer_name' => '{name}', 'note' => ''),
     );
 }
 

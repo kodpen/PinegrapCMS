@@ -411,6 +411,7 @@ function pg_event_workspace_events()
         'erp.edoc.received',
         'erp.quote.accepted',
         'erp.quote.rejected',
+        'erp.quote.change_requested',
     );
 }
 
