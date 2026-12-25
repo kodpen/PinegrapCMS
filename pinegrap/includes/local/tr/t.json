@@ -8497,6 +8497,7 @@
     "The quote cannot be moved to that status.": "Teklif bu duruma alınamaz.",
     "The quote cannot become an invoice. On the quote: {var:1}": "Teklif faturaya dönüştürülemiyor. Teklifte: {var:1}",
     "The quote cannot run out before its date.": "Teklifin geçerlilik tarihi, teklif tarihinden önce olamaz.",
+    "The quote comes to {var:1} more than the invoice. If that part is still to be billed, write it on a new invoice: this quote makes no second one.": "Teklifin tutarı faturadan {var:1} fazla. Bu kısım ayrıca faturalanacaksa yeni bir faturaya yazın: bu tekliften ikinci bir fatura oluşturulmaz.",
     "The quote could not be found.": "Teklif bulunamadı.",
     "The quote has already become an invoice.": "Teklif zaten faturaya dönüştürüldü.",
     "The quote has become an invoice; the invoice is where it goes on from here.": "Teklif faturaya dönüştü; bundan sonrası faturada.",

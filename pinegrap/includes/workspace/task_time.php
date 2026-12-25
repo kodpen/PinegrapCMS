@@ -748,7 +748,7 @@ function ws_task_time_answer($text, $ran)
     $error = '';
 
     if ($minutes < 1) {
-        $error = lang('Write the time as minutes or as 1s 30d.');
+        $error = lang('Write the time as minutes or as 1h 30m.');
     } elseif ($minutes > (int) $ran) {
         $error = lang('That is longer than the timer ran.');
     }
@@ -928,7 +928,7 @@ function ws_task_time_add_check($viewer, $task, $data)
         : ws_task_time_parse((string) ($data['text'] ?? ($data['minutes'] ?? '')));
 
     if ($minutes < 1) {
-        return $fail(lang('Write the time as minutes or as 1s 30d.'), 'minutes');
+        return $fail(lang('Write the time as minutes or as 1h 30m.'), 'minutes');
     }
 
     if ($minutes > WS_TASK_TIME_MAX) {
@@ -1087,7 +1087,7 @@ function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
         $minutes = (int) $changes['minutes'];
 
         if ($minutes < 1) {
-            return $fail(lang('Write the time as minutes or as 1s 30d.'), 'minutes');
+            return $fail(lang('Write the time as minutes or as 1h 30m.'), 'minutes');
         }
 
         if ($minutes > WS_TASK_TIME_MAX) {
@@ -1760,7 +1760,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('Write the hourly rate.'), 'rate');
     }
 
-    if (($refusal = pg_money_thousandth_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
+    if (($refusal = erp_price_decimals_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
         return $fail($refusal, 'rate');
     }
 
@@ -2274,7 +2274,7 @@ function ws_task_time_js_strings()
         'tt_saved'           => lang('The time was saved.'),
         'tt_add'             => lang('Add time'),
         'tt_time'            => lang('Duration'),
-        'tt_placeholder'     => lang('1s 30d, 90, 1:30'),
+        'tt_placeholder'     => lang('1h 30m, 90, 1:30'),
         'tt_day'             => lang('Date'),
         'tt_note'            => lang('Note'),
         'tt_billable'        => lang('Billable'),
