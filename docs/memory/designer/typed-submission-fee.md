@@ -8,7 +8,7 @@ module: typed_submission_fee
 - "Save and Complete" on Add Submitted Form writes the fee order at once, completed and unpaid, with the method Offline Payment, whatever the form or the store offers a visitor. "Record an offline payment" on the record then records the cash; there is one way to record a payment and no "Paid in cash" tick (architect, choice 1 of the issue).
 - Before, the record got no order: its Payment cell was empty, the Unpaid filter left it out and nothing could record the money.
 - The Summary card names the fee before the save, in the shop's base currency; a fee taken from a field says so with its bounds.
-- No order is written for a form without a fee, a product priced 0, a typed 0, a record saved for later, or while Commerce is off.
+- No order is written for a form without a fee, a product priced 0, a typed 0, a record saved for later (until it is completed: `custom-form-payment-step.md`), or while Commerce is off.
 - A typed amount left empty, unreadable or outside the bounds is refused on its field, as on the site; a missing payment method never is.
 
 ## Who is the order for?
