@@ -19,6 +19,9 @@ description: Who may hand a task to, or leave it with, somebody who is away (lea
 - A checklist item made a task (message or sub-task): the sentence; whoever may override is sent to /task, whose card shows the clash.
 - The API and MCP: 422 on `assignees` naming who is away and when, also for whoever may override, until `force` is sent.
 
+- A follow-up a person opens (Remind me on the customer card and on Hot Contacts, Make a task of Content review and of a prototype comment): the sentence; its API route answers 422 as above, `force` included.
+- A due date moved in the person's own calendar: the move is refused and written back, and the bell says so (`workspace-calendar-read.md`).
+
 ## What is no person's hand-over?
 - The next copy of a repeating task, a flow, a scheduled message and a follow-up a job opens: not asked.
 
