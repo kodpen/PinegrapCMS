@@ -155,3 +155,21 @@ function test_my_account_phone_classic_lines_right_to_left()
 	pg_assert_contains('.software_order_preview.mobile_left{float:right!important;}', $css);
 	pg_assert_contains('.software_order_preview.mobile_right{float:left!important;}', $css);
 }
+
+// The built-in My Account screen cut its wide tables at the page's edge, with
+// the buttons of an address and of an order behind it: each table scrolls in
+// a box of its own.
+function test_my_account_phone_built_in_tables_scroll()
+{
+	$source = _test_maph_source('includes/templates/my_account_system.php');
+	$wide = 0;
+	preg_match_all('/<div[^>]*>\s*<table[^>]*style="width: 100%"[^>]*>/', $source, $boxes);
+
+	foreach ($boxes[0] as $box) {
+		pg_assert_contains('overflow-x: auto', $box);
+		$wide++;
+	}
+
+	pg_assert_same(substr_count($source, 'style="width: 100%">'), $wide);
+	pg_assert_same(6, $wide);
+}
