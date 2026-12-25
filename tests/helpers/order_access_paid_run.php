@@ -98,6 +98,7 @@ function db($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_item($sql) { return mysqli_fetch_assoc(db_q($sql)); }
 function db_values($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_COLUMN); }
+function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 
 // The modules ask function_exists(), which names the global ones.

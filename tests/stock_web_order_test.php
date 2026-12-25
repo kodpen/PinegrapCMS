@@ -274,6 +274,9 @@ function test_stock_web_source_pin_of_the_readers()
 		pg_assert_contains(", 'public')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative . ' for nobody in particular');
 	}
 
+	// A limit on a pre-order runs as long as the page sells the pre-order.
+	pg_assert_contains("pg_stock_web_sql('limited', 'public')", pg_test_function_source('pg_preorder_draws'));
+
 	foreach (array('includes/api/outbound/product_matches.php', 'includes/api/outbound/sync.php', 'includes/api/outbound/listings.php') as $relative) {
 		pg_assert_contains("'channel')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative);
 	}

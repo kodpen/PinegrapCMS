@@ -1141,7 +1141,7 @@ function pg_preorder_draws($product_ids)
     }
 
     $today = pg_preorder_today();
-    $columns = "limited.inventory, limited.inventory_quantity, limited.preorder, limited.preorder_date";
+    $columns = "limited.inventory, " . pg_stock_web_sql('limited', 'public') . " AS inventory_quantity, limited.preorder, limited.preorder_date";
     $limited = "limited.preorder = 1 AND limited.preorder_limit IS NOT NULL AND limited.preorder_date > '" . e($today) . "'";
 
     $rows = db_items("SELECT limited.id AS product_id, limited.id AS limited_id, 1 AS units, " . $columns . "
