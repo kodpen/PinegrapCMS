@@ -1108,22 +1108,19 @@ if (!$_POST) {
                         $shipment_carrier = $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : (string) $shipment['carrier']) : '';
                         $liveform->assign_field_value($shipment_select, pg_order_opened_value($liveform->get($shipment_select), $liveform->get($shipment_select . '_was'), $shipment_carrier));
 
-                        $shipment_status_title = '';
-
-                        if (($shipment['status'] === 'delivered') && ((int) $shipment_row['delivered_at'] > 0)) {
-                            $shipment_status_title = ' title="' . h(get_absolute_time(array('timestamp' => (int) $shipment_row['delivered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '"';
-                        }
+                        $shipment_delivered_on = pg_shipment_delivered_day($shipment_row);
 
                         // A parcel: its number (a link when its carrier is
-                        // known) with a copy button, its status pill, its
-                        // carrier select.
+                        // known) with a copy button, its status pill and the day it
+                        // arrived, its carrier select.
                         $output_shipping_tracking_numbers .=
                             '<li class="pg-shipment-parcel">
                                 ' . (($shipment['url'] !== '')
                                     ? '<a class="pg-link-secondary pg-shipment-number" href="' . h($shipment['url']) . '" target="_blank" rel="noopener noreferrer">' . h($shipment['number']) . '</a>'
                                     : '<span class="pg-shipment-number">' . h($shipment['number']) . '</span>') . '
                                 <span class="pg-copy pg-print-none">' . pg_copy_button($shipment['number'], lang('Copy the tracking number')) . '</span>
-                                ' . pg_pill(pg_shipment_status_label($shipment['status']), str_replace('theme-', '', pg_shipment_status_class($shipment['status'])), trim($shipment_status_title)) . '
+                                ' . pg_pill(pg_shipment_status_label($shipment['status']), str_replace('theme-', '', pg_shipment_status_class($shipment['status']))) . '
+                                ' . (($shipment_delivered_on !== '') ? '<span class="pg-text-meta">' . h($shipment_delivered_on) . '</span>' : '') . '
                                 <span class="ms-auto pg-print-none">' . (($status == 'cancelled') ? h($shipment['carrier_name']) :
                                     $liveform->output_field(array(
                                         'type'    => 'select',

@@ -758,7 +758,8 @@ if ($ship_to_exists == true) {
                 $parcels = array();
 
                 foreach (pg_shipment_rows($ship_tos[$key]['ship_to_id']) as $shipment_row) {
-                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier);
+                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier)
+                        + array('delivered_on' => pg_shipment_delivered_day($shipment_row));
                 }
 
                 $output_shipping_tracking_numbers = pg_print_order_tracking_text($parcels);
