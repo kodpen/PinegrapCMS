@@ -1043,7 +1043,6 @@ function get_view_order_screen_body($properties)
                             <th class="heading_description" style="text-align: left">' . h(lang('Description')) . '</th>
                             <th class="heading_frequency" style="text-align: left">' . h(lang('Frequency')) . '</th>
                             <th class="heading_selection" style="text-align: left">' . $output_quantity_heading . '</th>
-                            ' . $output_shipped_quantity_heading_cell . '
                             <th class="heading_price" style="text-align: right">' . $output_price_heading . '</th>
                             <th class="heading_amount" style="text-align: right">' . h(lang('Amount')) . '</th>
                         </tr>

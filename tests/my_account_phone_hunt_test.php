@@ -102,3 +102,26 @@ function test_my_account_phone_classic_line_reads_in_order()
 		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">\' . $output_product_price', $line, $file);
 	}
 }
+
+// The Payment Schedule of a recurring line said "Monthly" and "[no limit]"
+// in every language.
+function test_my_account_phone_payment_schedule_is_translated()
+{
+	foreach (array('get_view_order_screen_content.php', 'get_order_receipt.php', 'get_order_preview.php') as $file) {
+		$source = _test_maph_source($file);
+		pg_assert_same(false, strpos($source, "= '[no limit]'"), $file);
+		pg_assert_contains("'[' . h(lang('no limit')) . ']'", $source, $file);
+		pg_assert_contains("<td>' . h(lang(\$recurring_payment_period)) . '</td>", $source, $file);
+	}
+}
+
+// The Recurring Charges table has no cell for a shipped quantity: with its
+// heading there the price stood under "Shipped" and the amount under "Price".
+function test_my_account_phone_recurring_headings_match_cells()
+{
+	$source = _test_maph_source('get_view_order_screen_content.php');
+	$from = (int) strpos($source, '<th class="heading_frequency"');
+	$heading = substr($source, $from, (int) strpos($source, '</tr>', $from) - $from);
+	pg_assert_same(4, substr_count($heading, '<th '));
+	pg_assert_same(false, strpos($heading, 'shipped_quantity'));
+}
