@@ -1108,6 +1108,22 @@ function pg_privacy_erase_tables()
         'import_reports' => array('table' => 'imports', 'find' => array('id' => 'import_report_ids'), 'action' => 'anonymise', 'fields' => array(
             'report' => '',
         )),
+        // An import knows a row again by its source key, which may be the
+        // address: a one-way hash stands for it, and the uploaded files that
+        // hold them go (includes/fn/privacy_imports.php).
+        'import_items' => array('find' => array('id' => 'import_item_ids'), 'action' => 'anonymise', 'fields' => array(
+            'source_key' => '',
+        )),
+        'import_files' => array('files' => 'pg_privacy_import_files_delete', 'find' => array('id' => 'import_file_ids'), 'action' => 'delete', 'fields' => array()),
+        // What was noted when something was sent: the number in a key code's
+        // note, not the note, and the address of a reconciliation letter
+        // (includes/fn/privacy_sent_copies.php).
+        'key_code_notes' => array('table' => 'key_codes', 'find' => array('id' => 'key_code_note_ids'), 'action' => 'anonymise', 'fields' => array(
+            'notes' => '',
+        )),
+        'erp_reconciliation_log' => array('find' => array('id' => 'reconciliation_letter_ids'), 'action' => 'anonymise', 'fields' => array(
+            'sent_to' => '{token}',
+        )),
         // The events about them an application or a chat service has not been
         // sent yet go out without them (includes/fn/privacy_webhook_queue.php).
         'webhook_queue' => array('table' => 'api_webhook_queue', 'find' => array('id' => 'webhook_event_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1605,6 +1621,10 @@ function pg_privacy_erase_labels()
         'product_audit'                => lang('Audit trail of products'),
         'public_addresses'             => lang('Addresses that open their papers without signing in'),
         'import_reports'               => lang('Reports of imports'),
+        'import_items'                 => lang('Row keys of imports'),
+        'import_files'                 => lang('Uploaded files of finished imports'),
+        'key_code_notes'               => lang('Notes of key codes'),
+        'erp_reconciliation_log'       => lang('Addresses reconciliation letters were sent to'),
         'webhook_queue'                => lang('Events waiting to be sent to applications'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
@@ -2929,6 +2949,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -3090,6 +3111,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
     $scope['erp_audit_ids'] = array_keys($trail['changes']);
     $scope = pg_privacy_copied_scope($scope, $found, $trail);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+    $scope = pg_privacy_import_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_sent_copies.php');
+    $scope = pg_privacy_sent_copies_scope($scope);
 
     // So is what the flows hold of them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');

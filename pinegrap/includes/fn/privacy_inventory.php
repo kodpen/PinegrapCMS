@@ -112,6 +112,7 @@ function pg_privacy_inventory_retentions()
         'ad_conversions'   => 'Ad conversion events: 30 days',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
+        'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -270,6 +271,8 @@ function pg_privacy_inventory()
             'purpose' => 'Cheques and notes', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_document_mails' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'E-mails sent with accounting documents', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('to_address', 'text')),
+        'erp_reconciliation_log' => array('categories' => array('contact'), 'subjects' => array('customer'),
+            'purpose' => 'Reconciliation letters sent, with the address', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('sent_to', 'text')),
 
         // Forms and uploads.
         'forms' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('customer', 'visitor', 'applicant'),
@@ -382,6 +385,16 @@ function pg_privacy_inventory()
             'purpose' => 'Events waiting to be sent to connected applications', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'imports' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Reports of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'import_items' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Keys that let an import know a row again', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
+            'where' => "`kind` IN ('contact', 'user')"),
+        // Files in data/temp, not a table.
+        'import_files' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Uploaded files of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => array('import_files', 'until_erased'),
+            'files' => 'pg_privacy_import_files_kept'),
+        'key_codes' => array('categories' => array('contact'), 'subjects' => array('customer'),
+            'purpose' => 'Notes of key codes, with the number a code was sent to', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
+            'where' => "`notes` <> ''"),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
             'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention',
             'note' => 'When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.'),
@@ -512,6 +525,7 @@ function pg_privacy_inventory_counts()
         if (isset($line['files'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
             $counts[$table]['records'] = (int) $line['files']();
             continue;
         }

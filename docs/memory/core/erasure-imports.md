@@ -1,6 +1,7 @@
 ---
 name: erasure-imports
 description: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision]
+module: privacy_imports
 ---
 
 ## What does an erasure do with the source keys?
