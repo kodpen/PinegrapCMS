@@ -13570,6 +13570,14 @@ html.pg-is-leaving * { cursor: progress !important; }
   opacity: 1;
 }
 
+/* A disabled number box with its unit: the border and the ground are the
+   wrapper's, which takes no :disabled of its own. */
+.pg-set-card .form-adorn:has(> .form-ghost:disabled) {
+  color: var(--bs-control-disabled-color);
+  background-color: var(--bs-control-disabled-bg);
+  border-color: var(--bs-control-disabled-border-color);
+}
+
 /* The cell owns the row, the control owns the cell. Direct children only:
    inside an .input-group the control belongs to the group, and capping it
    there would pull the group apart -- so the group is capped instead. A

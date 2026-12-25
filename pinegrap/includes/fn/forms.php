@@ -1685,7 +1685,9 @@ function pg_log_actor($user, $ip)
 /**
  * Whether a user may clear a log for good (the clear action of the
  * Performance Log, the Firewall Log and the 404 log): administrators, or every
- * user who can open the screen when mass deletion is on.
+ * user who can open the screen when mass deletion is on. The Site Log has a
+ * rule of its own: it is cleared only while mass deletion is on, by an
+ * administrator too (view_log.php).
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.

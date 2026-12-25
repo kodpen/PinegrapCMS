@@ -56,18 +56,29 @@ $security_number = function ($id, $label, $value, $unit, $size, $maxlength, $hel
 };
 
 // A card inside its row: the id the search index, the anchors and the save
-// read, its title, and its fields.
-$security_card = function ($id, $title, $body, $gy = 'gy-5') {
+// read, its title, and its fields. An administrator's row is drawn as it
+// stands for anybody else: its body is a disabled fieldset, so no control in
+// it changes or is posted, and a line says who changes it. The save judges
+// the same rows again (pg_security_admin_fields()).
+$security_admin = pg_security_admin_may($user);
+$security_locked = $security_admin ? array() : array_keys(pg_security_admin_fields());
+
+$security_card = function ($id, $title, $body, $gy = 'gy-5') use ($security_locked) {
+    $locked = in_array(substr($id, strlen('pgset-')), $security_locked, true);
+
     return '
     <div id="' . $id . '" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
                 ' . $title . '
             </div>
-            <div class="card-body">
-                <div class="row ' . $gy . '">' . $body . '
+            <' . ($locked ? 'fieldset class="card-body" disabled="disabled"' : 'div class="card-body"') . '>
+                <div class="row ' . $gy . '">' . $body . ($locked ? '
+                    <div class="col-12">
+                        <div class="form-text mt-0">' . h(lang('Only an administrator can change this.')) . '</div>
+                    </div>' : '') . '
                 </div>
-            </div>
+            </' . ($locked ? 'fieldset' : 'div') . '>
         </div>
     </div>';
 };
@@ -352,10 +363,27 @@ if ($audit_retention_ready) {
 }
 
 // ── Deleting many at once ──
+// Two gates, each with its own column: the panel's own buttons
+// (config.mass_deletion) and what the Workspace's assistants may propose
+// (config.ws_ai_bulk_delete, drawn where the Workspace is there and ready).
+// A hidden field beside each switch says it was drawn to be changed, as a
+// switch that is off is not posted; in a locked row it is not posted either.
+$deletion_assistants = pg_security_deletion_assistants_ready();
+$deletion_bulk = $deletion_assistants ? ws_bulk_delete_allowed() : null;
+
 $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', lang('Deleting many at once'),
-    $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
-        lang('Contacts and Submitted Forms offer a button that deletes every item their filters match, and everyone who can open the site log or the performance log may clear it. Off, items are deleted one at a time and only administrators clear the logs.'))))
-    + pg_security_fold_deletion($mass_deletion_checked !== '');
+    '
+                    <input type="hidden" name="mass_deletion_card" value="1">' . ($deletion_assistants ? '
+                    <input type="hidden" name="ws_bulk_card" value="1">' : '')
+    . $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
+        lang('On, Contacts and Submitted Forms can delete everything their filters match, and whoever opens the Site Log, the Performance Log, the Firewall Log or the 404 Log can clear it.') . ' '
+        . lang('Off, the rows ticked in a list can still be deleted together, administrators can still clear the last three logs, and nobody can clear the Site Log.'))
+    . ($deletion_assistants
+        ? $security_switch('ws_bulk_delete', 'ws_bulk_delete', $deletion_bulk, lang('The assistants may propose deleting records in bulk'),
+            lang('On, Pinegrap AI and Claude may propose one change that deletes many records; the person who asked applies it with their own rights.') . ' '
+            . lang('Off, a request such as "delete every file" is refused. Records with a Recycle Bin go there; the others are deleted for good.'))
+        : '')))
+    + pg_security_fold_deletion($mass_deletion_checked !== '', $deletion_bulk);
 
 // ── Encryption key ──
 // The key in config.php that seals stored card numbers, the payment gateway
