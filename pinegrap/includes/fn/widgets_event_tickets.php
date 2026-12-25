@@ -29,14 +29,18 @@ define('PG_EVENT_TICKETS_ACCOUNT_LIMIT', 50);
  * the buyer's, not the cashier's (pg_order_rights_orders_sql()).
  *
  * @param int $user_id
+ * @param int $total   set to how many such orders there are, listed or not
  * @return array rows of id, order_number, order_date, tickets, valid, titles
  */
-function pg_event_tickets_account_rows($user_id)
+function pg_event_tickets_account_rows($user_id, &$total = 0)
 {
+    $total = 0;
+
     if (((int) $user_id <= 0) || !pg_event_tickets_ready()) {
         return array();
     }
 
+    $own_orders_sql = pg_order_rights_orders_sql((int) $user_id);
     $rows = (array) db_items(
         "SELECT
             orders.id,
@@ -52,7 +56,7 @@ function pg_event_tickets_account_rows($user_id)
         LEFT JOIN products ON products.id = event_tickets.product_id
         -- A deleted product is still named by its order line.
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
-        WHERE " . pg_order_rights_orders_sql((int) $user_id) . "
+        WHERE " . $own_orders_sql . "
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);
@@ -61,6 +65,7 @@ function pg_event_tickets_account_rows($user_id)
         return array();
     }
 
+    $total = pg_event_tickets_account_count($own_orders_sql, count($rows));
     $groups = (array) db_items(
         "SELECT order_id, calendar_event_id, recurrence_number, COUNT(*) AS n
         FROM event_tickets
@@ -70,6 +75,24 @@ function pg_event_tickets_account_rows($user_id)
         GROUP BY order_id, calendar_event_id, recurrence_number");
 
     return pg_event_tickets_account_without_gone($rows, $groups, 'pg_calendar_event_date_gone_now');
+}
+
+/**
+ * How many of the member's orders hold tickets, listed or not.
+ *
+ * @param string $own_orders_sql pg_order_rights_orders_sql()
+ * @param int    $listed         how many orders are listed
+ * @return int
+ */
+function pg_event_tickets_account_count($own_orders_sql, $listed)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    return pg_acct_newest_total($listed, PG_EVENT_TICKETS_ACCOUNT_LIMIT,
+        "SELECT COUNT(DISTINCT orders.id)
+        FROM orders
+        JOIN event_tickets ON event_tickets.order_id = orders.id
+        WHERE " . $own_orders_sql);
 }
 
 /**
@@ -222,18 +245,20 @@ function pg_sw_list_account_ticket_rows($account_id, array $view)
  * empty without the tickets table or key.
  *
  * @param int $user_id
- * @return array view, section, has
+ * @return array view, section, has, total (the orders with tickets, listed
+ *               or not)
  */
 function pg_event_tickets_account($user_id)
 {
     $key = pg_event_tickets_ready() ? pg_event_tickets_key() : '';
 
     if ($key === '') {
-        return array('view' => array(), 'section' => '', 'has' => false);
+        return array('view' => array(), 'section' => '', 'has' => false, 'total' => 0);
     }
 
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY : '') . '/tickets.php';
-    $view = pg_event_tickets_account_view(pg_event_tickets_account_rows((int) $user_id), $key, $base, pg_sw_default_date_format('date'));
+    $rows = pg_event_tickets_account_rows((int) $user_id, $total);
+    $view = pg_event_tickets_account_view($rows, $key, $base, pg_sw_default_date_format('date'));
 
-    return array('view' => $view, 'section' => pg_event_tickets_account_html($view), 'has' => !empty($view));
+    return array('view' => $view, 'section' => pg_event_tickets_account_html($view), 'has' => !empty($view), 'total' => $total);
 }

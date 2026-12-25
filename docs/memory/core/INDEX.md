@@ -292,6 +292,7 @@
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - list-import-goes-on.md: Import Contacts and Import Users cut off (time limit, closed connection, restart) go on from the row reached: Continue, Begin Again, Give Up, the kept files, the log of each row, no row twice
 - list-import-key-codes-and-forms.md: Import Key Codes and Import Submitted Forms cut off go on from the row reached (PR #20709): how a row is known again, Begin Again with other choices, a changed form
+- list-import-products.md: Import Products cut off goes on from the row reached: one transaction a row with its mark, no stock written twice, what Continue refuses, what Give Up still pays, the kept columns
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
@@ -309,6 +310,7 @@
 - mail-encoded-merge-fields.md: A link to a mail-merge field the editor stored percent-encoded (%5E%5Ereview_url%5E%5E) in the page of a campaign, order, gift card or form e-mail: which function reads it back, and in which mails
 - mail-failed-notice-link.md: Where the bell's "An e-mail could not be sent" leads (#20061): that message in Communication › Sends, several to the failed ones of 90 days; what the screen says when it is gone
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
+- mail-header-addresses-whole.md: List-Unsubscribe, In-Reply-To and References leave as plain addresses, folded only between two of them and never as encoded words, by PHP mail() and by SMTP (#21040, #21052)
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
 - mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more [decision: here]
@@ -390,6 +392,7 @@
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
 - personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it [decision: here]
 - personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
+- pg-db-keeping.md: pg_db_keeping() keeps the answers of repeated reads while a page draws, pg_db_not_keeping() stops it for work on stock or money: where each may stand, the places, the limit of 500, what the tests see
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
@@ -556,7 +559,8 @@
 - user-delete-shown-records.md: How the question before a user is deleted counts the person's submitted form records the site still shows, where its link goes, shown_records in the API (#20400)
 - user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
-- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: decisions-made-product-367.md]
+- user-hand-over.md: "Hand over the work" of Edit User (user_hand_over.php) - open tasks and customer visits ahead of a person go to one colleague; what stays and why, one line in the bell, how a long list goes on [decision: here]
+- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: here]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
@@ -590,6 +594,7 @@
 - volunteer-signup.md: A volunteer's own shifts (VS4): volunteer.php's signed link, My Account's volunteering section, Sign up, waitlist, Cancel to the cut-off, Offer my place and its swap approval, Send sign-up link [decision: decisions-made-product-170.md]
 - volunteer-store.md: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, NULL shift_id for outside hours, erasure, export, inventory, the left-volunteers rule [decision: here]
 - volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place [decision: decisions-made-product-170.md]
+- volunteer-words-turkish.md: The Turkish words of the volunteer screens: a role is "Görev", a volunteer is "Gönüllü"; the keys "Role (of a volunteer)" and "Volunteer (a person)" beside the shared Role and Volunteer
 - volunteers-hunt.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found

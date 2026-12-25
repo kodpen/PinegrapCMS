@@ -13,6 +13,6 @@ description: Survey of the Site Settings categories, its second part: which cate
 - AI crawlers in SEO (#3908); a disabled feature's card never hidden (`ui/settings-card-save-rules.md`); the sales watch's behaviour (`decisions-made-product-84.md`).
 
 ## In which order?
-- One category a plan; every category is done but the Updates and maintenance line of `settings-scan-findings.md`, which has no plan.
+- One category a plan; every category of the first round is done. What the second round (2026-12-25) finds: `settings-tidy-census.md`.
 
 Related: docs/memory/plans/settings-tidy-census.md

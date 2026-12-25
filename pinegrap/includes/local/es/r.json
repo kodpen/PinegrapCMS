@@ -2916,7 +2916,7 @@
     "Rows in the list": "Filas de la lista",
     "Rows marked tax exempt that made no contact: {var:1}": "Filas marcadas como exentas de impuestos que no crearon ningún contacto: {var:1}",
     "Rows meet": "Las filas cumplen",
-    "Rows of a contact, user, key code or submitted form import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Filas de una importación de contactos, usuarios, códigos clave o formularios enviados interrumpida, para poder continuarla; solo se ofrecen a quien la inició, y un borrado las alcanza",
+    "Rows of a contact, user, key code, submitted form or product import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Filas de una importación de contactos, usuarios, códigos clave, formularios enviados o productos interrumpida, para poder continuarla; solo se ofrecen a quien la inició, y un borrado las alcanza",
     "Rows of a table were read.": "Se leyeron filas de una tabla.",
     "Rows of imports that were cut off (number of imports)": "Filas de importaciones interrumpidas (número de importaciones)",
     "Rows of the shown record": "Filas del registro mostrado",

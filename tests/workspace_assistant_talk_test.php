@@ -30,6 +30,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The cases of ws_handle_action() that take a channel: their body resolves

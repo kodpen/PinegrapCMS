@@ -735,8 +735,8 @@ function ws_templates_builtin()
             'icon'        => 'bi-person-workspace',
             'color'       => 9,
             'summary'     => lang('Who the customer is, who we talk to there, what they want and by when. Fill this in after the kick-off meeting.'),
-            'pinned'      => lang('The list of needs and the offer are followed on the Tasks tab; what is agreed is kept on the Decisions tab.'),
-            'welcome'     => lang('Welcome to the channel of our new customer. The work of the first weeks is on the Tasks tab.'),
+            'pinned'      => lang('The list of needs and the offer are followed on the Board tab; what is agreed is kept on the Decisions tab.'),
+            'welcome'     => lang('Welcome to the channel of our new customer. The work of the first weeks is on the Board tab.'),
             'body'        => array(
                 'tasks' => array(
                     $task(lang('Kick-off meeting'), lang('Meet the customer and agree on the goals and the way of working.'), 'high', 0, 2, 60, 'creator',

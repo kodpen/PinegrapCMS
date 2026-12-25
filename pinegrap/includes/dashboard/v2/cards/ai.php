@@ -401,6 +401,8 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
 
         $rows[] = array('text' => $text[0], 'url' => $open);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
         if (count($rows) >= (defined('WS_DIGEST_AI_LINES') ? WS_DIGEST_AI_LINES : 8)) {
             break;
         }
@@ -587,6 +589,7 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $facts['ready'] = isset(ws_digest_writers()[$writer]);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
             $facts['quiet'] = function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);
             $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
             $facts['yesterday'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], strtotime('-1 day', $midnight), $midnight, true);
