@@ -7340,7 +7340,7 @@ function upgrade_2026_11_0_ws_mail_blocks() {
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id            INT UNSIGNED NOT NULL DEFAULT 0,
 		kind              ENUM('address','domain') NOT NULL DEFAULT 'address',
-		value             VARCHAR(255) NOT NULL DEFAULT '',
+		value             VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_by        INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
@@ -13224,20 +13224,21 @@ function upgrade_2026_11_0_market_price_history() {
 
 }
 
-// The address columns of returned mail and of application reviewers compare
-// exactly (2026.11.0, 11.0.384; includes/fn/mail_bounces.php,
-// application_reviewers.php).
+// The address columns of returned mail, of application reviewers and of the
+// Workspace's blocked senders (an address or a domain) compare exactly
+// (2026.11.0, 11.0.384; includes/fn/mail_bounces.php,
+// application_reviewers.php, includes/workspace/mail_blocks.php).
 //
 // Under the tables' accent-blind collation "josé@" and "jose@" were one
-// address: a bounce of one stopped the mail to the other, and a juror invited
-// under one took the other's row. Letter case is folded in the code. The
+// address: a bounce of one stopped the mail to the other, a juror invited
+// under one took the other's row, and the second could not be blocked. Letter case is folded in the code. The
 // steps that create the tables have the same columns; this one is for a
-// database that ran them before. idx_address and uniq_program_person are
-// rebuilt by the MODIFY; two rows that differed under the looser collation
-// differ under the exact one, so neither key can refuse a row.
+// database that ran them before. idx_address, uniq_program_person and
+// uq_block (191 characters of the value) are rebuilt by the MODIFY; two rows that differed under the looser collation
+// differ under the exact one, so no key can refuse a row.
 function upgrade_2026_11_0_address_columns_exact() {
 
-	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190)) as $table => $address) {
+	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190), 'ws_mail_blocks' => array('value', 255)) as $table => $address) {
 
 		list($name, $length) = $address;
 
@@ -13261,6 +13262,6 @@ function upgrade_2026_11_0_address_columns_exact() {
 
 	}
 
-	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record and among application reviewers.'));
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
 
 }

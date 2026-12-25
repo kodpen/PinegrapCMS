@@ -29,7 +29,7 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 - "Move to the inbox" (architect 2026-11-14, channel 3307; action `ws_mail_unblock`, `ws_mail_unblock()`): deletes the kept row, then takes its `.eml` through `ws_mail_ingest($raw, $box, array('past_block' => true))`, so it becomes a conversation; the screen opens it. The sender stays on the list. If the ingest keeps nothing the row is put back; a missing `.eml` refuses. A Site Log line; refused on a demonstration site.
 
 ## Which schema?
-- Step `upgrade_2026_11_0_ws_mail_blocks()` (11.0.202): table `ws_mail_blocks` (id, box_id, kind address|domain, value VARCHAR(255), created_by, created_at, UNIQUE (box_id, kind, value(191))), `ws_mail_items.blocked_at` INT UNSIGNED. Owner-approved (channel 25, 2955). Readiness: `ws_mail_blocks_ready()`.
+- Step `upgrade_2026_11_0_ws_mail_blocks()` (11.0.202): table `ws_mail_blocks` (value compared exactly: [[address-columns-exact-collation]]; UNIQUE (box_id, kind, value(191))), `ws_mail_items.blocked_at` INT UNSIGNED. Owner-approved (channel 25, 2955). Readiness: `ws_mail_blocks_ready()`.
 
 ## Tests?
 - `tests/workspace_mail_blocks_test.php`: the step run twice, value, domains, match, decide, log lines, form, list, wiring.

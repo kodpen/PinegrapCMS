@@ -8,7 +8,8 @@
  * address column written beside it is listed here with its reason, so a new
  * lookup that misses the function fails. Two address columns are put together
  * by pg_email_address_columns_sql() and nowhere beside it; the address of
- * mail_bounces and of application_reviewers is exact in the column itself. SQLite stands in for
+ * mail_bounces, of application_reviewers and of ws_mail_blocks is exact in the
+ * column itself. SQLite stands in for
  * the database, with a collation that takes an accent for its letter.
  *
  * @author      Erdal Güral (Kodpen)
@@ -352,13 +353,14 @@ function address_exact_test_collation($source, $table, $column)
 	return ($found && preg_match('/COLLATE (\w+)/', $match[1], $name)) ? $name[1] : '';
 }
 
-function test_address_exact_columns_of_two_tables_are_exact()
+function test_address_exact_columns_of_three_tables_are_exact()
 {
 	foreach (array('2026.11.0.php' => 'migrations', 'baseline.sql' => 'install') as $file => $folder) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $folder . '/' . $file);
 
 		pg_assert_same('utf8mb4_bin', address_exact_test_collation($source, 'mail_bounces', 'address'), $file);
 		pg_assert_same('utf8mb4_bin', address_exact_test_collation($source, 'application_reviewers', 'email'), $file);
+		pg_assert_same('utf8mb4_bin', address_exact_test_collation($source, 'ws_mail_blocks', 'value'), $file);
 	}
 }
 
@@ -421,4 +423,45 @@ function test_address_exact_reviewers_leave_the_look_alike_free()
 	pg_assert_same(array('2'), $ids('jose@x.test'), 'invited beside the look-alike');
 	pg_assert_same(array('1'), $ids('José@x.test'), 'letter case does not count');
 	pg_assert_same(array('3'), $ids(''), 'a panel user has no address here');
+}
+
+function test_address_exact_a_blocked_sender_leaves_the_look_alike_to_be_blocked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	$db = address_exact_test_db(array('CREATE TABLE ws_mail_blocks (id INTEGER PRIMARY KEY, box_id INT, kind TEXT, value TEXT NOT NULL, UNIQUE (box_id, kind, value))'));
+	address_exact_test_lower($db);
+	$block = function ($email, $kind) use ($db) {
+		$db->prepare('INSERT INTO ws_mail_blocks (box_id, kind, value) VALUES (3, ?, ?)')->execute(array($kind, ws_mail_block_value($email, $kind)));
+	};
+	$there = function ($email, $kind) use ($db) {
+		return count(address_exact_test_column($db, 'SELECT id FROM ws_mail_blocks WHERE box_id = 3 AND ' . ws_mail_block_value_sql($kind, array(ws_mail_block_value($email, $kind)))));
+	};
+
+	$block('jose@x.test', 'address');
+	pg_assert_same(0, $there('josé@x.test', 'address'), 'not blocked already');
+	$block('josé@x.test', 'address');
+	pg_assert_same(1, $there('José@x.test', 'address'), 'blocked beside the look-alike, in any letter case');
+	pg_assert_same(1, $there('JOSE@x.test', 'address'));
+
+	$block('a@munchen.test', 'domain');
+	pg_assert_same(0, $there('a@münchen.test', 'domain'), 'a domain the same');
+	$block('a@münchen.test', 'domain');
+	pg_assert_same(1, $there('b@MÜNCHEN.test', 'domain'));
+	pg_assert_same(1, $there('b@munchen.test', 'domain'));
+
+	// Rows from before a domain had one spelling, one with a capital letter.
+	$db->exec("INSERT INTO ws_mail_blocks (box_id, kind, value) VALUES (3, 'domain', 'KÖLN.test'), (3, 'address', 'Şen@x.test')");
+
+	if (pg_email_idn_ready()) {
+		pg_assert_same('xn--mnchen-3ya.test', ws_mail_block_value('a@münchen.test', 'domain'), 'stored in the xn-- form');
+		pg_assert_same(1, $there('a@xn--kln-sna.test', 'domain'), 'an old row in letters');
+	}
+
+	pg_assert_same(1, $there('şen@x.test', 'address'), 'an old row with a capital letter');
+	pg_assert_same(0, $there('sen@x.test', 'address'));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_blocks.php');
+	pg_assert_same(4, substr_count($source, ' . ws_mail_block_value_sql('), 'the match, the check and the read back ask it');
+	pg_assert_false((bool) preg_match('/value (?:=|IN) (?:\'|\()"/', str_replace("(value IN (\" . implode", '', $source)), 'and nothing compares the value beside it');
 }

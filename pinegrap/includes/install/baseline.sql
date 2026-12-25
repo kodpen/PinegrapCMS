@@ -7967,7 +7967,7 @@ CREATE TABLE `ws_mail_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `box_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('address','domain') NOT NULL DEFAULT 'address',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),

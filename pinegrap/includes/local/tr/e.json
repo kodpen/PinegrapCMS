@@ -52,7 +52,7 @@
     "E-mail address": "E-posta adresi",
     "E-mail address is not the contact's": "E-posta adresi kişininkinden farklı",
     "E-mail addresses": "E-posta adresleri",
-    "E-mail addresses that differ only in an accent are now told apart in the returned mail record and among application reviewers.": "Yalnız aksanlı bir harfle ayrılan e-posta adresleri artık geri dönen posta kaydında ve başvuru değerlendiricileri arasında ayrı adres sayılır.",
+    "E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.": "Yalnız aksanlı bir harfle ayrılan e-posta adresleri artık geri dönen posta kaydında, başvuru değerlendiricileri arasında ve Çalışma Alanı'nın engellenen gönderenlerinde ayrı adres sayılır.",
     "E-mail addresses, separated by commas.": "Virgülle ayrılmış e-posta adresleri.",
     "E-mail and Button": "E-posta ve Düğme",
     "E-mail and SMS": "E-posta ve SMS",

@@ -228,7 +228,8 @@ function pg_email_last_given_addresses(array $ids)
 
     $addresses = array();
 
-    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
+    // By the bytes: two addresses may differ by an accent alone.
+    foreach ((array) db_items("SELECT DISTINCT CAST(email_address AS BINARY) AS email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
         $addresses[] = (string) $row['email_address'];
     }
 
