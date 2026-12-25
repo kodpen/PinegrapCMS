@@ -105,7 +105,7 @@ function pg_install_baseline_empty_tables()
         'offer_rules_products_xref', 'offer_actions_shipping_methods_xref', 'key_codes', 'gift_cards',
         'contacts', 'contacts_contact_groups_xref', 'address_book',
         'calendars', 'calendar_event_locations', 'calendar_events',
-        'orders', 'order_items', 'order_item_gift_cards', 'ship_tos', 'shipping_tracking_numbers',
+        'orders', 'order_items', 'order_item_gift_cards', 'order_tax_parts', 'ship_tos', 'shipping_tracking_numbers',
         'visitors', 'visitor_stats_hourly', 'visitor_content_hourly',
         'submitted_form_info', 'submitted_form_views', 'submitted_form_view_stats',
         'order_reports', 'order_report_filters', 'visitor_reports', 'auto_dialogs',
@@ -114,7 +114,7 @@ function pg_install_baseline_empty_tables()
         'user', 'log', 'dashboard_layout',
         // Region rows.
         'states', 'currencies', 'zones', 'zones_countries_xref', 'zones_states_xref',
-        'tax_zones', 'tax_zones_countries_xref', 'tax_zones_states_xref',
+        'tax_zones', 'tax_zone_taxes', 'tax_zones_countries_xref', 'tax_zones_states_xref',
         'shipping_methods', 'shipping_methods_zones_xref', 'excluded_transit_dates',
     );
 }

@@ -5,7 +5,7 @@ module: install_baseline
 ---
 
 ## What is the baseline file?
-- `includes/install/baseline.sql`: `CREATE TABLE` of all 477 tables, `INSERT INTO` of the rows a site runs on, in key order, no `AUTO_INCREMENT=`. Header `-- version: <v>`; the `config` row carries the same `version`.
+- `includes/install/baseline.sql`: `CREATE TABLE` of all 485 tables, `INSERT INTO` of the rows a site runs on, in key order, no `AUTO_INCREMENT=`. Header `-- version: <v>`; the `config` row carries the same `version`.
 - Rows kept: `config`, `countries`, `arrival_dates`, `referral_sources`, `contact_groups` 1, 3, 4, `folder` 1, 284, `product_groups` 31, `next_order_number` 1001, `dashboard`.
 - Never hand-edited; rebuilt when it changes and at a release.
 

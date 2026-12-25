@@ -4549,6 +4549,18 @@ CREATE TABLE `order_returns` (
   KEY `idx_status` (`status`,`requested_at`),
   KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned DEFAULT NULL,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `orders` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `billing_first_name` varchar(50) DEFAULT NULL,
@@ -6285,6 +6297,15 @@ CREATE TABLE `target_options` (
   KEY `product_id` (`product_id`),
   KEY `trigger_form_field_id` (`trigger_form_field_id`),
   KEY `trigger_option_id` (`trigger_option_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `tax_zone_taxes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `tax_zone_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) unsigned NOT NULL DEFAULT 0.000,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_tax_zone` (`tax_zone_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `tax_zones` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

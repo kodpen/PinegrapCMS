@@ -456,6 +456,7 @@ function pg_local_order_discard($order_id)
     }
 
     db("DELETE FROM order_items WHERE order_id = '" . $order_id . "'");
+    pg_order_tax_parts_delete($order_id);
     db("DELETE FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
     // An incomplete order has no bell row yet; asked all the same, as every

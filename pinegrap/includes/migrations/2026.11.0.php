@@ -369,6 +369,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_named_taxes();            // 11.0.384
 
 }
 
@@ -13220,5 +13221,42 @@ function upgrade_2026_11_0_market_price_history() {
 	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
 
 	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// 11.0.384 - The named taxes of a tax zone and what an order was charged under
+// each name (includes/fn/tax_parts.php).
+// tax_zone_taxes: the taxes of one zone in the order they print;
+// tax_zones.tax_rate stays their sum. order_tax_parts: a line's tax, or with
+// order_item_id NULL that of the order's charges, by name, as it was named the
+// day it was sold; amount in hundredths, below zero where tax is given back.
+// No row is written: a zone and an order without one are a single tax without
+// a name, as they were.
+function upgrade_2026_11_0_named_taxes() {
+
+	install_create_table('tax_zone_taxes', "CREATE TABLE tax_zone_taxes (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		tax_zone_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate         DECIMAL(6,3) UNSIGNED NOT NULL DEFAULT 0.000,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_tax_zone (tax_zone_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_tax_parts', "CREATE TABLE order_tax_parts (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED DEFAULT NULL,
+		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount         INT NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
 
 }

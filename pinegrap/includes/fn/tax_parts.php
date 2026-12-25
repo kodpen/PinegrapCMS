@@ -1,0 +1,296 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The named taxes of a tax zone (GST and QST, CGST and SGST) and what an order
+ * was charged under each name. Only this module reads and writes the two
+ * tables, tax_zone_taxes and order_tax_parts; whoever needs them calls:
+ *
+ *   pg_zone_taxes()          the named taxes of a zone, in their order
+ *   pg_zone_taxes_rate()     the rate they come to, for tax_zones.tax_rate
+ *   pg_tax_parts_split()     a line's tax spread over the names
+ *   pg_tax_parts_share()     each name's share of a tax given back
+ *   pg_order_tax_parts()     what an order was charged under each name
+ *   pg_zone_taxes_save(), pg_order_tax_parts_save() and the two deletes
+ *
+ * The sums stay where they are and stay right without this module:
+ * tax_zones.tax_rate, order_items.tax_total and orders.tax. A tax is counted
+ * at the summed rate first and spread over the names after, so the parts
+ * always add up to it. A zone or an order without rows is one tax without a
+ * name, and so is every one of them while the tables are missing (the files of
+ * an update land before its schema step runs).
+ *
+ * Every named tax counts on the net price; none counts on another tax.
+ *
+ * Amounts are whole hundredths. $step is the currency's smallest unit in
+ * hundredths (pg_currency_minor_step()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The named taxes of a zone in the order they print.
+ *
+ * @param int $tax_zone_id
+ * @return array  of ['name' => string, 'rate' => string percent]; empty for a zone that is one tax without a name
+ */
+function pg_zone_taxes($tax_zone_id)
+{
+    if (!pg_schema_has('tax_zone_taxes')) {
+        return array();
+    }
+
+    return (array) db_items("SELECT name, rate FROM tax_zone_taxes WHERE tax_zone_id = '" . (int) $tax_zone_id . "' ORDER BY position, id");
+}
+
+/**
+ * The rate a zone's named taxes come to, which tax_zones.tax_rate holds. Pure.
+ *
+ * @param array $taxes  of ['rate' => float|string percent]
+ * @return string  percent with three decimals
+ */
+function pg_zone_taxes_rate($taxes)
+{
+    return pg_tax_parts_rate_text(array_sum(array_map('pg_tax_parts_units', array_column((array) $taxes, 'rate'))));
+}
+
+/**
+ * Puts these taxes in place of the zone's own. One tax without a name is
+ * written as no row, which is what it reads as. The zone's tax_rate is the
+ * caller's to save (pg_zone_taxes_rate()).
+ *
+ * @param int   $tax_zone_id
+ * @param array $taxes  of ['name' => string, 'rate' => float|string percent], in the order they print
+ * @return bool  false when a query failed
+ */
+function pg_zone_taxes_save($tax_zone_id, $taxes)
+{
+    if (!pg_schema_has('tax_zone_taxes')) {
+        return true;
+    }
+
+    $taxes = array_values((array) $taxes);
+
+    if ((count($taxes) === 1) && (trim((string) $taxes[0]['name']) === '')) {
+        $taxes = array();
+    }
+
+    if (!pg_zone_taxes_delete($tax_zone_id)) {
+        return false;
+    }
+
+    foreach ($taxes as $position => $tax) {
+        if (!db_q("INSERT INTO tax_zone_taxes (tax_zone_id, name, rate, position) VALUES (?, ?, ?, ?)", array(
+            (int) $tax_zone_id, trim((string) $tax['name']), pg_tax_parts_rate_text(pg_tax_parts_units($tax['rate'])), $position,
+        ))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Removes a zone's named taxes; an order keeps the names it was sold under.
+ *
+ * @param int $tax_zone_id
+ * @return bool  false when the query failed
+ */
+function pg_zone_taxes_delete($tax_zone_id)
+{
+    return !pg_schema_has('tax_zone_taxes')
+        || (bool) db_q("DELETE FROM tax_zone_taxes WHERE tax_zone_id = ?", array((int) $tax_zone_id));
+}
+
+/**
+ * A tax spread over the names of its zone, by their rates. A product with a
+ * rate of its own takes the names, its rate split in the zone's proportions
+ * (9 and 9, a product at 12: 6 and 6). The amounts add up to $tax and the
+ * rates to $rate; a negative tax takes from each name what the same tax put
+ * on it. Where every name of the zone is at 0, the first carries it all. Pure.
+ *
+ * @param int                   $tax    counted at the summed rate, minor units
+ * @param array                 $taxes  pg_zone_taxes()
+ * @param float|string|null     $rate   the rate the tax was counted at; null is the zone's own
+ * @param int                   $step
+ * @return array  of ['name', 'rate' => string, 'amount' => int, 'position' => int]; empty for a zone without names
+ */
+function pg_tax_parts_split($tax, $taxes, $rate = null, $step = 1)
+{
+    $taxes = array_values((array) $taxes);
+    $weights = array_map('pg_tax_parts_units', array_column($taxes, 'rate'));
+    $rates = pg_tax_spread(($rate === null) ? array_sum($weights) : pg_tax_parts_units($rate), $weights);
+    $amounts = pg_tax_parts_spread($tax, $weights, $step);
+    $parts = array();
+
+    foreach ($taxes as $position => $named) {
+        $parts[] = array(
+            'name'     => (string) $named['name'],
+            'rate'     => pg_tax_parts_rate_text($rates[$position]),
+            'amount'   => $amounts[$position],
+            'position' => $position,
+        );
+    }
+
+    return $parts;
+}
+
+/**
+ * Each name's share of a tax that is given back (a refund, a return) or that
+ * is left of a line after its order's discount, by what the names were
+ * charged. $earlier holds the taxes given back before, oldest first: each
+ * piece is shared over what the names still hold, so pieces that add up to the
+ * whole give every name back exactly what it was charged. Pure.
+ *
+ * @param array $parts    pg_order_tax_parts() of one line or of the charges, or pg_tax_parts_split()
+ * @param int   $tax      minor units
+ * @param int   $step
+ * @param array $earlier  of int, minor units
+ * @return array  $parts with each 'amount' its share of $tax
+ */
+function pg_tax_parts_share($parts, $tax, $step = 1, $earlier = array())
+{
+    $parts = array_values((array) $parts);
+    $charged = array_map(function ($part) {
+        return abs((int) $part['amount']);
+    }, $parts);
+    $left = $charged;
+    $shares = $charged;
+
+    foreach (array_merge(array_values((array) $earlier), array($tax)) as $piece) {
+        // More than the names still hold: by what they were charged.
+        $shares = pg_tax_parts_spread($piece, (abs((int) $piece) > array_sum($left)) ? $charged : $left, $step);
+
+        foreach ($shares as $key => $share) {
+            $left[$key] = max(0, $left[$key] - abs($share));
+        }
+    }
+
+    foreach ($parts as $key => $part) {
+        $parts[$key]['amount'] = $shares[$key];
+    }
+
+    return $parts;
+}
+
+/**
+ * What an order was charged under each name, as it was named that day: the
+ * charges first (order_item_id null), then line by line.
+ *
+ * @param int $order_id
+ * @return array  of ['order_item_id' => int|null, 'name', 'rate' => string, 'amount' => int, 'position' => int]; empty for an order whose tax has no names
+ */
+function pg_order_tax_parts($order_id)
+{
+    if (!pg_schema_has('order_tax_parts')) {
+        return array();
+    }
+
+    $parts = array();
+
+    foreach ((array) db_items("SELECT order_item_id, name, rate, amount, position FROM order_tax_parts WHERE order_id = '" . (int) $order_id . "' ORDER BY order_item_id, position, id") as $row) {
+        $parts[] = array(
+            'order_item_id' => ($row['order_item_id'] === null) ? null : (int) $row['order_item_id'],
+            'name'          => (string) $row['name'],
+            'rate'          => (string) $row['rate'],
+            'amount'        => (int) $row['amount'],
+            'position'      => (int) $row['position'],
+        );
+    }
+
+    return $parts;
+}
+
+/**
+ * Puts these parts in place of the ones a line of an order has, or of its
+ * charges'. No parts removes them: a line that left, or one whose tax has no
+ * names any more.
+ *
+ * @param int      $order_id
+ * @param int|null $order_item_id  null for the order's charges
+ * @param array    $parts          pg_tax_parts_split()
+ * @return bool  false when a query failed
+ */
+function pg_order_tax_parts_save($order_id, $order_item_id, $parts)
+{
+    if (!pg_schema_has('order_tax_parts')) {
+        return true;
+    }
+
+    $line = ($order_item_id === null) ? 'NULL' : (string) (int) $order_item_id;
+
+    if (!db_q("DELETE FROM order_tax_parts WHERE (order_id = ?) AND (order_item_id " . (($order_item_id === null) ? "IS NULL" : "= " . $line) . ")", array((int) $order_id))) {
+        return false;
+    }
+
+    foreach (array_values((array) $parts) as $position => $part) {
+        if (!db_q("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate, amount, position) VALUES (?, " . $line . ", ?, ?, ?, ?)", array(
+            (int) $order_id, (string) $part['name'], (string) $part['rate'], (int) $part['amount'], $position,
+        ))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Removes every part of an order, with the order.
+ *
+ * @param int $order_id
+ * @return bool  false when the query failed
+ */
+function pg_order_tax_parts_delete($order_id)
+{
+    return !pg_schema_has('order_tax_parts')
+        || (bool) db_q("DELETE FROM order_tax_parts WHERE order_id = ?", array((int) $order_id));
+}
+
+/**
+ * pg_tax_spread() for an amount of either sign: one below zero is shared as
+ * the same amount above it, so the unit left over comes from the name it was
+ * put on. Pure.
+ *
+ * @param int   $amount
+ * @param array $weights
+ * @param int   $step
+ * @return array  key => int
+ */
+function pg_tax_parts_spread($amount, $weights, $step)
+{
+    $sign = ((int) $amount < 0) ? -1 : 1;
+
+    return array_map(function ($share) use ($sign) {
+        return $sign * (int) $share;
+    }, pg_tax_spread(abs((int) $amount), $weights, $step));
+}
+
+/**
+ * A rate as whole thousandths of a percent, the scale the rates are kept at.
+ * Pure.
+ *
+ * @param float|string|null $rate
+ * @return int
+ */
+function pg_tax_parts_units($rate)
+{
+    return max(0, (int) pg_decimal_units($rate, 3));
+}
+
+/**
+ * Whole thousandths of a percent as the columns hold them. Pure.
+ *
+ * @param int $units
+ * @return string
+ */
+function pg_tax_parts_rate_text($units)
+{
+    return sprintf('%d.%03d', intdiv((int) $units, 1000), (int) $units % 1000);
+}

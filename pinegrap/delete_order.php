@@ -134,6 +134,9 @@ function delete_order_locked($order_id, $put_stock_back) {
         db("DELETE FROM erp_order_profit WHERE order_id = '" . e($order['id']) . "'");
     }
 
+    // What the order was charged under each named tax.
+    pg_order_tax_parts_delete($order['id']);
+
     // Cancel the order abandoned and review request auto campaigns of this
     // order that have not been sent yet: both would reach the customer about
     // an order that is gone.
