@@ -740,13 +740,14 @@ function pg_dashboard_activity_orders($limit)
             orders.total,
             orders.order_date,
             orders.billing_first_name,
-            orders.billing_last_name" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
+            orders.billing_last_name,
+            orders.billing_country" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
         FROM orders
         WHERE orders.status != 'incomplete'
         ORDER BY orders.order_date DESC
         LIMIT " . (int) $limit) as $row) {
 
-        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name']);
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $cancelled = ($row['status'] === 'cancelled');
 
         $items[] = array(
