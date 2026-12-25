@@ -727,6 +727,7 @@
     "In Trello: the board’s menu, “Print, export and share”, “Export as JSON”. One board a file, {var:1} MB at most.": "Trello’da: pano menüsü, “Yazdır, dışa aktar ve paylaş”, “JSON olarak dışa aktar”. Dosya başına bir pano, en çok {var:1} MB.",
     "In Turkish": "Türkçe",
     "In Twilio, paste it as the number's \"A message comes in\" webhook (HTTP POST).": "Twilio'da numaranın \"A message comes in\" webhook'u (HTTP POST) olarak yapıştırın.",
+    "In WordPress, set the Language of your user profile to English (United States), export the products again with all columns, and upload the new file.": "WordPress'te kullanıcı profilinizin dilini English (United States) olarak ayarlayın, ürünleri tüm sütunlarıyla yeniden dışa aktarın ve yeni dosyayı yükleyin.",
     "In Your Cup": "Fincanınızda",
     "In a Google Workspace organisation, an application whose user type is Internal serves only the organisation's accounts and needs no verification.": "Bir Google Workspace kuruluşunda kullanıcı türü Dahili olan uygulama yalnızca kuruluşun hesaplarına hizmet eder ve doğrulama gerektirmez.",
     "In a Hurry": "Acele",
