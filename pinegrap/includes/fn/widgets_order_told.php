@@ -5,8 +5,8 @@
  * What the Order View widget and the order e-mail drawn from it tell the
  * buyer beside the lines, as the classic receipt does: the account the order
  * opened, access that waits, the membership's line, what a bundle held, a
- * subscription that will not renew, the booking a deposit holds, and the page
- * the buyer came for. As tokens and flags, and as
+ * subscription that will not renew, the booking a deposit holds, the page
+ * the buyer came for and the products' own receipt messages. As tokens and flags, and as
  * one block above the order for a layout that places none of them.
  *
  * Loaded where it is needed (require_once), not by functions.php.
@@ -34,12 +34,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  *               account_link_mailed (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings and events (order
- *               item id => plain text), return_url
+ *               item id => plain text), return_url, messages (the products'
+ *               own HTML)
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'return_url' => '');
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'return_url' => '', 'messages' => array());
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -54,7 +55,10 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
 
     // That an order is cancelled its status already says.
     if ((string) $order['status'] !== 'cancelled') {
-        foreach (pg_order_access_receipt_messages($order_id) as $message) {
+        $access = pg_order_access_receipt_messages($order_id);
+        $told['messages'] = ((string) $order['status'] === 'incomplete') ? array() : pg_order_view_told_messages($order_id, $access);
+
+        foreach ($access as $message) {
             if ($message !== '') {
                 $told['waiting'] = trim(html_entity_decode(strip_tags($message), ENT_QUOTES, 'UTF-8'));
                 break;
@@ -82,6 +86,38 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     }
 
     return $told;
+}
+
+/**
+ * What the ordered products say themselves once they are bought ("Order
+ * Receipt Message"), where a download's link stands. Each message once, as
+ * three sizes of one pattern may carry the same.
+ *
+ * @param int   $order_id
+ * @param array $access   pg_order_access_receipt_messages(): the products
+ *                        whose own message waits or is withdrawn
+ * @return array HTML of the site's own
+ */
+function pg_order_view_told_messages($order_id, array $access)
+{
+    $messages = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.product_id, products.order_receipt_message
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (products.order_receipt_message <> '')
+        ORDER BY order_items.ship_to_id, order_items.id") as $row) {
+        $message = trim((string) $row['order_receipt_message']);
+
+        if (($message !== '') && ($message !== '<p />') && !isset($access[$row['product_id']]) && !in_array($message, $messages, true)) {
+            $messages[] = $message;
+        }
+    }
+
+    return $messages;
 }
 
 /**
@@ -228,10 +264,16 @@ function pg_order_view_told_html(array $told, $tree_json)
         $lines[] = h($told['card_saved']);
     }
 
-    return ($lines === array())
+    $messages = '';
+
+    foreach ($told['messages'] ?? array() as $message) {
+        $messages .= '<div class="pg-order-message" style="margin-bottom: 15px">' . $message . '</div>';
+    }
+
+    return (($lines === array())
         ? ''
         : '<div class="alert alert-info pg-order-told" role="status" style="margin-bottom: 15px"><p style="margin: 0">' /* @pg-site-output */
-            . implode('</p><p style="margin: 8px 0 0">', $lines) . '</p></div>';
+            . implode('</p><p style="margin: 8px 0 0">', $lines) . '</p></div>') . $messages;
 }
 
 /**
