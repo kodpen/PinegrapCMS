@@ -1120,6 +1120,7 @@ function api_openapi_objects()
         'Booking'      => 'api_booking_schema',
         'BookingSlot'  => 'api_booking_slot_schema',
         'StoreShippingMethod' => 'api_store_shipping_method_schema',
+        'StoreShippingMethodUpdated' => 'api_store_shipping_method_updated_schema',
         'StoreZone'    => 'api_store_zone_schema',
         'StoreTaxZone' => 'api_store_tax_zone_schema',
         'StoreState'   => 'api_store_state_schema',
