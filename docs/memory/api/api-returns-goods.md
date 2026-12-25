@@ -8,6 +8,7 @@ module: returns_stock
 - `action` `receive` takes `items` (optional: left out, no stock moves); `action` `stock` says it later or puts it right on a return received, refunded or closed, and moves no status.
 - An item: `order_item_id`, `fit_quantity`, `fit_location_id` (open to sale; left out on a site without locations), `unfit_location_id` (closed to sale; left out: nowhere), `unfit_reason`. A set takes complete sets, or `parts` [{product_id, fit_quantity}] naming every tracked part.
 - The rules are the screen's (`pg_return_stock_prepare()`, `commerce/order-returns-goods-into-stock.md`), run before the rehearsal stops.
+- `fit_quantity` is a whole JSON number or text of digits alone: "1.000" and "1,5" sent as text are refused.
 
 ## What does it answer?
 - `OrderReturn.items` carry `fit_quantity` and `fit_location_id`, null while nobody has said. `stock_moves` lists what this call moved ({order_item_id, product_id, location_id, quantity signed, fit}); empty on a read and on a repeat. A rehearsal has it in `detail`.
