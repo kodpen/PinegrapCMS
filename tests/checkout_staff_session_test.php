@@ -7,6 +7,8 @@
  * what they tick is no answer of the customer, and the site log names them.
  */
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function checkout_staff_session_with(array $software, $fn)
 {
 	$had = isset($_SESSION) ? $_SESSION : null;
@@ -143,4 +145,58 @@ function test_checkout_staff_session_log_line_names_the_operator()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	pg_assert_contains('pg_log_operator_line((string) $description, pg_log_operators())', $source, 'the site log asks');
+}
+
+/**
+ * Functions of the product run in a namespace of their own, where a query is
+ * kept (or answered from $rows) and none is sent.
+ *
+ * @return string the namespace
+ */
+function checkout_staff_session_space($file, array $functions)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	$space = 'PgStaffSession' . bin2hex(random_bytes(6));
+	$code = 'namespace ' . $space . '; class db { public static $con = true; public static $sql = array(); public static $row = null; }
+		function defined($name) { return true; }
+		function db($sql) { db::$sql[] = $sql; }
+		function db_q($sql, $values) { db::$sql[] = $sql; }
+		function mysqli_query($con, $sql) { return true; }
+		function mysqli_fetch_assoc($result) { return db::$row; }
+		function escape($value) { return $value; }
+		function pg_login_as_broken() { return false; }
+		function pg_sign_in_cookie() { return ""; }';
+
+	foreach ($functions as $function) {
+		pg_assert_same(1, preg_match('/^function ' . $function . '\(.*?^\}$/ms', $source, $match), $function . '() is found');
+		$code .= "\n" . str_replace('USER_LOGGED_IN', 'true', $match[0]);
+	}
+
+	eval($code);
+
+	return $space;
+}
+
+function test_checkout_staff_session_leaves_the_own_one_to_its_token()
+{
+	$space = checkout_staff_session_space('includes/authentication.php', array('pg_auth_token_row_is_web', 'pg_session_token_binding_broken'));
+	$class = $space . '\\db';
+	$own = array('auth_selector' => str_repeat('a', 24), 'auth_user_id' => 7);
+	$broken = function ($row) use ($space, $class, $own) {
+		$class::$row = $row;
+
+		return checkout_staff_session_with($own, function () use ($space) {
+			$_SESSION['sessionuserid'] = 7;
+
+			return call_user_func($space . '\\pg_session_token_binding_broken');
+		});
+	};
+
+	pg_assert_same('', $broken(array('user_id' => 7, 'expires_at' => time() + 60)), 'the operator is signed in');
+	pg_assert_same('session token was revoked', $broken(null), 'signed out, password changed, signed out everywhere or switched off');
+	pg_assert_same('session token expired', $broken(array('user_id' => 7, 'expires_at' => time() - 1)), 'the session time is over');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/login_as_user.php');
+	pg_assert_same(1, preg_match('/if \(empty\(\$_SESSION\[\'software\'\]\[\'auth_selector\'\]\)\) \{\s*\$_SESSION = array\(\);\s*\}\s*pg_session_install_open_fresh\(\);/', $screen),
+		'a session no token ends is emptied');
 }
