@@ -1,7 +1,7 @@
 ---
 name: contact-group-joins-when-paid
 description: A product's contact group is joined when the order is paid, where "Open when the order is paid" is on; off, with the order, and Edit Product and the offer say so
-module: order_access_paid
+module: order_access_paid, order_group_left
 ---
 
 ## When does a buyer join a product's contact group?
@@ -27,7 +27,15 @@ module: order_access_paid
 - An order that was never paid never joined. A cancelled one restored after its payment joins at the restore.
 - A contact who joined stays in the group. `contacts_contact_groups_xref` keeps one row a contact and group, with no order and no second reason, and its `source` is left at its default by the products' door, forms and staff alike: nobody can tell what else keeps the contact there, so the software takes nobody out; staff do.
 
+## How do staff hear of it?
+- View Order of a cancelled order, or of one whose recorded payment was taken back and is still owed: "The buyer is still in the contact group X, which a product of this order joins.", one for each group (`includes/fn/order_group_left.php`). It goes once the contact is out.
+- "Take out of the group" beside it: only for staff who may edit that group and the contact, asked again when pressed.
+- Another paid order of the contact that joins the group is named beside the button. A bundle joins its own group, never a part's.
+- The notices after a cancel (View Order, Orders, a Workspace card) and after a payment is taken back carry the sentence too.
+- A payment taken back is kept as a `config_text` row `order_payment_taken_back_<order id>` (a counter sale's undone receipt: `order_payment_undone_<order id>`); one taken back before this was kept is told only once the order is cancelled.
+
 ## How is it checked?
 - `tests/order_access_paid_test.php` (`…_contact_group`, `…_contact_group_is_said`) over `tests/helpers/order_access_paid_run.php`.
+- `tests/order_group_left_test.php`: who is told, the button, the notices.
 
 Related: docs/memory/commerce/access-opens-when-paid.md, docs/memory/commerce/offer-group-condition.md, docs/memory/commerce/product-access-grants-hunt.md

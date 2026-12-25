@@ -21,6 +21,10 @@ module: agent_guide_store_recipes, agent_guide_workspace_recipes
 - A person's own plan: Pinegrap AI proposes a card (`own_plan`); over MCP `workspace.personal_plans.create` writes at once after the person's yes.
 - One plan item over MCP is written at once too; several are one bulk card. An open screen's fields wait on a card over MCP and are written with the answer in the talk.
 
+## What does the recipe say of many new variant products?
+- One card, a bulk create with a row a set, never a card each; past `WS_BULK_SETS_MAX` sets, further bulk changes in the same call. Sets that are there: a change each. It said the opposite after bulk sets had landed, so an assistant proposed one card a product.
+- The number is read from the constant; the fallback for a door without the Workspace loaded and the 100 variants a set are held to the code by the test. The short `changes` text of the propose tool names `variant_set` too.
+
 ## How is a recipe added or changed?
 - In all three places: the guide, `ws_ai_job_recipes()`, a skill. `tests/agent_guide_job_recipes_test.php` fails when the two lists of names differ, a skill names no recipe, a named tool or field is not there, or a text passes a topic's size.
 - A job that lands or gets a new limit changes its recipe in the same PR. The topic list is near its size (`pg_agent_guide_sizes()`), so a new title is short.

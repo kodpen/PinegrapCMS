@@ -151,6 +151,28 @@ function test_agent_guide_job_recipes_limits()
 {
 	pg_assert_contains('At most ' . WS_BULK_CREATE_MAX . ' rows a card', agent_guide_job_recipes_test_text('workspace/give-out-work'));
 	pg_assert_contains('undone together for 7 days', agent_guide_job_recipes_test_text('workspace/give-out-work'));
+
+	$variants = agent_guide_job_recipes_test_text('store/variant-product');
+
+	pg_assert_contains('At most ' . WS_BULK_SETS_MAX . ' sets a card', $variants);
+	pg_assert_contains('a set takes at most ' . pg_test_ws_change_types()['variant_set']['create']['variants'][1][0] . ' variants', $variants);
+	pg_assert_contains('WS_BULK_SETS_MAX : ' . WS_BULK_SETS_MAX . ')', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_store_recipes.php'), 'the number told without the Workspace loaded');
+}
+
+// Many new variant sets are told as one bulk card, by the recipe and by the
+// tool that takes it.
+function test_agent_guide_job_recipes_many_variant_sets_are_one_card()
+{
+	$text = agent_guide_job_recipes_test_text('store/variant-product');
+
+	pg_assert_true(in_array('variant_set', ws_bulk_create_types(), true), 'made in bulk');
+	pg_assert_false(in_array('variant_set', ws_bulk_types(), true), 'not changed in bulk');
+	pg_assert_contains('{type variant_set, action bulk, bulk {action create, rows}}', $text);
+	pg_assert_contains('not changed in bulk', $text);
+	pg_assert_same(false, strpos($text, 'not a row of a bulk change'));
+	pg_assert_same(false, strpos((string) pg_agent_guide_topic_text(pg_agent_guide_registry(), 'store/variant-product', array('store')), 'action bulk'), 'no card without the Workspace');
+
+	pg_assert_contains('at most ' . WS_BULK_CREATE_MAX . '; variant_set: ' . WS_BULK_SETS_MAX, ws_api_changes_param('the person', false, true, true)['description']);
 }
 
 // The topic list, the start and the area's topic lead to the recipes, and

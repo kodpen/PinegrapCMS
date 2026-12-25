@@ -263,13 +263,13 @@ function test_variant_prices_keep_the_comma_typed()
 
 	$functions = '';
 
-	foreach (array('priceToNumber', 'typedPrice', 'matrixPrice') as $name) {
+	foreach (array('priceToNumber', 'tooFine', 'typedPrice', 'matrixPrice') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');
 		$functions .= $match[0] . "\n";
 	}
 
 	$run = 'var cfg = {moneySeparators: {decimal: ",", thousands: "."}};' . $functions
-		. 'var tr = [typedPrice(12.5), matrixPrice("1.234,56"), matrixPrice("1.250"), matrixPrice(""), priceToNumber(typedPrice(1234.5))];'
+		. 'var tr = [typedPrice(12.5), matrixPrice("1.234,56"), matrixPrice("1.250"), matrixPrice(""), priceToNumber(typedPrice(1234.5)), matrixPrice("0.085"), matrixPrice("1,085")];'
 		. 'cfg = {}; console.log(JSON.stringify(tr.concat([typedPrice(12.5), matrixPrice("1,234.56")])));';
 	$answer = typed_number_boxes_js($run);
 
@@ -277,5 +277,5 @@ function test_variant_prices_keep_the_comma_typed()
 		return;
 	}
 
-	pg_assert_same(array('12,50', '1234,56', '1250,00', '0', 1234.5, '12.50', '1234.56'), $answer);
+	pg_assert_same(array('12,50', '1234,56', '1250,00', '0', 1234.5, '0,085', '1,085', '12.50', '1234.56'), $answer);
 }

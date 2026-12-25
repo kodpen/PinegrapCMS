@@ -221,7 +221,7 @@ function test_workspace_flow_quick_catalogue_for_a_member()
 	}
 
 	pg_assert_true(in_array('restock', array_column($catalogue['recipes'], 'key'), true));
-	pg_assert_false(in_array('thank_then_review', array_column($catalogue['recipes'], 'key'), true));
+	pg_assert_false(in_array('ask_review', array_column($catalogue['recipes'], 'key'), true));
 }
 
 // Each recipe fits a start that exists and becomes a graph with no fault of
@@ -251,7 +251,9 @@ function test_workspace_flow_quick_recipes_build()
 
 	$for_order = array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.created'), 'key');
 
-	pg_assert_true(in_array('thank_then_review', $for_order, true));
+	pg_assert_true(in_array('thank_order', $for_order, true));
+	pg_assert_false(in_array('ask_review', $for_order, true), 'a review is asked after the delivery');
+	pg_assert_same(array('ask_review', 'task_and_tell'), array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.delivered'), 'key'));
 	pg_assert_true(in_array('task_and_tell', $for_order, true), 'a recipe for any record');
 	pg_assert_false(in_array('form_reply', $for_order, true));
 
