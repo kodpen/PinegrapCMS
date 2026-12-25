@@ -2902,6 +2902,7 @@
     "Claude could not take this request: its routine does not read the instructions this site gives it. An administrator copies the prompt again under Site Settings › Assistants and agents › Claude, Set up on claude.ai.": "Claude bu isteği alamadı: rutini bu sitenin verdiği talimatları okumuyor. Bir yönetici istemi Site Ayarları › Asistanlar ve ajanlar › Claude altında, claude.ai'da kur penceresinden yeniden kopyalar.",
     "Claude did not answer in time.": "Claude zamanında yanıt vermedi.",
     "Claude drafted feedback": "Claude geri bildirim taslağı hazırladı",
+    "Claude drew a 3D draft": "Claude bir 3D taslak çizdi",
     "Claude drew a picture": "Claude bir resim çizdi",
     "Claude drew on a canvas": "Claude bir tuvale çizdi",
     "Claude in the channels": "Kanallarda Claude",
