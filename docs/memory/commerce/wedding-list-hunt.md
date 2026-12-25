@@ -16,11 +16,12 @@ module: cart_own_recipient, widgets_express_order
 ## What read clean?
 - The last piece goes to one of two buyers, the other is told. Four gift cards on one order; a card waits for its payment and names its sender. The packing slip has no price, no buyer's name or address.
 - The couple's account opens none of the guests' orders; favourites, cart and checkout agree in euro. `&`, `'` and `<` in names, messages and engravings print once on the site, the mails, the order, the slip, the print, the ERP forms and the reports opened.
+- An order never paid, cancelled by staff: the buyer gets the mail, no gift card is made. The orders CSV gives who paid, who receives and what; not whom a gift card is for.
 
 ## What was left?
 - #20735: the buyer is mailed about a return the receiver brought back. #20736: erasure and export do not name other people's orders to the person. Both need a decision.
 - No shared favourites, no "already bought" mark, no address or arrival day changed on a placed order, no list of who gave what: wishes, not faults. A pre-order in Favourites has no "ships from" note.
-- Not walked: the couple's own page and its answer form (docs/memory/commerce/venue-for-weddings-hunt.md), a card payment, points and review requests, the invoices, an unpaid order's cancel, the orders CSV.
+- Not walked: the couple's own page and its answer form (docs/memory/commerce/venue-for-weddings-hunt.md), a card payment, points and review requests, the invoices.
 
 Tests: `tests/wedding_list_hunt_test.php`.
 
