@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_chat_attachment_access_verdict()
 {
 	$conversations = array(array('initiator_user_id' => '4', 'target_user_id' => '9'));
@@ -33,28 +35,11 @@ function test_chat_attachment_access_verdict()
 
 function test_get_file_gates_chat_attachments()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
-	$gate = strpos($source, 'pg_chat_attachment_access_verdict(');
+	$answer = pg_test_function_source('pg_file_open_answer');
+	$gate = strpos($answer, 'pg_chat_attachment_access_verdict(');
 
 	pg_assert_true($gate !== false, 'the gate is asked');
-	pg_assert_true($gate < strpos($source, '$access_control_type = ($erp_document'), 'before the folder decides');
-	pg_assert_contains("c.channel = 'backend'", $source, 'panel conversations only');
-	pg_assert_contains("(\$erp_document || \$chat_attachment || \$volunteer_document) ? 'private, no-store'", $source, 'kept by no cache');
-}
-
-// The copy doors read the same rows as strings from mysqli; their verdict
-// over a file carried by several conversations is get_file.php's.
-function test_chat_attachment_access_copy_gate_agrees()
-{
-	$rows = array(
-		array('file_id' => '20', 'initiator_user_id' => '4', 'target_user_id' => '9'),
-		array('file_id' => '20', 'initiator_user_id' => '7', 'target_user_id' => '8'),
-	);
-
-	foreach (array(array(4, 2), array(8, 1), array(1, 0), array(6, 2), array(0, 0)) as $case) {
-		pg_assert_same(
-			!pg_chat_attachment_access_verdict($case[0], $case[1], $rows),
-			pg_chat_attachment_refused_from_rows($rows, $case[0], $case[1]) === array(20),
-			'user ' . $case[0] . ' role ' . $case[1]);
-	}
+	pg_assert_true($gate < strpos($answer, 'pg_file_open_folder_refusal('), 'before the folder decides');
+	pg_assert_contains("c.channel = 'backend'", pg_test_function_source('pg_file_open_facts'), 'panel conversations only');
+	pg_assert_contains("(\$erp_document || \$chat_attachment || \$volunteer_document) ? 'private, no-store'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php'), 'kept by no cache');
 }

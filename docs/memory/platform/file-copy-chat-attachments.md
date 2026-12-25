@@ -1,29 +1,39 @@
 ---
 name: file-copy-chat-attachments
-description: File Manager paste, folder copy, zip archives and the Workspace file picker refuse a team chat attachment to anyone get_file.php refuses it to; an archive holding a form upload stays an attachment
-module: file_copy_gate
+description: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index
+module: file_open, file_copy_gate
 ---
 
-## Which doors ask before copying a file?
-- File Manager paste and duplicate (`includes/explorer/handle_files.php`), folder copy (`pg_explorer_copy_folder()`, `view_folder_and_files_f.php`), a zip of a selection (`handle_zip.php`) or of a folder (`pg_explorer_zip_add_folder()`, `archives.php`), and the Workspace "from the files" picker (`ws_library_file()`, `includes/workspace/library.php`).
-- Each asks `pg_chat_attachment_refused()` / `pg_chat_attachment_refused_ids()` (`includes/fn/file_copy_gate.php`): a panel chat attachment (`chat_messages.attachment_file_id` of a `backend` conversation) is copied only by a side of a conversation carrying it or a role-0 administrator (`pg_chat_attachment_access_verdict()`, `platform/chat-attachment-access.md`).
-- A single file is refused with "Access denied for …"; a folder copy or a folder zip leaves it out and names it with the same line (the zip did so silently before the file-copy-gate hunt), the rest still goes; `ws_library_file()` answers that there is no such file.
-- The channel picker (kind with `channel`, `pg_picker_file_details()` given the user) lists such a file marked refused, "A team chat conversation you are not part of carries this file." (`pg_chat_attachment_mark_refused()`), so it cannot be chosen; before, it could be chosen and the send failed with "Sorry, we could not find the file."
+## What is the rule?
+- A file is copied, packed, sent and found only by who may open it. A copy is never made and then hidden (#20306).
+- Architect (2026-12-24): one question, "may this person open this file", in one function; nothing else decides beside it. A new door that hands on a file's bytes or words asks it before it reads or writes one.
 
-## Why?
-- A copy, an archive entry or a channel copy is a new file no chat message carries, so `get_file.php` serves it by its folder alone. A manager or designer passes the folder edit check everywhere, so they could paste another staff conversation's attachment, zip it, or post it to a channel, and the copy in the public upload folder opened for anyone (the Artifact Canvas door was closed the same way in #7149).
+## Which function answers?
+- `pg_file_open($file, $person)` in `includes/fn/file_open.php`: open, or the reason it is refused. `$person` null is the request's visitor, read only when a file asks for one; else an array with `id`. `get_file.php` turns the reason into its answer and decides nothing itself.
+- The doors use `pg_files_refused_ids($ids, $person)` and `pg_file_refused($id, $person)`. Ask a whole selection or folder at once: what the database knows is read once a kind for 500 files (11 queries), never a file at a time.
+- It needs nothing of `functions.php`, as `get_file.php` never loads it. A page's view of a record is judged for the request's own person alone.
+- `pg_file_open_to_everyone()` (`includes/fn/seo.php`) still answers for og:image and feeds, an anonymous visitor's case only.
 
-## What about submitted-form and comment uploads in a zip?
-- A pasted copy keeps `files.attachment` (`tests/explorer_copy_attachment_test.php`); an archive did not. Now an archive gets `attachment = 1` when any form or comment upload went in, so `get_file.php` keeps it to whoever may edit its folder (#1989, `workflow/decisions-made-files.md`).
+## Which doors ask?
+- File Manager: paste and Duplicate, folder copy, Compress and Extract, Prepare WebP, the file window's text, the Office preview and its .xlsx copy.
+- The Artifact Canvas (open, save, copy, animation, From the site), the Workspace's "From the file manager" (channel, mail, task, board: `ws_library_file()`), the assistant's attachments, its canvas pictures and videos, a WhatsApp template's header.
+- The API and MCP hand on public files alone (`pg_files_public_sql()`: a public folder, no upload, no team chat file). Backups are for role 0 and 1.
 
-## Which other copy keeps the attachment mark?
-- The .xls preview's "Save a copy as .xlsx" (`pg_explorer_handle_office_copy()`) writes `files.attachment` from the original; before, a form upload's copy was a plain file its folder served to anyone.
+## Why do moving and renaming ask something narrower?
+- Only a channel's or note's file (and an old one named after its channel) is closed by where it lies or what it is called. `pg_files_held_ids()` names those a person may not open: move, bulk move, Rename, the file window's name and folder, and the Recycle Bin leave them where they are.
+- Any other file keeps its rule wherever it lies, so moving or deleting it asks for the folder's edit right as before.
 
-## Do the folder doors read a stored file?
-- Yes: the folder copy and the folder zip read through `pg_file_reader_path()`, as the paste and the selection zip do (`platform/file-object-storage-readers.md`); before, a file moved to the object store was missing from both.
+## What does the person read?
+- One file chosen: "You may not open {name}, so it was left out." Several, or a folder's: one sentence with their count (`pg_files_left_out_message()`). A moved or renamed one: "… so it stays where it is." The channel picker lists such a file marked "You may not open this file."
 
-## Before the chat tables exist?
-- The query runs with `@mysqli_query`; when it fails nothing is a chat attachment and nothing is refused.
+## What does the site search hold?
+- No comment's or form's upload, and no file that belongs to a conversation, a note or the ERP (`pg_files_beyond_folder()`): the search knows only which folders a reader may view.
+- Uploads are left out of every result by the query (`pg_search_items_live_sql()`); each index run, hourly ones too, starts by deleting such rows (`pg_search_index_drop_beyond()`). A site need not act.
+
+## Which copies keep the attachment mark?
+- A pasted copy, the .xlsx copy of an .xls, and an archive holding any upload have `files.attachment = 1`, so `get_file.php` keeps them to whoever may edit their folder (#1989, `workflow/decisions-made-files.md`).
 
 ## Tests?
-- `tests/file_copy_gate_test.php`: the pure verdict over rows (`pg_chat_attachment_refused_from_rows()`), that every door asks before `copy()` / `addFile()`, the picker mark, the .xls copy's mark and the folder doors' reads.
+- `tests/file_open_test.php`: the answer for six people, the paste and the folder archive run, every door asks first. `tests/file_copy_gate_test.php`: the marks, the picker, files in the object store.
+
+Related: platform/chat-attachment-access.md, workspace/workspace-file-address-gate.md, designer/site-search-document-text.md, commerce/product-form-uploads.md

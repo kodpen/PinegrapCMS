@@ -8,83 +8,48 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the chat attachment check of the doors that
-// copy a file somewhere else (File Manager paste, folder copy, zip archives,
-// the Workspace file picker).
-//
-// get_file.php opens a panel team chat attachment only for a side of a
-// conversation carrying it or a role-0 administrator, whatever its folder
-// allows (pg_chat_attachment_access_verdict()). A copy, an archive entry or
-// a channel copy is a new file no chat message carries, so get_file.php
-// serves it by its folder alone: each such door asks here first.
+// A module of functions.php: what the doors that hand a file on say and count
+// when it is one the person may not open. Whether they may is asked in one
+// place, pg_file_open() (includes/fn/file_open.php): a copy, an archive entry
+// or a channel's copy is a new file that belongs to nothing the original
+// belonged to, so it is not made for who may not open the original.
 //
 // Loaded by functions.php through require_once, never on its own.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The file ids of $rows this person may not copy. $rows are chat attachment
-// rows (file_id, initiator_user_id, target_user_id), one per conversation
-// carrying the file; a file opens for a side of any one of them.
-function pg_chat_attachment_refused_from_rows($rows, $user_id, $role)
+// The sentence about files left out of a copy or an archive because the
+// person may not open them: the file's name when it is the one they chose,
+// else how many. '' when none was. Pure but for lang().
+function pg_files_left_out_message($count, $name = '')
 {
-    $by_file = array();
+    $count = (int) $count;
 
-    foreach ((array) $rows as $row) {
-        $by_file[(int) $row['file_id']][] = $row;
+    if ($count <= 0) {
+        return '';
     }
 
-    $refused = array();
-
-    foreach ($by_file as $file_id => $conversations) {
-        if (($file_id > 0) && !pg_chat_attachment_access_verdict($user_id, $role, $conversations)) {
-            $refused[] = (int) $file_id;
-        }
+    if (($count === 1) && ((string) $name !== '')) {
+        return lang(array('string' => 'You may not open {var:1}, so it was left out.', 'vars' => array((string) $name)));
     }
 
-    return $refused;
+    return ($count === 1)
+        ? lang('1 file was left out because you may not open it.')
+        : lang(array('string' => '{var:1} files were left out because you may not open them.', 'vars' => array($count)));
 }
 
-// The ids among $file_ids that are panel chat attachments $user (id, role)
-// may not open, read as get_file.php reads them. Before the chat tables or
-// the attachment column exist the query fails and nothing is refused.
-function pg_chat_attachment_refused_ids($file_ids, $user)
+// The sentence about a file that was not moved, renamed or changed, as who
+// may not open it does not give it another place either.
+function pg_file_held_message($name)
 {
-    $ids = array();
-
-    foreach ((array) $file_ids as $file_id) {
-        if ((int) $file_id > 0) {
-            $ids[(int) $file_id] = (int) $file_id;
-        }
-    }
-
-    if (!$ids) {
-        return array();
-    }
-
-    $result = @mysqli_query(db::$con, "SELECT m.attachment_file_id AS file_id, c.initiator_user_id, c.target_user_id
-        FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
-        WHERE m.attachment_file_id IN (" . implode(',', $ids) . ")");
-    $rows = array();
-
-    while (($result !== false) && ($row = mysqli_fetch_assoc($result))) {
-        $rows[] = $row;
-    }
-
-    return pg_chat_attachment_refused_from_rows($rows, (int) $user['id'], (int) $user['role']);
-}
-
-// Whether $user may not copy this one file (pg_chat_attachment_refused_ids()).
-function pg_chat_attachment_refused($file_id, $user)
-{
-    return in_array((int) $file_id, pg_chat_attachment_refused_ids(array($file_id), $user), true);
+    return lang(array('string' => 'You may not open {var:1}, so it stays where it is.', 'vars' => array((string) $name)));
 }
 
 // $items (picker items with id) with each one whose id is in $refused marked
 // 'refused' with $text, so a picker lists it but it cannot be chosen. An item
 // already marked keeps its own reason. Pure.
-function pg_chat_attachment_mark_refused($items, $refused, $text)
+function pg_files_mark_refused($items, $refused, $text)
 {
     $refused = array_map('intval', (array) $refused);
 

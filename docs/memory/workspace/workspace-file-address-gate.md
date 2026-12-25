@@ -5,7 +5,7 @@ module: workspace_file_gate
 ---
 
 ## Who opens a channel's file by its address?
-- `pg_ws_channel_file_verdict()` (`includes/fn/workspace_file_gate.php`, loaded by `get_file.php` only) for a file in a channel's folder (`ws_channels.folder_id`).
+- `pg_ws_channel_file_verdict()` (`includes/fn/workspace_file_gate.php`, asked by `pg_file_open()`) for a file in a channel's folder (`ws_channels.folder_id`).
 - `open` for a reader of the channel - the team (Workspace right, not "Not in the team") for a public channel; a member for a private channel, guest room, mailbox room or direct message; staff who opened a private channel or guest room for inspection while no staff member is in it (never a mailbox room or direct message, `direct-messages.md`).
 - Anyone else: staff `refuse` (404), a user or a visitor `folder` (the folder's private access; a view right an administrator gave by hand on Edit User stays theirs).
 - A user out of the team (Workspace right taken, or "Not in the team") who is still among the channel's members: `refuse`. Their view right on the folder is the channel's, kept while they are out of the team (#14652).
@@ -25,4 +25,4 @@ module: workspace_file_gate
 - A manager made a user stayed in their private channels with no view right on the folder (`ws_folder_grant()` gives it to users only), and their own channel's pictures answered 403; a member is now asked by membership.
 
 ## Where are the tests?
-- `tests/workspace_channel_file_gate_test.php`: both verdicts and that `get_file.php` asks them.
+- `tests/workspace_channel_file_gate_test.php`: both verdicts and that `pg_file_open()` asks them.

@@ -51,7 +51,7 @@ function pg_explorer_webp_base_name($name)
 // Quick Look (includes/fn/office.php): rows for a workbook, a safe
 // subset of HTML for a document. Reading only, so it is open to
 // whoever may view the folder, except what get_file.php keeps closed
-// there too: a form or chat attachment (pg_file_panel_content_verdict()),
+// there too: a file the person may not open (pg_file_open()),
 // and a document the ERP module keeps to whoever may read the ERP.
 //
 // The file window asks for a workbook's cells or a document's
@@ -85,8 +85,7 @@ function pg_explorer_handle_office_preview($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang('Access denied')));
         }
     } elseif (
-        (check_view_access($office_file['folder']) == false)
-        || !pg_file_panel_content_verdict($office_file['attachment'], check_edit_access($office_file['folder']), $user['id'], $user['role'], pg_file_chat_conversations($office_file['id']))
+        pg_file_refused($office_file['id'], $user)
     ) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
@@ -208,12 +207,10 @@ function pg_explorer_handle_office_copy($type, $request, $user)
     }
 
     // Read as the preview reads it (pg_explorer_handle_office_preview()):
-    // whoever may view the folder, no form or chat attachment they may not
-    // open, and never an ERP document.
+    // whoever may open the file, and never an ERP document.
     if (
         pg_files_include_erp_document(array($office_file['id']))
-        || (check_view_access($office_file['folder']) == false)
-        || !pg_file_panel_content_verdict($office_file['attachment'], check_edit_access($office_file['folder']), $user['id'], $user['role'], pg_file_chat_conversations($office_file['id']))
+        || pg_file_refused($office_file['id'], $user)
         || !pg_explorer_office_copy_allowed($office_file)
     ) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
@@ -504,6 +501,8 @@ function pg_explorer_handle_webp($type, $request, $user)
     $directory = pg_image_derivative_directory();
     $prepared_count = 0;
     $errors = array();
+    $left_out = array();
+    $refused = pg_explorer_refused_files($items, $user);
 
     foreach ($items as $item) {
 
@@ -524,6 +523,11 @@ function pg_explorer_handle_webp($type, $request, $user)
             || (($file['design'] == 1) && ($user['role'] > 1))
         ) {
             $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+            continue;
+        }
+
+        if (in_array((int) $file['id'], $refused, true)) {
+            $left_out[] = $file['name'];
             continue;
         }
 
@@ -552,6 +556,10 @@ function pg_explorer_handle_webp($type, $request, $user)
         } else {
             $errors[] = lang(array('string' => '{var:1} keeps no WebP copy: it would not be lighter, or this server cannot read the picture.', 'vars' => $file['name']));
         }
+    }
+
+    if ($left_out) {
+        $errors[] = pg_files_left_out_message(count($left_out), $left_out[0]);
     }
 
     if ($prepared_count > 0) {

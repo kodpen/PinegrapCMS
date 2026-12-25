@@ -88,13 +88,13 @@ function test_get_file_no_folder_who_may_edit_is_unchanged()
 // gone; neither is read as an array then.
 function test_get_file_no_folder_comment_without_its_record()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/file_open.php');
 
-	pg_assert_contains("if (is_array(\$form_item_view) && (\$form_item_view['submitter_security'] == 1))", $source);
+	pg_assert_contains("if (!is_array(\$form_item_view) || (\$form_item_view['submitter_security'] != 1))", $source);
 
 	$read = strpos($source, "WHERE forms.id = '\" . \$comment['item_id'] . \"'\");");
-	$guard = strpos($source, 'if (!is_array($submitted_form)) {', (int) $read);
-	$use = strpos($source, "check_edit_access(\$submitted_form['custom_form_folder_id'])", (int) $read);
+	$guard = strpos($source, 'if (!is_array($submitted_form) ||', (int) $read);
+	$use = strpos($source, "pg_file_open_can_edit(\$ask, \$submitted_form['custom_form_folder_id'])", (int) $read);
 
 	pg_assert_true(($read !== false) && ($guard !== false) && ($guard < $use), 'guarded between the read and the first use');
 }

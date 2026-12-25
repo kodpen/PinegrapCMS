@@ -1491,7 +1491,7 @@ function ws_talk_canvas_file_reader($user)
             WHERE id = '" . (int) $id . "' AND $where" . pg_picture_tr_hidden_sql('id') . " LIMIT 1");
         $list = pg_image_editor_sticker_rows(is_array($rows) ? $rows : array(), $folders);
 
-        if (!$list) {
+        if (!$list || pg_file_refused((int) $list[0]['id'], $user)) {
             return null;
         }
 

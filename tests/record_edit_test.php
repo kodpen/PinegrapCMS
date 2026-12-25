@@ -426,8 +426,8 @@ function test_record_edit_picture_file_ok()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 	$body = substr($source, strpos($source, 'function pg_rec_edit_picture_refusal('));
 	$body = substr($body, 0, strpos($body, "\n}\n"));
-	pg_assert_contains('SELECT name, folder, attachment, design FROM files', $body);
-	pg_assert_contains('pg_file_chat_conversations(', $body);
+	pg_assert_contains('SELECT id, name, folder, attachment, design FROM files', $body);
+	pg_assert_contains('pg_files_beyond_folder(', $body);
 	pg_assert_contains('pg_rec_edit_picture_file_ok(', $body);
 }
 

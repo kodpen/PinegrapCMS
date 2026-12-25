@@ -146,7 +146,7 @@ function test_folder_private_access_in_the_recycle_bin()
 function test_folder_private_access_readers_ask_one_rule()
 {
 	foreach (array(
-		'get_file.php'                => 'check_private_access($file[\'folder_id\'])',
+		'includes/fn/file_open.php'   => 'pg_folder_private_access($folder_id, $viewer[\'id\'], $viewer[\'role\'])',
 		'get_page.php'                => 'check_private_access($folder_id)',
 		'get_photo_gallery.php'       => 'check_private_access($folder_id)',
 		'includes/fn/course_blocks.php' => 'check_private_access((int) $folder_id)',

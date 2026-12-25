@@ -58,7 +58,7 @@ function form_photo_clean($folder)
 function test_form_photo_copy_is_decided_after_the_one_access_check()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
-	$refusal = strpos($source, "'Sorry, you do not have access to view this file attachment.'), 403);\n        }\n    }\n}\n");
+	$refusal = strpos($source, "'Sorry, you do not have access to view this file attachment.'), 403);\n}\n\n// The visitor may open the file");
 	$photo = strpos($source, '$form_photo = (pg_record_file_photo_ids(');
 	$made = strpos($source, 'pg_image_derivative_waited(');
 

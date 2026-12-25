@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 $pg_ws_file_gate = PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php';
 
 if (is_file($pg_ws_file_gate)) {
@@ -126,16 +128,10 @@ function test_workspace_channel_file_gate_member_opens_without_a_folder_right()
 
 function test_workspace_channel_file_gate_called_by_get_file()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
-	$start = strpos($source, '$workspace_file = false;');
-	$end = strpos($source, '// A file of a note behind its reader');
+	$answer = pg_test_function_source('pg_file_open_answer');
 
-	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end), 'get_file.php has its workspace block');
-
-	$block = substr($source, (int) $start, (int) $end - (int) $start);
-
-	pg_assert_true(strpos($block, "includes/fn/workspace_file_gate.php") !== false, 'the workspace block loads the gate module');
-	pg_assert_true(strpos($block, 'pg_ws_channel_file_verdict(') !== false, 'the workspace block asks pg_ws_channel_file_verdict()');
+	pg_assert_contains('includes/fn/workspace_file_gate.php', $answer, 'the gate module is loaded');
+	pg_assert_contains('pg_ws_channel_file_verdict(', $answer, 'and asked');
 }
 
 function test_workspace_note_file_gate_staff_outside_the_note_refused()
@@ -187,15 +183,8 @@ function test_workspace_file_gate_team_of_an_account()
 function test_workspace_file_gate_channel_note_asks_its_channel()
 {
 	// A channel's own note is read by whoever reads its channel
-	// (ws_note_access_of()): the team a public channel's. Its file was asked
-	// of the channel's member list, so the team outside it got 404 or 403
-	// for the pictures of a note it reads.
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
-	$start = strpos($source, '$workspace_file = false;');
-	$end = strpos($source, '// A file of a note behind its reader');
-	$block = substr($source, (int) $start, (int) $end - (int) $start);
-
-	pg_assert_true(strpos($block, 'INNER JOIN ws_channels c ON c.id = n.owner_channel_id') !== false, 'a channel note\'s file is not asked of its channel');
+	// (ws_note_access_of()): the team a public channel's.
+	pg_assert_contains('INNER JOIN ws_channels c ON c.id = n.owner_channel_id', pg_test_function_source('pg_file_open_facts'), 'a channel note\'s file is asked of its channel');
 }
 
 function test_workspace_file_gate_refusals_never_cached()
@@ -203,32 +192,14 @@ function test_workspace_file_gate_refusals_never_cached()
 	// A refusal answers one person on a file address a CDN may cache by its
 	// extension: kept, it would be served to the channel's or note's readers.
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
-	$start = strpos($source, '$workspace_file = false;');
-	$end = strpos($source, '// A file a team chat message carries');
+	$start = strpos($source, "array('withheld', 'erp', 'workspace', 'note', 'note_lock'), true)) {");
+	$cache = strpos($source, "if (!in_array(\$file_open['reason'], array('withheld', 'erp'), true)) {\n        header('Cache-Control: no-store');", (int) $start);
+	$refusal = strpos($source, 'output_error(', (int) $start);
 
-	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end), 'get_file.php has its workspace and notes blocks');
-
-	$lines = explode("\n", substr($source, (int) $start, (int) $end - (int) $start));
-	$refusals = 0;
-
-	foreach ($lines as $i => $line) {
-		if (strpos($line, 'output_error(') === false) {
-			continue;
-		}
-
-		$refusals++;
-		pg_assert_true(($i > 0) && (trim($lines[$i - 1]) === "header('Cache-Control: no-store');"), 'a workspace refusal can be cached: ' . trim($line));
-	}
-
-	pg_assert_true($refusals >= 4, 'the workspace and notes blocks refuse in four places');
+	pg_assert_true(($start !== false) && ($cache !== false) && ($cache < $refusal), 'a workspace refusal is kept by no cache');
 }
 
 function test_workspace_note_file_gate_called_by_get_file()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
-	$start = strpos($source, '$workspace_file = false;');
-	$end = strpos($source, '// A file of a note behind its reader');
-	$block = substr($source, (int) $start, (int) $end - (int) $start);
-
-	pg_assert_true(strpos($block, 'pg_ws_note_file_verdict(') !== false, 'the workspace block asks pg_ws_note_file_verdict()');
+	pg_assert_contains('pg_ws_note_file_verdict(', pg_test_function_source('pg_file_open_answer'));
 }

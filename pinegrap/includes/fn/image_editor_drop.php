@@ -140,9 +140,8 @@ function pg_image_editor_action_site_file($request, $user)
         ? pg_image_editor_sticker_rows(array($row), $folders, true)
         : pg_image_editor_sound_rows(array($row), $folders, ($kind === 'video') ? pg_image_editor_clip_types() : null);
 
-    // A conversation's file opens only for its readers, as by its address.
-    if (!$rows || pg_image_editor_workspace_closed($row, $user)
-        || pg_chat_attachment_files_refused(pg_chat_attachment_conversations_by_file(array((int) $row['id']), array()), (int) $user['id'], (int) $user['role'])) {
+    // Only who may open the file, as by its address.
+    if (!$rows || pg_file_refused($row['id'], $user)) {
         return $missing;
     }
 
