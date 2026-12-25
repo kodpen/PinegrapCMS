@@ -8327,6 +8327,7 @@
     "Answers questions about public GitHub repositories from their code and documentation.": "Herkese açık GitHub depolarıyla ilgili soruları kodlarından ve belgelerinden yanıtlar.",
     "Answers through a connected account are not available yet.": "Bağlı hesap üzerinden yanıt henüz kullanılamıyor.",
     "Answers to common questions about our courses: access, devices, the membership, projects, teams and refunds.": "Kurslarımızla ilgili sık sorulan soruların yanıtları: erişim, cihazlar, üyelik, projeler, ekipler ve iadeler.",
+    "Answers to marketing SMS not kept, because the row has no mobile number a message can go to: {var:1} (yes: {var:2}, no: {var:3})": "Satırda mesaj gönderilebilecek bir cep telefonu numarası olmadığı için saklanmayan pazarlama SMS'i yanıtları: {var:1} (evet: {var:2}, hayır: {var:3})",
     "Answers to what buyers ask: test drives, trade-ins, finance, warranties, used car checks and servicing.": "Alıcıların sorularına yanıtlar: test sürüşü, takas, kredi, garanti, ikinci el kontrolü ve bakım.",
     "Answers to what buyers, tenants and owners ask: viewings, offers, deposits, fees and valuations.": "Alıcıların, kiracıların ve ev sahiplerinin sorduklarına yanıtlar: gezmeler, teklifler, depozitolar, ücretler ve değerlemeler.",
     "Answers to what clients ask before a website project: prices, timelines, content, changes, hosting and the care plan.": "Müşterilerin bir web sitesi projesinden önce sorduklarının yanıtları: fiyatlar, takvimler, içerik, değişiklikler, barındırma ve bakım planı.",

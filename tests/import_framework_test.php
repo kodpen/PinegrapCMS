@@ -46,13 +46,13 @@ function test_import_detect_csv_kinds()
 // A writer's answer is one shape; anything else is a failure.
 function test_import_writer_answer()
 {
-	pg_assert_same(array('result' => 'made', 'id' => 7, 'reason' => ''), pg_import_writer_answer(array('result' => 'made', 'id' => '7')), 'made');
+	pg_assert_same(array('result' => 'made', 'id' => 7, 'reason' => '', 'counted' => ''), pg_import_writer_answer(array('result' => 'made', 'id' => '7')), 'made');
 	pg_assert_same('failed', pg_import_writer_answer(null)['result'], 'nothing');
 	pg_assert_same('failed', pg_import_writer_answer(array('result' => 'done'))['result'], 'unknown result');
 
 	// Made without an id could never be undone.
 	pg_assert_same('failed', pg_import_writer_answer(array('result' => 'made', 'id' => 0))['result'], 'made without id');
-	pg_assert_same(array('result' => 'skipped', 'id' => 0, 'reason' => 'Same SKU'), pg_import_writer_answer(array('result' => 'skipped', 'reason' => ' Same SKU ')), 'skipped');
+	pg_assert_same(array('result' => 'skipped', 'id' => 0, 'reason' => 'Same SKU', 'counted' => ''), pg_import_writer_answer(array('result' => 'skipped', 'reason' => ' Same SKU ')), 'skipped');
 }
 
 function test_import_tally_and_totals()
