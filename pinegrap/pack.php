@@ -297,6 +297,13 @@ function pack_refunded_card(array $pack)
 
 $ship_to_id = (isset($_GET['ship_to']) && is_string($_GET['ship_to']) && ctype_digit($_GET['ship_to'])) ? (int) $_GET['ship_to'] : 0;
 $address = ($ship_to_id > 0) ? pg_pack_address($ship_to_id) : null;
+$held = $address ? $address['held'] : '';
+
+// An address that is held back is not opened: the screen says why.
+if ($held !== '') {
+    $address = null;
+}
+
 $heading = lang('Pack');
 $description = lang('Scan the order\'s code on its packing slip or pick list, then each product as it goes into the box.');
 $foot = '';
@@ -310,8 +317,8 @@ $recipient = ($address && ($address['recipient'] !== ''))
     ? '<p class="pg-pack-recipient pg-title-section text-break">' . pg_rtl_isolate(h($address['recipient'])) . '</p>'
     : '';
 
-if ($ship_to_id > 0 && (!$address || ($address['held'] !== ''))) {
-    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h($address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
+if ($ship_to_id > 0 && !$address) {
+    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(($held !== '') ? $held : lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
         <a class="pg-button pg-button-fill" href="pack.php">' . h(lang('Next order')) . '</a></div>';
 } elseif ($address) {
     $pack = pg_pack_read($address);

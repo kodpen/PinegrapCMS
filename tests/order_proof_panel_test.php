@@ -1,0 +1,63 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the proofs on View Order (includes/fn/order_proof_panel.php): a
+ * version's row, the reasons a posted order carries, and what order_proof.php
+ * asks before it writes.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
+
+function test_order_proof_panel_version_row()
+{
+	$proof = array('version' => '2', 'file_id' => '5', 'status' => 'changes', 'note' => '<b>Oak</b>', 'sent_by' => '7', 'sent_at' => '1800000000', 'answered_by' => '0', 'answered_at' => '1800000100', 'answer_name' => 'Ada <i>', 'answer_note' => "Bigger\n<script>");
+	$data = array('files' => array(5 => array('name' => 'plate.pdf', 'title' => 'Plate "A".pdf')), 'people' => array(7 => 'Deniz'));
+	$html = pg_order_proof_version_html($proof, $data);
+
+	pg_assert_contains(lang('Changes asked for in the proof'), $html);
+	pg_assert_contains('Plate &quot;A&quot;.pdf</a>', $html);
+	pg_assert_contains('Deniz', $html);
+	pg_assert_true((strpos($html, '<script>') === false) && (strpos($html, '<b>Oak') === false) && (strpos($html, '<i>,') === false), 'what people typed is text');
+
+	$gone = pg_order_proof_version_html(array('status' => 'replaced', 'answered_at' => '0') + $proof, array('files' => array(), 'people' => array()));
+	pg_assert_contains(lang('The file is no longer in Files.'), $gone);
+	pg_assert_contains(lang('Replaced by a newer version'), $gone);
+	pg_assert_false(strpos($gone, 'Bigger') !== false, 'no answer yet, none drawn');
+}
+
+function test_order_proof_panel_posted_reasons()
+{
+	pg_order_proof_release_posted(array('proof_reason_71' => ' At the counter ', 'proof_reason_72' => '', 'proof_reason_73' => array('x'), 'proof_reason_0' => 'x', 'xproof_reason_74' => 'x'));
+
+	pg_assert_same('At the counter', pg_order_proof_ship_release(71));
+
+	foreach (array(72, 73, 0, 74) as $id) {
+		pg_assert_same('', pg_order_proof_ship_release($id));
+	}
+
+	pg_order_proof_ship_release(71, '');
+}
+
+function test_order_proof_panel_door()
+{
+	$door = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_proof.php'));
+	$at = array_map(function ($call) use ($door) { return strpos($door, $call); }, array('pg_post_body_discarded()', 'validate_ecommerce_access($user)', 'validate_token_field()', 'pg_order_ship_mark_lock($order_id)', 'pg_order_proof_panel_send('));
+	$sorted = $at;
+	sort($sorted);
+
+	pg_assert_false(in_array(false, $at, true));
+	pg_assert_same($sorted, $at, 'an empty body, the right, the token and the lock come before the write');
+
+	// Until a mail goes out the screen may not say that one did.
+	pg_assert_same(false, pg_order_proof_tell_buyer(array('id' => 1)));
+}

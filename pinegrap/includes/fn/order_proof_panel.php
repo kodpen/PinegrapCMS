@@ -150,7 +150,7 @@ function pg_order_proof_version_html(array $proof, array $data)
 
     return '<li class="py-3 border-bottom">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="pg-list-row-title">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array((int) $proof['version'])))) . '</span>
+            <strong class="pg-text-2 text-nowrap">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array((int) $proof['version'])))) . '</strong>
             ' . pg_pill(pg_order_proof_status_label($proof['status']), pg_order_proof_tone($proof['status'])) . '
         </div>
         <div class="text-break">' . ($file
@@ -252,7 +252,7 @@ function pg_order_proof_dialogs($order_id)
                     <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
                 </div>
                 <div class="dialog-body">
-                    <p class="pg-title-section text-break" data-order-proof-name></p>
+                    <p class="pg-title-section text-break mb-4" data-order-proof-name></p>
                     ' . $body . '
                 </div>
                 <div class="dialog-footer">
@@ -364,14 +364,18 @@ function pg_order_proof_hold_html($order_id, $ship_to_id)
     $typed = $form->get($name);
     $typed = is_scalar($typed) ? (string) $typed : '';
 
-    return '<div class="pg-kind-card pg-tone-amber pg-print-none my-4">
+    return '<section class="pg-kind-card pg-tone-amber pg-print-none my-4" aria-labelledby="' . $name . '_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-hourglass-split"></span></span>
+                <h3 class="pg-kind-label mb-0" id="' . $name . '_title">' . h(lang('Waiting for proof approval')) . '</h3>
+            </div>
             <div class="pg-kind-body">
-                <p class="mb-3 text-break">' . h(lang(array('string' => 'Not to be shipped yet: the buyer has not approved the proof of {var:1}. To send the other goods of this address first, set the shipped quantity of what waits to 0.', 'vars' => array(pg_order_proof_ship_names($lines))))) . '</p>
+                <p class="pg-text-2 mb-3 text-break">' . h(lang(array('string' => 'Not to be shipped yet: the buyer has not approved the proof of {var:1}. To send the other goods of this address first, set the shipped quantity of what waits to 0.', 'vars' => array(pg_order_proof_ship_names($lines))))) . '</p>
                 ' . pg_sub_fold(lang('Ship it all the same'), '', '<label class="pg-field-label" for="' . $name . '">' . h(lang('Reason')) . '</label>
                 <input type="text" class="form-control" id="' . $name . '" name="' . $name . '" value="' . h($typed) . '" maxlength="' . PG_ORDER_PROOF_REASON_MAX . '" autocomplete="off" aria-describedby="' . $name . '_help">
                 <div class="form-text" id="' . $name . '_help">' . h(lang('With a reason written here, Save, Mark as shipped and Create Label go through. The reason is written to the activity log with your name.')) . '</div>', '', $typed !== '') . '
             </div>
-        </div>';
+        </section>';
 }
 
 /**
