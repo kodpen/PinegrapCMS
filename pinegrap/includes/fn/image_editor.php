@@ -2324,6 +2324,7 @@ function pg_image_editor_strings_text_marks()
         'textMarkUnderline' => lang('Underline'),
         'textMarkColor'     => lang('Color'),
         'textMarkHint'      => lang('Select words to highlight'),
+        'textMarkRemove'    => lang('Remove highlight'),
     );
 }
 
