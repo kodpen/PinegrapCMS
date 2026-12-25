@@ -232,3 +232,46 @@ function test_page_offers_is_asked_by_the_save()
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php')", $module, 'loaded only where it is asked');
 	pg_assert_contains("'drawn'] ?? '') === 'file'", $module, 'no layout text');
 }
+
+// The texts of page 7 with the database and the drawn regions faked: its own
+// body offers field 3, the drafts of two variants 12 and 14.
+function _page_offers_of_variants($experiment)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/experiments.php');
+
+	if (!function_exists('PgPageOffers\\pg_own_form_page_fields')) {
+		eval('namespace PgPageOffers;
+			function db_item($sql) {
+				if (strpos($sql, "FROM page ") !== false) {
+					return array("page_id" => 7, "page_name" => "record", "page_folder" => 1, "page_style" => 5, "mobile_style_id" => 0,
+						"page_tree_code" => \_page_offers_form("<input name=\"3\">"));
+				}
+				return array("style_id" => 5, "style_code" => "", "style_type" => "custom", "collection" => "a");
+			}
+			function get_activated_style($properties) { return array("id" => 5); }
+			function pg_experiment_for_page($page_id) { return $GLOBALS["_page_offers_experiment"]; }
+			function pg_experiment_variant_code($draft_page_id) {
+				$drafts = array(21 => \_page_offers_form("<input name=\"12\">"), 22 => \_page_offers_form("<input name=\"14\">"));
+				return $drafts[(int) $draft_page_id] ?? "";
+			}
+			function pg_own_form_popup_text($page_name) { return ""; }
+			function pg_own_form_regions_in($text, $page, $collection) { return $text; }
+			' . pg_test_function_source('pg_own_form_page_fields') . "\n" . pg_test_function_source('pg_own_form_page_texts'));
+	}
+
+	$GLOBALS['_page_offers_experiment'] = $experiment;
+	$ids = array_keys(\PgPageOffers\pg_own_form_page_fields(7));
+	sort($ids);
+
+	return $ids;
+}
+
+function test_page_offers_the_fields_of_a_running_experiments_variants()
+{
+	$live = array('draft_page_id' => 0);
+
+	pg_assert_same(array(3), _page_offers_of_variants(null), 'no experiment runs');
+	pg_assert_same(array(3, 12), _page_offers_of_variants(array('variants' => array('a' => $live, 'b' => array('draft_page_id' => 21)))), 'the live page and a variant');
+	pg_assert_same(array(3, 12, 14), _page_offers_of_variants(array('variants' => array('a' => $live, 'b' => array('draft_page_id' => 21), 'c' => array('draft_page_id' => 22)))), 'every variant');
+	pg_assert_same(array(3), _page_offers_of_variants(array('variants' => array('a' => $live, 'b' => array('draft_page_id' => 99)))), 'a draft that is gone');
+}
