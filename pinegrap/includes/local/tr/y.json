@@ -223,6 +223,7 @@
     "You Asked: Supporters' Questions": "Siz Sordunuz: Destekçilerin Soruları",
     "You Have Logged Out": "Çıkış Yaptınız",
     "You agree to it, or ask for changes, on the same page.": "Aynı sayfada teklifi kabul eder ya da değişiklik istersiniz.",
+    "You already have a subscription to {var:1}. This order starts a second one beside it.": "{var:1} için zaten bir aboneliğiniz var. Bu sipariş onun yanında ikinci bir abonelik başlatır.",
     "You already have access with no end date to: {var:1}. Buying it again does not add to that access.": "Şunlara zaten bitiş tarihi olmayan erişiminiz var: {var:1}. Yeniden satın almak bu erişime bir şey eklemez.",
     "You already have the desk \"{var:1}\" open here.": "Burada zaten açık bir masanız var: \"{var:1}\".",
     "You already have {var:1} messages waiting to be posted.": "Gönderilmeyi bekleyen {var:1} mesajınız zaten var.",
