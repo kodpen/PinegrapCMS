@@ -57150,15 +57150,21 @@ const StyleDesigner = (function () {
         }).join('') + '</div>';
     }
 
-    // pg_support_request_account_html(); rows in account.requests' shape.
+    // pg_support_request_account_html(); rows in account.requests' shape. A
+    // row without a page address, under the sentence note, is one of an
+    // account whose e-mail address is not proven.
     /* @pg-site-output */
-    function _sdAccountRequestsHtml(rows) {
-        return '<div class="list-group pg-sw-requests">' + (rows || []).map(function (r) {
+    function _sdAccountRequestsHtml(rows, note) {
+        return '<div class="list-group pg-sw-requests">'
+            + (note ? '<div class="list-group-item small text-body-secondary">' + esc(note) + '</div>' : '')
+            + (rows || []).map(function (r) {
+            var linked = r.__request_url !== '';
             var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', r.__request_last_answer) : _sdT('Not answered yet');
-            return '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
+            if (!linked && r.__request_last_answer !== '') answer += ' · ' + _sdT('Answered by e-mail');
+            return (linked ? '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action' : '<div class="list-group-item') + ' d-flex justify-content-between align-items-center gap-2">'
                 + '<span><span class="fw-semibold">' + esc(r.__request_subject) + '</span>'
                 + '<span class="d-block small text-body-secondary">' + esc(r.__request_number) + ' · ' + esc(answer) + '</span></span>'
-                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span></a>';
+                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span>' + (linked ? '</a>' : '</div>');
         }).join('') + '</div>';
     }
 
