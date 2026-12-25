@@ -889,7 +889,7 @@ function erp_account_form_single_fields()
 {
     return array('title', 'kind', 'status', 'is_person', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state',
         'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days', 'language',
-        'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date');
+        'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date', 'opened_values');
 }
 
 /**
