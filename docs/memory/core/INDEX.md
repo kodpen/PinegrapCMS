@@ -12,6 +12,7 @@
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address [decision: here]
 - address-book-remove-asks.md: The Address Book's Remove link asks before it deletes: a dialog on the page, the server's own question page for an old or designed link, deletion by POST only, and a notice that names the address
+- address-columns-exact-collation.md: Addresses of returned mail, application reviewers and Workspace blocked senders sit in exact columns (utf8mb4_bin): how readers fold them, and the MariaDB subquery cache trap [decision: here]
 - address-columns-joined-exactly.md: A query that puts two e-mail address columns together (contact groups, surveys, MailChimp opt-outs, campaign figures) compares them exactly: pg_email_address_columns_sql()
 - address-shared-once.md: An address or phone number once shared stays shared for later personal data requests - the marks an erasure or a contact that leaves writes in the audit trail, how long they last [decision: here]
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
@@ -291,7 +292,7 @@
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
-- mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]
+- mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), müller@ and muller@ apart, and when a record's campaign changes [decision: here]
 - mail-bounce-screens-hunt.md: The bug hunt of the bounced and suppressed address screens (campaign delivery report, Suppressed view, export column, contact card badge and Allow again): what was fixed, what read clean
 - mail-bounce-screens.md: Where the bounce record is shown: campaign delivery counts, the Suppressed contact view and export column, the contact card badge with Allow again, personal data export and erasure
 - mail-bounce-verp.md: VERP return path with a signed per-message token, pg_mail_parse_dsn() for delivery reports and ARF complaints, and the Workspace mailbox that reads bounces and records them
@@ -545,6 +546,7 @@
 - user-delete-shown-records.md: How the question before a user is deleted counts the person's submitted form records the site still shows, where its link goes, shown_records in the API (#20400)
 - user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
+- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: decisions-made-product-367.md]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
