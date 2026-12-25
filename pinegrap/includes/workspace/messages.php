@@ -221,6 +221,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    $rows = ws_rows_as_read($viewer, $rows);
     $tokens = array();
     $senders = array();
     $task_ids = array();

@@ -690,14 +690,25 @@ function ws_change_told_beside($message)
     $at = (int) $message['created_at'];
     $types = ws_change_types();
 
-    // The drawer starts its sentence with the record's tag.
-    if (preg_match('/^<#([a-z_]+):(\d+)>/', (string) $message['body'], $tag)) {
+    $run = (function_exists('ws_scheduled_ready') && ws_scheduled_ready())
+        ? db_item("SELECT a.name, a.action, a.then_action, a.follow, a.updated_at FROM ws_scheduled_runs r
+            INNER JOIN ws_scheduled_actions a ON a.id = r.action_id
+            WHERE r.message_id = '" . (int) $message['id'] . "' LIMIT 1") : null;
+
+    $run = (is_array($run) && $run) ? $run : null;
+    $moment = null;
+
+    // The drawer starts its sentence with the record's tag, and keeps every
+    // kind it saved at one moment.
+    if (!$run && preg_match('/^<#([a-z_]+):(\d+)>/', (string) $message['body'], $tag)) {
         $rows = array_values(array_filter((array) db_items("SELECT * FROM ws_ai_changes
             WHERE request_id = 0 AND message_id = 0 AND channel_id = '" . (int) $message['channel_id'] . "'
                 AND requested_by = '" . (int) $message['sender_id'] . "' AND record_id = '" . (int) $tag[2] . "'
                 AND decided_at BETWEEN '" . ($at - 60) . "' AND '" . $at . "'
-            ORDER BY id DESC LIMIT 20"), function ($row) use ($types, $tag) {
-            return (string) ($types[(string) $row['record_type']]['tag'] ?? '') === $tag[1];
+            ORDER BY decided_at DESC, id DESC LIMIT 20"), function ($row) use ($types, $tag, &$moment) {
+            $moment = $moment ?? (int) $row['decided_at'];
+
+            return ((int) $row['decided_at'] === $moment) && (string) ($types[(string) $row['record_type']]['tag'] ?? '') === $tag[1];
         }));
 
         if ($rows) {
@@ -705,14 +716,9 @@ function ws_change_told_beside($message)
         }
     }
 
-    $run = (function_exists('ws_scheduled_ready') && ws_scheduled_ready())
-        ? db_item("SELECT a.name, a.action, a.then_action, a.follow, a.updated_at FROM ws_scheduled_runs r
-            INNER JOIN ws_scheduled_actions a ON a.id = r.action_id
-            WHERE r.message_id = '" . (int) $message['id'] . "' LIMIT 1") : null;
-
     // A sentence of tags and counts alone, such as the hours put on a draft,
     // holds no name; a name or a value stands in quotation marks.
-    if (!is_array($run) || !$run) {
+    if (!$run) {
         return preg_match('/[“\\n]/u', (string) $message['body']) ? array('rows' => array(), 'scheduled' => null) : null;
     }
 
