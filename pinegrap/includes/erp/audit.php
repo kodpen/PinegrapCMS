@@ -327,6 +327,10 @@ function erp_audit_event_text($row)
         return lang('Quote changed');
     }
 
+    if (($event === 'erp.quote.rejected') && ((json_decode((string) ($row['detail'] ?? ''), true)['answered_by'] ?? '') === 'customer')) {
+        return lang('Quote declined by the customer');
+    }
+
     $texts = array(
         'erp.invoice.created' => lang('Invoice issued'),
         'erp.invoice.paid' => lang('Invoice paid in full'),
@@ -350,6 +354,7 @@ function erp_audit_event_text($row)
         'erp.quote.reopened' => lang('Quote opened again'),
         'erp.quote.invoiced' => lang('Quote turned into an invoice draft'),
         'erp.quote.signed' => lang('Quote signed'),
+        'erp.quote.change_requested' => lang('Change of the quote asked for'),
         'erp.purchase_order.created' => lang('Purchase order written'),
         'erp.purchase_order.changed' => lang('Purchase order changed'),
         'erp.purchase_order.sent' => lang('Purchase order sent to the supplier'),
@@ -363,6 +368,23 @@ function erp_audit_event_text($row)
     );
 
     return $texts[$event] ?? $event;
+}
+
+/**
+ * What the customer wrote with a quote's event line, '' for nothing. Pure.
+ *
+ * @param array $row  An erp_audit_log row
+ * @return string
+ */
+function erp_audit_event_note($row)
+{
+    if (strpos((string) $row['event'], 'erp.quote.') !== 0) {
+        return '';
+    }
+
+    $detail = json_decode((string) ($row['detail'] ?? ''), true);
+
+    return is_array($detail) ? (string) ($detail['note'] ?? '') : '';
 }
 
 /**

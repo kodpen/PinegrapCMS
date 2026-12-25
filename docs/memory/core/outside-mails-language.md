@@ -6,7 +6,7 @@ module: outside_mail_language
 
 ## Which language does an e-mail take when it is about no order?
 - The person's own where the software knows it, else the site's source language; never the panel's or the job's. An order's e-mails keep `pg_order_mail_lang()` ([[reader-language]]).
-- `pg_outside_mail_language()` asks in this order: the page they wrote from; their latest placed order, by contact, account or billing address (its `legal_acceptance`: no `pg_lang` is the source language, no acceptance says nothing); `erp_accounts.language` of the contact; the source language. A language the site no longer serves is passed over.
+- `pg_outside_mail_language()` asks in this order: the page they wrote from; their latest placed order, by contact, account or billing address (its `legal_acceptance`: no `pg_lang` is the source language, a null one or no acceptance says nothing); `erp_accounts.language` of the contact; the source language. One no longer served is passed over.
 - `pg_outside_mail_lang($person, $build)` holds it for the builder; `email()` stays outside, so its log lines are the panel's. Dates, figures and direction follow the held language; a rate goes through `pg_outside_mail_percent()`.
 - `pg_outside_mail_account_lang($role, $build)`: a mail an account asked for itself; staff (role below 3) keep their request's language.
 - A language with no wording of its own (Arabic) gets the software's words in English, the site's page in its translation ([[software-text-in-site-languages]]).

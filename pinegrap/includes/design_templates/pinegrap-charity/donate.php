@@ -495,6 +495,8 @@ $donate_widgets = array(
                             $request_detail(lang('Where the gift goes'), '', lang('Where the gift goes'), $request_bound($pledge_targets[0], 'campaign')),
                             $request_detail(lang('Amount'), '', lang('Amount'), $request_bound(lang('5,000'), 'amount')),
                             $request_detail(lang('Donor'), '', lang('Donor'), $request_person(), true),
+                            $request_detail(lang('Email'), 'text-break', lang('Email'), $request_bound('jane.cooper@example.com', 'email')),
+                            $request_detail(lang('Phone'), '', lang('Phone'), $request_bound('+90 555 000 00 00', 'phone')),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),
                     )),

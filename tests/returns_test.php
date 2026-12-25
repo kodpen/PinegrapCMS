@@ -39,7 +39,7 @@ function test_returns_staff_moves()
 		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
 		'rejected'  => array(),
-		'closed'    => array('given_back'),
+		'closed'    => array('received', 'given_back'),
 		'given_back' => array(),
 	);
 

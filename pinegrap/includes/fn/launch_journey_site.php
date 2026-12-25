@@ -372,6 +372,13 @@ function pg_launch_journey_facts($user, $purpose)
     $facts['mail_ready'] = pg_mail_settings_ready();
     if ($facts['mail_ready']) {
         $facts += pg_launch_journey_mail_facts(pg_mail_domain_health());
+
+        // A shop's shipping e-mail leaves as a campaign does, and campaigns
+        // do not follow the way chosen for system e-mail by themselves.
+        if ($shop) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+            $facts['mail_automatic_php'] = (pg_mail_way_read('campaign')['way'] === 'mail');
+        }
     }
 
     // Legal texts: the personal-data notice, cookie consent, and a shop's

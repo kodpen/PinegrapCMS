@@ -310,7 +310,8 @@ function erp_address_locality($parts, $country_code, $with_country = true)
             break;
 
         default:
-            $line = $join(array($district, $join(array($postcode, $city)), $state), ', ');
+            // A state named as its town ("Dubai, Dubai") is written once.
+            $line = $join(array($district, $join(array($postcode, $city)), (mb_strtolower($state, 'UTF-8') === mb_strtolower($city, 'UTF-8')) ? '' : $state), ', ');
     }
 
     if ($with_country && ($country !== '') && ($country !== erp_default_country_code())) {

@@ -18,7 +18,7 @@ description: Decisions made, product part 348 (2026-12-25, architect): a backup 
 
 ## Can a campaign profile count from an event's end? (architect, 2026-12-25, #20278)
 - Yes, "after the event's end" is one more base; "before the end" is refused. An all-day event ends with its last day, a series by each date's end. A changed event moves the waiting messages by the end too.
-- Only "at the end" becomes a flow; "N after the start" and "N after the end" stay profiles until the Wait box can count on from a date. The column: `decisions-made-schema-111.md`.
+- "At the end", "N after the start" and "N after the end" become flows (`workspace/workspace-flows-delay-after.md`); one over 90 days stays a profile. The column: `decisions-made-schema-111.md`.
 
 ## Who is told by text that a reserved event changed? (architect, 2026-12-25, #20278)
 - "Notify the people who reserved" texts somebody whose order has no e-mail address, only where the site already sends an order's notices by SMS; it is a notice about their own booking, never a campaign.

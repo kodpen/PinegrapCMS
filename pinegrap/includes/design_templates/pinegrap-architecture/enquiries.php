@@ -501,14 +501,14 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
     ), array_merge($mail_style('border-top:1px solid #e4e4e7;padding-top:16px'), $show_when('has_new_account')));
 };
 // The client's lines of a staff e-mail; $details is the client's own words.
-$mail_client = function ($details_label, $details_sample) use ($mail_box, $mail_line, $span, $bind, $client_name) {
-    return $mail_box(array(
+$mail_client = function ($details_label, $details_sample, $more = array()) use ($mail_box, $mail_line, $span, $bind, $client_name) {
+    return $mail_box(array_merge(array(
         $mail_line(lang('Client'), $client_name()),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $mail_line(lang('Contact by'), array($span(lang('Phone'), '', lang('Contact by'), $bind('contact_method')))),
         $mail_line($details_label, array($span($details_sample, '', $details_label, $bind('details')))),
-    ), lang('Client'));
+    ), $more), lang('Client'));
 };
 // Lines of details for an e-mail box: each array(label, sample, field).
 $mail_lines = function ($lines, $name) use ($mail_box, $mail_line, $span, $bind) {
@@ -796,6 +796,8 @@ $enquiry_widgets = array(
                     $link('site-survey.pdf', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'drawings', 'text' => 'drawings__file_name'))),
                 ), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Your project'),
@@ -860,6 +862,8 @@ $enquiry_widgets = array(
                 $detail(lang('Preferred Days'), '', lang('Preferred Days'), $bound($sample_days, 'days')),
                 $detail(lang('Client'), '', lang('Client'), $client_name(), true),
                 $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('What would you like to talk about?'),
@@ -885,7 +889,7 @@ $enquiry_widgets = array(
             $mail_heading(lang('A new project enquiry')),
             $mail_para(lang('It came from the enquiry form. Call the client, write the day of the call under the enquiry on its page and set the status; what you write there reaches the client by e-mail.')),
             $mail_enquiry,
-            $mail_client(lang('Your project'), $sample_details),
+            $mail_client(lang('Your project'), $sample_details, array($mail_line(lang('Drawings and Photos'), array($span('site-survey.pdf', '', lang('Value'), $bind('drawings__file_name')))))),
             $mail_button(lang('Open the enquiry'), '{{page:enquiry_view}}?r=^^reference_code^^'),
             $mail_reference(),
         )),
