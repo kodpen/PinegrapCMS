@@ -31,6 +31,8 @@ function local_order_test_line($id, $product_id, $quantity, $extra = array())
 		'rate' => 20.0,
 		'net' => 1000 * $quantity,
 		'tax' => 200 * $quantity,
+		'amount' => 1000 * $quantity,
+		'include_tax' => 0,
 		'gross' => 1200 * $quantity,
 	), $extra);
 }

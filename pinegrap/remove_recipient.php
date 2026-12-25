@@ -83,8 +83,8 @@ if (!$pg_posted) {
 }
 
 // remove recipient from address book
-$query = "DELETE FROM address_book WHERE id = ?";
-$result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_book.php');
+pg_address_book_delete($id, $user_id) or output_error('Query failed.');
 
 // The page the member goes back to says which address went: the address book
 // widget prints its own form's notice, My Account the other one.

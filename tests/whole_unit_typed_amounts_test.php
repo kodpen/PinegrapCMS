@@ -111,10 +111,10 @@ function test_whole_typed_box_and_mask()
 	pg_assert_same(pg_format_input_amount(1999), pg_money_box(199900, 'EUR'), 'two decimals as before');
 	// The mask still takes a fraction: with no decimals "12.50" would be
 	// read as 1250 and saved without a word.
-	pg_assert_same('2', pg_money_box_mask('JPY')['data-inputmask-digits']);
+	pg_assert_same('6', pg_money_box_mask('JPY')['data-inputmask-digits']);
 	pg_assert_same('true', pg_money_box_mask('JPY')['data-inputmask-digitsOptional']);
-	pg_assert_same(pg_money_mask_attributes(), pg_money_box_mask('EUR'), 'unchanged elsewhere');
-	pg_assert_same(pg_money_mask_html(), pg_money_box_mask_html('EUR'));
+	pg_assert_same(array('6', 'true', '2'), array(pg_money_box_mask('EUR')['data-inputmask-digits'], pg_money_box_mask('EUR')['data-inputmask-digitsOptional'], pg_money_box_mask('EUR')['data-inputmask-pgDecimals']), 'a third decimal can be typed, and the box is left with two');
+	pg_assert_contains('data-inputmask-pgDecimals="2"', pg_money_box_mask_html('EUR'));
 	pg_assert_contains('data-inputmask-digitsOptional="true"', pg_money_box_mask_html('KRW'));
 	pg_assert_same('500', erp_money_input(50000, 'JPY'), 'the accounting boxes');
 	pg_assert_same(erp_money_input(1999), erp_money_input(1999, 'JPY'), 'their stored fraction');

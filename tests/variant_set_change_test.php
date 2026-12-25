@@ -159,6 +159,30 @@ function test_variant_set_change_prices_by_the_rules_the_set_keeps()
 		'rules no variant is priced by any more give no price');
 }
 
+// Gold and silver at a base of 90.00, gold 390.00 more; then gold alone goes
+// up. Most of the set still follows the rules, its gold does not.
+function test_variant_set_change_asks_for_a_price_where_that_option_moved_away()
+{
+	$rules = array('version' => 1, 'attributes' => array(array('attribute_id' => 6, 'mode' => 'adjust', 'options' => array(array('option_id' => 61, 'amount' => 39000), array('option_id' => 62, 'amount' => 0)))));
+	$set = array(
+		'rules'   => $rules,
+		'base'    => 9000,
+		'options' => array(101 => array(6 => 61, 3 => 31), 102 => array(6 => 62, 3 => 31), 103 => array(6 => 62, 3 => 32)),
+		'prices'  => array(101 => 49632, 102 => 9000, 103 => 9000),
+	);
+	$ask = function ($pairs, $over) {
+		return pg_variant_change_resolve(array('variants' => array(variant_set_change_test_row('T-NEW', $pairs, null))), variant_set_change_test_set($over));
+	};
+
+	$gold = $ask(array('Size' => 'L', 'Colour' => 'Red'), $set);
+	pg_assert_contains('T-NEW', $gold['error'], 'a new gold ring is not sold at the price gold had before');
+	pg_assert_contains('Red', $gold['error'], 'and the message says which variants moved away');
+	pg_assert_same(array(null), $gold['prices']);
+
+	pg_assert_same(array(9000), $ask(array('Size' => 'L', 'Colour' => 'Blue'), $set)['prices'], 'silver still follows');
+	pg_assert_same(array(48000), $ask(array('Size' => 'L', 'Colour' => 'Red'), array('prices' => array(101 => 48000, 102 => 9000, 103 => 9000)) + $set)['prices'], 'so does gold before its price rises');
+}
+
 function test_variant_set_change_reads_german_words()
 {
 	$shop = array(4 => array('id' => 4, 'name' => 'Größe', 'label' => 'Größe', 'title' => 'Größe', 'options' => array(41 => 'Groß', 42 => 'Übergroß')));

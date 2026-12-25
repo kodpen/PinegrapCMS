@@ -77,6 +77,8 @@ function test_widget_lists_product_descriptors()
 		'product.related'    => pg_sw_list_product_related_rows(array(array('id' => 4, 'name' => 'Cup'))),
 		'product.bundle_items' => pg_sw_list_product_bundle_rows(array(array('product_id' => 4, 'quantity' => 2, 'enabled' => '1')), ''),
 		'product.quantity_prices' => pg_sw_list_product_quantity_price_rows(array(array('quantity' => 10, 'price' => 900)), '$'),
+		'product.lines' => array(pg_civ_product_line_row('Cup', '$4.00')),
+		'product.keywords' => pg_civ_keyword_rows('linen', '/shop?query='),
 	);
 	$sources = pg_sw_list_sources();
 	pg_assert_same(array_merge(array_keys($rows), array('catalog.crumbs')), array_keys(pg_sw_kind_lists('catalog_item_view')), 'the detail view offers the product sources and the crumbs');

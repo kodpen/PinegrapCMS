@@ -5,9 +5,7 @@ module: shop_switch
 ---
 
 ## What does the Commerce switch say of what goes on without the shop?
-- Site Settings › Ecommerce, under "Enable Commerce": "2 subscriptions go on being charged. 1 return is still open. 1 marketplace goes on selling." Nothing when none of them is there.
-- On: help text, each count a link to its screen, and that Subscriptions and Returns do not open with the shop off. Off: in amber; only Marketplaces is a link, as the other two refuse.
-- `pg_shop_switch_goes_on()` counts: subscriptions active and past due (what the renewal charges), returns in `pg_return_open_statuses()`, marketplace accounts that are active. `pg_shop_switch_goes_on_sentence()` writes it.
+- One sentence under "Enable Commerce", the same before and after the save: how many subscriptions wait, how many returns stay open, how many marketplaces go on selling, each a link; nothing when none of them is there (`shop-off-renewals-wait.md`).
 - Before (PR #20615) the switch said only that nothing can be bought, while the renewal job went on charging cards.
 
 ## What else was fixed?
@@ -22,11 +20,10 @@ module: shop_switch
 - The site's structured data holds no opening hours, so nothing goes on saying "open".
 
 ## What was left?
-- What is still owed cannot be done with Commerce off (subscriptions, returns, refund reminders, parcel tracking, the customer's old orders): needs a decision, #20623.
 - A product a supplier feed closed itself (stock 0) is put back on sale when the feed has stock again, also when staff meant every product to stay off: its feed is to be paused before the closing.
 - Not there, so no fault: a "stop selling" state beside the switch, ending many subscriptions at once, paying a gift card's balance out in money.
 - Not tried: a real card charge or payment service, a marketplace account, a carrier, the Workspace's flows and assistants, scheduled posts, booking, chat, the closing of tills and the accountant's yearly look in the ERP.
 
 Tests: `tests/shop_closes_down_test.php`.
 
-Related: docs/memory/commerce/shop-off-classic-pages.md, docs/memory/commerce/product-off-sale-goes-on.md, docs/memory/ui/settings-ecommerce.md, docs/memory/ui/site-features-off-hunt.md
+Related: docs/memory/commerce/shop-off-renewals-wait.md, docs/memory/commerce/shop-off-classic-pages.md, docs/memory/commerce/product-off-sale-goes-on.md, docs/memory/ui/settings-ecommerce.md, docs/memory/ui/site-features-off-hunt.md

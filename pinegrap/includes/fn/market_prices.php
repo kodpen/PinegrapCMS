@@ -431,8 +431,8 @@ function pg_market_price_cell($value, $currency = '')
  * the names of the markets whose price is not an amount. A price that is
  * still the one the form opened with (market_price_was_<id>) is not in the
  * list. A new price with a fraction in a market whose currency has no
- * decimals is left out too, with its sentence in 'fractions'. Pure but for
- * the reader.
+ * decimals, or with a third decimal other than 0 in any, is left out too, with
+ * its sentence in 'fractions'. Pure but for the reader.
  *
  * @param array $post
  * @param array $markets id => row with name, currency_code (pg_market_list())
@@ -453,16 +453,17 @@ function pg_market_prices_posted(array $post, array $markets)
 
         $cell = isset($post['market_price_' . $market_id]) && is_scalar($post['market_price_' . $market_id]) ? (string) $post['market_price_' . $market_id] : '';
         $currency = (string) ($market['currency_code'] ?? '');
-        $price = pg_market_price_cell($cell, $currency);
+        // Typed, not a file's cell: the site's mark tells what 1.085 is.
+        $price = pg_market_price_cell(preg_match('/^\s*\d+\.\d+\s*$/D', $cell) ? pg_amount_typed_figure($cell) : $cell, $currency);
 
-        if ($price === false) {
+        if (($price === false) || pg_amount_typed_unreadable($cell)) {
             $refused[] = (string) $market['name'];
             continue;
         }
 
         // Asked before the comparison below: 1.251 is not the 1.250 it opened
         // with.
-        $fraction = pg_money_cell_refusal((string) $market['name'], $cell, $currency);
+        $fraction = pg_money_decimals_refusal((string) $market['name'], $cell, $currency);
 
         if ($fraction !== '') {
             $fractions[] = $fraction;
@@ -721,7 +722,7 @@ function pg_market_price_import_row(array $row, array $positions, array $markets
 
     foreach ($positions as $position => $market_id) {
         $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
-        $price = pg_market_price_cell(pg_market_price_import_cell($row, $position, $currency, $comma), $currency);
+        $price = pg_market_price_cell(pg_market_price_import_cell($row, $position, $comma), $currency);
 
         if ($price === false) {
             return false;
@@ -737,26 +738,23 @@ function pg_market_price_import_row(array $row, array $positions, array $markets
 
 /**
  * One market price cell of an import row, a decimal comma of the file made a
- * point where the market's currency is counted in thousandths
- * (pg_products_import_comma_cell()). Pure.
+ * point (pg_products_import_comma_cell()). Pure.
  *
- * @param array  $row
- * @param int    $position
- * @param string $currency
- * @param bool   $comma
+ * @param array $row
+ * @param int   $position
+ * @param bool  $comma
  * @return string
  */
-function pg_market_price_import_cell(array $row, $position, $currency, $comma)
+function pg_market_price_import_cell(array $row, $position, $comma)
 {
     $cell = trim(isset($row[$position]) ? (string) $row[$position] : '');
 
-    return ($comma && pg_currency_thousandths($currency)) ? pg_products_import_comma_cell($cell, $currency) : $cell;
+    return $comma ? pg_products_import_comma_cell($cell) : $cell;
 }
 
 /**
- * Why an import row's fixed prices are refused: a third decimal in a market
- * whose currency is counted in thousandths, one sentence a cell under its
- * column's heading. Plain text.
+ * Why an import row's fixed prices are refused: a third decimal other than 0,
+ * one sentence a cell under its column's heading. Plain text.
  *
  * @param array $row
  * @param array $positions position => market id
@@ -772,7 +770,7 @@ function pg_market_price_import_refusals(array $row, array $positions, array $ma
         $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
         $refusal = pg_money_cell_refusal(
             PG_MARKET_PRICE_COLUMN_PREFIX . (string) ($markets[$market_id]['name'] ?? ''),
-            pg_market_price_import_cell($row, $position, $currency, $comma),
+            pg_market_price_import_cell($row, $position, $comma),
             $currency);
 
         if ($refusal !== '') {

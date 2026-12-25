@@ -103,7 +103,7 @@ function pg_typed_fee_check($liveform, $page_id, $fields)
     }
 
     if (!$fee['ok']) {
-        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', h(pg_form_payment_amount_message($fee['error'])));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', h(pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null)));
 
         return $fee;
     }

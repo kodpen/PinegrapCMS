@@ -145,6 +145,6 @@ function test_order_screens_print_card_amount_in_order_currency()
 
 		pg_assert_contains("\$order_amount(\$applied_gift_card['amount'] / 100)", $source, $file . ': the amount in the order\'s currency');
 		pg_assert_same(false, strpos($source, "pg_format_money(\$applied_gift_card['amount'] / 100, BASE_CURRENCY_SYMBOL)") !== false, $file . ': never with the base symbol');
-		pg_assert_contains("pg_format_money(\$applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL)", $source, $file . ': the balance left in base');
+		pg_assert_contains("pg_format_money(pg_base_move_past_card_base(\$applied_gift_card['new_balance'], \$order_placed_at, pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL)", $source, $file . ': the balance left in base');
 	}
 }
