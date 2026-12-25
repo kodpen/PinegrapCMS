@@ -11,8 +11,9 @@ description: Where the answers of a design template's form are read: the staff e
 ## Which answers does no e-mail hold?
 - Health (illness, medicines, allergies, the reason of a visit to a doctor), a date of birth, a document number (an insurance policy, a prescription) with the insurer, a paper that proves an address (Library), a bank detail. A mailbox is copied, forwarded and kept.
 - The staff e-mail prints "Answered, see the record" beside the field's name; the sender's copy, a mailbox too, prints "Your answer has reached us". An empty field prints no line.
-- They stand in full on the detail screen. A new field of these kinds fails the test until it is on the withheld list; a field that only sounds like one goes on the harmless list with its reason.
+- They stand in full on the detail screen, which the staff e-mail links to (`{{page:…}}?r=^^reference_code^^`). A new field of these kinds fails the test until it is on the withheld list; a field that only sounds like one goes on the harmless list with its reason.
 - What a team prepares for the day (a meal choice, a ramp, a seat) stays in the e-mail.
+- A free-text note or message stays in the e-mail, whatever its sender writes there, unless its label asks for one of these kinds (Restaurant's "Allergies and wishes"); whether a note should leave the e-mail is open.
 
 ## How is the withheld line written?
 - `$mail_answered($label, $field, $word)` beside the template's mail helpers: the word is bound with `show_if` (`not_empty`) to the field, never to its value, so neither the answer nor a file's name is in the e-mail's HTML.

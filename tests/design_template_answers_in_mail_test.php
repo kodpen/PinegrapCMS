@@ -285,6 +285,11 @@ function _test_dtam_forms()
 			$screen = array();
 			$public = array();
 			$opened = false;
+			$record = array();
+			$mail = '';
+			if (preg_match('/^\{\{tab:(.+)\}\}$/', isset($page['form']['notify_page_id']) ? (string) $page['form']['notify_page_id'] : '', $m)) {
+				$mail = json_encode(array(isset($pages[$m[1]]['tree']) ? $pages[$m[1]]['tree'] : array(), isset($on[$m[1]]) ? $on[$m[1]] : array()), JSON_UNESCAPED_SLASHES);
+			}
 			foreach ($tpl['widgets'] as $widget) {
 				$c = isset($widget['config']) ? $widget['config'] : array();
 				if (!isset($c['regionType'], $c['custom_form_page_id']) || $c['custom_form_page_id'] !== '{{tab:' . $key . '}}') {
@@ -293,6 +298,7 @@ function _test_dtam_forms()
 				$access = isset($c['access_control']) ? $c['access_control'] : '';
 				if ($c['regionType'] === 'form_item_view' && $access === 'submitter_only' && strpos($widget['page'], 'email') !== 0) {
 					$opened = true;
+					$record[$widget['page']] = strpos($mail, '{{page:' . $widget['page'] . '}}?r=^^reference_code^^') !== false;
 					$screen[] = $widget['tree'];
 				} elseif ($access === 'public' || strpos($widget['page'], 'email') === 0) {
 					$public[$widget['page']] = _test_dtam_shown($widget['tree']);
@@ -307,6 +313,7 @@ function _test_dtam_forms()
 				'sender' => $read(isset($page['form']['confirm_page_id']) ? $page['form']['confirm_page_id'] : ''),
 				'screen' => $opened ? _test_dtam_shown($screen) : null,
 				'public' => $public,
+				'linked' => $record,
 				'words'  => _test_dtam_shown(array($page['form'], isset($page['comments']) ? $page['comments'] : array())),
 			);
 		}
@@ -373,6 +380,7 @@ function test_design_template_answers_in_mail_private_answers_stay_on_the_screen
 		list($id, $key, $name) = explode('|', $at);
 		$f = $forms[$id . '|' . $key];
 		pg_assert_true(_test_dtam_has((array) $f['screen'], $name), $at . ': stands in full on the detail screen');
+		pg_assert_true(in_array(true, $f['linked'], true), $at . ': the staff e-mail opens the record, on ' . implode(', ', array_keys($f['linked'])));
 		$places = array('the staff e-mail' => $f['staff'], 'the sender\'s copy' => $f['sender'], 'the form\'s own settings' => $f['words']) + $f['public'];
 		foreach ($places as $place => $shown) {
 			pg_assert_true(!_test_dtam_has((array) $shown, $name) && !_test_dtam_has((array) $shown, $name . '__file_name'), $at . ': ' . $place . ' does not hold it');
