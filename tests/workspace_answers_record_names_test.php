@@ -1,0 +1,309 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests that three answers of the Workspace's API name a record to an
+ * application only with the scope that reads such a record: what a flow
+ * chooses from (GET /workspace/flow-choices), a request to an assistant
+ * (/workspace/claude/requests, /workspace/agent-requests) and an assistant's
+ * job (GET /workspace/assist-jobs/{id}), whose records are named by the
+ * access of the moment. Every field of these answers stands in a list here,
+ * so a new one is asked whether it names a record.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// The paths of a schema that hold words: 'a.b[].c' => true.
+function workspace_answers_record_names_test_words($schema, $path = '')
+{
+	$out = array();
+
+	foreach ((array) $schema as $key => $type) {
+		$here = is_int($key) ? $path . '[]' : ltrim($path . '.' . $key, '.');
+
+		if (is_array($type)) {
+			$out += workspace_answers_record_names_test_words($type, $here);
+		} elseif (!preg_match('/^(integer|boolean|datetime|date|number)(\[\])?\??$/', $type)) {
+			$out[$here] = true;
+		}
+	}
+
+	return $out;
+}
+
+// ── What a flow chooses from ───────────────────────────────────────────
+
+function workspace_answers_record_names_test_choices($scopes)
+{
+	$events = array('list' => array(
+		'form.submitted'       => array('label' => 'A form is submitted', 'filter' => 'page'),
+		'contact_group.joined' => array('label' => 'A contact joins', 'filter' => 'group', 'filter_label' => 'Contact group', 'options' => array(array(5, 'Friends'))),
+		'order.status_changed' => array('label' => 'An order changes status', 'filter' => 'status'),
+	), 'forms' => array(array(4, 'Complaints')), 'statuses' => array(array('complete', 'Complete')), 'channels' => array(array(1, '#sales')), 'stages' => array());
+
+	return ws_flow_choices(array('build' => true, 'steps' => array('events' => $events)), array(), $scopes);
+}
+
+function test_workspace_answers_record_names_choices()
+{
+	$person = array_column(workspace_answers_record_names_test_choices(null)['events'], null, 'event');
+
+	pg_assert_same(array(array('key' => '4', 'label' => 'Complaints')), $person['form.submitted']['options'], 'a person is offered every form');
+	pg_assert_same(array(array('key' => '5', 'label' => 'Friends')), $person['contact_group.joined']['options']);
+
+	$narrow = workspace_answers_record_names_test_choices(array('workspace:read'));
+	$given = array_column($narrow['events'], null, 'event');
+
+	pg_assert_same(array(), $given['form.submitted']['options'], 'the forms are left out');
+	pg_assert_same(array(), $given['contact_group.joined']['options'], 'the contact groups are left out');
+	pg_assert_same(array('page_id', 'status'), array($given['form.submitted']['filter'], $given['contact_group.joined']['filter']), 'the start still says which key its filter fills');
+	pg_assert_same(array_keys($person), array_keys($given), 'every start is still offered');
+	pg_assert_same($person['order.status_changed'], $given['order.status_changed'], 'the fixed words stay');
+	pg_assert_same('sales', $narrow['channels'][0]['name']);
+
+	$forms = array_column(workspace_answers_record_names_test_choices(array('workspace:read', 'forms:read'))['events'], null, 'event');
+	pg_assert_same($person['form.submitted'], $forms['form.submitted'], 'each list by its own scope');
+	pg_assert_same(array(), $forms['contact_group.joined']['options']);
+
+	$both = workspace_answers_record_names_test_choices(array('workspace:read', 'forms:read', 'contact_groups:read'));
+	pg_assert_same(array_values($person), $both['events'], 'with both scopes, as a person');
+
+	pg_assert_contains('ws_change_reader_scopes()', pg_test_function_source('ws_api_flow_choices_get'), 'the route asks who reads');
+}
+
+// A start's filter offers fixed words, or a kind of record of the list.
+function test_workspace_answers_record_names_every_filter()
+{
+	$words = array('', 'status', 'task_status', 'outcome', 'transport', 'problem_kind', 'rhythm_stage', 'stage');
+	preg_match_all("/'filter' => '([a-z_]*)'/", pg_test_function_source('ws_events_catalog'), $filters);
+	pg_assert_true(count($filters[1]) > 20, 'the catalogue is read');
+
+	foreach (array_unique($filters[1]) as $filter) {
+		$kind = ws_change_event_filter_kind($filter);
+		pg_assert_true(in_array($filter, $words, true) !== isset(ws_change_named_kinds()[$kind]), 'the filter "' . $filter . '" offers words, or a kind of record');
+	}
+}
+
+function test_workspace_answers_record_names_every_choice()
+{
+	// Words of the software, the site's own settings, and the Workspace's
+	// channels, columns and task fields, which workspace:read reads.
+	$words = array('kinds', 'count_operators', 'hours_kinds', 'events[].event', 'events[].label', 'events[].filter', 'events[].filter_label',
+		'events[].outputs[].key', 'events[].outputs[].type', 'events[].outputs[].label', 'events[].outputs[].values[].key', 'events[].outputs[].values[].label',
+		'channels[].name', 'channels[].columns[].name', 'channels[].columns[].status', 'channels[].task_fields[].name', 'channels[].task_fields[].type', 'channels[].task_fields[].options',
+		'start_outputs[].kind', 'start_outputs[].outputs[].key', 'start_outputs[].outputs[].type', 'start_outputs[].outputs[].label', 'start_outputs[].outputs[].values[].key', 'start_outputs[].outputs[].values[].label',
+		'subjects[].key', 'subjects[].label', 'operators[].key', 'operators[].label', 'counts[].key', 'counts[].label', 'counts[].scope',
+		'repeats[].key', 'repeats[].label', 'leave[].event', 'leave[].label', 'retry.kinds');
+
+	foreach (array('records', 'changes') as $list) {
+		foreach (array('type', 'label', 'tag', 'fields[].name', 'fields[].kind', 'fields[].label', 'fields[].values[].key', 'fields[].values[].label') as $field) {
+			$words[] = $list . '[].' . $field;
+		}
+	}
+
+	$words[] = 'changes[].actions';
+	// Held by test_workspace_answers_record_names_choices().
+	$named = array('events[].options[].key', 'events[].options[].label');
+	$fields = array_keys(workspace_answers_record_names_test_words(ws_api_flow_choices_schema()));
+
+	pg_assert_same(array(), array_values(array_diff($fields, $words, $named)), 'a new field of the choices: does it name a record?');
+	pg_assert_same(array(), array_values(array_diff(array_merge($words, $named), $fields)), 'a field that is gone');
+}
+
+// ── A request and a job ────────────────────────────────────────────────
+
+// $open: whether the folder of the page is open to the person the job runs
+// for. $more: how many further pages the job took.
+function workspace_answers_record_names_test_run($open, $more = 0)
+{
+	static $answers = array();
+	$key = (int) $open . '-' . $more;
+
+	if (isset($answers[$key])) {
+		return $answers[$key];
+	}
+
+	$at = 1700000000;
+	$request = array('id' => 1, 'channel_id' => 0, 'message_id' => 0, 'note_id' => 0, 'note_text' => '', 'note_reply' => '', 'requested_by' => 1, 'status' => 'running', 'agent' => 'claude',
+		'reply_message_id' => 0, 'error' => '', 'created_at' => $at, 'claimed_at' => $at, 'answered_at' => 0, 'ai_state' => '', 'page_id' => 0, 'node_id' => '', 'task_id' => 0, 'assist_job_id' => 0, 'mcp_task_note' => '');
+	$log = '';
+
+	foreach (array(array('started', array('mode' => 'single'), 0), array('record_read', array('record_type' => 'page', 'record_id' => 4, 'title' => 'Aboutpage'), 1),
+		array('question', array('record_type' => 'page', 'record_id' => 4), 1), array('record_read', array('record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike'), 2),
+		array('record_read', array('record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords'), 3)) as $line) {
+		$log .= json_encode(array('t' => $at, 'kind' => $line[0], 'values' => $line[1], 'tokens' => 0, 'item' => $line[2])) . "\n";
+	}
+
+	$item = array('id' => 1, 'job_id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 4, 'title' => 'Aboutpage', 'status' => 'question',
+		'question' => json_encode(array('text' => 'Which?', 'choices' => array())), 'answer' => '', 'tokens' => 0);
+	$person = array('id' => 1, 'role' => 0, 'member' => true, 'ecommerce' => true, 'contacts' => true);
+	$other = array('id' => 5, 'role' => 3, 'ecommerce' => false) + $person;
+
+	$ask = array(
+		'readers' => array(),
+		'queries' => array(),
+		'answers' => array(
+			'people'  => array(1 => $person, 5 => $other),
+			'readers' => array(
+				'person' => array('viewer' => $person, 'scopes' => null),
+				'other'  => array('viewer' => $other, 'scopes' => null),
+				'narrow' => array('viewer' => $person, 'scopes' => array('workspace:read')),
+				'wide'   => array('viewer' => $person, 'scopes' => array('workspace:read', 'pages:read', 'products:read', 'comments:read', 'tasks:read')),
+			),
+		),
+		'tables'  => array(
+			'products'       => array(array('id' => 7, 'name' => 'Sku7', 'short_description' => 'Bluebike', 'enabled' => 1, 'price' => 0, 'recycled' => 0, 'timestamp' => 0)),
+			'page'           => array(array('page_id' => 4, 'page_name' => 'Aboutpage', 'page_folder' => 3)),
+			'comments'       => array(array('id' => 9, 'page_id' => 4, 'message' => 'Nicewords')),
+			'config'         => array(array('ws_claude_enabled' => 1, 'ws_claude_app_id' => 7, 'ws_claude_routine_url' => '', 'ws_claude_token' => '', 'ws_claude_hold_until' => 0, 'ws_claude_error' => '')),
+			'ws_ai_drafts'   => array(array('status' => '')),
+			'ws_task_checks' => array(array('task_id' => 0)),
+			'aclfolder'      => array(array('aclfolder_user' => $open ? 5 : 6, 'aclfolder_folder' => 3, 'aclfolder_rights' => 2)),
+			'user'           => array(array('user_id' => 1, 'user_username' => 'ada', 'user_role' => 0, 'user_contact' => 0, 'manage_workspace' => 1, 'user_disabled_at' => 0)),
+			'ws_channels'    => array(array('id' => 1, 'name' => 'sales', 'kind' => 'public', 'topic' => '', 'icon' => '', 'department_id' => 0, 'contact_id' => 0, 'archived_at' => 0, 'agent_channel' => 0, 'claude_access' => 1)),
+			'ws_channel_members' => array(array('channel_id' => 1, 'user_id' => 1, 'via_group' => 0)),
+			'ws_messages'    => array(array('id' => 1, 'channel_id' => 1, 'parent_id' => 0, 'sender_kind' => 'user', 'sender_id' => 1, 'kind' => 'message', 'body' => 'see <#page:4> and <#task:2>', 'task_id' => 0,
+				'file_id' => 0, 'file_name' => '', 'file_group' => 0, 'marked_at' => 0, 'marked_by' => 0, 'deleted_at' => 0, 'locked' => 0, 'created_at' => $at)),
+			'ws_tasks'       => array(array('id' => 2, 'title' => 'Moveplan', 'description' => 'Innerwords', 'channel_id' => 0, 'creator_id' => 1, 'department_id' => 0, 'status' => 'doing', 'priority' => 'high',
+				'start_date' => '2026-12-01', 'due_date' => '2026-12-31', 'delegate' => 'claude', 'delegated_by' => 1, 'deleted_at' => 0, 'notes_count' => 1)),
+			'ws_task_assignees' => array(array('task_id' => 2, 'user_id' => 1, 'assigned_at' => 0)),
+			'ws_task_notes'  => array(array('id' => 1, 'task_id' => 2, 'body' => 'Notewords', 'sender_kind' => 'user', 'sender_id' => 1, 'created_at' => $at, 'deleted_at' => 0)),
+			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'status' => 'pending')),
+			'ws_ai_requests' => array(
+				array('page_id' => 4, 'node_id' => 'n1', 'note_text' => 'change it') + $request,
+				array('id' => 2, 'channel_id' => 1, 'message_id' => 1) + $request,
+				array('id' => 4, 'task_id' => 2, 'note_text' => 'do it') + $request,
+				array('id' => 3, 'task_id' => 2, 'note_text' => 'Earlierask', 'note_reply' => 'Earlierwords', 'status' => 'answered', 'answered_at' => $at) + $request,
+			),
+			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 0, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
+				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => '', 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
+			'ws_assist_items' => array($item, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
+				array('id' => 3, 'position' => 3, 'record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords') + $item),
+		),
+	);
+
+	foreach ($ask['tables']['ws_ai_requests'] as $index => $row) {
+		$ask['tables']['ws_ai_requests'][$index] = array_merge($request, $row);
+	}
+
+	for ($id = 101; $id <= 100 + $more; $id++) {
+		$ask['tables']['page'][] = array('page_id' => $id, 'page_name' => 'Page' . $id, 'page_folder' => 3);
+		$ask['tables']['ws_assist_items'][] = array('id' => $id, 'position' => $id, 'record_id' => $id, 'title' => 'Page' . $id) + $item;
+	}
+
+	foreach ($ask['tables']['ws_assist_items'] as $index => $row) {
+		$ask['tables']['ws_assist_items'][$index] = array_merge($item, $row);
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/app_record_names_run.php') . ' ' . escapeshellarg(base64_encode(json_encode($ask))) . ' 2>&1', $lines);
+	$answer = json_decode(implode("\n", $lines), true);
+
+	if (!is_array($answer)) {
+		throw new RuntimeException('The run gave no answer: ' . substr(implode("\n", $lines), 0, 900));
+	}
+
+	return $answers[$key] = $answer;
+}
+
+function test_workspace_answers_record_names_request()
+{
+	$run = workspace_answers_record_names_test_run(true);
+
+	pg_assert_same('Aboutpage', $run['person']['requests'][1]['design']['page_name'], 'a person');
+	pg_assert_same($run['person']['requests'], $run['wide']['requests'], 'with the scopes, as a person');
+
+	$design = $run['narrow']['requests'][1]['design'];
+	pg_assert_same('', $design['page_name'], 'the name is given empty');
+	pg_assert_same(array(4, 'n1', 'node', true), array($design['page_id'], $design['node_id'], $design['scope'], $design['from_editor']), 'the request still says where it was asked');
+	pg_assert_same('change it', $run['narrow']['requests'][1]['message']['text']);
+
+	pg_assert_same('Moveplan', $run['person']['requests'][4]['task']['title']);
+	$task = $run['narrow']['requests'][4]['task'];
+	pg_assert_same(array(2, true), array($task['id'], $task['handed_over']));
+	pg_assert_same($run['person']['requests'][4]['task']['number'], $task['number'], 'a task by its number');
+	pg_assert_same(array('', '', '', '', null, null, array(), array(), array()),
+		array($task['title'], $task['description'], $task['status'], $task['priority'], $task['start_date'], $task['due_date'], $task['assignees'], $task['notes'], $task['earlier']));
+	pg_assert_same('do it', $run['narrow']['requests'][4]['message']['text'], 'what was asked is still read');
+
+	$given = json_encode($run['narrow']['requests']);
+
+	foreach (array('Aboutpage', 'Moveplan', 'Innerwords', 'Notewords', 'Earlierwords') as $word) {
+		pg_assert_contains($word, json_encode($run['person']['requests']), 'a person reads ' . $word);
+		pg_assert_same(false, strpos($given, $word), $word);
+	}
+}
+
+function test_workspace_answers_record_names_every_request_field()
+{
+	// The person's words, spelled out by the reader's scopes where they are
+	// tags; the Workspace's own things; states of the request.
+	$words = array('status', 'channel.name', 'channel.kind', 'message.text', 'message.body', 'message.reply_to_text', 'message.transcript', 'message.reply_to_transcript',
+		'message.files[].name', 'message.files[].kind', 'message.files[].api_url', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
+		'requested_by.name', 'requested_by.app_handle', 'requested_by.app_name', 'error', 'progress.text');
+	// Held by test_workspace_answers_record_names_request().
+	$named = array('design.page_name', 'task.title', 'task.description', 'task.status', 'task.priority', 'task.assignees[]', 'task.notes[]',
+		'task.earlier[].assistant', 'task.earlier[].asked_by', 'task.earlier[].instruction', 'task.earlier[].answer', 'task.earlier[].error');
+	$fields = array_keys(workspace_answers_record_names_test_words(array_diff_key(ws_api_claude_request_schema(), array('fill' => 1))));
+
+	pg_assert_same(array(), array_values(array_diff($fields, $words, $named)), 'a new field of a request: does it name a record?');
+	pg_assert_same(array(), array_values(array_diff(array_merge($words, $named), $fields)), 'a field that is gone');
+}
+
+// The names a job's answer gives: of its questions, then of its log.
+function workspace_answers_record_names_test_names($job)
+{
+	return array(array_column(array_column($job['questions'], 'record'), 'name'), array_slice(array_column($job['log'], 'detail'), 1));
+}
+
+function test_workspace_answers_record_names_job()
+{
+	$run = workspace_answers_record_names_test_run(true);
+
+	pg_assert_same(array(array('Aboutpage', 'Bluebike', 'Nicewords'), array('Aboutpage', 'Aboutpage', 'Bluebike', 'Nicewords')), workspace_answers_record_names_test_names($run['person']['jobs']), 'a person');
+	pg_assert_same($run['person']['jobs'], $run['wide']['jobs'], 'with the scopes, as a person');
+	pg_assert_same(array(array('Page #4', 'Product #7', 'Comment #9'), array('Page #4', 'Page #4', 'Product #7', 'Comment #9')), workspace_answers_record_names_test_names($run['narrow']['jobs']), 'by kind and number');
+	pg_assert_same(array('Aboutpage', 'A record', 'Nicewords'), workspace_answers_record_names_test_names($run['other']['jobs'])[0], 'a kind that is not open to the person');
+}
+
+// A record closed to the person after the job took it is not named.
+function test_workspace_answers_record_names_job_access_of_the_moment()
+{
+	$open = workspace_answers_record_names_test_run(true);
+	$closed = workspace_answers_record_names_test_run(false);
+
+	// With the job's own token the answer reads as the person the job is for.
+	pg_assert_same(array('Aboutpage', 'A record'), array_slice(workspace_answers_record_names_test_names($open['narrow']['own'])[0], 0, 2));
+	pg_assert_same(array('A record', 'A record'), array_slice(workspace_answers_record_names_test_names($closed['narrow']['own'])[0], 0, 2), 'closed since');
+	pg_assert_same(false, strpos(json_encode($closed['narrow']['own']), 'Aboutpage'));
+
+	pg_assert_same('Aboutpage', workspace_answers_record_names_test_names($open['other']['jobs'])[0][0]);
+	pg_assert_same(false, strpos(json_encode($closed['other']['jobs']), 'Aboutpage'), 'the same for a person who reads the job');
+	pg_assert_same('Aboutpage', workspace_answers_record_names_test_names($closed['person']['jobs'])[0][0], 'whoever may still open it reads its name');
+}
+
+// The records are read in sets: a job of many items asks no more queries.
+function test_workspace_answers_record_names_job_queries()
+{
+	$few = workspace_answers_record_names_test_run(true);
+	$many = workspace_answers_record_names_test_run(true, 40);
+
+	pg_assert_same(43, count($many['person']['jobs']['questions']));
+	pg_assert_same($few['person']['jobs_queries'], $many['person']['jobs_queries'], 'a person');
+	pg_assert_same($few['narrow']['jobs_queries'], $many['narrow']['jobs_queries'], 'an application');
+}
