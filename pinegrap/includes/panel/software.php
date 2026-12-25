@@ -43,8 +43,8 @@ function pg_panel_software_backup($request, $action)
 
     // This feature can take a long time to run for a large site,
     // so increase the allowed execution time for the PHP script.
-    ini_set('memory_limit', '512M');
-    ini_set('max_execution_time', 500);
+    pg_ini_set('memory_limit', '512M');
+    pg_ini_set('max_execution_time', 500);
     $step = isset($request['step']) ? (string) $request['step'] : '';
     $backup_name = isset($request['backup_name']) ? (string) $request['backup_name'] : '';
 
@@ -415,7 +415,7 @@ function pg_panel_software_update($request, $action)
 
     // This feature can take a long time to run for a large site,
     // so increase the allowed execution time for the PHP script.
-    ini_set('max_execution_time', '9999');
+    pg_ini_set('max_execution_time', '9999');
 
     $step = isset($request['step']) ? $request['step'] : '';
     if (!in_array($step, array('check', 'download', 'backup', 'replace'), true)) {
@@ -843,7 +843,7 @@ function pg_panel_software_rollback($request, $action)
         ));
     }
 
-    ini_set('max_execution_time', '9999');
+    pg_ini_set('max_execution_time', '9999');
 
     $name = (isset($request['name']) && is_string($request['name'])) ? $request['name'] : '';
 

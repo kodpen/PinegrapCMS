@@ -36,6 +36,9 @@ function pg_audit_ready() { return false; }
 function pg_coll_ready() { return true; }
 function pg_coll_reference_holds_sql($column, $code) { return "((',' || " . $column . " || ',') LIKE '%," . e($code) . ",%')"; }
 
+// The table's addresses are plain ones, which have one spelling.
+function pg_email_one_spelling($address) { return (string) $address; }
+
 // --- the product's functions -------------------------------------------------
 
 $wanted = array(

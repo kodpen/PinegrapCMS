@@ -1509,7 +1509,7 @@ function ws_scheduled_draft_addresses($value)
     $list = is_array($value) ? $value : preg_split('/[\s,;]+/', is_scalar($value) ? (string) $value : '', -1, PREG_SPLIT_NO_EMPTY);
 
     foreach ($list as $address) {
-        $address = is_scalar($address) ? mb_strtolower(trim((string) $address)) : '';
+        $address = is_scalar($address) ? mb_strtolower(pg_email_one_spelling(trim((string) $address))) : '';
 
         if (($address !== '') && filter_var($address, FILTER_VALIDATE_EMAIL) && !in_array($address, $out, true)) {
             $out[] = $address;

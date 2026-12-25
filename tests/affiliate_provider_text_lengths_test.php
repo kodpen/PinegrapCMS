@@ -36,7 +36,7 @@ function test_affiliate_form_checks_the_lengths_before_it_writes()
 
 	pg_assert_true($check !== false, 'the names and the address are checked');
 	pg_assert_true($check > strpos($source, "\$liveform->validate_required_field('email_address'"), 'after the required fields');
-	pg_assert_true($check < strpos($source, 'SELECT user_id FROM user WHERE ((user_username = ?)'), 'before the address is looked up');
+	pg_assert_true($check < strpos($source, "\$query = \"SELECT user_id FROM user WHERE ((\" . pg_email_address_sql('user_username'"), 'before the address is looked up');
 	pg_assert_true($check < strpos($source, 'if ($liveform->check_form_errors() == false) {'), 'before the errors are read');
 	pg_assert_true($check < strpos($source, 'UPDATE contacts'), 'before the contact is written');
 }

@@ -285,12 +285,16 @@ if (!$_POST) {
     // create array with column field names
     $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
+    // The columns that say whether somebody agreed to commercial e-mail, or
+    // refused it: all of them are read.
+    $consent_columns = pg_contact_import_consent_columns($columns, $column_names);
+
     // Headings the import does not know, named in the result. The export's
     // own column is not among them.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if (($value === FALSE) && !pg_contact_import_export_only($columns[$key])) {
+        if (($value === FALSE) && !pg_contact_import_export_only($columns[$key]) && !in_array($key, $consent_columns['refuses'], true)) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -302,7 +306,9 @@ if (!$_POST) {
     $repeated_headings = array();
 
     foreach ($unique_columns['repeated'] as $key) {
-        $repeated_headings[] = $columns[$key];
+        if (!in_array($key, $consent_columns['asks'], true)) {
+            $repeated_headings[] = $columns[$key];
+        }
     }
 
     foreach ($column_names as $key => $value) {
@@ -456,7 +462,7 @@ if (!$_POST) {
         if ($line_has_value == true) {
             $rows_with_values++;
             $contact_id = 0;
-            $row_opt_in = pg_contact_import_row_opt_in(($opt_in_key !== false) ? array('opt_in' => $row[$opt_in_key] ?? '') : array(), $opt_in_agreed);
+            $row_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values(array(), $row, $consent_columns), $opt_in_agreed);
             $kept_before = $kept_opted_out;
 
             // The address as it is stored, for the insert and for every
@@ -486,6 +492,10 @@ if (!$_POST) {
 
             if ($row_opt_in['silent']) {
                 $silent_opt_in++;
+            }
+
+            foreach (pg_contact_import_consent_problems($row, $consent_columns, $columns) as $problem) {
+                $problems[] = array($line, $problem);
             }
 
             // A member's row with an unreadable end date makes no contact; a no
@@ -687,7 +697,7 @@ if (!$_POST) {
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
+                            (" . pg_email_address_sql('contacts.email_address', $row[$email_address_key]) . ")
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 

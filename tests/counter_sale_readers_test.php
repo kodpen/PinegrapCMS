@@ -41,6 +41,7 @@ define('ECOMMERCE_CREDIT_DEBIT_CARD', false);
 $GLOBALS['seen'] = array('posts' => array(), 'totals' => '', 'marked' => 0);
 
 function e($text) { return addslashes((string) $text); }
+function pg_email_address_sql($column, $address) { return $column . " = '" . e($address) . "'"; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($text) { }
 function pg_format_number($number, $places) { return (string) $number; }

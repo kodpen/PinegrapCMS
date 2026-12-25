@@ -86,5 +86,5 @@ function test_ops_alerts_hunt_recipient_roles_skip_disabled()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
 
-	pg_assert_true(preg_match('/SELECT user_role FROM user WHERE user_email = \?" \. pg_user_enabled_sql\(\)/', $source) === 1);
+	pg_assert_true(preg_match('/SELECT user_role FROM user WHERE " \. pg_email_address_sql\(\'user_email\', \$address\) \. pg_user_enabled_sql\(\)/', $source) === 1);
 }

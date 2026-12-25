@@ -22,10 +22,10 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_order_summary_city_line_prints_the_district_before_the_city()
 {
-	pg_assert_same('34710 Moda Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul', 'Moda'), 'district');
-	pg_assert_same('34710 Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul', 'KADIKÖY'), 'district equal to the city');
-	pg_assert_same('34710 Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul', ''), 'no district');
-	pg_assert_same('34710 Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul'), 'no district argument');
+	pg_assert_same(array('34710 Moda Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'district' => 'Moda', 'city' => 'Kadıköy', 'state' => 'İstanbul')), 'district');
+	pg_assert_same(array('34710 Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'district' => 'KADIKÖY', 'city' => 'Kadıköy', 'state' => 'İstanbul')), 'district equal to the city');
+	pg_assert_same(array('34710 Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'city' => 'Kadıköy', 'state' => 'İstanbul')), 'no district');
+	pg_assert_same(array('34710 Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'city' => 'Kadıköy', 'state' => 'İstanbul')), 'no district argument');
 }
 
 function test_order_summary_recipient_row_prints_the_district()

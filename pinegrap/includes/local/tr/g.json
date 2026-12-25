@@ -730,6 +730,7 @@
     "Goods": "Mallar",
     "Goods delivered in the country of the seller are charged VAT.": "Satıcının ülkesinde teslim edilen mallara KDV uygulanır.",
     "Goods have come in against this order, so its lines are no longer changed; a new order asks for more.": "Bu sipariş için mal teslim alındığından satırları artık değiştirilmez; fazlası yeni bir siparişle istenir.",
+    "Goods in Stock": "Ürünlerin Stoku",
     "Goods not received in full yet": "Malın tamamı henüz gelmedi",
     "Goods received": "Teslim alınanlar",
     "Goods received back": "Ürünler geri alındı",

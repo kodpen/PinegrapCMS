@@ -95,6 +95,11 @@ if (!$_POST) {
 
     $id = mysqli_insert_id(db::$con);
 
+    // Nothing uses a new attribute yet, so its mark meets no refusal.
+    if (pg_product_attribute_form_several_posted($liveform) !== null) {
+        pg_product_attribute_several_save($id, pg_product_attribute_form_several_posted($liveform));
+    }
+
     $sort_order = 0;
 
     foreach ($options as $option) {

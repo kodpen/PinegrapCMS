@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_user_picker_text($first_name, $last_name, $username)
 {
-    $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
+    $name = pg_person_name($first_name, $last_name);
     $username = trim((string) $username);
 
     if ($name === '') {

@@ -25,10 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A recipient's address as lines: company, address lines, "zip district
- * city state", country, the empty ones left out. The district and the
- * state go when they repeat the city, as the order documents print them
- * (_pg_sw_list_order_city_line()).
+ * A recipient's address as lines, without the name the widget prints by
+ * itself (pg_address_rows()).
  *
  * @param array  $recipient    ship_tos columns
  * @param string $country_name the country's name ('' to print its code)
@@ -37,14 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_sm_address_lines($recipient, $country_name = '')
 {
     $r = is_array($recipient) ? $recipient : array();
-    $get = function ($k) use ($r) { return isset($r[$k]) ? trim((string)$r[$k]) : ''; };
-    return array_values(array_filter(array(
-        $get('company'),
-        $get('address_1'),
-        $get('address_2'),
-        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district')),
-        $country_name !== '' ? $country_name : $get('country'),
-    ), 'strlen'));
+    return pg_address_lines(array('name' => '', 'country_label' => ($country_name !== '') ? $country_name : ($r['country'] ?? '')) + $r);
 }
 
 /**
@@ -395,8 +386,8 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     pg_sw_list_publish('shipping', pg_sm_list_rows($items));
     $lf->remove();
 
-    $full_name = $has_recipient ? trim(implode(' ', array_filter(array((string)$recipient['salutation'],
-        (string)$recipient['first_name'], (string)$recipient['last_name']), 'strlen'))) : '';
+    $full_name = $has_recipient ? pg_person_name($recipient['first_name'], $recipient['last_name'],
+        $recipient['country'], $recipient['salutation']) : '';
     $lines = $has_recipient ? pg_sm_address_lines($recipient, $country_name) : array();
     $tokens = array(
         '__recipient_name'             => h($has_recipient ? (string)$recipient['ship_to_name'] : ''),
