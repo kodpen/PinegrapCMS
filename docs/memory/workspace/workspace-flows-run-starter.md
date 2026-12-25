@@ -17,3 +17,11 @@ description: Who a flow run says started it (ws_flow_run_starter()): a person, o
 
 ## What does the start box say when a request died before it was written?
 - `ws_flow_runs_heal()` writes it: "Started by X." for a person, "Started on its own." for nobody.
+
+## What does a run call a box whose title holds a value?
+- A task box (or "Open a task") shows the title of the task it opened: `title` of a run's step (`ws_api_flow_run_titles()`), "Ali Kaya aransın" in place of "{{record_title}} aransın". `titleOf()` in workspace_flow.js draws it.
+- null, and the title as written, when the box opened no task, ran several passes in a loop, the reader may not see the task (`ws_can_see_task()`) or the task is deleted. `name` stays the box's name on the canvas.
+- An approval box, a box not reached and the canvas of the draft still show `{{record_title}}` as written.
+
+## What does the flows list say of a start with no event chosen?
+- "When something happens: not chosen yet" (`ws_scheduled_rule_text()`, #21043). "…that this site no longer tells" is for an event taken away.

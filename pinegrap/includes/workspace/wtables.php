@@ -1397,14 +1397,14 @@ function ws_wtable_own_sql($user_id, $alias = '')
 }
 
 /**
- * The columns a list of tables reads, channel_id among them once it is
- * there.
+ * The columns a list of tables reads, channel_id and card_message_id among
+ * them once they are there.
  *
  * @return string
  */
 function ws_wtables_select_sql()
 {
-    return "id, user_id, " . (ws_wtable_home_ready() ? "channel_id, " : '') . "name, description, row_count, revision, created_at, updated_at";
+    return "id, user_id, " . (ws_wtable_home_ready() ? "channel_id, " : '') . (pg_schema_has('ws_wtables', 'card_message_id') ? "card_message_id, " : '') . "name, description, row_count, revision, created_at, updated_at";
 }
 
 /**

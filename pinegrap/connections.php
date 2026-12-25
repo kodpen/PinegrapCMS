@@ -3036,7 +3036,7 @@ function connections_translate_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('languages', 'pgset-translation-engines')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('Translating pages and texts')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation Engines')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation engines')) . '</span>
 						<span class="pg-text-meta d-block">' . h($languages ? implode(', ', $languages) : lang('No language is set to it yet.')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($stored ? 'connected' : 'not_connected') . '</span>
@@ -4296,7 +4296,7 @@ function connections_grev_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('api', 'pgset-google-reviews')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('The Google Reviews widget')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google Reviews')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google reviews')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($connected ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
