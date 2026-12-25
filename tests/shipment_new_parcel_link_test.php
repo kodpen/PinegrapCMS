@@ -74,7 +74,8 @@ function test_shipment_notice_is_handed_the_new_numbers()
 // A marketplace's second parcel: the event names it and links to it.
 function test_shipment_event_of_a_marketplace_parcel_links_to_it()
 {
-	$source = '';
+	// pg_shipment_mail_fields() loads the module of returned parcels from here.
+	$source = "define('PG_FUNCTIONS_DIR', " . var_export(dirname(__DIR__) . '/pinegrap', true) . ");\n";
 
 	foreach (array('mp_order_apply_tracking', 'mp_order_tracking_announced', 'pg_shipment_mail_fields', 'pg_shipment_merge_fields', 'pg_shipment_event_values') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
