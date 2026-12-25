@@ -3049,6 +3049,8 @@ function api_order_label_refusal($result) {
 		'not_completed' => array(409, 'order_not_completed'),
 		'label_exists'  => array(409, 'label_exists'),
 		'busy'          => array(409, 'label_busy'),
+		'asked_before'  => array(409, 'label_unclear'),
+		'not_recorded'  => array(503, 'service_unavailable'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
 		'proof_waits'   => array(409, 'proof_not_approved'),
@@ -3059,6 +3061,12 @@ function api_order_label_refusal($result) {
 	if (isset($map[$code])) {
 
 		$confirm = ($code === 'refunded_before_sending') ? ' ' . lang('Send confirm_refunded true to create the label anyway.') : '';
+
+		if ($code === 'asked_before') {
+
+			$confirm = ' ' . lang('Send confirm_unclear true to create the label anyway.');
+
+		}
 
 		return array($map[$code][0], $map[$code][1], (string)$result['error'] . $confirm);
 
@@ -3131,6 +3139,7 @@ function api_orders_label_create($params) {
 	// Units refunded before sending stand in the packed box, or nothing is
 	// left to send.
 	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
+	$confirmed_unclear = !empty($params['confirm_unclear']);
 
 	$app = api_current_app();
 
@@ -3142,6 +3151,13 @@ function api_orders_label_create($params) {
 	$proof_lines = $return ? array() : pg_order_proof_ship_lines($id, $ship_to_id);
 
 	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
+
+	// The person looked at the service for the label it did not say it made.
+	if ($confirmed_unclear && ($check['code'] === 'asked_before')) {
+
+		$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded, true);
+
+	}
 
 	if (!$check['ok']) {
 
@@ -3157,6 +3173,10 @@ function api_orders_label_create($params) {
 		'driver'     => $check['driver'],
 		'is_return'  => $return
 	));
+	// Past the dry run: this one writes.
+	if ($confirmed_unclear) {
+		pg_shipment_label_asked_looked($ship_to_id, $return);
+	}
 
 	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
 
