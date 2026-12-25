@@ -3536,7 +3536,6 @@
     "{var:1}–{var:2} cm": "{var:1}–{var:2} cm",
     "{var:1}–{var:2} of {var:3}": "{var:1}–{var:2} de {var:3}",
     "{var:1}–{var:2}%": "{var:1}–{var:2}%",
-    "{var:2} gives no answer about the renewal payment of subscription {var:1}. It may have been taken; nothing more is charged. Look at the service's own screen: without an answer it ends {var:3} days after the charge.": "{var:2} no da respuesta sobre el pago de renovación de la suscripción {var:1}. Puede que se haya cobrado; no se cobra nada más. Mire la pantalla propia del servicio: sin respuesta, termina {var:3} días después del cobro.",
     "{var:2} waits for {var:1}.": "{var:2} espera a {var:1}.",
     "{var:2} was removed by {var:1}": "{var:1} quitó a {var:2}",
     "{var} (heading)": "{var} (encabezado)",
