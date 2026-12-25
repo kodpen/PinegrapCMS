@@ -14,6 +14,9 @@ description: The stack of open agent questions above the message box (AQS2): who
 - A refusal, or a question that left while words were written in it, says so in an amber line of the stack; the words stand there with "Put my words in the message box".
 - Ticks and words not sent are kept by question (`questionDrafts`) over a look, a fold, another tab and another channel, until the page is left.
 
+## How wide is it?
+- 38rem at most (`.ws-qs-host`), never wider than the message box. A poll in the conversation keeps 34rem (`--ws-flow-col`). It was a poll's width until the owner, trying it on a live site, wished the card a little wider (#20872).
+
 ## How high is it, and when is it folded?
 - At most half the conversation's height, never leaving it under 160 px; the question and the rows scroll. Room = pane + stack, so folding never changes the rule's answer.
 - What is said about a question that left stands over the folded line too; folding takes a word without the reader's own away.
