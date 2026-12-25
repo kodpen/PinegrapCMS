@@ -85,9 +85,12 @@ foreach (array('/includes/authentication.php', '/includes/fn/file_open.php', '/i
 		'dirname(__FILE__)' => var_export(PG_FUNCTIONS_DIR . '/includes', true))));
 }
 
-S::$pdo = new PDO('sqlite::memory:');
+// From PHP 8.4 the driver has a class of its own; 8.5 deprecates the older
+// name of createFunction().
+$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+S::$pdo = new $driver('sqlite::memory:');
 S::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$function = method_exists('PDO', 'connect') && method_exists(S::$pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
+$function = method_exists(S::$pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
 S::$pdo->$function('FIND_IN_SET', function ($needle, $list) { $at = array_search((string) $needle, explode(',', (string) $list), true); return ($at === false) ? 0 : $at + 1; });
 S::$pdo->$function('CONCAT_WS', function () { $parts = func_get_args(); $glue = array_shift($parts); return implode($glue, array_filter($parts, function ($part) { return $part !== null; })); });
 
