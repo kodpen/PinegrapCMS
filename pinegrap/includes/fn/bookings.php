@@ -555,8 +555,8 @@ function pg_booking_ws_ranges($events, $exceptions, $zone)
 }
 
 /**
- * The busy ranges of booking rows: a cancelled booking and a hold past its
- * hold_until take no time. A row read with its service's buffer_before and
+ * The busy ranges of booking rows: a cancelled booking, a no-show and a hold
+ * past its hold_until take no time. A row read with its service's buffer_before and
  * buffer_after (minutes) carries them in seconds as the range's third and
  * fourth element (pg_booking_overlaps()).
  *
@@ -590,7 +590,8 @@ function pg_booking_busy_from_rows($rows, $now)
 /**
  * What the row that sits on a slot means for it: 'free' without a row,
  * 'expired' for a hold past hold_until (the slot may be taken again once the
- * row is gone), 'cancelled' for a cancelled booking, else 'taken'.
+ * row is gone), 'cancelled' for a cancelled booking, 'missed' for a customer
+ * who did not come, whose time is free for somebody else, else 'taken'.
  *
  * @param array|null $row with status and hold_until
  * @param int        $now
@@ -606,6 +607,10 @@ function pg_booking_slot_holder($row, $now)
 
     if ($status === 'cancelled') {
         return 'cancelled';
+    }
+
+    if ($status === 'no_show') {
+        return 'missed';
     }
 
     if (($status === 'held') && ((int) $row['hold_until'] < (int) $now)) {
