@@ -13,9 +13,9 @@ module: ecommerce
 - `pg_offer_action_target()` answers `cheapest` for all four, so a reader asks it and never compares the column; `pg_offer_cheapest_options()` gives the two switches (`repeat`, `group`).
 
 ## How are the pieces picked?
-- `pg_offer_cheapest_units($offer_id, $offer_action)` answers cart line id => pieces, once per result, for `apply_offers_to_cart()` and `get_best_offer_id()`; the pure part is `pg_offer_cheapest_pick()`.
+- `pg_offer_cheapest_units($offer_id, $offer_action)` answers cart line id => pieces, once per result, for `apply_offers_to_cart()` and `get_best_offer_id()`, for each recipient alone with the scope "Recipient" (`offer-cheapest-recipient.md`); the pure part is `pg_offer_cheapest_pick()`.
 - N comes from `pg_offer_rule_counts()`: the required products, the product group and the cart quantity condition. With several, the one filled the fewest times decides (`pg_offer_rule_times()`).
-- Only paid pieces fill a further quantity: no gift, no donation, no line at 0. A rule that asks for one piece never repeats.
+- Only paid pieces fill a further quantity: no gift, no donation, no gift card (`offer-cheapest-gift-card.md`), no line at 0. A rule that asks for one piece never repeats.
 - "Only among the products" takes every product a condition names; a rule of a cart quantity alone names none and means the whole cart.
 - A line that already carries a discount counts at the price it goes back to: `get_best_offer_id()` is also asked after the discounts are written, when a freed line stands at 0.
 
