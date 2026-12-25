@@ -6069,6 +6069,8 @@
     "The installation had nothing left to apply.": "Kurulumun uygulanacak bir adımı kalmamıştı.",
     "The installation is complete": "Kurulum tamamlandı",
     "The installation is running": "Kurulum sürüyor",
+    "The installation of this site was cut off": "Bu sitenin kurulumu yarıda kesildi",
+    "The installation of this site was cut off before it was finished.": "Bu sitenin kurulumu tamamlanmadan yarıda kesildi.",
     "The installation permanently deletes everything that belongs to it: pages, files, styles and products.": "Kurulum bu siteye ait her şeyi kalıcı olarak siler: sayfalar, dosyalar, stiller ve ürünler.",
     "The installation resets the Pinegrap tables in the database that you entered. If you are restoring an existing site, it is recommended that you make a backup first.": "Kurulum, girdiğiniz veritabanındaki Pinegrap tablolarını sıfırlar. Mevcut bir siteyi geri yüklüyorsanız önce yedek almanız önerilir.",
     "The installation stopped at version": "Kurulum şu sürümde durdu:",

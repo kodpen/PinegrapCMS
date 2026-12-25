@@ -316,6 +316,10 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
 // The last steps a new installation owes until a door that finishes its versions runs them.
 require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
 
+// A new installation cut before its site was ready, and the log line of an update.
+require_once(dirname(__FILE__) . '/../includes/fn/install_cut_run.php');
+require_once(dirname(__FILE__) . '/../includes/fn/upgrade_log_line.php');
+
 // A new site from the baseline: its words and its region in the chosen language.
 require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
@@ -2026,17 +2030,14 @@ if ($automated_upgrade == false) {
 
 	// The installation that put this site in place runs its versions over several requests,
 	// and its screen posts the installation form again for each. Only that post, with the id
-	// this session was given, gets past the lock (pg_restore_upgrade_continues()); no other
-	// action, and nothing after the last step or after the window.
+	// this session was given, gets past the lock (pg_install_cut_continues()); no other
+	// action, and nothing after the last step or after the window. A new installation cut
+	// before its site was ready goes on the same way.
 	if (($install_site_exists == true) && ($automated_upgrade == false) && ($install_cli == false)
 		&& ($_SERVER['REQUEST_METHOD'] == 'POST') && (isset($_POST['submit'])) && (isset($_POST['restore_id']))
 		&& (!isset($_REQUEST['install_action'])) && ((!isset($_POST['install_type'])) || ($_POST['install_type'] === 'install') || ($_POST['install_type'] === ''))) {
 
-		$install_upgrade_continues = pg_restore_upgrade_continues(
-			pg_restore_state_read(),
-			$_POST['restore_id'],
-			(isset($_SESSION['software']['install']['continue_id'])) ? $_SESSION['software']['install']['continue_id'] : '',
-			time());
+		$install_upgrade_continues = install_cut_run_continues();
 
 	}
 
@@ -2109,8 +2110,12 @@ if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
 	<div id="pg_stream_result">
 		' . pg_install_ui_fault(
 			lang('This installation can no longer be continued from this window.'),
-			'<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
-			'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
+			(install_cut_run_without_administrator() == true)
+				? '<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long, and its administrator was not added yet. The installation screen says how to start again.')) . '</div>'
+				: '<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
+			(install_cut_run_without_administrator() == true)
+				? '<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+				: '<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
 		) . '
 	</div>
 	<script>pg_install_stream_complete();</script>' . get_footer();
@@ -2970,6 +2975,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// just applied an installation's owed last steps shows only that result, never this warning.
 	$output_existing_site_warning = '';
 
+	// The installation of this site was cut before it was ready, and the window that could go on
+	// with it is gone: said above the way to install it again.
+	$output_install_cut = '';
+
+	$install_cut_state = ($install_site_exists == true) ? pg_restore_state_read() : null;
+
+	if (pg_install_cut_told($install_cut_state, pg_install_cut_new_site_here($install_cut_state, array_keys(get_starter_site_folders())), time()) == true) {
+
+		$output_install_cut = pg_install_ui_cut_unready();
+
+	}
+
 	if (($install_site_exists == true) && ($install_owed_result == false)) {
 
 		$output_existing_site_warning = pg_install_ui_existing_site(($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install'));
@@ -2999,6 +3016,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			' . $liveform->output_notices() . '
 			' . $output_version_warning . '
 			' . $output_install_owed . '
+			' . $output_install_cut . '
 		</div>
 		' . $output_existing_site_warning . '
 				' . (($install_owed_result == true) ? '' : '
@@ -5130,7 +5148,9 @@ else {
 
 					// if software is already installed in new database (the installation's own site,
 					// whose versions this request continues, is not one to confirm again)
-					if (($software_installed == true) && ($install_upgrade_continues == false)) {
+					$install_own_site = ((install_cut_run_continues() == true) && (pg_restore_matches(pg_restore_state_read(), (string) $_POST['restore_id'], $install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host')) == true));
+
+					if (($software_installed == true) && ($install_own_site == false)) {
 
 						$_SESSION['software']['install']['reinstall'] = true;
 
@@ -5633,6 +5653,18 @@ else {
 
 		}
 
+		// A request cut after the rename left the rest to this one: the tables of an earlier
+		// site go first, then the site is set up as it was going to be.
+		$install_swapped_before = ($install_restore['phase'] === 'swapped');
+
+		$install_new_site_continues = ($install_restore_continues == true) && ($install_new_site_language !== '');
+
+		if (($install_new_site_continues == true) && ($install_swapped_before == true)) {
+
+			pg_install_cut_drop_leftovers($install_restore, get_tables());
+
+		}
+
 		$install_restore_swap = pg_restore_swap($install_restore, get_tables());
 
 		if ($install_restore_swap['ok'] == false) {
@@ -5653,7 +5685,12 @@ else {
 
 		}
 
-		add_install_step(lang('Put the loaded tables in place of the old ones'), lang(array('string' => '{var:1} tables', 'vars' => $install_restore_swap['tables'])) . ' · ' . lang(array('string' => '{var:1} old tables removed', 'vars' => $install_restore_swap['removed'])));
+		// listed already when the request before this one recorded it
+		if (($install_swapped_before == false) || ($install_new_site_continues == false)) {
+
+			add_install_step(lang('Put the loaded tables in place of the old ones'), lang(array('string' => '{var:1} tables', 'vars' => $install_restore_swap['tables'])) . ' · ' . lang(array('string' => '{var:1} old tables removed', 'vars' => $install_restore_swap['removed'])));
+
+		}
 
 		$install_restore_save();
 
@@ -5800,7 +5837,11 @@ else {
 		// only that administrator starts on the new dashboard and is signed in by the last screen.
 		$install_admin_created = false;
 
-		if ((is_array($install_admin)) && (isset($install_admin['user_id']))) {
+		// A new site has no users of its own: the one found is the administrator the request before
+		// this one added before it was cut.
+		$install_admin_added_before = ($install_new_site_continues == true) && (is_array($install_admin)) && (isset($install_admin['user_id']));
+
+		if ((is_array($install_admin)) && (isset($install_admin['user_id'])) && ($install_admin_added_before == false)) {
 
 			$user_id = (int) $install_admin['user_id'];
 
@@ -5831,7 +5872,7 @@ else {
 
 			// Add the administrator. No home page: the first sign-in opens the dashboard, not a
 			// page of the site.
-			$user_id = pg_user_insert(
+			$user_id = ($install_admin_added_before == true) ? (int) $install_admin['user_id'] : pg_user_insert(
 				"user_username, user_email, user_password, user_role, user_home, user_timestamp",
 				"'" . escape($liveform->get_field_value('admin_username')) . "',
 				'" . escape($liveform->get_field_value('admin_email_address')) . "',
@@ -6271,9 +6312,23 @@ else {
 		// second run). They take the place of the starter's many versions on the run's lines.
 		if (($install_baseline == true) && (empty($install_restore['words_region']))) {
 
-			$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
+			// All of it or none: a request cut between two statements leaves nothing behind, and
+			// one cut after them left the currencies, which the baseline does not bring.
+			$install_region_written = ($install_new_site_continues == true) && ((int) db_value("SELECT COUNT(*) FROM currencies") > 0);
 
-			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language, $install_country, $install_timezone) == true);
+			if ($install_region_written == false) {
+
+				mysqli_query(db::$con, 'START TRANSACTION');
+
+				$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
+
+				$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language, $install_country, $install_timezone) == true);
+
+				$install_words_error = mysqli_error(db::$con);
+
+				mysqli_query(db::$con, 'COMMIT');
+
+			}
 
 			$install_expected_steps++;
 
@@ -6283,7 +6338,7 @@ else {
 
 			} else {
 
-				add_install_step(lang('The words and the region of the site could not be written'), mysqli_error(db::$con), 'warning');
+				add_install_step(lang('The words and the region of the site could not be written'), $install_words_error, 'warning');
 
 			}
 
@@ -7261,6 +7316,10 @@ function output_install_upgrade_step($versions) {
 
 	}
 
+	$software_version = $versions[$software_version_key]['number'];
+
+	$start_kept = pg_upgrade_start_keep($database_version, $software_version, pg_upgrade_start_path());
+
 	$result = install_run_upgrades($versions, $database_version_key, array('one' => true));
 
 	// where the database is now, and how much is left
@@ -7276,9 +7335,13 @@ function output_install_upgrade_step($versions) {
 
 	$remaining = ($version_now_key === false) ? 0 : ($software_version_key - $version_now_key);
 
-	if ($result['done'] == true) {
+	// One line per update, with the version it started from: the request before this one may have
+	// been cut from the screen and still have finished (includes/fn/upgrade_log_line.php).
+	$upgraded_from = ($result['done'] == true) ? pg_upgrade_line_from($start_kept, $result['applied'], $database_version, $software_version, pg_upgrade_start_path()) : '';
 
-		log_activity(lang(array('string' => 'The software was upgraded from version {var:1} to {var:2}.', 'vars' => array($database_version, $version_now))), get_install_log_username());
+	if ($upgraded_from !== '') {
+
+		log_activity(lang(array('string' => 'The software was upgraded from version {var:1} to {var:2}.', 'vars' => array($upgraded_from, $software_version))), get_install_log_username());
 
 	}
 
@@ -7875,6 +7938,29 @@ function get_unique_backup_folder_name($backups_path, $folder_name) {
 
 // The answer a demonstration site gives to a submitted form: the wizard can be walked
 // through to its last step, but installing is not something it does.
+// Whether this request posts the form of the window that started the installation of the site
+// in the connected database (includes/fn/install_cut_run.php).
+function install_cut_run_continues() {
+
+	$state = pg_restore_state_read();
+
+	return pg_install_cut_continues(
+		$state,
+		pg_install_cut_new_site_here($state, array_keys(get_starter_site_folders())),
+		$_POST,
+		(isset($_SESSION['software']['install']['continue_id'])) ? $_SESSION['software']['install']['continue_id'] : '',
+		time());
+
+}
+
+// Whether the site in the connected database is a new installation that was cut before its
+// administrator was added: the lock screen has nobody to ask for.
+function install_cut_run_without_administrator() {
+
+	return pg_install_cut_new_site_here(pg_restore_state_read(), array_keys(get_starter_site_folders())) && pg_install_cut_without_administrator();
+
+}
+
 function output_install_demo_notice() {
 
 	print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_demo()) . get_footer();
@@ -7887,6 +7973,16 @@ function output_install_demo_notice() {
 // database and this session has not authenticated yet.  Nothing about the site is sent to the
 // browser here, so the backups on the server stay private.  This function never returns.
 function output_install_lock_screen() {
+
+	// A new installation cut before its administrator was added has nobody to ask for. The
+	// screen stays shut and says what happened and who can start again.
+	if (install_cut_run_without_administrator() == true) {
+
+		print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_cut_unowned()) . get_footer();
+
+		exit();
+
+	}
 
 	$error_message = '';
 

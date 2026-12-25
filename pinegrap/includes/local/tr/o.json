@@ -3129,6 +3129,7 @@
     "Other ways to support us": "Bizi desteklemenin diğer yolları",
     "Others cannot read these messages where they were written. Whoever reads the channel you forward them to reads them too.": "Bu mesajları yazıldıkları yerde başkaları okuyamaz. İlettiğiniz kanalı okuyan herkes onları da okur.",
     "Others may change it": "Başkaları değiştirebilir",
+    "Otherwise start the installation again. Empty the database, or delete the content of the data/config.php file on the server, then refresh this page. The installation asks for the user name and password of the database.": "Açık değilse kurulumu yeniden başlatın. Veritabanını boşaltın ya da sunucudaki data/config.php dosyasının içeriğini silin, sonra bu sayfayı yenileyin. Kurulum, veritabanının kullanıcı adını ve parolasını sorar.",
     "Otter feeding": "Su samuru besleme",
     "Ounces (oz)": "Ons (oz)",
     "Our Agents": "Danışmanlarımız",

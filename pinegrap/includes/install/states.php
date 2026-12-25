@@ -72,6 +72,25 @@ function pg_install_ui_lock($args)
         . '</form>';
 }
 
+// Shown in the lock screen's place while a new installation that was cut has
+// no administrator: nothing to fill in, only what happened and the way on.
+function pg_install_ui_cut_unowned()
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="index.php"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Refresh')) . '</a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_install_cut', lang('The installation of this site was cut off'), lang('It stopped before its administrator was added, so there is nobody to sign in with yet.'), pg_install_cut_way_on(), $foot);
+}
+
+// Said to the administrator who opens the installer on a new site whose
+// installation was cut after they were added and before the site was ready.
+function pg_install_ui_cut_unready()
+{
+    return pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('The installation of this site was cut off before it was finished.')) . '</b>'
+        . '<div>' . h(lang('Its texts, region or design may be missing. If the window it was started in is still open, go on there. Otherwise install the site again below.')) . '</div>', 'pg_install_cut_notice');
+}
+
 // The answer a demonstration site gives to a submitted form.
 function pg_install_ui_demo()
 {
