@@ -681,6 +681,12 @@ function mp_listing_image_urls($names, $base) {
 // what the category demands of the article was answered once on the mapping
 // screen, and what tells the variants apart is read from the product itself.
 //
+// An attribute marked "A product can have several of these" is no part of it:
+// a variant attribute is answered by one value, and one of the thirty models a
+// part fits would list it as made for that model alone. It is sent nowhere
+// else either, since the category cache does not know which attributes of a
+// marketplace take several values.
+//
 // Answers null when a variant attribute has no answer on this product, because
 // that is not something to send half of - the marketplace would put every
 // variant on one page as the same thing.
@@ -693,7 +699,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
 		INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'") as $row) {
+		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
+			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
 		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label']);
 

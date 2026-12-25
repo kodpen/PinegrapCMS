@@ -33,4 +33,4 @@ module: product_several_options
 ## Test?
 - `tests/product_several_options_test.php`.
 
-Related: docs/memory/commerce/product-attribute-several.md, docs/memory/commerce/product-screen-save-checks.md, docs/memory/designer/widget-lists-product.md
+Related: docs/memory/commerce/product-attribute-several.md, docs/memory/commerce/product-attribute-several-goes-out.md, docs/memory/commerce/product-screen-save-checks.md, docs/memory/designer/widget-lists-product.md

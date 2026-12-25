@@ -128,46 +128,50 @@ function ws_pr_images_value($value, $limit, $base = '')
 
 /**
  * Options as a change gives them: a list of {attribute_id, option_id}, or an
- * object of attribute id => option id; one option per attribute, in order.
- * Pure.
+ * object of attribute id => option id (or a list of them); in order, one
+ * option per attribute, several of a marked one. Pure when the marked
+ * attributes are given.
  *
- * @param mixed $value
- * @param int   $limit the most attributes
+ * @param mixed      $value
+ * @param int        $limit  the most attributes
+ * @param int[]|null $marked the attributes a product can have several options of, null for the site's
  * @return array[]|null
  */
-function ws_pr_options_value($value, $limit)
+function ws_pr_options_value($value, $limit, $marked = null)
 {
     if (!is_array($value)) {
         return null;
     }
 
-    $pairs = array();
-    $seen = array();
-    $is_list = (array_values($value) === $value);
+    if (array_values($value) !== $value) {
+        $listed = array();
 
-    foreach ($value as $key => $entry) {
-        if ($is_list) {
-            if (!is_array($entry)) {
-                return null;
+        foreach ($value as $attribute => $options) {
+            foreach (is_array($options) ? $options : array($options) as $option) {
+                $listed[] = array('attribute_id' => $attribute, 'option_id' => $option);
             }
-
-            $attribute = $entry['attribute_id'] ?? null;
-            $option = $entry['option_id'] ?? null;
-        } else {
-            $attribute = $key;
-            $option = $entry;
         }
 
+        $value = $listed;
+    }
+
+    $pairs = array();
+
+    foreach ($value as $entry) {
+        $attribute = is_array($entry) ? ($entry['attribute_id'] ?? null) : null;
+        $option = is_array($entry) ? ($entry['option_id'] ?? null) : null;
+
         if (!is_numeric($attribute) || !is_numeric($option) || ((int) $attribute < 1) || ((int) $option < 1)
-            || ((float) $attribute != (int) $attribute) || ((float) $option != (int) $option) || isset($seen[(int) $attribute])) {
+            || ((float) $attribute != (int) $attribute) || ((float) $option != (int) $option)) {
             return null;
         }
 
-        $seen[(int) $attribute] = true;
         $pairs[] = array('attribute_id' => (int) $attribute, 'option_id' => (int) $option);
     }
 
-    return (count($pairs) > (int) $limit) ? null : $pairs;
+    $held = pg_product_options_held($pairs, $marked);
+
+    return ($held['twice'] || (count($held['pairs']) > PG_PRODUCT_OPTIONS_MOST) || (count(array_unique(array_column($held['pairs'], 'attribute_id'))) > (int) $limit)) ? null : $held['pairs'];
 }
 
 /**
@@ -369,7 +373,7 @@ function ws_pr_record($row)
 
     $options = array();
 
-    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id") as $pair) {
+    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id, option_id") as $pair) {
         $options[] = array('attribute_id' => (int) $pair['attribute_id'], 'option_id' => (int) $pair['option_id']);
     }
 
@@ -460,14 +464,19 @@ function ws_pr_check($viewer, $action, $record, $values)
     }
 
     if (array_key_exists('options', $values) || $creates) {
-        // One option of an attribute at most (ws_pr_options_value()).
+        $pairs = (array) ($values['options'] ?? array());
         $chosen = array();
+        $owners = $pairs ? array_column((array) db_items("SELECT id, product_attribute_id FROM product_attribute_options
+            WHERE id IN (" . implode(', ', array_map('intval', array_column($pairs, 'option_id'))) . ")"), 'product_attribute_id', 'id') : array();
 
-        foreach ((array) ($values['options'] ?? array()) as $pair) {
-            $belongs = db_value("SELECT id FROM product_attribute_options
-                WHERE id = '" . (int) $pair['option_id'] . "' AND product_attribute_id = '" . (int) $pair['attribute_id'] . "' LIMIT 1");
+        // Asked again when the card is applied: the mark that let an
+        // attribute have several options may be gone.
+        foreach (pg_product_options_held($pairs)['twice'] as $attribute_id) {
+            return lang(array('string' => 'Attribute {var:1} was sent twice. A product carries one option per attribute.', 'vars' => array($attribute_id)));
+        }
 
-            if (!$belongs) {
+        foreach ($pairs as $pair) {
+            if ((int) ($owners[(int) $pair['option_id']] ?? 0) !== (int) $pair['attribute_id']) {
                 return lang(array('string' => 'Option {var:1} does not belong to attribute {var:2}.', 'vars' => array((int) $pair['option_id'], (int) $pair['attribute_id'])));
             }
 
@@ -553,11 +562,22 @@ function ws_pr_show($field, $value, $limit = 300)
             break;
 
         case 'options':
+            // An attribute once, with each of its options.
+            $ids = array_map('intval', array_column((array) $value, 'option_id'));
+            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, o.label FROM product_attribute_options o
+                JOIN product_attributes a ON a.id = o.product_attribute_id
+                WHERE o.id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
+            $labels = array();
+            $names = array();
+
             foreach ((array) $value as $pair) {
-                $row = db_item("SELECT a.name, o.label FROM product_attribute_options o
-                    JOIN product_attributes a ON a.id = o.product_attribute_id
-                    WHERE o.id = '" . (int) ($pair['option_id'] ?? 0) . "' LIMIT 1");
-                $parts[] = is_array($row) ? $row['name'] . ': ' . $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
+                $row = $rows[(int) ($pair['option_id'] ?? 0)] ?? null;
+                $labels[(int) ($pair['attribute_id'] ?? 0)][] = $row ? $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
+                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? $row['name'] : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
+            }
+
+            foreach ($labels as $attribute_id => $options) {
+                $parts[] = (($names[$attribute_id] === '') ? '' : $names[$attribute_id] . ': ') . pg_product_several_join($options);
             }
             break;
 
@@ -617,7 +637,9 @@ function ws_pr_write($record, $values)
     }
 
     if (array_key_exists('options', $values)) {
-        pg_product_options_write($id, (array) $values['options']);
+        pg_product_options_locked((array) $values['options'], function ($held) use ($id) {
+            pg_product_options_write($id, $held);
+        });
     }
 
     if (array_key_exists('compare_at_price', $values) && pg_compare_at_price_ready()) {
