@@ -265,8 +265,8 @@ if (!$_POST) {
             pg_audience_door_join($contact_id, (int) REGISTRATION_CONTACT_GROUP_ID);
         }
         
-        // if e-mail address has changed and user's current e-mail address is the same as the user's current username,
-        if (($liveform->get_field_value('email_address') != $current_email_address) && ($current_email_address == $current_username)) {
+        // if e-mail address has changed and the current username is the current e-mail address, in any letter case,
+        if (($liveform->get_field_value('email_address') != $current_email_address) && pg_email_address_matches($current_email_address, $current_username)) {
             // prepare sql to update user's username
             $sql_update_username = "user_username = ?, ";
             $sql_update_username_values = array((string) $liveform->get_field_value('email_address'));

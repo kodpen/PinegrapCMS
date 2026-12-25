@@ -30,3 +30,16 @@ function test_member_address_change_leaves_a_line_on_the_account()
 		pg_assert_true(($before < $update) && ($update < $line), $file . ' reads before the UPDATE and writes after');
 	}
 }
+
+// The username that is the old address in another letter case is that address:
+// it changes with it, or the member goes on signing in with a firm's address
+// they left.
+function test_username_that_is_the_address_follows_in_any_letter_case()
+{
+	$source = _member_account_source('email_preferences.php');
+
+	pg_assert_contains("(\$liveform->get_field_value('email_address') != \$current_email_address) && pg_email_address_matches(\$current_email_address, \$current_username)", $source, 'the two are compared as addresses');
+	pg_assert_true(pg_email_address_matches('ayse@firm.example', 'Ayse@Firm.example'), 'another letter case');
+	pg_assert_false(pg_email_address_matches('ayse@firm.example', 'ayse'), 'a username of its own stays');
+	pg_assert_false(pg_email_address_matches('', ''), 'no address, no username to change');
+}

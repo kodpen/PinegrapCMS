@@ -18,7 +18,7 @@ description: Which save paths write audit_log rows, how they read the row before
 - Orders: `update_order()` (shipping: dates, numbers, shipped quantity), `edit_orders.php`, `view_order.php` (cancel, refund, marked paid or refunded, restore), API `orders.php`, the list's Status cell (`pg_order_quick_update()`), the exports in `view_orders.php` and `shipworks.php` (`complete` → `exported`, one line per order the UPDATE changed).
 - Files: the panel's `upload_files` and `cloud_pick` (`pg_file_store_upload()`), `edit_files.php`, API `files.php`, file manager (create, upload, paste, folder copy, zip create and extract, rename, move, bin, restore, delete, WebP, save, rotate, bulk edit, design flag); `create_file.php`, `*_design_file.php`, `*_theme_file.php` (system theme: after its size UPDATE; deactivated theme: own line), `edit_javascript.php`, `edit_theme_css.php`, `editor_edit_file.php`.
 - Designer: `designer/designer-activity-audit-trail.md`.
-- Users: `pg_user_create()`, `pg_user_update()`, `pg_user_delete()` (`core/user-write.md`); `edit_user.php`'s contact link; a member's own address (`email_preferences.php`, `affiliate_sign_up_form.php`, source `site`).
+- Users: `pg_user_create()`, `pg_user_update()`, `pg_user_delete()` (`core/user-write.md`); `edit_user.php`'s contact link; a member's own address (`email_preferences.php`).
 - Contacts: `core/audit-trail-contacts.md`.
 - Workspace: `ws_change_write()`, `core/audit-trail-workspace.md`.
 - Personal data, type `person`: `privacy_export.php` (`export`), `privacy_erase.php` (`erase`).
@@ -28,7 +28,7 @@ description: Which save paths write audit_log rows, how they read the row before
 - Not attempted: designer publish (revisions keep it), imports, API webhooks, `edit_user.php` sign-in unlock, identity disconnect, two-step reset.
 
 ## What did the sandbox show (PR #905)?
-- One line per request, changed fields only (`audit-trail-diff.md`); the page editor writes `page_home = ''` off the home page (not fixed).
+- One line per request, changed fields (`audit-trail-diff.md`); the page editor writes `page_home = ''` off the home page.
 
 ## Personal data?
 - A deleted order or user keeps its row in `before_json` (card fields masked) till erasure.
