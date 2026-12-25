@@ -55,6 +55,7 @@ function db_value($sql) { $GLOBALS['questions']++; return $GLOBALS['pdo']->query
 function erp_aging_invoices() { return array(); }
 function erp_aging_due_sql($alias) { return $alias . '.due_date'; }
 function erp_overdue_orders() { return array(); }
+function erp_overdue_unpaid_documents() { return array(); }
 
 require $pg_dir . '/includes/erp/storefront.php';
 
