@@ -1,0 +1,70 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The drawn options of the classic product page (pg_product_choices.js): the
+ * row they stand in, the ring of the chosen one, the stroke through one that
+ * does not exist with what is chosen. Sizes in px: a site's theme may set any
+ * root font size.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+.pg-choices {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 4px 4px 0;
+    vertical-align: middle;
+}
+
+.pg-choice {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.pg-choice[aria-checked="true"] {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor;
+}
+
+.pg-choice:focus {
+    outline: none;
+}
+
+.pg-choice:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 5px;
+}
+
+.pg-choice[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+.pg-choice[aria-disabled="true"] > * {
+    opacity: .4;
+}
+
+.pg-choice[aria-disabled="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 1px));
+}
+
+.pg-choice-said {
+    font-weight: normal;
+}
+
+.pg-quality-mark {
+    display: inline-block;
+    margin-inline-end: 4px;
+    vertical-align: middle;
+}

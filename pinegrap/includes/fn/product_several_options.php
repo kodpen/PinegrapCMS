@@ -312,6 +312,21 @@ function pg_product_several_join($labels, $language = null)
 }
 
 /**
+ * A quality's rows of one product in the attribute's own order. Pure.
+ *
+ * @param array $options rows with option_sort and option_id, by any key
+ * @return array with the same keys
+ */
+function pg_product_several_in_order($options)
+{
+    uasort($options, function ($a, $b) {
+        return array((int) $a['option_sort'], (int) $a['option_id']) <=> array((int) $b['option_sort'], (int) $b['option_id']);
+    });
+
+    return $options;
+}
+
+/**
  * The attribute rows of one product with one row for each quality, after
  * the choices, and none for a way to look at it, which is no property: its options joined in the attribute's own order.
  * Title and options are taken in the page's language here, since the joined
@@ -341,10 +356,7 @@ function pg_product_several_fold_rows($rows)
     }
 
     foreach ($several as $options) {
-        uasort($options, function ($a, $b) {
-            return array((int) $a['option_sort'], (int) $a['option_id']) <=> array((int) $b['option_sort'], (int) $b['option_id']);
-        });
-
+        $options = pg_product_several_in_order($options);
         $row = reset($options);
         $row['label'] = pg_tr_data_text(pg_product_attribute_title($row['label'], $row['name']), 'text', 'option');
         $row['option_label'] = pg_product_several_join(array_map(function ($option) {
@@ -452,10 +464,14 @@ function pg_product_several_lines_of($rows)
  * @param array $lines  product id => its lines
  * @param array $names  product id => the name a shopper reads
  * @param bool  $chosen whether the page has a selector for each attribute
+ * @param array $drawn  line => its HTML, for a line with more than its text
  * @return string HTML
  */
-function pg_product_several_lines_html($lines, $names, $chosen)
+function pg_product_several_lines_html($lines, $names, $chosen, $drawn = array())
 {
+    $html_of = function ($line) use ($drawn) {
+        return $drawn[$line] ?? h($line);
+    };
     $shared = $lines ? reset($lines) : array();
 
     foreach ($lines as $own) {
@@ -465,14 +481,14 @@ function pg_product_several_lines_html($lines, $names, $chosen)
     $html = '';
 
     foreach ($shared as $line) {
-        $html .= '<div class="product_quality">' . h($line) . '</div>';
+        $html .= '<div class="product_quality">' . $html_of($line) . '</div>';
     }
 
     foreach ($lines as $product_id => $own) {
         foreach (array_diff($own, $shared) as $line) {
             $html .= $chosen
-                ? '<div class="product_quality" data-pg-quality-of="' . (int) $product_id . '" hidden>' . h($line) . '</div>'
-                : '<div class="product_quality">' . h($names[$product_id] . ' – ' . $line) . '</div>';
+                ? '<div class="product_quality" data-pg-quality-of="' . (int) $product_id . '" hidden>' . $html_of($line) . '</div>'
+                : '<div class="product_quality">' . h($names[$product_id] . ' – ') . $html_of($line) . '</div>';
         }
     }
 
@@ -502,5 +518,5 @@ function pg_product_several_page_html($products, $chosen)
         $names[(int) $product['id']] = pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
     }
 
-    return pg_product_several_lines_html($lines, $names, $chosen);
+    return pg_product_several_lines_html($lines, $names, $chosen, pg_product_choices_quality_lines($rows));
 }

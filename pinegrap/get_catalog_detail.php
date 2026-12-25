@@ -18,6 +18,7 @@
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choices_classic.php');
 
 function get_catalog_detail($properties) {
 
@@ -594,7 +595,7 @@ function get_catalog_detail($properties) {
                                 "SELECT
                                     id,
                                     label,
-                                    no_value
+                                    no_value" . pg_product_choice_columns($attribute['id']) . "
                                 FROM product_attribute_options
                                 WHERE product_attribute_id = '" . $attribute['id'] . "'
                                 ORDER BY sort_order");
@@ -674,6 +675,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -728,8 +730,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $output_init_product_attributes =
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -741,7 +743,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
@@ -1163,7 +1165,7 @@ function get_catalog_detail($properties) {
                                 "SELECT
                                     id,
                                     label,
-                                    no_value
+                                    no_value" . pg_product_choice_columns($attribute['id']) . "
                                 FROM product_attribute_options
                                 WHERE product_attribute_id = '" . $attribute['id'] . "'
                                 ORDER BY sort_order");
@@ -1243,6 +1245,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -1277,8 +1280,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $footer_system .=
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -1290,7 +1293,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
