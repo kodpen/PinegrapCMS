@@ -2138,8 +2138,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             // quantity is > 0 and <= threshold. Empty tokens collapse via the
             // standard preg_replace cleanup line below — designer who doesn't
             // place the token sees no change.
-            $_low_thresh = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && (int)ECOMMERCE_LOW_STOCK_THRESHOLD > 0)
-                ? (int)ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+            $_low_thresh = pg_product_stock_threshold();
             $_inv_tracked = (int)(isset($item['inventory']) ? $item['inventory'] : 0);
             $_inv_qty     = (int)(isset($item['inventory_quantity']) ? $item['inventory_quantity'] : 0);
             $_inv_backord = (int)(isset($item['backorder']) ? $item['backorder'] : 0);
