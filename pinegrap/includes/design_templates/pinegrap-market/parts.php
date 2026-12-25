@@ -325,7 +325,7 @@ $market_promises = array(
     array('icon' => 'bi-basket', 'title' => lang('One cart for every shop'), 'text' => lang('Buy from several makers and pay once; we send it all.')),
     array('icon' => 'bi-hand-thumbs-up', 'title' => lang('Makers chosen by hand'), 'text' => lang('We meet every maker and see their work before their shop opens.')),
     array('icon' => 'bi-truck', 'title' => lang('Tracked delivery'), 'text' => lang('Every order is packed with care and tracked to your door.')),
-    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('30 days to return'), 'text' => lang('Not right? Send it back within 30 days, whichever shop it came from.')),
+    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('Easy returns'), 'text' => lang('Not right? Send it back, whichever shop it came from.')),
 );
 
 // How the market works, in the order the how-it-works page tells it.
@@ -342,7 +342,7 @@ $market_steps = array(
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Notice'), array(
         $icon('bi-truck', 'text-primary'),
-        $span(lang('One cart for every shop, tracked delivery and 30 days to return.'), '', lang('Text')),
+        $span(lang('One cart for every shop, tracked delivery and easy returns.'), '', lang('Text')),
         $link(lang('How it works'), '{{page:how_it_works}}', 'link-primary fw-semibold text-nowrap'),
     ));
 };
