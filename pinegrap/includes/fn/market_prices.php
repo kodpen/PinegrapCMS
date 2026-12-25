@@ -172,9 +172,8 @@ function pg_market_prices_changes(array $stored, array $asked)
 function pg_market_price_text($minor, $code)
 {
     $minor = (int) $minor;
-    $decimals = ((pg_currency_minor_step($code) === 100) && (($minor % 100) === 0)) ? 0 : 2;
 
-    return trim(sprintf('%.' . $decimals . 'F', $minor / 100) . ' ' . $code);
+    return trim(sprintf('%.' . pg_money_decimals($minor / 100, $code) . 'F', $minor / 100) . ' ' . $code);
 }
 
 /**
@@ -400,9 +399,12 @@ function pg_market_prices_count_products(array $product_ids)
  * anything else is refused (false). Pure but for the import's reader.
  *
  * @param string $value
+ * @param string $currency  the market's currency; '1,250' is 1.25 in one
+ *                          counted in thousandths where the site writes a
+ *                          decimal comma
  * @return int|null|false
  */
-function pg_market_price_cell($value)
+function pg_market_price_cell($value, $currency = '')
 {
     $value = trim((string) $value);
 
@@ -415,6 +417,10 @@ function pg_market_price_cell($value)
     }
 
     $read = pg_products_import_price_read($value);
+
+    if (($read['cents'] !== null) && pg_currency_thousandths($currency) && !preg_match('/^\d+\.\d+$/', $value)) {
+        $read = pg_products_import_price_read(pg_amount_typed_figure($value));
+    }
 
     return ($read['cents'] === null) ? false : (int) $read['cents'];
 }
@@ -446,21 +452,31 @@ function pg_market_prices_posted(array $post, array $markets)
         }
 
         $cell = isset($post['market_price_' . $market_id]) && is_scalar($post['market_price_' . $market_id]) ? (string) $post['market_price_' . $market_id] : '';
-        $price = pg_market_price_cell($cell);
+        $currency = (string) ($market['currency_code'] ?? '');
+        $price = pg_market_price_cell($cell, $currency);
 
         if ($price === false) {
             $refused[] = (string) $market['name'];
             continue;
         }
 
-        // A price nobody changed on the form keeps what is stored now.
-        $was = 'market_price_was_' . $market_id;
+        // Asked before the comparison below: 1.251 is not the 1.250 it opened
+        // with.
+        $fraction = pg_money_cell_refusal((string) $market['name'], $cell, $currency);
 
-        if (isset($post[$was]) && is_scalar($post[$was]) && (pg_market_price_cell($post[$was]) === $price)) {
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
             continue;
         }
 
-        $fraction = pg_money_fraction_refusal((string) $market['name'], (int) $price, (string) ($market['currency_code'] ?? ''));
+        // A price nobody changed on the form keeps what is stored now.
+        $was = 'market_price_was_' . $market_id;
+
+        if (isset($post[$was]) && is_scalar($post[$was]) && (pg_market_price_cell($post[$was], $currency) === $price)) {
+            continue;
+        }
+
+        $fraction = pg_money_fraction_refusal((string) $market['name'], (int) $price, $currency);
 
         if ($fraction !== '') {
             $fractions[] = $fraction;

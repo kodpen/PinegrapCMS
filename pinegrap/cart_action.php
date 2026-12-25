@@ -49,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 if (pg_post_body_discarded()) {
     $lf = new liveform('shopping_cart');
     $limits = pg_upload_limits();
-    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'])));
+    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])));
     session_write_close();
     go(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
 }
@@ -463,7 +463,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 }
             }
 
-            // Number of payments: digits only; the gateway sets the range.
+            // Number of payments: a whole number; the gateway sets the range.
             $_c = trim(is_string($_POST[$_n_payments] ?? null) ? $_POST[$_n_payments] : '');
             if ($_c === '') {
                 if ($_rec_cc && ($_rec_gateway === 'ClearCommerce' || $_rec_gateway === 'First Data Global Gateway')) {
@@ -472,16 +472,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 } else {
                     $_payments = 0;
                 }
-            } elseif (!ctype_digit($_c)) {
-                $lf->mark_error($_n_payments, lang('Number of Payments must be a whole number.'));
-                $_row_ok = false;
             } else {
-                $_payments = (int)$_c;
-                if ($_rec_cc && $_rec_gateway === 'ClearCommerce' && ($_payments < 2 || $_payments > 999)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 2-999.'));
-                    $_row_ok = false;
-                } elseif ($_rec_cc && $_rec_gateway === 'First Data Global Gateway' && ($_payments < 1 || $_payments > 99)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 1-99.'));
+                list($_payments, $_c_error) = pg_of_payments_check($_c, $_rec_cc, $_rec_gateway);
+                if ($_c_error !== '') {
+                    $lf->mark_error($_n_payments, $_c_error);
                     $_row_ok = false;
                 }
             }

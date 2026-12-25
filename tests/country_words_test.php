@@ -55,7 +55,7 @@ function test_country_words_invoice_title()
 	pg_assert_same('', pg_country_invoice_title('AU', 'invoice', 1290, ' '), 'a seller without a number');
 	pg_assert_same('', pg_country_invoice_title('AU', 'proforma', 1290, '51 824 753 556'));
 
-	foreach (array('TR', 'US', 'CA', 'DE', '') as $country) {
+	foreach (array('TR', 'US', 'CA', 'DE', 'NZ', '') as $country) {
 		pg_assert_same('', pg_country_invoice_title($country, 'invoice', 1290, '1'), $country);
 	}
 }
@@ -228,4 +228,15 @@ function test_country_words_starter_layout()
 function test_country_words_return_form_names_no_coin()
 {
 	pg_assert_same(false, stripos((string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'), 'kurus.'));
+}
+
+// The e-mails' footer names address and number in one line.
+function test_country_words_template_footer_number()
+{
+	pg_assert_same('Unit 4, Canal Street · +49 555 000 00 00',
+		pg_design_template_country_words('Unit 4, Canal Street · +90 555 000 00 00', 'VAT', 'VAT', '49'));
+	// The receipt's thanks name the number in a sentence, over that footer.
+	pg_assert_same('Unit 4 · call +49 555 000 00 00',
+		pg_design_template_country_words('Unit 4 · call +90 555 000 00 00', 'VAT', 'VAT', '49'), 'a number in a sentence');
+	pg_assert_same('Unit 4 · 10:00', pg_design_template_country_words('Unit 4 · 10:00', 'VAT', 'VAT', '49'), 'no number');
 }

@@ -17,4 +17,8 @@ description: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a fre
 ## Which tests cover it?
 - `tests/design_template_realestate_assembly_test.php` (`test_realestate_assembly_booking`, `test_realestate_assembly_offices_map`), `tests/booking_templates_test.php`, `tests/design_template_booking_test.php`, the page lists of the other realestate tests and `design_template_collections_test.php`.
 
+## What did 1.2.9 change? (#20235)
+- "Book a Viewing Online" on a listing's page sends its title into the booking's notes (`?about=`, [[booking-widget-confirm]]).
+- The page of a home sold or rented shows "This home is no longer available." and the way to the listings in place of the viewing buttons: value conditions on `status` ([[widget-condition-rows]]).
+
 Related: docs/memory/designer/design-template-realestate.md, docs/memory/designer/design-template-salon-shop-map.md, docs/memory/designer/booking-templates.md

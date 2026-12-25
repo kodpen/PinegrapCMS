@@ -13,6 +13,7 @@
 - activitypub-actor.md: The Fediverse actor: settings and keys in config_text, the addresses router.php hands to activitypub.php, the documents, HTTP Signatures (window, key cache, rotation). [decision: decisions-made-product-19.md]
 - activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note. [decision: here]
 - activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives [decision: decisions-made-product-19.md, decisions-made-product-24.md, decisions-made-schema-10.md]
+- activitypub-email-hidden.md: E-mail protection (EMAIL_PROTECTION) and the posts sent to Fediverse followers: which texts of an Article lose an address, what stays, why an update of the site sends no old post again, replies
 - activitypub-inbox-hunt.md: Bug hunt of the ActivityPub inbox, inbound replies and moderation (2026-12-19): what was fixed, what read clean, what was left as an issue.
 - activitypub-inbox.md: The ActivityPub inbox: the checks a delivery passes, what each activity does to ap_followers, ap_reactions and ap_outbox, the AP4 hooks, the log and the inbox's WAF bucket.
 - activitypub-late-record-date.md: Which published date a record carries to Fediverse followers when it comes on the site long after it was sent (completed, approved, a field changed), and which records keep an older date
@@ -88,6 +89,7 @@
 - comment-attachment-upload-refusal.md: The comment form's attachment (add_comment.php) refuses a file PHP did not take in whole before the comment is written, and writes a files row only after a successful copy.
 - company-address-left.md: A changed Support E-mail Address: the save of Site Settings › General names the accounts, Workspace mailboxes and flows that go on using the old one, with links to who may open them (#19213)
 - company-name-applied-told.md: Who is told where the old company name or address still stands when an applied proposal, the Site API or an assistant changed it, and which firm name a reprinted certificate carries.
+- company-of-the-papers-day.md: A paper of a past day printed again after the company changed its name or address: order sheets name the company of the order's day, a sent packing slip of the day it left
 - company-renamed-hunt.md: What follows a company's new name, address and e-mail address saved in Site Settings (PR #18655), what the save says still holds the old ones, and what keeps the old ones on purpose.
 - company-tax-number-changed-hunt.md: What a company's new tax number, name or bank account leaves behind, which texts the save looks through for the old ones, and which tax number an incoming e-invoice is held against (PR #19464).
 - connections-unsplash-cloudflare-hunt.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
@@ -120,7 +122,7 @@
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
-- disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional.
+- disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional. ini_set() goes through pg_ini_set().
 - disk-full-backup-hunt.md: Second full-disk hunt (2026-12-22, #18221): backup, restore, update backup, archive extraction and the exports; what was wrong, what is right, what is left
 - disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
@@ -135,6 +137,7 @@
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
+- email-protection-page-head.md: E-mail protection (EMAIL_PROTECTION) and the page's head: an address in a product's, post's or section's text is left out of the title, meta description, social tags, JSON-LD and RSS; what stays
 - encryption-key-config-write.md: How Reset Encryption Key writes the new key into data/config.php: only the ENCRYPTION_KEY define changes, and a file where it is not found for sure is not written
 - encryption-key-reseal-erp-signatures.md: Reset Encryption Key carries the seals of ERP document signatures and form signatures (HMACs of the record with the key) over to the new key (#16968, #19953)
 - encryption-key-reseal-hunt.md: Bug hunt of Reset Encryption Key and its re-seal (2026-12-19, #16946): what was fixed, what read clean, what was left as an issue
@@ -186,8 +189,8 @@
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
 - form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213) [decision: decisions-made-product-294.md]
 - form-photo-small-copies.md: Photos of a form's image field, a comment or a review get small copies (?w=, ?f=) behind the original's own access check: who may ask, no EXIF, when copies go, which lists use them
-- form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads.
-- form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder
+- form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads. [decision: decisions-made-product-340.md]
+- form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder [decision: decisions-made-product-340.md]
 - front-visitor-missing-keys.md: Front-end paths a visitor reaches must not read session, property or row keys unguarded (form list feed and comment form included): the warning prints before the DOCTYPE
 - ga-cookieless-measurement.md: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless, PR #14688): pg_ga_tag_runs(), the notice row [decision: decisions-made-product-194.md]
 - gd-image-destroy.md: Freeing a GD image: pg_image_destroy() calls imagedestroy() only below PHP 8.0, since it does nothing from 8.0 on and PHP 8.5 deprecates it (#1669)
@@ -274,7 +277,7 @@
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
-- install-language-date-format.md: A new site's date order and clock follow its language: date_format and time_format in pg_software_language_catalog(), from the CLDR data, laid over the region file's config
+- install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php) [decision: decisions-made-product-295.md]
 - install-memory-limit.md: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
@@ -287,6 +290,8 @@
 - install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
 - install-region-euro-countries.md: The region files of Germany, Spain and France (regions/de.php, es.php, fr.php): VAT rate and source, one home zone with Standard Shipping, Spain's provinces, places outside the country's VAT area
 - install-region-files.md: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
+- install-region-own-states.md: The region files of Australia, Switzerland, Canada and India: GST 10 % and VAT 8.1 % with their sources, whose states are listed, why CH has no cantons and CA and IN no tax [decision: here]
+- install-region-second-set.md: The region files of AE, PL, CZ, RO, GR, SA and MX: rate and source, the tax's own word, sample price, shipping days; why Ukraine and Brazil have none [decision: here]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -311,6 +316,7 @@
 - job-web-run-anonymous.md: A web run of the general job (job.php, opened by hand) signs nobody in: role read from the session, session closed before any work, dispatched passes render as a visitor (#14610)
 - kiosk-mode.md: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required), what of the last visitor the reset removes (cookies, browser storage), the keep-alive
 - kiosk-warning-and-tabs.md: Kiosk mode's page script (software.kiosk, frontend.src.js): the time-out warning as a modal dialog with real buttons, one activity clock and one reset for all tabs, what counts as activity
+- landlord-rents-flats-hunt.md: Bug hunt of a small firm that lets flats (2026-12-24, #20235): the list of free flats, viewings, monthly rents and late payers, a rent that goes up, moving out; what was fixed, read clean, left
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching [decision: decisions-made-product-299.md]
 - language-old-addresses.md: Short links the languages save writes for the old addresses of a language switched off, removed or given another prefix, and how it tells its own
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
@@ -370,6 +376,7 @@
 - office-cell-edit-package.md: What a workbook cell save writes beside the cells (office_edit.php): formula results worked out or taken out, the sheet's dimension widened and the calculation chain kept true (PR #12625)
 - office-cell-edits.md: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice
 - office-cell-locks.md: Which workbook cells the file window never changes (formulas that are not simple, merges, tables, signed or password-reserved files) and how the grid tells which cells of a protected sheet are open
+- office-collects-client-documents-hunt.md: Bug hunt (#20181) of an accounting office that collects its client firms' papers every month, in Turkish and German; what the walk covers, what was fixed, read clean and left [decision: decisions-made-product-340.md]
 - office-csv-preview.md: .csv and .tsv as a sheet in Quick Look and a channel's Preview (PR #10484): separator and character set guessed, the choice above the sheet, limits, view only
 - office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further [decision: decisions-made-product-120.md, decisions-made-workspace-56.md]
 - office-documents-hunt.md: Bug hunt of Office documents in the File Manager (2026-12-11, PR #15028): what was fixed, what read clean, what was left

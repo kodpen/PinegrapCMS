@@ -482,6 +482,10 @@ function ws_assist_rn_answers($fields, $answers)
             $value = (string) pg_coll_number_value($value);
         }
 
+        if (isset($field['kind'])) {
+            $value = pg_duration_answer(array(1 => array('kind' => $field['kind'])), 1, $value);
+        }
+
         $out[$name] = $value;
     }
 

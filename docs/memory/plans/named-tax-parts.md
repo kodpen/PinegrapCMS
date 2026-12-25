@@ -27,7 +27,7 @@ The plan's holder marks lines `free`; a line without the word waits. NT1 waits f
 - NT4 (M) after NT3: showing them: cart and checkout summary, order pages in the panel and My Account, receipt, e-mails, invoice, the order export, `tax_lines` on the API's order and its lines. Screen check.
 - NT5 (S) after NT3: the tax report and its CSV by name. The One-Stop Shop Report does not change.
 - NT6 (S) after NT3: the ERP invoice made from an order carries the names (`erp/erp-vat-per-rate-group.md`). If an ERP document cannot hold more than two taxes, ask the architect before building.
-- NT7 (M) after NT2 and NT4: Canada's region file with each province's taxes, read at the tax office's own page and named in the file with the day; for a seller in India the HS code under the invoice line and the place of supply. India's rates are not in a region file: they hang on the product and on the seller's own state.
+- NT7 (M) after NT2 and NT4: Canada's region file with each province's taxes, read at the tax office's own page and named in the file with the day; for a seller in India the HS code under the invoice line and the place of supply. India's rates are not in a region file: they hang on the product and on the seller's own state. The paper's title there: `plans/named-tax-parts-india.md`.
 - NT8 (S) after all, by the architect: `commerce/tax-named-parts.md`, the user-docs note, this plan deleted.
 
 ## What is not in the plan?

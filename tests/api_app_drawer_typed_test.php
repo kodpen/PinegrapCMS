@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Application Access's edit drawer after a refused Save
+ * Application Access's window after a refused Save
  * (api_app_drawer_typed() in includes/api/app_drawer_view.php): the values
- * kept for the drawer to show again, the tab that holds the fault, and no
+ * kept for the window to show again, the tab that holds the fault, and no
  * secret handed back.
  *
  * @author      Erdal Güral (Kodpen)
@@ -43,14 +43,14 @@ function api_app_drawer_typed_test_post()
 	);
 }
 
-// A refused Save keeps every field the drawer posts, in the shape the
-// drawer is filled from, so the other tabs keep what was typed.
+// A refused Save keeps every field the window posts, in the shape the
+// window is filled from, so the other tabs keep what was typed.
 function test_api_app_drawer_typed_keeps_the_values()
 {
 	$typed = api_app_drawer_typed(12, api_app_drawer_typed_test_post(), 'name', array('orders', 'pages', 'files', 'products'), array(3, 5, 8));
 
 	pg_assert_same(12, $typed['app_id'], 'the application');
-	pg_assert_same('#d_general', $typed['tab'], 'a blank name opens Overview');
+	pg_assert_same('#d_general', $typed['tab'], 'a blank name opens General');
 	pg_assert_same(array(
 		'name'        => '',
 		'description' => 'Orders <b>sync</b>',
@@ -79,11 +79,11 @@ function test_api_app_drawer_typed_hands_back_no_secret()
 function test_api_app_drawer_typed_picks_the_faults_tab()
 {
 	foreach (array('name', 'description', 'ip_allowlist', 'ip', 'rate') as $fault) {
-		pg_assert_same('#d_general', api_app_drawer_fault_tab($fault), $fault . ' sits on Overview');
+		pg_assert_same('#d_general', api_app_drawer_fault_tab($fault), $fault . ' sits on General');
 	}
 
 	pg_assert_same('#d_perms', api_app_drawer_fault_tab('mail'), 'Send e-mail without approval sits on Permissions');
-	pg_assert_same('#d_general', api_app_drawer_fault_tab('other'), 'anything else opens Overview');
+	pg_assert_same('#d_general', api_app_drawer_fault_tab('other'), 'anything else opens General');
 
 	foreach (array('ip', 'ip_allowlist', 'rate') as $fault) {
 		pg_assert_same('pg-fold-d-advanced', api_app_drawer_fault_fold($fault), $fault . ' sits in Advanced, shown open');
@@ -119,7 +119,7 @@ function test_api_app_drawer_typed_edges()
 	pg_assert_same(5000, strlen($long['values']['ip']), 'cut so the session stays small');
 }
 
-// A mailbox removed between the drawer's Allow and its Save is dropped from
+// A mailbox removed between the window's Allow and its Save is dropped from
 // what is handed back: with none left the section reads Off and asks for a
 // mailbox again. It stayed switched on with a blank mailbox name, and the
 // hidden field posted the removed id, so Save was refused again (#16425).
@@ -138,7 +138,7 @@ function test_api_app_drawer_typed_drops_a_removed_mailbox()
 	pg_assert_same('25', $kept['values']['mail_daily'], 'with its limit');
 }
 
-// The field a refused Save names gets the focus once the drawer is open;
+// The field a refused Save names gets the focus once the window is open;
 // the IP list sits below the fold on a phone (#16364).
 function test_api_app_drawer_typed_names_the_field_to_focus()
 {
@@ -152,7 +152,7 @@ function test_api_app_drawer_typed_names_the_field_to_focus()
 	pg_assert_same('d_rate', api_app_drawer_typed(4, array(), 'rate', array(), array())['focus'], 'handed with the values');
 }
 
-// The picker's counts are read again when the drawer opens: a reopen after
+// The picker's counts are read again when the window opens: a reopen after
 // a refused Save sets the radios on page load, with no click or key to
 // recount them, and the counts read "0 / 38" (#16424).
 function test_api_app_drawer_recounts_the_picker_on_open()
@@ -166,7 +166,7 @@ function test_api_app_drawer_recounts_the_picker_on_open()
 }
 
 // The screen's update branch hands the typed values on every refusal, and
-// the script reopens the drawer on the tab with them.
+// the script reopens the window on the tab with them.
 function test_api_app_drawer_typed_is_wired()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
@@ -174,13 +174,13 @@ function test_api_app_drawer_typed_is_wired()
 	pg_assert_true(substr_count($screen, 'api_app_drawer_refused(') >= 4, 'every refusal of the update branch keeps what was typed');
 	pg_assert_contains("unset(\$_SESSION['software']['api_drawer_typed'])", $screen, 'read once');
 	pg_assert_contains('var DRAWER_TYPED = ', $screen, 'handed to the script');
-	pg_assert_contains('back.typed', $screen, 'the drawer fills from them');
+	pg_assert_contains('back.typed', $screen, 'the window fills from them');
 }
 
-// A refused Save hands the drawer its sentence and, for the IP list, every
-// value that failed the check, so the drawer writes the refusal under the
+// A refused Save hands the window its sentence and, for the IP list, every
+// value that failed the check, so the window writes the refusal under the
 // field and marks the rejected chips. The sentence was only in the page's
-// notice behind the drawer, hidden by it on a phone (#16453).
+// notice behind the window, hidden by it on a phone (#16453).
 function test_api_app_drawer_typed_carries_the_refusal()
 {
 	$typed = api_app_drawer_typed(12, array('ip_allowlist' => '999.1.1.1, 10.0.0.1, x'), 'ip', array(), array(), 'Not an IP address or range: 999.1.1.1', array('999.1.1.1', 'x'));
@@ -199,7 +199,7 @@ function test_api_app_drawer_typed_carries_the_refusal()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
 
-	pg_assert_contains('pgFieldInvalid(', $screen, 'the drawer marks the field with the look\'s field error');
+	pg_assert_contains('pgFieldInvalid(', $screen, 'the window marks the field with the look\'s field error');
 	pg_assert_contains('theme-danger', $screen, 'the rejected chips take the danger tone');
-	pg_assert_contains('back.message', $screen, 'the sentence reaches the drawer');
+	pg_assert_contains('back.message', $screen, 'the sentence reaches the window');
 }

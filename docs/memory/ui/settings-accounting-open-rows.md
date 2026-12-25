@@ -15,15 +15,14 @@ module: accounting_settings_fold
 - Documents (`pgset-erp`): series, next numbers (`erp/erp-next-number-typed.md`), document numbers, tax name, second tax, the sale's address (Turkey only, `d-none` elsewhere as before), payment term.
 - Sales (`pgset-erp-sales`): walk-in sales account (select), Prices on the till as radio rows, Invoices change stock.
 - Web orders (`pgset-erp-orders`): the invoice of a web order as three radio rows with the counter-sale line; its two filters, marketplace orders, the invoice e-mail with its message under it; Tax on shipping and surcharges as three radio rows.
-- Customer accounts (`pgset-erp-accounts`): A sale past a customer's credit limit as two radio rows (warn, block) with the limit's line; Account prices in the store and Put it on my account at checkout as switches.
+- Customer accounts (`pgset-erp-accounts`): A sale past a customer's credit limit as two radio rows (warn, block) with the limit's line, and A counter sale or an API order past the limit (`erp_credit_counter_mode`); Account prices in the store and Put it on my account at checkout as switches.
 - Foreign currency (`pgset-erp-currency`): the switch, then the currencies allowed (ticks under one legend, `pg_accounting_settings_ticks('erp_fx_currencies', …)`) and the exchange difference switch under it, shown whatever its state.
-- Reminders and notices (`pgset-erp-notices`): two group labels. Overdue receivable reminders: threshold days, Frequency and Hour side by side (`col-6`, each in an inner `div` against the one-setting-a-line rule, #12454; stacked under 34rem), Send through as ticks, the customer reminder switch, Recipients.
+- Reminders and notices (`pgset-erp-notices`): two group labels. Overdue receivable reminders: threshold days, Frequency and Hour side by side (`col-6`, each in an inner `div` against the one-setting-a-line rule, #12454), Send through as ticks, the customer reminder switch, Recipients.
 - Notices as they happen: collection switch with its amount under it, low stock, quotes about to expire with days, the Workspace follow-up.
 - E-Invoice (`pgset-invoice`): the provider radios and Test the connection as before, Hand the document to GİB a switch, Use Paraşüt a switch with the Paraşüt connection and its three fields under it (the popover `#ecommerce_parasut_configration_row` is gone).
-- Accounting rules: its legend is `pg-field-label`, the Expense categories link a `pg-button-ghost pg-button-sm` (also on ERP Settings). Late payment fee, e-Fatura threshold, Stock planning, Document templates draw what their functions drew.
+- Accounting rules: legend `pg-field-label`, the Expense categories link a `pg-button-ghost pg-button-sm` (also on ERP Settings). Late payment fee, e-Fatura threshold, Stock planning, Document templates draw what their functions drew.
 
 ## Which ids changed?
 - A radio's id is its name and value, `default` for the empty value: `local_sale_prices_gross`/`_net`, `erp_auto_invoice_on_off`/`_order_paid`/`_order_shipped`, `erp_shipping_tax_default`/`_included`/`_none`, `erp_credit_limit_mode_warn`/`_block`. Names and values posted are those the selects and switches posted; `accounting.save.php` is unchanged. Old links to the field names open the row through `pg_settings_legacy_anchors()`.
-- Built in SA2 (#11887) and SA3 (#11908).
 
 Related: docs/memory/ui/settings-accounting.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-card-markup.md

@@ -57,9 +57,12 @@ define('WS_QUICK_EDIT_STOCK_FIELD', 'quantity');
  * @param string $type  the kind of record
  * @param string $name  the field's name
  * @param array  $field the catalogue's [kind, limit, label, column]
- * @return array name, kind, label, limit, values, labels, column
+ * @param string $currency the currency a money field is in, '' for the shop's own
+ * @return array name, kind, label, limit, values, labels, column; a money
+ *               field counted in thousandths also has thousandths (the
+ *               site's decimal mark and the sentence that tells the limit)
  */
-function ws_quick_edit_field_meta($type, $name, $field)
+function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
 {
     $kind = (string) $field[0];
     $limit = null;
@@ -88,7 +91,7 @@ function ws_quick_edit_field_meta($type, $name, $field)
         $limit = array('max_length' => (int) $field[1]);
     }
 
-    return array(
+    $meta = array(
         'name'   => (string) $name,
         'kind'   => $kind,
         // A weight or size with the unit its box takes.
@@ -100,6 +103,13 @@ function ws_quick_edit_field_meta($type, $name, $field)
         // cancelling); the drawer shows it only when that one asks for it.
         'column' => ((string) $field[3] !== ''),
     );
+
+    // "1.250" is one and a quarter dinars in the box, not a thousand and more.
+    if (($kind === 'money') && pg_currency_thousandths(($currency !== '') ? $currency : pg_shop_currency_code())) {
+        $meta['thousandths'] = array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note());
+    }
+
+    return $meta;
 }
 
 /**
@@ -286,7 +296,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
             continue;
         }
 
-        $meta = ws_quick_edit_field_meta($type, $name, $field);
+        $meta = ws_quick_edit_field_meta($type, $name, $field, ($name === 'credit_limit') ? (string) ($record['currency'] ?? '') : '');
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
         $meta['value'] = ws_change_measure_box($field, $meta['value']);
@@ -493,7 +503,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
 
         if (ws_off_sale_switches($row['type'], 'update', $values)) {
-            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
 
         $warnings = array_merge($warnings, ws_change_notice_lines($done));
@@ -700,7 +710,13 @@ function ws_quick_create_short_list($type)
 function ws_quick_create_default($type, $name, $field)
 {
     if ((string) $field[0] === 'bool') {
-        return ($type === 'product') && in_array((string) $name, array('taxable', 'shippable'), true);
+        if ($type !== 'product') {
+            return false;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+
+        return !empty(pg_new_product_defaults()[(string) $name]);
     }
 
     return ((string) $field[0] === 'ids') ? array() : '';

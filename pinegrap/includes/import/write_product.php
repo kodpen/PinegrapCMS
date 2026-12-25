@@ -295,20 +295,24 @@ function pg_import_product_measure_cells($data)
  */
 function pg_import_product_row($data, $user_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+
     $tracked = ($data['stock'] !== null);
     $measures = pg_import_product_measure_cells($data);
 
-    return array(
+    $row = array(
         'name' => (string) $data['sku'], 'short_description' => mb_substr((string) $data['name'], 0, 100),
         'enabled' => !empty($data['enabled']) ? '1' : '0', 'price' => (int) $data['price'],
-        'taxable' => '1', 'shippable' => (array_key_exists('shippable', $data) && !$data['shippable']) ? '0' : '1', 'free_shipping' => '0',
-        'title' => '', 'meta_description' => '', 'brand' => mb_substr(trim((string) ($data['brand'] ?? '')), 0, 100), 'gtin' => '', 'mpn' => '', 'keywords' => (string) $data['keywords'],
+        'brand' => mb_substr(trim((string) ($data['brand'] ?? '')), 0, 100), 'keywords' => (string) $data['keywords'],
         'weight' => $measures['weight'], 'length' => $measures['length'], 'width' => $measures['width'], 'height' => $measures['height'],
         'inventory' => $tracked ? '1' : '0', 'inventory_quantity' => $tracked ? (int) $data['stock'] : 0,
-        'user' => (int) $user_id, 'full_description' => '', 'meta_keywords' => '', 'notes' => '', 'details' => '',
-        'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '', 'order_receipt_message' => '', 'add_comment_message' => '',
-        'gift_card_email_body' => '', 'google_product_category' => '', 'tax_rate' => null,
     );
+
+    if (array_key_exists('shippable', $data) && !$data['shippable']) {
+        $row['shippable'] = '0';
+    }
+
+    return array_merge(pg_new_product_row($user_id), $row);
 }
 
 /**

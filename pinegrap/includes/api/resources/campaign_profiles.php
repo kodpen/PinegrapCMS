@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 
 // Why a stored profile may not be written over or deleted, '' when it may: a
 // flow was made of it, and the flow sends its mail now. Pure.
@@ -204,6 +205,17 @@ function api_campaign_profile_values($row, $params) {
 		'schedule_base'       => '',
 		'purpose'             => 'commercial'
 	);
+
+	// What a new profile's caller leaves out starts as the Create form's.
+	if ($row === null) {
+
+		$values = array_replace($values, pg_campaign_profile_start(
+			trim((string)($params['action'] ?? '')),
+			trim((string)($params['schedule_period'] ?? '')),
+			trim((string)($params['schedule_base'] ?? ''))
+		));
+
+	}
 
 	if ($row !== null) {
 

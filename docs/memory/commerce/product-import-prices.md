@@ -7,7 +7,8 @@ description: Product import price cells (price, extra shipping, compare-at): one
 - `pg_products_import_price_cents()` for `price`, `extra_shipping_cost` and `compare_at_price`, in minor units, or `null` when refused; `pg_products_import_price_read()` adds why (`product-import-row-refusals.md`).
 - A bare number as a spreadsheet stores it (`^\d+(\.\d+)?` with an optional exponent: `1499.99`, `1799.988` from `=B2*1,2`, Excel's 17-digit `1799.9879999999998`, `1E+3`; a .xlsx `<v>` or .ods value) is read as that number and rounded: `round((float) $v * 100)`.
 - Anything else is typed text: a currency symbol or code before or after (`₺15,00`, `15,00 TL`), spaces or apostrophes grouping digits, a decimal comma. The figure follows the product screen's rule, `pg_pb_price_figure()` (the figure behind `pg_pb_price_to_cents()`): the last separator with 1-2 digits after it is the decimal point (`12,50` 1250, `1.234,56` 123456, `1,234` 123400, `1.234 TL` 123400).
-- A bare figure with only a dot is a decimal point even with three digits (`1.234` is 1.23): a stored number looks so, and it was the old rule. Dot-grouped thousands need a decimal comma (`1.234,00`) or a symbol or code.
+- A CSV file whose prices show a decimal comma and no decimal point (`pg_products_import_comma_prices()`, read once before the rows; #20072) groups its thousands with a dot: `1.234` beside `59,90` is 1234. Before, it was stored as 1.23 without a word.
+- In every other file a bare figure with only a dot is a decimal point even with three digits (`1.234` is 1.23): a stored number looks so, and it was the old rule. Dot-grouped thousands need a decimal comma (`1.234,00`) or a symbol or code.
 - `null`: words or other characters (`12/50`), a minus sign, no digit (not an amount); more than 15 digits or above the INT top 2147483647 (too large). The top is checked on the float before the int cast: on 32-bit PHP the cast wraps `25.000.000,00` to a negative figure.
 
 ## Where do the readers live?
@@ -24,7 +25,6 @@ description: Product import price cells (price, extra shipping, compare-at): one
 ## What was wrong before? (#749, PR #1262)
 - `price` and `extra_shipping_cost` were `str_replace(',', '', $v) * 100`: `12,50` became 125000, and `₺15,00` stopped the import with a TypeError (PHP 8) after earlier rows were written.
 - `compare_at_price` went through `pg_pb_compare_at_price_from_input()`, so a stored `1799.988` read as thousands (179998800) and the 17-digit form was skipped.
-- New products warned `Undefined variable $address_name_key` / `$short_description_key` / `$submit_form_key` when those columns were missing; those cells are now read with `pg_products_import_row_value()` (`''` for a missing column or a short row).
 
 ## How is it checked?
 - `tests/import_products_test.php`: price cents incl. the 32-bit top, row prices with the export header, row value, where the readers live.
