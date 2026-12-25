@@ -11300,7 +11300,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // form designed without the block gets one before its submit button.
     if ($cf_sections['captcha'] !== '') pg_cf_ensure_section($tree_decoded, 'captcha');
     pg_cf_apply_section_bindings($tree_decoded, $cf_sections);
-    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, $cf_payment['html'], lang('Payment'));
+    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, pg_form_payment_ruled($cf_payment['html'], $form_page_id, pg_cf_field_map($form_page_id)), lang('Payment'));
 
     // "Step" breaks split the controls into fieldsets shown one at a time;
     // a form without one is left exactly as it was.

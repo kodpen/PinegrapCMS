@@ -42,3 +42,64 @@ function test_town_hall_spanish_figures_follow_the_store_country()
 	pg_assert_same('1,234.56', pg_number_sample_for_country('en', '1,234.56', 'ES'));
 	pg_assert_same('1.234,56', pg_number_sample_for_country('tr', '1.234,56', 'US'));
 }
+
+/**
+ * A fee that is taken from a field is not owed when the form's own rules hide
+ * that field, or when the answer is one of the form's own choices worth 0.
+ */
+function test_town_hall_fee_not_asked_for_these_answers()
+{
+	$settings = pg_form_fee_settings_clean(array('product_id' => 7, 'amount_source' => 'field', 'amount_field' => 'fee', 'offline' => 1));
+	$fields = array(
+		array('id' => 5, 'name' => 'kind', 'type' => 'pick list'),
+		array('id' => 6, 'name' => 'fee', 'type' => 'pick list'),
+	);
+	$typed = array($fields[0], array('id' => 6, 'name' => 'Fee', 'type' => 'text box'));
+	$typed[1]['name'] = 'fee';
+
+	pg_assert_true(pg_form_fee_unasked($settings, $fields, array(5 => 'Party', 6 => ''), array('6' => true)), 'hidden by a rule');
+	pg_assert_true(pg_form_fee_unasked($settings, $typed, array(6 => ''), array(6 => true)), 'hidden, typed');
+
+	foreach (array('0', '0,00', '0.00', array('0')) as $zero) {
+		pg_assert_true(pg_form_fee_unasked($settings, $fields, array(6 => $zero), array()), 'a choice of nothing');
+	}
+
+	// A person who types 0, chooses nothing or chooses a sum is asked as before.
+	pg_assert_false(pg_form_fee_unasked($settings, $typed, array(6 => '0'), array()));
+	pg_assert_false(pg_form_fee_unasked($settings, $fields, array(6 => ''), array()));
+	pg_assert_false(pg_form_fee_unasked($settings, $fields, array(6 => '30,00'), array()));
+	pg_assert_false(pg_form_fee_unasked($settings, array($fields[0]), array(5 => 'Party'), array()), 'the field is gone');
+
+	// A product's own price does not depend on the answers.
+	pg_assert_false(pg_form_fee_unasked(array('amount_source' => 'product') + $settings, $fields, array(6 => '0'), array(6 => true)));
+
+	foreach (array('form_payment_step', 'form_finish', 'typed_submission_fee') as $module) {
+		pg_assert_contains('pg_form_fee_unasked(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'), $module);
+	}
+}
+
+/**
+ * The payment part of the form hides with the amount's field.
+ */
+function test_town_hall_payment_part_hides_with_its_amount()
+{
+	$settings = pg_form_fee_settings_clean(array('product_id' => 7, 'amount_source' => 'field', 'amount_field' => 'Fee'));
+	$map = array(
+		'kind' => array('id' => '5', 'name' => 'kind', 'type' => 'pick list', 'rules' => null),
+		'fee' => array('id' => '6', 'name' => 'Fee', 'type' => 'pick list', 'rules' => json_encode(array(
+			'shown_when' => array('field' => 'kind', 'answers' => array('Market "A"'))))),
+	);
+	$rule = function ($field, $op, $answers) {
+		return ' data-pg-group-rule="' . h(json_encode(array('join' => 'all', 'conds' => array(array('field' => $field, 'op' => $op, 'answers' => $answers))), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+	};
+
+	pg_assert_same('<div' . $rule('5', 'is', array('Market "A"')) . '><i></i></div>', pg_form_payment_ruled_html('<i></i>', $settings, $map, array()));
+	pg_assert_same('<div' . $rule('5', 'is', array('Market "A"')) . '><div' . $rule('6', 'is_not', array('0', '0,00')) . '><i></i></div></div>',
+		pg_form_payment_ruled_html('<i></i>', $settings, $map, array('0', '30,00', '0,00')));
+
+	// Nothing hides it: the box as before.
+	$map['fee']['rules'] = null;
+	pg_assert_same('<i></i>', pg_form_payment_ruled_html('<i></i>', $settings, $map, array('30,00')));
+	pg_assert_same('<i></i>', pg_form_payment_ruled_html('<i></i>', array('amount_source' => 'product') + $settings, $map, array('0')));
+	pg_assert_contains('pg_form_payment_ruled(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
+}

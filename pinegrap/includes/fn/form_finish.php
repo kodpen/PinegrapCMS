@@ -203,7 +203,9 @@ function pg_form_finish_check($liveform, array $record, array $fields, array $ke
         $named[$field['name']] = $id;
     }
 
-    $check['fee'] = pg_form_finish_fee($liveform, $page_id, $values, $named);
+    $fee_settings = pg_form_payment_settings($page_id);
+    $check['fee'] = (($fee_settings !== null) && pg_form_fee_unasked($fee_settings, $fields, $values, $hidden))
+        ? null : pg_form_finish_fee($liveform, $page_id, $values, $named);
 
     if ($liveform->check_form_errors() || pg_user_has_panel_access() || !pg_cf_form_writes_to_submitter($settings)) {
         return $check;

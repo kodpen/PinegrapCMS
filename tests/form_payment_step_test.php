@@ -242,14 +242,14 @@ function test_form_payment_wiring()
 	pg_assert_true(strpos($form, 'pg_form_payment_start(') < $failed, 'charged before the confirmation');
 
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, \$cf_payment['html'], lang('Payment'))", $widgets, 'the renderer draws the step');
+	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, pg_form_payment_ruled(\$cf_payment['html'], \$form_page_id, pg_cf_field_map(\$form_page_id)), lang('Payment'))", $widgets, 'the renderer draws the step');
 	pg_assert_true(strpos($widgets, 'pg_cf_insert_payment_step(') < strpos($widgets, '$cf_steps = pg_cf_apply_steps('), 'before the steps are cut');
 
 	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
 	$cookie = strpos($step, 'pg_session_cookie_allow_cross_site();');
 	pg_assert_true(($cookie !== false) && ($cookie < strpos($step, 'pg_payment_call($key, \'authorize\'')), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
 	$resent = strpos($step, 'if (pg_form_payment_resent(');
-	pg_assert_true(($resent !== false) && ($resent < strpos($step, '$fee = pg_form_fee($settings, $values);')), 'a form sent twice is caught before anything is stored');
+	pg_assert_true(($resent !== false) && ($resent < strpos($step, '$fee = pg_form_fee_unasked($settings, $fields, $answers, $hidden)')), 'a form sent twice is caught before anything is stored');
 	pg_assert_contains("\$_SESSION['software']['form_payment_sent'][(int) \$page_id] = array(", $step, 'the submission charged is kept for the check');
 
 	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
