@@ -4957,7 +4957,14 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel, (int) ($request['user_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            // The open tasks of a private channel they stay assigned to.
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) ($request['user_id'] ?? 0) ?: (int) $viewer['id'])));
 
         // "Make the owner" in Channel settings' People and agents: the
         // channel handed to one of its members (ws_channel_make_owner()).
@@ -4992,7 +4999,13 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel);
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id'])));
 
         case 'ws_channel_make_public':
             $channel = ws_action_channel($viewer, $request);
