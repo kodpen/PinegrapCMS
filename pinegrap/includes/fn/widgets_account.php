@@ -2438,7 +2438,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['order_history'] = pg_acct_order_history_html(pg_sw_list_account_rows(0, $orders, $view, pg_sw_default_date_format('date'))['account.orders'][0],
                 $view !== '', array_map(function ($o) {
                     // An order kept in another currency than the base, in it.
-                    return (pg_order_currency_code($o['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
+                    return (pg_order_currency_code(pg_order_in_move($o)['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
                 }, $orders));
             $out['orders']         = $orders;
             $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
