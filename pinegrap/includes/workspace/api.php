@@ -2684,12 +2684,14 @@ function ws_api_routes()
             'returns'     => 'WorkspaceRecurrence',
             'summary'     => 'Make a task repeat, change or stop its repeat',
             'description' => 'A copy of the task is handed out to the same people for every date of the rule, whether or not the one before is finished. The rule counts from the task\'s due date (today when it has none); each copy opens as many days before its due date as the task starts before it (opens_date). frequency none stops the copies. The series ends by itself after end_date.',
+            'details'     => 'warnings says what the day a task with no date takes does to the people\'s days, as POST /workspace/tasks answers it; a clash with somebody\'s leave is refused with 422 on assignees unless force is sent by an owner who may override.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'frequency', 'in' => 'body', 'type' => 'enum', 'values' => array('daily', 'weekly', 'monthly', 'yearly', 'none'), 'required' => true),
                 array('name' => 'interval', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 99, 'default' => 1, 'description' => 'Every how many days, weeks, months or years.'),
                 array('name' => 'weekdays', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 7, 'description' => 'Weekly only: ISO days, 1 for Monday to 7 for Sunday. Empty repeats on the weekday of the due date.'),
                 array('name' => 'end_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD, the last day a copy may fall on. Empty for no end.'),
+                array('name' => 'force', 'in' => 'body', 'type' => 'bool', 'description' => 'Hand the work over even though somebody on it is away on the day the task takes. Refused unless the owner may override the board.'),
             ),
         ),
 

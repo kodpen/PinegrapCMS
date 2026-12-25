@@ -6731,6 +6731,14 @@ function ws_api_tasks_update($params)
     $after['start_date'] = array_key_exists('start_date', $data) ? (ws_date_or_null($data['start_date']) ?: null) : $task['start_date'];
     $after['due_date'] = array_key_exists('due_date', $data) ? (ws_date_or_null($data['due_date']) ?: null) : $task['due_date'];
 
+    // The series that goes along with a copy whose dates are taken off gives
+    // it its day (ws_recurrence_moved()).
+    $following = ((string) ($params['series'] ?? '') === 'following');
+
+    if ($following && function_exists('ws_recurrence_moved_rule')) {
+        $after = ws_recurrence_task_after($after, ws_recurrence_moved_rule(ws_recurrence($task['recurrence_id'] ?? 0), $task, $after, true), $task);
+    }
+
     $people = array_key_exists('assignees', $data) ? $data['assignees'] : ws_task_assignee_ids($task['id']);
     $warnings = ws_api_task_check($viewer, $after, $people, !empty($params['force']));
 
@@ -6765,7 +6773,7 @@ function ws_api_tasks_update($params)
     // its day of the rule, or the newest copy takes the ones after it along
     // (series following), as a move on the board asks.
     if (function_exists('ws_recurrence_moved')) {
-        ws_recurrence_moved($viewer, $task, ws_task($task['id']), ((string) ($params['series'] ?? '') === 'following'));
+        ws_recurrence_moved($viewer, $task, ws_task($task['id']), $following);
     }
 
     if ($blocked_by !== null) {
@@ -6973,7 +6981,7 @@ function ws_api_task_notes_delete($params)
    Repeating tasks (includes/workspace/recurrence.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_recurrence_present($series)
+function ws_api_recurrence_present($series, $warnings = array())
 {
     $shape = ws_recurrence_shape($series);
 
@@ -6991,6 +6999,7 @@ function ws_api_recurrence_present($series)
         'status'        => $shape['status'],
         'ended_reason'  => ($shape['ended_reason'] !== '') ? $shape['ended_reason'] : null,
         'label'         => $shape['label'],
+        'warnings'      => array_values($warnings),
     );
 }
 
@@ -7011,6 +7020,7 @@ function ws_api_recurrence_schema()
         'status'        => 'string',
         'ended_reason'  => 'string?',
         'label'         => 'string',
+        'warnings'      => array('string'),
     );
 }
 
@@ -7054,9 +7064,14 @@ function ws_api_task_recurrence_set($params)
     // meets the same refusals.
     $checked = ws_recurrence_save_check($viewer, $task, $rule);
 
-    if (!$checked['ok']) {
+    if (!$checked['ok'] && ($checked['field'] !== 'assignees')) {
         ws_api_task_refused($checked);
     }
+
+    // A repeat that gives the task its day is asked as a change of the task,
+    // which says who is away and when.
+    $after = ws_recurrence_task_after($task, $rule);
+    $warnings = ($after !== $task) ? ws_api_task_check($viewer, $after, ws_task_assignee_ids($task['id']), !empty($params['force'])) : array();
 
     $series = function_exists('ws_recurrence') ? ws_recurrence($task['recurrence_id'] ?? 0) : null;
     $active = $series && ((string) $series['status'] === 'active');
@@ -7065,6 +7080,7 @@ function ws_api_task_recurrence_set($params)
         'task_id'   => (int) $task['id'],
         'frequency' => (string) $checked['rule']['frequency'],
         'repeating' => $active,
+        'warnings'  => $warnings,
     ));
 
     $result = ws_recurrence_save($viewer, $task, $rule);
@@ -7073,7 +7089,7 @@ function ws_api_task_recurrence_set($params)
         ws_api_task_refused($result);
     }
 
-    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id']))));
+    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id'])), $warnings));
 }
 
 function ws_api_task_recurrence_end($params)
