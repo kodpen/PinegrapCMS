@@ -60,6 +60,7 @@
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
 - cache-control-shared-caches.md: Which answers may carry a Cache-Control a CDN or proxy keeps; pg_cache_control_shared_safe() and the guard test over literal header('Cache-Control: …') lines
 - campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun [decision: here]
+- campaign-month-hunt.md: Bug hunt of a month of e-mail and SMS campaigns (2026-12-25): picked at the send, a colleague's schedule, half sent, corrections, SMS counts, API and assistant, events [decision: decisions-made-product-363.md]
 - canvas-data-layers-hunt.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - canvas-presentations-hunt.md: Bug hunt of Canvas presentations (#15018): Present's bar and options, Slides outside the editor; what was fixed, what read clean, what was left
 - canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document

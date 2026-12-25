@@ -725,6 +725,7 @@
     "{name} paused their volunteering.": "{name} gönüllülüğüne ara verdi.",
     "{name} saved a newer version on {when}.": "{name}, {when} tarihinde daha yeni bir sürüm kaydetti.",
     "{name}, place {i} of {n}": "{name}, sıra {i} / {n}",
+    "{name}: write on it": "{name}: üstüne yaz",
     "{name}: {kind} ends on {date}": "{name}: {kind} belgesinin süresi {date} tarihinde doluyor",
     "{notebook}: the notebook the note goes into": "{notebook}: notun gireceği defter",
     "{number}: it is your turn. Please go to {desk}.": "{number}: sıra sizde. Lütfen {desk} noktasına gidin.",

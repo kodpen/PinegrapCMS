@@ -304,16 +304,14 @@ if ($readonly) {
         // A message that expired unsent is not counted as queued.
         $counts = pg_sms_campaign_result_counts($campaign['queued_count'], $outbox);
         $waiting = ($campaign['status'] === 'queued') ? (int) ($outbox['queued'] ?? 0) : 0;
+        $queue_text = $outbox ? pg_sms_campaign_queue_words($counts, $campaign['queued_at'], time())['text'] : '';
 
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
             . ($counts['expired']
                 ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
                 : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0)))))
-            . ($outbox ? '<br>' . lang(array('string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed', 'vars' => array(
-                pg_format_number($counts['sent'], 0),
-                pg_format_number($counts['waiting'], 0),
-                pg_format_number($counts['failed'], 0)))) : '')
+            . (($queue_text !== '') ? '<br>' . h($queue_text) : '')
             . '</p></div>';
     }
 
