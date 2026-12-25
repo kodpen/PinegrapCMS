@@ -752,6 +752,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
             $state['headings']['files'][] = $column['name'];
         } elseif ($column['key'] !== $key_column) {
             $fields[$id]['options'] = $column['options'];
+            $fields[$id]['labels'] = $column['labels'];
             $mapped[$id] = $column['key'];
         }
     }
@@ -1165,6 +1166,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
             if (in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
                 $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array(), false);
                 $fields[$id]['options'] = $map['fields'][0]['options'] ?? array();
+                $fields[$id]['labels'] = $map['fields'][0]['labels'] ?? array();
             }
         }
 

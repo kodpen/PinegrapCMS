@@ -427,7 +427,7 @@ if (!$_POST && isset($record_import['main'])) {
                         $kind = $rows_kinds[(int) $field['id']] ?? array();
                         $read = pg_submitted_form_import_values(
                             $row[$key] ?? '',
-                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options']),
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels']),
                             function ($code) use ($kind) {
                                 return pg_submitted_form_import_choice_code($kind, $code);
                             });
@@ -446,6 +446,11 @@ if (!$_POST && isset($record_import['main'])) {
                         } else {
                             $add_data = TRUE;
                             $data_values = $read['values'];
+                            $unlisted = pg_submitted_form_import_unlisted($read['values'], $field);
+
+                            if ($unlisted !== '') {
+                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field has no option "{var:1}", so it was stored as written.', 'vars' => array(mb_strimwidth($unlisted, 0, 60, '…', 'UTF-8'), $field['name']))));
+                            }
 
                             // Stored without its seconds: said, or a list
                             // of results lost them unseen.
