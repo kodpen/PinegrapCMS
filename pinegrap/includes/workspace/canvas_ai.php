@@ -146,7 +146,7 @@ function ws_canvas_ai_present($read, $message_id)
  */
 function ws_canvas_ai_offered($row, $asker, $app = null)
 {
-    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
+    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
         return false;
     }
 
@@ -154,8 +154,15 @@ function ws_canvas_ai_offered($row, $asker, $app = null)
         return false;
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
     $app = is_array($app) ? $app : ws_ai_app();
+
+    // On a task the tool runs and says why, where the person who asked may
+    // add no file (assistant_task_cards.php).
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        return (bool) $app;
+    }
+
+    $channel = ws_ai_request_channel($row, $asker);
 
     return $channel && $app && ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
 }
@@ -305,8 +312,19 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
-    $writer = ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    $task = ((int) ($row['task_id'] ?? 0) > 0);
+
+    if ($task) {
+        $place = ws_ai_task_drawing_place($row, $asker, $name === 'draw_canvas');
+
+        if ($place['error'] !== '') {
+            return array('error' => $place['error']);
+        }
+    }
+
+    // On a task the person who asked writes, by their own right there.
+    $channel = $task ? $place['channel'] : ws_ai_request_channel($row, $asker);
+    $writer = $task ? $asker : ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
     $by = ws_canvas_ai_by(ws_model_running(), $by);
 
     if ($name === 'draw_canvas') {
@@ -333,12 +351,14 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
         $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
         $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
-        $sent = ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
-            'app_id'    => (int) $app['id'],
-            'parent_id' => (int) $row['message_id'],
-        ));
+        $sent = $task
+            ? ws_ai_task_file_add($asker, $row, array('name' => ws_canvas_file_name($args['name'] ?? ''), 'bytes' => $png), ws_tokens_normalise($text))
+            : ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
+                'app_id'    => (int) $app['id'],
+                'parent_id' => (int) $row['message_id'],
+            ));
 
-        if (empty($sent['ok'])) {
+        if (empty($sent['ok']) && ((int) $sent['message_id'] <= 0)) {
             return array('error' => (string) $sent['error']);
         }
 
@@ -358,8 +378,12 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
         $state['canvas_done'] = 1;
 
+        if (empty($sent['ok'])) {
+            return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
+        }
+
         return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
-            'note' => 'The canvas is posted under the request; the server or members\' browsers draw its picture. Do not draw it again.') + ($made['words'] ?? array());
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . ' Do not draw it again.') + ($made['words'] ?? array());
     }
 
     $target = ws_canvas_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -462,6 +486,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     if ($photos['found']) {
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
+    }
+
+    if ($task) {
+        ws_ai_task_made_kept($row, $message, 'designs');
     }
 
     // A talk's design drawn again: its picture, where the server left it.

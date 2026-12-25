@@ -71,7 +71,10 @@ function test_assistant_channel_cards_window()
 
 	pg_assert_same('talk', ws_ai_made_window($row, array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai')));
 
-	foreach (array('note_id', 'task_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $other) {
+	pg_assert_same('task', ws_ai_made_window(array('task_id' => 4, 'channel_id' => 0)));
+	pg_assert_same('', ws_ai_made_window(array('task_id' => 4, 'mcp_server_id' => 2)), 'an MCP server\'s run on a task');
+
+	foreach (array('note_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $other) {
 		pg_assert_same('', ws_ai_made_window(array($other => 4) + $row, array('id' => 5, 'kind' => 'public')), $other);
 	}
 

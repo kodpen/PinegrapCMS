@@ -78,7 +78,9 @@
  *   card's status line counts the pages or frames, or says it failed.
  * - made(): what an answer in a channel made: the same picture, video and
  *   document cards with the buttons this reader may press, "Draw again" for
- *   the person who asked (action assistant_channel_again).
+ *   the person who asked (action assistant_channel_again). On a task what a
+ *   run made, its canvases too; the holder is told when a piece is done and
+ *   when a new run started (hooks.done(), hooks.again()).
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -1224,14 +1226,13 @@
         frame.appendChild(image);
         node.appendChild(frame);
         node.appendChild(el("div", "pg-assistant-card-title", data.name));
-        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? (data.said || words.drawing) : data.size));
 
         var foot = el("div", "pg-assistant-card-foot");
         var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
         var send = el("a", "pg-button pg-button-sm pg-button-ghost", words.send_channel);
 
         open.href = data.open;
-        send.href = data.send;
         foot.appendChild(open);
 
         if (pieces && pieces.download && (data.rows || []).length) {
@@ -1278,7 +1279,10 @@
             foot.appendChild(wrap);
         }
 
-        foot.appendChild(send);
+        if (data.send) {
+            send.href = data.send;
+            foot.appendChild(send);
+        }
         node.appendChild(foot);
         status.setAttribute("role", "status");
         node.appendChild(status);
@@ -1306,8 +1310,8 @@
             box.appendChild(video(one, words, job.again));
         });
         documents.forEach(function (one, index) {
-            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && item.id && (job.pdf !== false)) ? function () {
-                return pieces.documentPdf(item.id, index);
+            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && (item.id || item.request) && (job.pdf !== false)) ? function () {
+                return pieces.documentPdf(item.id || {request_id: item.request}, index);
             } : null));
         });
 
@@ -1657,24 +1661,43 @@
         });
     }
 
-    // An answer of this person in an open channel waits for a piece: the
-    // server is asked every four seconds until nothing waits there, and
-    // pg_assistant_pieces.js draws what it offers. The finished card comes
-    // with the conversation's own poll.
+    // An answer of this person in an open channel, or a run of theirs on a
+    // task, waits for a piece: the server is asked every four seconds until
+    // nothing waits there, and pg_assistant_pieces.js draws what it offers.
+    // In a channel the finished card comes with the conversation's own poll;
+    // a task's holder is told by done(), the newest one that asked.
     var watched = {};
 
-    function watch(channelId) {
+    function watch(place, done) {
         var pieces = window.pgAssistantPieces;
+        var key = place.task_id ? "task:" + place.task_id : "channel:" + place.channel_id;
 
-        if (!pieces || watched[channelId]) {
+        if (!pieces) {
             return;
         }
-        watched[channelId] = true;
+        if (watched[key]) {
+            watched[key].done = done;
+            return;
+        }
+        watched[key] = {done: done};
 
         (function ask() {
-            post({action: "assistant_channel_sync", channel_id: channelId, drawing: pieces.drawing()}).then(function (data) {
+            var request = {action: "assistant_channel_sync", drawing: pieces.drawing()};
+
+            if (place.task_id) {
+                request.task_id = place.task_id;
+            } else {
+                request.channel_id = place.channel_id;
+            }
+
+            post(request).then(function (data) {
                 if (!data.waiting) {
-                    delete watched[channelId];
+                    var tell = watched[key].done;
+
+                    delete watched[key];
+                    if (tell) {
+                        tell();
+                    }
                     return;
                 }
 
@@ -1686,20 +1709,22 @@
         })();
     }
 
-    // "Draw again" pressed under a channel's answer, by the answer's id: the
-    // conversation draws its messages anew, and the press outlives that.
+    // "Draw again" pressed under a channel's answer or a task's run, by its
+    // id: the screen draws them anew, and the press outlives that.
     var pressed = {};
 
     // What an answer in a channel made (assistant_channel_cards.php): the
     // talk's cards with the reader's buttons, a line for each video still
-    // to be drawn, and what a press of "Draw again" came to.
-    function made(data) {
+    // to be drawn, and what a press of "Draw again" came to. hooks, on a
+    // task: done(), again().
+    function made(data, hooks) {
         var words = data.words;
+        var key = data.request ? "request:" + data.request : data.id;
         var box = el("div", "pg-assistant-made");
         var state = el("p", "pg-text-meta pg-assistant-download-status");
 
         function show() {
-            var now = pressed[data.id] || {};
+            var now = pressed[key] || {};
 
             state.textContent = now.said || "";
             state.classList.toggle("fg-danger", !!now.failed);
@@ -1709,15 +1734,18 @@
         }
 
         function again() {
-            if (pressed[data.id] && (pressed[data.id].busy || pressed[data.id].done)) {
+            if (pressed[key] && (pressed[key].busy || pressed[key].done)) {
                 return;
             }
-            pressed[data.id] = {busy: true};
+            pressed[key] = {busy: true};
             show();
-            post({action: "assistant_channel_again", message_id: data.id}).then(function () {
-                pressed[data.id] = {done: true, said: words.again_done};
+            post(data.request ? {action: "assistant_channel_again", request_id: data.request} : {action: "assistant_channel_again", message_id: data.id}).then(function () {
+                pressed[key] = {done: true, said: words.again_done};
+                if (hooks && hooks.again) {
+                    hooks.again();
+                }
             }, function (message) {
-                pressed[data.id] = {failed: true, said: message || words.failed};
+                pressed[key] = {failed: true, said: message || words.failed};
             }).then(show);
         }
 
@@ -1739,7 +1767,7 @@
         show();
 
         if (data.watch) {
-            watch(data.channel);
+            watch(data.task ? {task_id: data.task} : {channel_id: data.channel}, hooks && hooks.done);
         }
 
         return box;

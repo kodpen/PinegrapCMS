@@ -21,10 +21,10 @@ description: A design the assistant draws in a talk (AC9): the canvas tools in a
 - The tab draws the file (`pgAssistantPieces.download()`): action `assistant_talk_download` kind `open` gives the document and the editor's configuration; `PgImageEditor.parts.makeDownload()` paints it with the save's own code.
 - The parts used: PNG by `renderFrame()`, PDF by `pdfJob()` (a canvas of one scene is one page), slides by `drawSlides()`, video by `animJob()` (MP4, WebM where the browser makes no MP4). Kind `pptx` sends the slides; the server writes the .pptx with `pg_pptx_write_slides()` and answers it in base64. The browser saves it; nothing is written on the site.
 - While it draws, the card's status line says "Drawing the file · 3 / 4"; a failure is "The file could not be made.".
-- A video's card: "Download" (quiet, the file as drawn). A document's card: "Download as PDF" (quiet): kind `document` (the answer's message id and the document's place), written by dompdf from its note markup (`ws_talk_document_pdf()`, A4, DejaVu Sans), so its text can be selected.
+- A video's card: "Download" (the file as drawn). A document's card: "Download as PDF" (quiet): kind `document` (the answer's message id or a task run's `request_id`, and the document's place), written by dompdf from its note markup (`ws_talk_document_pdf()`, A4, DejaVu Sans), so its text can be selected.
 
 ## Who may download?
-- `ws_talk_design_reach()`: the file's message is in a talk the person reads (`ws_can_read_channel()`); a document's answer the same. A canvas of another person's talk is never reached by its id. No table, column or setting.
+- `ws_talk_design_reach()`: the file's message is in a talk or a channel the person reads (`ws_can_read_channel()`); a document's answer the same, a task run's by who sees the task. Another person's talk is never reached by an id.
 
 ## Tests?
-- `tests/assistant_design_card_test.php`: the tools in a talk and the target's channel check, the hidden line, the rows by scenes and motion, the card, the document's PDF, the gate, the script. Sandbox (#15939): all six files of two designs and the document's PDF opened.
+- `tests/assistant_design_card_test.php`: the tools in a talk and the target's channel check, the hidden line, the rows by scenes and motion, the card, the document's PDF, the gate, the script.

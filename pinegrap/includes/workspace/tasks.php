@@ -456,7 +456,11 @@ function ws_task_detail($viewer, $task)
     }
 
     $description = (string) $task['description'];
-    $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens($description)));
+    $tagged = array_merge($tokens, ws_tokens($description));
+    // A file by the name "Files" below gives it.
+    $refs = array_merge(ws_refs_resolve($viewer, $tagged), ws_task_files_resolve($viewer, array_column(array_filter($tagged, function ($token) {
+        return $token['type'] === 'file';
+    }), 'id')));
 
     $detail['description'] = $description;
     $detail['description_html'] = ws_render_body($description, $refs);

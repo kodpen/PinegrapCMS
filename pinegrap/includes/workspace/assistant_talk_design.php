@@ -43,8 +43,8 @@ if (!defined('WS_TALK_DESIGNS')) {
 /**
  * A canvas drawn by draw_canvas for a request of a talk: named in the
  * request's work file for the answer's card, and its picture left to the
- * person's open panel tab when the server did not draw it. Nothing for a
- * request of a channel.
+ * person's open panel tab when the server did not draw it; on a task the
+ * same, under the run. Nothing for a request of a channel.
  *
  * @param array $row     the request (ws_ai_requests)
  * @param array $message the canvas's message
@@ -53,6 +53,13 @@ if (!defined('WS_TALK_DESIGNS')) {
  */
 function ws_talk_design_kept($row, $message, $user_id)
 {
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        ws_ai_task_made_kept($row, $message, 'designs');
+        ws_talk_design_pending($row, $message, $user_id);
+
+        return;
+    }
+
     $channel = ws_channel((int) $message['channel_id']);
 
     if (!ws_channel_is_assistant_talk($channel)) {
@@ -86,7 +93,7 @@ function ws_talk_design_kept($row, $message, $user_id)
  */
 function ws_talk_design_pending($row, $message, $user_id)
 {
-    if (!ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
+    if (((int) ($row['task_id'] ?? 0) <= 0) && !ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
         return;
     }
 
@@ -284,9 +291,9 @@ function ws_talk_design_cards($files)
    ------------------------------------------------------------------------ */
 
 /**
- * The canvas message of a talk the viewer reads, by its file: the talk's
- * read gate asked again. Null for a file of a channel, of another person's
- * talk, or deleted.
+ * The canvas message of a talk or a channel the viewer reads, by its file:
+ * the read gate asked again. Null for a file of another person's talk, of a
+ * channel's earlier conversation, or deleted.
  *
  * @param array $viewer  ws_viewer()
  * @param int   $file_id
@@ -298,7 +305,7 @@ function ws_talk_design_reach($viewer, $file_id)
     $message = ($file_id > 0) ? db_item("SELECT * FROM ws_messages WHERE file_id = '" . $file_id . "' AND deleted_at = 0 ORDER BY id LIMIT 1") : null;
     $channel = $message ? ws_channel((int) $message['channel_id']) : null;
 
-    if (!$channel || !ws_channel_is_assistant_talk($channel) || !ws_can_read_channel($viewer, $channel)) {
+    if (!$channel || !ws_can_read_channel($viewer, $channel) || ws_message_in_past($message)) {
         return null;
     }
 
@@ -387,7 +394,7 @@ function ws_talk_download_name($title, $extension)
  *
  *   { file_id, kind: open }          -> { doc, name, editor }
  *   { file_id, kind: pptx, slides }  -> { name, data } (base64)
- *   { message_id, index, kind: document } -> { name, data } (base64)
+ *   { message_id or request_id (a run on a task), index, kind: document } -> { name, data } (base64)
  *
  * @param array $viewer  ws_viewer()
  * @param array $request
@@ -399,14 +406,26 @@ function ws_talk_download($viewer, $request)
     $refused = array('status' => 'error', 'message' => lang('Invalid request.'));
 
     if ($kind === 'document') {
-        $message = ws_message((int) ($request['message_id'] ?? 0));
-        $channel = $message ? ws_channel((int) $message['channel_id']) : null;
+        $request_id = (int) ($request['request_id'] ?? 0);
 
-        if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, $channel)) {
-            return $refused;
+        if ($request_id > 0) {
+            // A run's document, for whoever may see the task.
+            $task_id = (int) db_value("SELECT task_id FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+
+            if (($task_id <= 0) || !ws_can_see_task($viewer, ws_task($task_id))) {
+                return $refused;
+            }
+        } else {
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+            $channel = $message ? ws_channel((int) $message['channel_id']) : null;
+
+            if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, $channel)) {
+                return $refused;
+            }
+
+            $request_id = (int) db_value("SELECT id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message['id'] . "' LIMIT 1");
         }
 
-        $request_id = (int) db_value("SELECT id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message['id'] . "' LIMIT 1");
         $documents = ($request_id > 0) ? array_values((array) (ws_talk_work_file($request_id)['documents'] ?? array())) : array();
         $document = $documents[(int) ($request['index'] ?? -1)] ?? null;
         $pdf = is_array($document) ? ws_talk_document_pdf($document) : false;

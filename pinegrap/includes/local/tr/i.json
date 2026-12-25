@@ -1801,6 +1801,7 @@
     "It is blended with what lies under it.": "Altındakilerle karıştırılmış.",
     "It is closed to sale, so nobody buys these units today either. Once it is off it takes no transfers.": "Burası satışa kapalı, bu adetleri şu anda da kimse satın alamıyor. Kapatıldıktan sonra buraya transfer de yapılamaz.",
     "It is drawn on {var:1}'s screen and appears here when it is done. If {var:1} closed it, the drawing goes on when they open this channel again, within a day.": "{var:1} adlı kişinin ekranında çiziliyor, bitince burada görünür. Ekranı kapattıysa bir gün içinde bu kanalı yeniden açtığında çizim sürer.",
+    "It is drawn on {var:1}'s screen and appears here when it is done. If {var:1} closed it, the drawing goes on when they open this task again, within a day.": "{var:1} adlı kişinin ekranında çiziliyor, bitince burada görünür. Ekranı kapattıysa bir gün içinde bu görevi yeniden açtığında çizim sürer.",
     "It is faded by a mask.": "Bir maskeyle soluklaştırılmış.",
     "It is faulty": "Ürün kusurlu ya da arızalı",
     "It is free with the carrier we name in the approval.": "Ücretsiz gönderim, onayda belirttiğimiz kargo firması için geçerlidir.",
