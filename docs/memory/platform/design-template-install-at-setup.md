@@ -11,8 +11,8 @@ description: The installer's Design step installs a template: the two requests, 
 - `pg_design_template_install()` does NOT run in the install request: it relies on constants `init.php` defines from config.
 - Install leaves an owed note (`install-owed-steps.md`) (`data/temp/install_design_template.json`, hash of the key); the wizard fires a second request `install/index.php?install_action=design_template`. At the very top of the file this is handed to `includes/install_design_template.php`, where `init.php` loads (`NON_ROOT_INDEX`, `SOFTWARE_LANGUAGE` = initial language).
 - Do not add install code in front of that branch.
-- A third request, `install_action=search_index`, writes the new pages' site search lines behind the finished screen (`designer/site-search-new-design.md`).
-- Nobody is signed in there, so a check of the signed-in person's rights answers no: the forms' upload folders were saved as 0. `pg_idt_set_upload_folders()` writes them afterwards (#19309).
+- A third one, `install_action=search_index`, writes the search lines (`designer/new-design-in-site-search.md`).
+- Nobody is signed in there, so a rights check answers no: the forms' upload folders were saved as 0. `pg_idt_set_upload_folders()` writes them afterwards (#19309).
 
 ## What must be remembered about starter widgets?
 - Layouts of `'tree' => 'starter'` widgets exist only in JS: the wizard loads `style_designer.js` and calls `StyleDesigner.starterTree()`. Public API: never removed or changed.
@@ -21,7 +21,7 @@ description: The installer's Design step installs a template: the two requests, 
 ## Which keys and lists must stay in sync?
 - Template home page = the page with `key => 'home'` (else the first page); admin landing page = the `key => 'staff'` page.
 - A new table with a `page_id` column goes into `pg_idt_page_row_columns()` (or the test's kept list), a new page setting into `pg_idt_page_setting_columns()`; `tests/install_starter_leftovers_test.php` fails until it does (`starter-removal-hunt.md`).
-- The live preview in the design step renders without a database (`pg_design_template_preview_html()`), only from the trees in the template file. The template's fonts and User Styles are printed last (`_pg_tpl_preview_assets()`). A node that needs the database can hang it: exclude its page in `pg_design_template_preview_pages()`.
+- The step's live preview renders without a database (`pg_design_template_preview_html()`), only from the trees in the template file. The template's fonts and User Styles are printed last (`_pg_tpl_preview_assets()`). A node that needs the database can hang it: exclude its page in `pg_design_template_preview_pages()`.
 - The tour's E-mails group comes from `pg_design_template_email_pages()`: forms' `notify_page_id` / `confirm_page_id`, comments' `email_page` setting, and widget-setting keys ending in `_email_page_id` (also the account e-mails `welcome_email_page_id`, `reset_email_page_id`). A new email link in a template that follows one of these names shows up in the preview automatically.
 
 ## Why does the installed design get Bootstrap rows in its CSS list?

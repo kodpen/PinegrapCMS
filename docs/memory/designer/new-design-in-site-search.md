@@ -1,5 +1,5 @@
 ---
-name: site-search-new-design
+name: new-design-in-site-search
 description: The site search finds a published design template's pages and articles within seconds: pages without an index line are noted, the editor or the installer asks for a run for them alone (#21017)
 module: site_search_new_pages
 ---
