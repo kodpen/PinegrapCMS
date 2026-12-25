@@ -28,5 +28,6 @@ description: Decisions made, product part 380 (2026-12-25, architect), rules onl
 - The request's first name, last name, the username when the form asked for one, and the marketing questions with the answers given, each in the form's own words; all can be corrected before the button. A yes to SMS or a call stands with its number, which can be corrected or emptied; an emptied number takes the yes with it.
 - What stands at the button counts: a yes left is pending from the tick's day and granted on the link's day; one taken away is a no of the link's day; one ticked there is a yes of the link's day, with the page as its source.
 - Other mapped contact fields are not shown and are left out when a name or the number changes. The e-mail greets no name. The storefront API's sign-up ends on the same page. The audit line says that values were changed, never the values.
+- A yes to e-mail standing at the button lifts a bounce or complaint block as `pg_fs_confirm()` does; a plain sign-up lifts none. The personal data notice's consent box is shown as a question: taken away, no row is written and no refusal row.
 
 Related: docs/memory/workflow/access-findings-off-github.md, docs/memory/plans/account-existence-setting.md, docs/memory/workflow/decisions-made-product-381.md
