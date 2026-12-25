@@ -133,10 +133,66 @@ function erp_stock_cost($product_id)
 }
 
 /**
+ * The query for the products among these whose stock count a supplier feed
+ * writes: the feed item the product follows sets the count at every pull, so
+ * the units are what the supplier has, not what the shop bought. Pure.
+ *
+ * @param int[] $product_ids
+ * @return string  '' for none
+ */
+function erp_stock_supplier_held_sql($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    return empty($ids) ? '' : "SELECT DISTINCT product_id FROM supplier_feed_items
+        WHERE product_id IN (" . implode(',', $ids) . ") AND active = 1 AND dismissed = 0";
+}
+
+/**
+ * The products among these whose count is a supplier's
+ * (erp_stock_supplier_held_sql()).
+ *
+ * @param int[] $product_ids
+ * @return array product id => true
+ */
+function erp_stock_supplier_held($product_ids)
+{
+    $sql = erp_stock_supplier_held_sql($product_ids);
+
+    if (($sql === '') || !pg_schema_has('supplier_feed_items')) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values($sql)), true);
+}
+
+/**
+ * The units a product's purchase moves brought in and did not take back,
+ * never below 0. Pure.
+ *
+ * @param array $moves  direction (in|out), quantity
+ * @return float
+ */
+function erp_stock_bought_units($moves)
+{
+    $units = 0.0;
+
+    foreach ((array) $moves as $move) {
+        $units += (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity'];
+    }
+
+    return max(0.0, $units);
+}
+
+/**
  * The quantity the average is taken over, as it stands in this transaction:
  * the count on hand for a product that tracks stock (with the units at
  * locations closed to sale, which are worth the same average, and the moves
  * written but not yet applied), everything costed for one that does not.
+ * A product whose count a supplier feed writes is averaged over what was
+ * bought of it: the supplier's own units were never paid for.
  *
  * @param array $product  products row: id, inventory, inventory_quantity
  * @param array $cost     erp_product_costs row
@@ -146,6 +202,14 @@ function erp_stock_basis($product, $cost)
 {
     if ((int) $product['inventory'] !== 1) {
         return max(0.0, (float) $cost['costed_quantity']);
+    }
+
+    if (erp_stock_supplier_held(array((int) $product['id']))) {
+        return erp_stock_bought_units(db_items("SELECT m.direction, m.quantity FROM erp_stock_moves m
+            LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+            WHERE m.product_id = '" . (int) $product['id'] . "'
+              AND (m.kind IN ('purchase', 'purchase_return')
+                OR (m.kind = 'cancel' AND undone.kind IN ('purchase', 'purchase_return')))"));
     }
 
     $pending = (float) db_value("SELECT COALESCE(SUM(IF(direction = 'in', quantity, -quantity)), 0)
@@ -1442,7 +1506,8 @@ function erp_stock_effect_text($move)
  * bundle with a cost from before it became one is left out: its stock is
  * worked out from its parts, which are listed themselves.
  *
- * @return array rows; closed_quantity: the units at locations closed to sale
+ * @return array rows; closed_quantity: the units at locations closed to sale;
+ *               supplier_held: the count is a supplier's (erp_stock_supplier_held())
  */
 function erp_stock_costed_products()
 {
@@ -1452,25 +1517,33 @@ function erp_stock_costed_products()
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    return pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
+    $rows = pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
         FROM erp_product_costs c
         INNER JOIN products p ON p.id = c.product_id"
         . (pg_bundles_ready() ? ' WHERE p.bundle = 0' : '') . "
         ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
+    $held = erp_stock_supplier_held(array_column($rows, 'product_id'));
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['supplier_held'] = isset($held[(int) $row['product_id']]);
+    }
+
+    return $rows;
 }
 
 /**
  * What a costed product's stock is worth at its average cost: the units for
  * sale, the ones at locations closed to sale, and both. Nothing for a
- * product that does not track stock. Pure.
+ * product that does not track stock, nor for units that are a supplier's.
+ * Pure.
  *
  * @param array $row a row of erp_stock_costed_products()
  * @return array units, closed_units, sale, closed, total (minor units)
  */
 function erp_stock_worth(array $row)
 {
-    $tracked = ((int) $row['inventory'] === 1);
+    $tracked = ((int) $row['inventory'] === 1) && empty($row['supplier_held']);
     $units = $tracked ? max(0, (int) $row['inventory_quantity']) : 0;
     $closed_units = $tracked ? max(0, (int) ($row['closed_quantity'] ?? 0)) : 0;
     $sale = (int) round((int) $row['avg_cost'] * $units);
