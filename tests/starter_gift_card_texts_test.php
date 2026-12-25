@@ -93,7 +93,8 @@ function test_starter_gift_card_amount_is_a_bare_figure()
 	$start = strpos($source, "'name' => 'amount',");
 
 	pg_assert_true($start !== false, 'the gift card mail fills ^^amount^^');
-	pg_assert_contains("pg_format_number(\$value / 100, 2)", substr($source, (int) $start, 300), '^^amount^^ is the formatted number without a currency');
+	pg_assert_contains('pg_gift_card_mail_amount($value)', substr($source, (int) $start, 300));
+	pg_assert_same(1, preg_match('/^12[.,]50$/D', pg_gift_card_mail_amount(1250)), '^^amount^^ is the formatted number without a currency');
 }
 
 function test_starter_gift_card_english_texts_unchanged()

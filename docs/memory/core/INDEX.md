@@ -95,6 +95,7 @@
 - campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run [decision: here]
 - campaign-waiting-present-text.md: An automatic campaign e-mail still waiting to go out takes its profile's present text, sender and page; what keeps the old text (changed by hand, profile off or deleted) and why a waiting flow differs
 - checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
+- choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
@@ -165,6 +166,7 @@
 - csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
+- csv-read-in-a-picked-set.md: A CSV read in the character set a person picks (PR #20428): the order (byte order mark, pick, UTF-8, guess), what a wrong pick does, the refusal naming the line, what the reader says it read (Read as)
 - currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
@@ -313,6 +315,7 @@
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
+- message-file-readers.md: Who opens a file sent with a message (comment) on a submitted form's record: whoever the page shows that message; the function that answers and what it asks
 - multibyte-trim.md: trim()/rtrim()/ltrim() read their character list byte by byte, so "–", "—", "·" or "“" in it breaks other characters; trim those with a /u regex (pg_ai_write_cut(), #744)
 - my-account-back-link.md: Every way back to My Account (saves, Cancel and Back links, account actions, the panel's My Account row) goes through pg_my_account_url(): the page, else my_account.php
 - my-reviews-hunt.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean

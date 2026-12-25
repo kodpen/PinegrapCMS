@@ -1501,11 +1501,11 @@
     }
 
     // The repeat in the words of its box; '' when the task does not repeat.
+    // Not the pick list's own text: a rule of one's own reads "Custom…" there.
     function repeatText(ctx) {
-        var f = ctx.drawer.fields;
-        var choice = f.repeat ? f.repeat.node.querySelector('select') : null;
+        var repeat = ctx.drawer.fields.repeat;
 
-        return (choice && (choice.value !== 'none') && (choice.selectedIndex >= 0)) ? choice.options[choice.selectedIndex].text : '';
+        return repeat ? repeat.words() : '';
     }
 
     // The people's faces, then their first names.

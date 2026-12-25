@@ -2321,8 +2321,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2365,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2717,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 
@@ -10853,7 +10862,30 @@
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -23120,8 +23152,9 @@
         // folded until they are opened, each with a button that takes its
         // product out for the person who may apply the card. A card of work
         // (bulk_work.php) says beside each row what it came to, and applies
-        // one alone. Answers the button that opens the folded ones, null
-        // where all of them show.
+        // one alone; a card of variant sets (bulk_variant_sets.php) opens
+        // each set's variants. Answers the button that opens the folded ones,
+        // null where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -23133,7 +23166,7 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', 'ws-change-to'));
+                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23146,6 +23179,10 @@
 
                 if (field.mark) {
                     says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                if (field.matrix) {
+                    self.variantMatrix(value, field.matrix, change.id + ':' + index, field.label);
                 }
 
                 var act = function (icon, label, what) {
@@ -23202,6 +23239,75 @@
             });
             tell();
             return fold;
+        },
+
+        // The variants of a new variant set: its attributes, a row per variant,
+        // the price each will be written with and its stock, under a button;
+        // open stays open, by its key, when the card is drawn again. With
+        // several sets on a card the button is named by its set as well.
+        variantMatrix: function (value, matrix, key, set) {
+            var self = this;
+            var wrap = el('div', 'table-responsive');
+            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
+            var headRow = el('tr');
+
+            matrix.head.forEach(function (name, index) {
+                var th = el('th', ((index === matrix.price) || (index === matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
+                th.setAttribute('scope', 'col');
+                headRow.appendChild(th);
+            });
+
+            table.appendChild(el('thead')).appendChild(headRow);
+
+            var body = table.appendChild(el('tbody'));
+
+            matrix.rows.forEach(function (row) {
+                var tr = el('tr');
+
+                row.options.forEach(function (option) {
+                    tr.appendChild(el('td', 'text-nowrap', option));
+                });
+
+                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
+
+                var price = el('td', 'text-end text-nowrap', row.price);
+
+                if (row.manual) {
+                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
+                    mark.setAttribute('title', matrix.manual);
+                    price.appendChild(mark);
+                    price.appendChild(el('span', 'visually-hidden', ' (' + matrix.manual + ')'));
+                }
+
+                tr.appendChild(price);
+                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                row.more.forEach(function (text) {
+                    tr.appendChild(el('td', 'text-nowrap', text));
+                });
+                body.appendChild(tr);
+            });
+
+            wrap.appendChild(table);
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            var compare = button('pg-button pg-button-ghost pg-button-sm', matrix.compare);
+            var tellCompare = function () {
+                wrap.hidden = !self.bulkUnfolded[key];
+                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+            };
+
+            compare.addEventListener('click', function () {
+                self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                tellCompare();
+            });
+            tellCompare();
+
+            if (set) {
+                compare.setAttribute('aria-label', matrix.compare + ': ' + set);
+            }
+
+            value.appendChild(compare);
+            value.appendChild(wrap);
         },
 
         // A task's steps on its card: a box each, ticked where the change
@@ -23708,7 +23814,7 @@
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length && !change.bulk.pictures) {
+                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -23720,7 +23826,7 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work || change.bulk.sets));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23731,67 +23837,8 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant,
-                            // the price each will be written with and its
-                            // stock, under a button; open stays open when the
-                            // card is drawn again.
-                            var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
-                            var headRow = el('tr');
-
-                            field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
-                                th.setAttribute('scope', 'col');
-                                headRow.appendChild(th);
-                            });
-
-                            table.appendChild(el('thead')).appendChild(headRow);
-
-                            var body = table.appendChild(el('tbody'));
-
-                            field.matrix.rows.forEach(function (row) {
-                                var tr = el('tr');
-
-                                row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', 'text-nowrap', option));
-                                });
-
-                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
-
-                                var price = el('td', 'text-end text-nowrap', row.price);
-
-                                if (row.manual) {
-                                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
-                                    mark.setAttribute('title', field.matrix.manual);
-                                    price.appendChild(mark);
-                                    price.appendChild(el('span', 'visually-hidden', ' (' + field.matrix.manual + ')'));
-                                }
-
-                                tr.appendChild(price);
-                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
-                                row.more.forEach(function (text) {
-                                    tr.appendChild(el('td', 'text-nowrap', text));
-                                });
-                                body.appendChild(tr);
-                            });
-
-                            wrap.appendChild(table);
-                            self.bulkUnfolded = self.bulkUnfolded || {};
-
-                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
-                            var tellCompare = function () {
-                                wrap.hidden = !self.bulkUnfolded[change.id];
-                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
-                            };
-
-                            compare.addEventListener('click', function () {
-                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
-                                tellCompare();
-                            });
-                            tellCompare();
                             value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
-                            value.appendChild(compare);
-                            value.appendChild(wrap);
+                            self.variantMatrix(value, field.matrix, change.id);
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
@@ -23900,6 +23947,8 @@
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
                                 } else {
                                     toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
                                 }
@@ -23960,7 +24009,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);

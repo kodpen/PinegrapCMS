@@ -240,3 +240,11 @@ function test_country_words_template_footer_number()
 		pg_design_template_country_words('Unit 4 · call +90 555 000 00 00', 'VAT', 'VAT', '49'), 'a number in a sentence');
 	pg_assert_same('Unit 4 · 10:00', pg_design_template_country_words('Unit 4 · 10:00', 'VAT', 'VAT', '49'), 'no number');
 }
+
+function test_country_words_invoice_title_in_the_emirates()
+{
+	pg_assert_same('TAX INVOICE', pg_country_invoice_title('AE', 'invoice', 166, '100123456700003'));
+	pg_assert_same('TAX CREDIT NOTE', pg_country_invoice_title('ae', 'return', 166, '100123456700003'));
+	pg_assert_same('', pg_country_invoice_title('AE', 'invoice', 166, ''), 'a seller without a number');
+	pg_assert_same('', pg_country_invoice_title('AE', 'invoice', 0, '100123456700003'), 'no tax on it');
+}

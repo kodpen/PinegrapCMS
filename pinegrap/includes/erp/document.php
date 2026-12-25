@@ -504,6 +504,24 @@ function erp_line_code_html($code, $description, $class = 'small fg-secondary te
 }
 
 /**
+ * Whether a document prints the account as it stands instead of the copy
+ * kept on the invoice. A draft does: issuing it copies the account anew, so
+ * its own copy, taken at the last save, may name an address the issued
+ * invoice will not. A draft whose account is gone has only the copy. Pure.
+ *
+ * @param array $invoice  status, account_title (the copy), live_title
+ * @return bool
+ */
+function erp_invoice_reads_live_account($invoice)
+{
+    if (trim((string) ($invoice['account_title'] ?? '')) === '') {
+        return true;
+    }
+
+    return ((string) ($invoice['status'] ?? '') === 'draft') && (trim((string) ($invoice['live_title'] ?? '')) !== '');
+}
+
+/**
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
@@ -582,11 +600,12 @@ function erp_invoice_document_data($invoice_id, $source = null)
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
-    // invoice written before the copy existed reads the live card instead.
+    // invoice written before the copy existed reads the live card instead,
+    // and so does a draft (erp_invoice_reads_live_account()).
     // Since 4.64 the copy carries the district and the postcode of its own,
     // which is what these templates print on their second address line; a
     // copy from before that upgrade has them empty and prints as it did.
-    if (trim((string) ($invoice['account_title'] ?? '')) !== '') {
+    if (!erp_invoice_reads_live_account($invoice)) {
         $account = array(
             'title' => (string) $invoice['account_title'],
             'is_person' => ((int) $invoice['live_is_person'] === 1),

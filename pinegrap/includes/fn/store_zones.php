@@ -329,7 +329,7 @@ function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $s
 }
 
 /**
- * Deletes a tax zone with its countries and states; announces
+ * Deletes a tax zone with its countries, states and named taxes; announces
  * tax_zone.deleted.
  *
  * @param int    $tax_zone_id
@@ -344,6 +344,10 @@ function pg_store_tax_zone_delete($tax_zone_id, $name = '')
         if (!pg_store_tax_area_take("DELETE FROM " . $table . " WHERE tax_zone_id = ?", array($tax_zone_id))) {
             return false;
         }
+    }
+
+    if (!pg_zone_taxes_delete($tax_zone_id)) {
+        return false;
     }
 
     if (!db_q("DELETE FROM tax_zones WHERE id = ?", array($tax_zone_id))) {

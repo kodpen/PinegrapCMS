@@ -262,6 +262,34 @@ function pg_customer_rhythm_reminders_merge($old, $new)
 }
 
 /**
+ * The contacts whose address belongs to disabled accounts only
+ * (pg_comment_address_disabled()): they get no reorder reminder.
+ *
+ * @param array[]  $contacts rows with id and email_address
+ * @param callable $accounts as pg_comment_mail_accounts()
+ * @return true[] by contact id
+ */
+function pg_customer_rhythm_disabled_contacts(array $contacts, $accounts = 'pg_comment_mail_accounts')
+{
+    $addresses = array_values(array_unique(array_filter(array_map('strval', array_column($contacts, 'email_address')), 'strlen')));
+    $out = array();
+
+    if (!$addresses) {
+        return $out;
+    }
+
+    $rows = call_user_func($accounts, array(), $addresses);
+
+    foreach ($contacts as $contact) {
+        if (pg_comment_address_disabled($contact['email_address'], $rows)) {
+            $out[(int) $contact['id']] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Tells what one written batch of the pass has to tell: each stage move,
  * and each customer with products to name in a reorder event. Only for a
  * customer whose contact is there. A reminder is written on the row
@@ -294,7 +322,9 @@ function pg_customer_rhythm_tell($made, $stored, $settings, $now)
         return $out;
     }
 
-    $present = array_flip(array_map('intval', (array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(',', array_keys($contacts)) . ")")));
+    $contact_rows = (array) db_items("SELECT id, email_address FROM contacts WHERE id IN (" . implode(',', array_keys($contacts)) . ")");
+    $present = array_flip(array_map('intval', array_column($contact_rows, 'id')));
+    $disabled = pg_customer_rhythm_disabled_contacts($contact_rows);
 
     // One contact can stand behind several customer keys (orders under an
     // old and a new address): the brake runs from the contact's last
@@ -318,6 +348,11 @@ function pg_customer_rhythm_tell($made, $stored, $settings, $now)
 
         if ($result['moved']) {
             $moves[] = $key;
+        }
+
+        // Its stage is still told; it is not reminded to buy again.
+        if (isset($disabled[$contact])) {
+            continue;
         }
 
         $reminded_at = isset($stored[$key]['reminded_at']) ? (int) $stored[$key]['reminded_at'] : 0;

@@ -56,6 +56,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 // The files the customer sent, all at once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 
+// "Edit the answers" of a line's product form.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -265,6 +268,11 @@ if (!$_POST) {
                 </div>
             </div>'
         : '';
+
+    // An unpaid order on the customer's account is prepared at once; what is
+    // wrong with that account is told here and holds nothing back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_attention.php');
+    $output_account_attention = pg_account_attention_banner_html(pg_orders_account_attention(array($id), $user)[(int) $id] ?? null);
 
     // An imported marketplace order shows its package's note (a refusal, a
     // notice), the lines the marketplace cancelled after it shipped or was
@@ -876,6 +884,15 @@ if (!$_POST) {
     
     // the save and cancel buttons will only be outputted if a real ship to exists
     $output_save_button = '';
+
+    // Which of the lines' pictures have their file, asked once for all the
+    // recipients: a line whose picture was deleted has none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $line_pictures = pg_product_pictures_read(db_values(
+        "SELECT DISTINCT products.image_name
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . e($id) . "') AND (products.image_name != '')"));
 
     // What the head's pills and grey line are worked out from, gathered as
     // the addresses, their parcels and the lines are read below.
@@ -1490,7 +1507,7 @@ if (!$_POST) {
             foreach ($order_items as $order_item) {
                 $order_item_id = $order_item['id'];
                 $product_name = $order_item['product_name'];
-                $image_name = $order_item['image_name'];
+                $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
                 $quantity = $order_item['quantity'];
                 $product_price = $order_item['price'] / 100;
                 $product_total = ($order_item['price'] * $quantity) / 100;
@@ -1703,7 +1720,7 @@ if (!$_POST) {
                         }
                         
                         $output_forms .=
-                            pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
+                            pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>' . pg_order_line_answers_button($id, $order_item_id, $quantity_number));
                     }
 
                     $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
@@ -1824,7 +1841,7 @@ if (!$_POST) {
         // loop through order items in order to output them
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
-            $image_name = $order_item['image_name'];
+            $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
             $product_name = $order_item['product_name'];
             $quantity = $order_item['quantity'];
             $product_price = $order_item['price'] / 100;
@@ -2005,7 +2022,7 @@ if (!$_POST) {
                     }
                     
                     $output_forms .=
-                        pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
+                        pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>' . pg_order_line_answers_button($id, $order_item_id, $quantity_number));
                 }
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
@@ -2320,7 +2337,8 @@ if (!$_POST) {
     $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('view_order.php', $id), get_token_field());
 
     // Bank transfer that has not arrived yet, or a PayPal payment still
-    // pending: the operator records the money when they see it on the
+    // pending (on an order put on the account the button is the quiet one, as
+    // nothing waits for it): the operator records the money when they see it on the
     // statement or PayPal completes it. The button carries its own form,
     // because the button bar sits outside the order form and a nested form
     // would not post.
@@ -2333,7 +2351,7 @@ if (!$_POST) {
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button ' . (($order_on_account && !pg_order_gift_card_short_waits($head_order)) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : ($order_on_account ? lang('Record that this order, put on the customer\'s account, has been paid? A receipt recorded for its invoice does this by itself, and the order is sent without it.') : lang('Record that the bank transfer for this order has arrived?'))))))) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 
@@ -2991,9 +3009,10 @@ if (!$_POST) {
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
+    $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
         . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (((string) $special_offer_code !== '') ? ' <span class="pg-text-meta">' . h($special_offer_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
-        . pg_order_view_kv(lang('Tax'), $order_amount($tax))
+        . pg_order_view_kv(lang('Tax'), $order_tax_text)
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
         . $output_surcharge_row
@@ -3058,6 +3077,7 @@ if (!$_POST) {
 
     // Order Information of the side panel; the order's number and status are
     // the head's. Under a hairline, where the order came from.
+    $order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
     $output_order_information_card =
         '<div class="card pg-card mt-5">
             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
@@ -3069,7 +3089,8 @@ if (!$_POST) {
                     ' . pg_order_view_kv(lang('Order Date'), $order_date) . '
                     ' . ($order_is_local ? pg_order_view_kv(lang('Sold by'), $output_order_user) : '') . '
                     ' . $output_cancellation_rows . '
-                    ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code)) . '
+                    ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code) . ($order_offers['typed'] ? '<span class="pg-kv-note">' . h(lang('Applied')) . '</span>' : '')) . '
+                    ' . pg_order_view_offers_row($order_offers['names']) . '
                     ' . pg_order_view_kv(lang('Reference Code'), ((string) $reference_code !== '') ? '<span id="pg_order_reference_code" class="pg-tabular">' . h($reference_code) . '</span> <span class="pg-copy">' . pg_copy_button($reference_code, lang('Copy the reference code'), 'pg_order_reference_code') . '</span>' : '') . '
                     ' . $output_currency_code_row . '
                 </dl>
@@ -3138,6 +3159,7 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . $output_payment_pending_banner . '
+                ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
                 ' . $output_refund_banner . '
                 ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . '
@@ -3345,6 +3367,8 @@ if (!$_POST) {
         $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
         $refund_done = pg_order_refund_send($order_id, array(
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
+            // As it was typed: a third decimal is gone from the cents.
+            'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
             'quantities'      => $refund_by_lines ? ((isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array()) : null,
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,

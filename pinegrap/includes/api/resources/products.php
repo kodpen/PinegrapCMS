@@ -59,6 +59,9 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'barcode'           => (isset($row['barcode']) && $row['barcode'] !== '') ? $row['barcode'] : null,
 		'enabled'           => ((int)$row['enabled'] === 1),
 		'price'             => api_money($row['price']),
+		// The shop's setting, the same on every product: whether price is what
+		// a buyer pays, or the tax is added to it at the checkout.
+		'prices_include_tax' => pg_tax_note_setting(),
 		// The merchant's own "was" price for the article, in minor units, or
 		// null when it has none. It is not what the article sells at: an
 		// offer still changes the price paid without touching either field.
@@ -2989,6 +2992,7 @@ function api_product_schema() {
 		'barcode'           => 'string?',
 		'enabled'           => 'boolean',
 		'price'             => 'integer',
+		'prices_include_tax' => 'boolean',
 		// NULL for none: a product made by any path starts without one.
 		'compare_at_price'  => 'integer?',
 		'title'             => 'string',

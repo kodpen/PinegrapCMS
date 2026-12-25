@@ -230,6 +230,23 @@ function pg_sw_order_cancel_wire(&$node, $ctx)
     }
 }
 
+// Takes the cancel forms out from under $node, for an order that may not be
+// cancelled here: a layout may place the form (the old __cancel_form is
+// given it as a part) without the can_cancel condition around it.
+function pg_sw_order_cancel_drop(&$node)
+{
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    $kept = array();
+    foreach ($node['children'] as $child) {
+        if (is_array($child)) {
+            if (isset($child['props']['_bindings']['action']) && $child['props']['_bindings']['action'] === 'order_cancel_form') continue;
+            pg_sw_order_cancel_drop($child);
+        }
+        $kept[] = $child;
+    }
+    $node['children'] = $kept;
+}
+
 // ── Return request form ────────────────────────────────────────────────
 
 // The quantity cell of a delivery line: the box while some may go back;
@@ -299,8 +316,8 @@ function pg_sw_part_sentence($tag, $class, $name, $text, $token, $props = array(
 
 // The return request form (the old __return_form): a form per delivery a
 // return may still be asked for (order.return_deliveries), the recipient
-// when the order has several, the last day, the delivery's products with a
-// quantity box each (order.return_delivery_lines), the reason, a note and
+// when the order has several, the last day, who pays for sending the goods
+// back, the delivery's products with a quantity box each (order.return_delivery_lines), the reason, a note and
 // the request button. Posts to order_return.php (pg_sw_order_return_form_wire()).
 function pg_sw_part_order_return_form($cfg = array())
 {
@@ -313,6 +330,7 @@ function pg_sw_part_order_return_form($cfg = array())
                 pg_sw_part_when('__return_delivery_several', 'not_empty')),
             pg_sw_part_sentence('p', 'small text-muted mb-2', 'Last day', lang('You can ask to return these items until {var:1}.'), '__return_delivery_deadline',
                 pg_sw_part_when('__return_delivery_deadline', 'not_empty')),
+            pg_sw_part_el('p', 'small text-muted mb-2', 'Return shipping', pg_sw_part_value('__return_delivery_shipping', '', 'not_empty')),
             pg_sw_part_el('div', 'table-responsive', 'Products', array(), array(
                 pg_sw_part_el('table', 'table table-sm align-middle mb-3', 'Table', array(), array(
                     pg_sw_part_el('thead', '', 'Head', array(), array(

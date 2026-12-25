@@ -67,8 +67,8 @@ if (!$_POST) {
 		// twelve hundred and fifty), as the Catalog Manager's bulk price change
 		// reads it; it is a number above zero, the method says which way it goes.
 		$price_value = pg_products_mass_price_value($edit_change_price_method, $_POST['edit_price_value'] ?? '');
-		// A fraction of a currency without decimals is refused like no figure.
-		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value);
+		// A fraction the currency cannot keep is refused like no figure.
+		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value, $_POST['edit_price_value'] ?? '');
 		if($price_refusal !== ''){
 			$price_value = 0;
 			$price_value_refused = true;

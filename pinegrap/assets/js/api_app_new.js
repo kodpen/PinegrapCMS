@@ -36,6 +36,31 @@
 	}
 
 	var doc = root.document;
+
+	// Where an agent runs (includes/api/app_agent_setup.php), here and on the
+	// application window's Connect tab: the chosen way's steps and sketch, and
+	// which start text the one button copies. Nothing is stored.
+	doc.addEventListener('click', function (e) {
+		var chosen = e.target.closest('[data-agent-way]');
+		var box = chosen ? chosen.closest('[data-agent-setup]') : null;
+		if (!box) { return; }
+		var way = chosen.dataset.agentWay;
+		box.querySelectorAll('[data-agent-way]').forEach(function (button) {
+			button.setAttribute('aria-pressed', (button === chosen) ? 'true' : 'false');
+		});
+		box.querySelectorAll('[data-way-pane]').forEach(function (pane) { pane.hidden = (pane.dataset.wayPane !== way); });
+		box.querySelectorAll('[data-way-line]').forEach(function (line) { line.hidden = (line.dataset.wayLine !== way); });
+		var first = box.querySelector('[data-way-start]');
+		if (!first) { return; }
+		// A text a refused copy left on show belongs to the way it was for.
+		box.querySelectorAll('[data-way-start]').forEach(function (text) { text.hidden = true; });
+		var card = first.closest('.pg-card-inner');
+		var status = card.querySelector('[role=status]');
+		status.textContent = '';
+		status.className = 'visually-hidden';
+		card.querySelector('.api-copy').dataset.copy = '#' + box.dataset.agentSetup + '_start_' + way;
+	});
+
 	var win = doc.getElementById('api_new');
 	var data = doc.getElementById('n_data');
 

@@ -1215,8 +1215,6 @@ function api_calendar_events_update($params) {
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
 
-		pg_calendar_event_messages_follow($id, $waiting_messages);
-
 	} else {
 
 		api_exec("UPDATE calendar_events SET last_modified_user_id = '" . (int)$app['owner']['id'] . "',
@@ -1232,6 +1230,13 @@ function api_calendar_events_update($params) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 
 		pg_calendar_event_back_forget($id);
+
+	}
+
+	// Once the skipped dates are cleared: a series starts with the first left.
+	if (!empty($set)) {
+
+		pg_calendar_event_messages_follow($id, $waiting_messages);
 
 	}
 

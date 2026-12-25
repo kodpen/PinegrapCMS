@@ -24,7 +24,7 @@ module: supplier_feed, supplier_feed_choice, supplier_feed_screen
 ## What does the feed's screen show?
 - Rounding: None, Whole, ,90 and ,99 all give the same whole price in such a shop, so a line says that prices are rounded to whole amounts. The saved choice is posted as it is and counts again if the shop moves to a currency with decimals.
 - Fixed amount is in the feed's currency: a yen feed refuses a new fraction by name (`typed-whole-amounts.md`), a stored one may stay while the feed's currency does; a euro feed of a yen shop takes cents.
-- The box never shows three decimals: `pg_supplier_feed_parse_amount()` reads "1.250" as 1250.
+- The box never shows three decimals: outside the dinars "1.250" is read as 1250 ([[three-decimal-typed-doors]]).
 
 Tests: `tests/supplier_feed_whole_units_test.php`.
 

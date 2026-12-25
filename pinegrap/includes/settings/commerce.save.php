@@ -37,6 +37,18 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // The return period (includes/fn/return_period.php): checked here too.
+    $return_period_checked = null;
+
+    if (post_value('return_period_card') && pg_schema_has('config_text')) {
+        $return_period_checked = pg_return_period_check(array_intersect_key($_POST, array(
+            'return_period_days' => '', 'return_legal_days' => '', 'return_shipping_legal' => '', 'return_shipping_after' => '',
+        )));
+
+        foreach ($return_period_checked['errors'] as $return_period_field => $return_period_error) {
+            $liveform->mark_error($return_period_field, $return_period_error);
+        }
+    }
 
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
@@ -188,6 +200,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                 $next_order_number_write = true;
             }
         }
+    }
+
+    // Points to store credit: the smallest conversion is an amount of money.
+    $credit_points_refusal = array_key_exists('credit_points_per_unit', $_POST) ? pg_credit_points_smallest_refusal(post_value('credit_points_smallest')) : '';
+
+    if ($credit_points_refusal !== '') {
+        $liveform->mark_error('credit_points_smallest', h($credit_points_refusal));
     }
 
     // Referral programme: every box checked before any write.
@@ -408,6 +427,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
         pg_config_text_save('customer_returns', post_value('customer_returns') ? '1' : '0');
         pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
+    }
+
+    if ($return_period_checked !== null) {
+        pg_return_period_save($return_period_checked['rows']);
     }
 
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)

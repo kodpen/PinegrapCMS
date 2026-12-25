@@ -159,23 +159,24 @@ function pg_pick_sort_lines(array $lines)
 
 /**
  * The moment an order became the shop's to send, which its ship-by day is
- * counted from: when it was paid, or, for an order with nothing to pay and an
- * unpaid cash-on-delivery order, when it was placed. 0 while the order waits
+ * counted from: when it was paid, or, for an order with nothing to pay, an
+ * unpaid cash-on-delivery order and one on the ERP account, when it was
+ * placed. 0 while the order waits
  * for its payment.
  *
- * @param int  $paid_at    orders.paid_at
- * @param int  $order_date orders.order_date
- * @param bool $cod        pg_order_is_cod()
- * @param int  $total      orders.total
+ * @param int  $paid_at     orders.paid_at
+ * @param int  $order_date  orders.order_date
+ * @param bool $sent_unpaid cash on delivery, or on the ERP account
+ * @param int  $total       orders.total
  * @return int unix time
  */
-function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
+function pg_pick_payable_from($paid_at, $order_date, $sent_unpaid, $total)
 {
     if ((int) $paid_at > 0) {
         return (int) $paid_at;
     }
 
-    return ($cod || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
+    return ($sent_unpaid || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
 }
 
 /**
@@ -184,8 +185,8 @@ function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
  * Both are the start of a day in the site's time zone.
  *
  * @param int $ship_date     the address's ship_date, 0 when none
- * @param int $paid_at       when the order was paid; an unpaid
- *                           cash-on-delivery order's order date
+ * @param int $paid_at       when the order was paid; the order
+ *                           date of one sent unpaid
  * @param int $handling_days the method's handling days
  * @return int unix time of the day's start, 0 when neither is known
  */
@@ -208,8 +209,8 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
 }
 
 /**
- * Whether an address may join a wave by the rule: paid (or paid at the
- * door, cash on delivery), not cancelled, not
+ * Whether an address may join a wave by the rule: paid (or sent
+ * unpaid: cash on delivery, on the ERP account), not cancelled, not
  * shipped, no checked pack yet, in no other open wave, and through every
  * filter the rule sets. A filter left empty (or 0) lets every address
  * through.

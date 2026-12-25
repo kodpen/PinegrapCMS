@@ -186,3 +186,17 @@ function test_erp_money_on_account_reads_a_rows_currency_as_the_invoice_screen()
 		}
 	}
 }
+
+// The dashboard's overdue list: an account that paid everything without the
+// receipt being matched stands there with the money it holds.
+function test_erp_money_on_account_is_named_on_the_dashboard_overdue_list()
+{
+	$docs = array(erp_money_on_account_doc(20000), erp_money_on_account_doc(7000, 'GBP', 'purchase'));
+	$held = array(7 => array('GBP' => array('amount' => 15000, 'amount_base' => 15000)));
+	$summary = erp_aging_summary_fold($docs, $held, 'sales', 5);
+
+	pg_assert_same(20000, $summary['overdue_base'], 'the total is not lowered');
+	pg_assert_same(1, $summary['count'], 'the other direction is left out');
+	pg_assert_same(20000, $summary['top'][7]['total'], 'the account line keeps what is overdue');
+	pg_assert_same(15000, $summary['top'][7]['unallocated'], 'and names the money it holds');
+}

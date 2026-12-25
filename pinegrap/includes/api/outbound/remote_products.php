@@ -607,7 +607,9 @@ function mp_remote_products_shop_rows($ids, $live = false) {
 
 	}
 
-	return $products;
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+	return pg_product_rows_pictures_shown($products);
 
 }
 

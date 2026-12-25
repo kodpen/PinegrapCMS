@@ -481,7 +481,7 @@ function pg_product_list_labels($filter, $custom_labels)
         'id'                    => lang('ID'),
         'short_description'     => lang('Product Name'),
         'enabled'               => lang('Enabled'),
-        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : lang('Price'),
+        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : pg_typed_price_label(lang('Price'), lang('Price (with tax)')),
         'compare_at_price'      => lang('Compare-at Price'),
         'taxable'               => lang('Taxable'),
         'product_form'          => lang('Product Form'),
@@ -1149,10 +1149,17 @@ function pg_product_list_rows($view, $products, $choices = null)
         }), 'id');
     }
 
+    $more_images = ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array();
+
+    if ($view['show_image']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $products = pg_product_rows_pictures_shown($products, 'image_name', $more_images);
+    }
+
     $context = array(
         'quick_edit' => pg_pb_quick_edit_columns($choices),
         'fields' => pg_pb_quick_edit_fields($choices),
-        'more_images' => ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array(),
+        'more_images' => $more_images,
         // Read in the one view that is about it: it goes through the gallery.
         'picture_missing' => ($ids && ($view['filter'] === 'no_picture_products')) ? pg_products_picture_missing($ids) : array(),
         'no_zone' => pg_product_list_no_zone_ids($products),
@@ -1233,8 +1240,7 @@ function pg_product_list_row($product, $view, $context)
     // Print Barcode and "Ask the assistant" (the row's tag, below).
     $buttons .= ' ' . pg_list_row_ask_menu($menu);
 
-    // Told in the view of products without a picture alone. The deleted
-    // file's address would draw a broken picture.
+    // Told in the view of products without a picture alone.
     $picture_gone = (($context['picture_missing'][$id] ?? '') === 'gone');
 
     // The name opens the product, from a click or a double-click or Enter
@@ -1249,7 +1255,7 @@ function pg_product_list_row($product, $view, $context)
     );
 
     if ($view['show_image']) {
-        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $picture_gone ? '' : $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
+        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
     }
 
     $cells['seo'] = pg_list_table_seo_cell('product', $id, $product);

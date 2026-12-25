@@ -372,6 +372,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_named_taxes();            // 11.0.386
 
 }
 
@@ -13367,5 +13368,42 @@ function upgrade_2026_11_0_consent_from_trail() {
 		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
 
 	}
+
+}
+
+// 11.0.386 - The named taxes of a tax zone and what an order was charged under
+// each name (includes/fn/tax_parts.php).
+// tax_zone_taxes: the taxes of one zone in the order they print;
+// tax_zones.tax_rate stays their sum. order_tax_parts: a line's tax, or with
+// order_item_id NULL that of the order's charges, by name, as it was named the
+// day it was sold; amount in hundredths, below zero where tax is given back.
+// No row is written: a zone and an order without one are a single tax without
+// a name, as they were.
+function upgrade_2026_11_0_named_taxes() {
+
+	install_create_table('tax_zone_taxes', "CREATE TABLE tax_zone_taxes (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		tax_zone_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate         DECIMAL(6,3) UNSIGNED NOT NULL DEFAULT 0.000,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_tax_zone (tax_zone_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_tax_parts', "CREATE TABLE order_tax_parts (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED DEFAULT NULL,
+		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount         INT NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
 
 }

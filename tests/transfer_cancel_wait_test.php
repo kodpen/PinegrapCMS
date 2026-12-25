@@ -275,6 +275,40 @@ function test_transfer_cancel_limit_is_the_first_recorded_payment()
 	}
 }
 
+// A site of a new installation has recorded its payments since its first day.
+// The first run of the general job may come after the first transfer was
+// marked: the orders placed before that mark still wait for their money.
+function test_transfer_cancel_limit_of_a_new_store_is_its_installation()
+{
+	$installed = 1770000000;
+
+	pg_assert_same($installed, pg_transfer_cancel_limit_pick('1770500000', 1800000000, $installed), 'a payment recorded later leaves no order of the store out');
+	pg_assert_same($installed, pg_transfer_cancel_limit_pick(null, 1800000000, $installed), 'nor does a scheduled task set up late');
+	pg_assert_same($installed, pg_transfer_cancel_limit_pick('1500000000', 1800000000, $installed), 'orders brought from another shop stay left alone');
+	pg_assert_same(1770500000, pg_transfer_cancel_limit_pick('1770500000', 1800000000, 0), 'a store that was upgraded keeps its first recorded payment');
+	pg_assert_true(pg_transfer_cancel_may_touch(1770400000, pg_transfer_cancel_limit_pick('1770500000', 1800000000, $installed)));
+	pg_assert_contains('pg_config_text(pg_session_new_installation_name())', pg_test_function_source('pg_transfer_cancel_installed'), 'the installation is read from its own row');
+	pg_assert_contains('pg_transfer_cancel_installed()', pg_test_function_source('pg_transfer_cancel_limit_find'));
+}
+
+// The first run of all, ten days after the installation, cancels nobody at
+// once: the transfers of those days may not have been entered yet.
+function test_transfer_cancel_wait_first_run_of_a_new_store()
+{
+	$installed = 1770000000;
+	$first = $installed + 10 * 86400;
+	$state = array('until' => 0, 'seen' => 0, 'told' => 0);
+
+	$step = pg_transfer_cancel_step($state, pg_transfer_cancel_run_before(0, $installed), $first);
+	pg_assert_false($step['cancel']);
+	pg_assert_same($first + PG_TRANSFER_CANCEL_WAIT, $step['state']['until']);
+
+	pg_assert_true(pg_transfer_cancel_step($state, pg_transfer_cancel_run_before(0, $installed), $installed + 600)['cancel'], 'a scheduled task set up at once waits for nothing');
+	pg_assert_true(pg_transfer_cancel_step($state, pg_transfer_cancel_run_before(0, 0), $first)['cancel'], 'an upgraded store without a known run is as before');
+	pg_assert_same(1770500000, pg_transfer_cancel_run_before('1770500000', $installed));
+	pg_assert_contains('pg_transfer_cancel_run_before(', pg_test_function_source('pg_transfer_cancel_may_run'));
+}
+
 // Found once and stored: a later run reads the row, whatever was paid since.
 function test_transfer_cancel_limit_is_stored_once_before_the_sweep()
 {
