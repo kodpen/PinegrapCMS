@@ -1157,7 +1157,8 @@ $ring_sizes = function () use ($el, $heading, $para, $link, $span, $container, $
                     $eyebrow(lang('Ring sizes')),
                     $heading('h2', lang('Find your ring size'), 'h2 mb-2'),
                     $para(lang('Lay a ring that fits on the circles: the one that fills its inside edge is your size. Between two sizes, take the larger.'), 'text-body-secondary mb-1'),
-                    $para(lang('Drawn close to true size on most screens, at 100% zoom.'), 'small text-body-secondary mb-0'),
+                    $para(lang('Check the scale first: lay the short side of a bank card on this line. If the two are not the same length, use a strip of paper instead.'), 'small text-body-secondary mb-2'),
+                    $span('', 'pg-boutique-ring-check', lang('Scale Check Line'), array('_attrs' => array($attr('aria-hidden', 'true')))),
                 ), '', '8'),
             ), '4', '', 'mb-4'),
             $row(array(
@@ -3546,7 +3547,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.5',
+    'version'     => '1.6.6',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',
