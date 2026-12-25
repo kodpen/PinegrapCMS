@@ -952,6 +952,16 @@ function ws_calsync_apply_move($viewer, $user, $task_id, $when)
     }
 
     $check = ws_task_update_check($viewer, $task, $fields);
+
+    // A day somebody on it is away is theirs to give who may hand it over so.
+    if ($check['ok']) {
+        $refusal = ws_task_handover_refusal($viewer, array_merge($task, $fields), ws_task_assignee_ids((int) $task['id']));
+
+        if ($refusal !== '') {
+            $check = array('ok' => false, 'error' => $refusal);
+        }
+    }
+
     $result = $check['ok'] ? ws_task_update($viewer, $task, $fields) : $check;
 
     if (!$result['ok']) {
