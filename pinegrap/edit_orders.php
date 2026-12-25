@@ -110,7 +110,8 @@ if (!empty($_POST['orders'])) {
                     orders.payment_installment,
                     orders.installment_charges,
                     contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
-                    orders.charged_currency, orders.charged_rate" : "") . "
+                    orders.charged_currency, orders.charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
+                    orders.prices_include_tax" : "") . "
                 FROM orders
                 LEFT JOIN user ON orders.user_id = user.user_id
                 LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -238,7 +239,8 @@ if (!empty($_POST['orders'])) {
                         }
 
                         //if tax_rate_included_for_parasut checked
-                        if($product_tax_rate_included == 1){
+                        if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){
+                            // An order whose own prices hold their tax is read so with the box off too.
                             //deduct tax rate from product price, because parasut require tax, calculates and adds to the price.
                             //Pinegrap calculates tax by customer tax zone and add it to order and order can contain taxed product or untaxed.
                             if($product_tax_rate > 0){
