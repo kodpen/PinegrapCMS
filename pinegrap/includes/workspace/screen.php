@@ -1472,9 +1472,11 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        $output .= ws_ai_made_script();
+
         // "Convert to text" under a voice message (pg_voice_text.js), small
         // enough to come with the page rather than with the loader.
-        return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . ws_ai_made_script()
+        return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
             . ws_record_loader(pg_js_bundle_urls('assets/js/workspace.min.js'), get_date_picker_format() . pg_fields_script_tags());
     }
 
@@ -1495,14 +1497,14 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // channel note's Edit window and a file's preview window draw it.
     $output .= pg_doc_head_includes();
 
-    // "Convert to text" under a voice message (pg_voice_text.js), which the
-    // player in workspace.min.js asks for.
-    $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
-
     // The cards of what an assistant's answer made, for every reader.
     if ($mode === 'channels') {
         $output .= ws_ai_made_script();
     }
+
+    // "Convert to text" under a voice message (pg_voice_text.js), which the
+    // player in workspace.min.js asks for.
+    $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
 
     $output .= pg_js_bundle_tags('assets/js/workspace.min.js');
 
