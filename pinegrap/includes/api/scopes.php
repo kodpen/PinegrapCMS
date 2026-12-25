@@ -18,7 +18,7 @@
 // chose. Here the operator's choice is stored verbatim and the implication is
 // applied once, on the way in, by api_scopes_expand().
 
-if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
+if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LOADED')) {
 	exit;
 }
 

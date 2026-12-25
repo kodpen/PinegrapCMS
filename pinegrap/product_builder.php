@@ -1805,7 +1805,7 @@ function pg_pb_create_group($group)
         foreach ($group['attribute_meta'] as $meta) {
             $attribute_id = isset($meta['id']) ? (int) $meta['id'] : 0;
 
-            if (!$attribute_id) {
+            if (!$attribute_id || in_array($attribute_id, pg_product_attribute_several_ids(), true)) {
                 continue;
             }
 
@@ -4032,8 +4032,8 @@ function pg_pb_bin_location_ids()
 
 /**
  * The pre-order switch beside the back order one, with the date the stock
- * is expected (includes/fn/preorder.php); '' before the upgrade adds the
- * columns. An ended pre-order is drawn off: saving it again would be
+ * is expected and how many may be pre-ordered (includes/fn/preorder.php),
+ * with how many already are; '' before the upgrade adds the columns. An ended pre-order is drawn off: saving it again would be
  * refused for its past date.
  *
  * @param  callable $v The screen's value reader.
@@ -4048,6 +4048,17 @@ function pg_pb_render_preorder_row($v)
     $today = pg_preorder_today();
     $date = pg_preorder_date_parse((string) $v('preorder_date', ''));
     $running = !empty($v('preorder', 0)) && is_string($date) && ($date > $today);
+    $limit = '';
+
+    if (pg_preorder_limit_ready()) {
+        $sold = $running ? pg_preorder_sold((int) $v('id', 0)) : 0;
+        $limit = '
+                <div class="col-12 pg-field-span-3 mt-3">
+                    <label for="preorder_limit" class="form-label">' . lang('How many may be pre-ordered') . '</label>
+                    <input type="number" min="1" max="999999999" step="1" inputmode="numeric" name="preorder_limit" id="preorder_limit" class="form-control" value="' . h($running ? (string) $v('preorder_limit', '') : '') . '" aria-describedby="preorder_limit_help" />
+                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . ($running ? ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format($sold, 0, '', pg_pb_thousands_separator())))) : '') . '</div>
+                </div>';
+    }
 
     return pg_pb_render_switch_row(
         pg_pb_render_switch(array(
@@ -4060,7 +4071,7 @@ function pg_pb_render_preorder_row($v)
                 '<div class="col-12 pg-field-span-3">
                     <label for="preorder_date" class="form-label">' . lang('Ships From') . '</label>
                     <input type="date" data-pg-date name="preorder_date" id="preorder_date" class="form-control" min="' . h(date('Y-m-d', strtotime($today . ' +1 day'))) . '" value="' . h($running ? $date : '') . '" />' . get_date_picker_format() . pg_fields_script() . '
-                </div>',
+                </div>' . $limit,
         )));
 }
 
@@ -5054,7 +5065,13 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $today = pg_preorder_today();
     $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
-    foreach (pg_bundle_items($product_id) as $item) {
+    $items = pg_bundle_items($product_id);
+
+    // Sets the stock locations hold and the shop does not sell.
+    $apart = pg_bundle_parts_apart_note($items);
+    $apart = ($apart !== '') ? '<div class="alert theme-info" role="status">' . $apart . '</div>' : '';
+
+    foreach ($items as $item) {
         $label = pg_bundle_item_label($item);
         $rows .= pg_pb_render_bundle_row($item['product_id'], $label, $item['quantity']);
 
@@ -5119,7 +5136,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                         <div class="invalid-feedback">' . h(pg_pb_bundle_discount_problem('-')) . '</div>
                                                     </div>
                                                     <div class="col-12 my-3">
-                                                        ' . $refused . $waits . '
+                                                        ' . $refused . $waits . $apart . '
                                                         <div class="alert theme-info" role="status" id="pg_pb_bundle_price_gaps"' . ((($pricing === 'sum') && ($price_gaps !== '')) ? '' : ' hidden') . '>' . $price_gaps . '</div>
                                                         <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
                                                         <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
@@ -8162,6 +8179,10 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     foreach ($email_fields as $field => $message) {
         $address = (isset($_POST[$field]) && is_scalar($_POST[$field])) ? trim((string) $_POST[$field]) : '';
 
+        if (pg_email_one_spelling($address) !== $address) {
+            $address = $_POST[$field] = pg_email_one_spelling($address);
+        }
+
         if (($address !== '') && (validate_email_address($address) == FALSE)) {
             output_error(lang($message) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
         }
@@ -8295,7 +8316,8 @@ function pg_pb_validate_product_post($user, $product_id = 0)
         $preorder_problem = pg_preorder_problem(
             !empty($_POST['preorder']),
             isset($_POST['preorder_date']) ? $_POST['preorder_date'] : '',
-            pg_preorder_today());
+            pg_preorder_today(),
+            isset($_POST['preorder_limit']) ? $_POST['preorder_limit'] : '');
 
         if ($preorder_problem !== '') {
             output_error(lang($preorder_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
@@ -9054,6 +9076,8 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
             break;
 
         case 'email':
+            $value = pg_email_one_spelling($value);
+
             if (($value !== '') && (validate_email_address($value) == false)) {
                 return $fail(lang($more['invalid']));
             }

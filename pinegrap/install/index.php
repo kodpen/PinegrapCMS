@@ -41,6 +41,13 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 
 }
 
+// Settings are changed through pg_ini_set(): a host may have disabled ini_set().
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // If an admin has not specifically requested that error reporting not be set by PineGrap, then
 // set error_reporting to what is generally best for PineGrap. Don't show PHP notices, strict,
 // and deprecated messages. E_DEPRECATED is only available in newer PHP versions.  We allow
@@ -48,15 +55,15 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 // PHP 7.2+, PHP is showing more warnings, so an admin might not want PineGrap to control this.
 if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
     if (defined('E_DEPRECATED')) {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
     } else {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE);
     }
 }
 
 
-ini_set('max_execution_time', '9999');
-ini_set('default_charset', 'utf-8');
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('default_charset', 'utf-8');
 define('VERSION', true);
 // Turn off mysqli error reporting, because we will handle errors manually.
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -298,10 +305,6 @@ if(defined('EDITION')){
 
 // The installer comes without init.php, which raises PHP's memory limit for
 // every other request before the code is read.
-if (!defined('PG_FUNCTIONS_DIR')) {
-	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
-}
-
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
 pg_memory_limit_raise();
 
@@ -414,7 +417,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 	// which would allow their session to be hijacked.
 	if (check_if_request_is_secure() == true) {
 
-		ini_set('session.cookie_secure', true);
+		pg_ini_set('session.cookie_secure', true);
 
 	}
 
@@ -423,7 +426,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 	// This prevents various hacking methods.
 	if (version_compare(PHP_VERSION, '5.2.0', '>=') == true) {
 
-		ini_set('session.cookie_httponly', true);
+		pg_ini_set('session.cookie_httponly', true);
 
 	}
 
@@ -1215,6 +1218,18 @@ function get_install_system_checks() {
 		'state' => ($memory_advice === '') ? 'ok' : 'warning',
 		'detail' => $memory_advice
 	);
+
+	// Pinegrap runs without it, on the settings the host chose.
+	if (!function_exists('ini_set')) {
+
+		$checks[] = array(
+			'label' => lang('PHP settings'),
+			'value' => lang('Fixed by the host'),
+			'state' => 'warning',
+			'detail' => lang('ini_set() is disabled on this server. Pinegrap works without it; ask your host to allow it, so that long tasks get the time and memory they need.')
+		);
+
+	}
 
 	$database_value = lang('Not available');
 
@@ -5815,9 +5830,9 @@ else {
 			"SELECT user_id, user_username, user_email, user_role
 			FROM user
 			WHERE
-				(user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "')
-				OR (user_username = '" . escape($liveform->get_field_value('admin_username')) . "')
-			ORDER BY (user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "') DESC, user_id
+				(" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ")
+				OR (" . pg_email_address_sql('user_username', $liveform->get_field_value('admin_username')) . ")
+			ORDER BY (" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ") DESC, user_id
 			LIMIT 1");
 
 		$install_admin_message = '';
@@ -6759,11 +6774,11 @@ function start_install_stream() {
 	$install_streaming = true;
 
 	// turn off everything that would hold the output back
-	@ini_set('zlib.output_compression', 'Off');
+	@pg_ini_set('zlib.output_compression', 'Off');
 
-	@ini_set('output_buffering', 'Off');
+	@pg_ini_set('output_buffering', 'Off');
 
-	@ini_set('implicit_flush', '1');
+	@pg_ini_set('implicit_flush', '1');
 
 	if (!headers_sent()) {
 
@@ -7414,7 +7429,7 @@ function output_install_update_rollback() {
 
 	}
 
-	ini_set('max_execution_time', '9999');
+	pg_ini_set('max_execution_time', '9999');
 
 	$rollback = pg_update_rollback($name, array('seconds' => pg_update_replace_step_seconds(), 'run' => $run, 'key' => $key));
 
@@ -7972,8 +7987,8 @@ function output_install_lock_screen() {
 							(user_role = 0)
 							AND
 							(
-								(user_username = '" . escape($unlock_username) . "')
-								OR (user_email = '" . escape($unlock_username) . "')
+								(" . pg_email_address_sql('user_username', $unlock_username) . ")
+								OR (" . pg_email_address_sql('user_email', $unlock_username) . ")
 							)
 						LIMIT 1");
 

@@ -2462,6 +2462,32 @@ function pg_card_number_cleared($stored, $key = null): string
 }
 
 /**
+ * The card number a checkout writes on its order. With a payment gateway the
+ * card is the gateway's to charge: the last four digits, whether or not
+ * anything was charged. Without one, staff charge the card by hand: the
+ * number sealed, cleared once the order is processed
+ * (pg_order_card_data_clear()), never in clear.
+ *
+ * @param string|null $card_number the digits typed; '' or null for none
+ * @param bool        $gateway     a payment gateway is chosen, or took the payment
+ * @return string
+ */
+function pg_card_number_kept($card_number, $gateway): string
+{
+    $card_number = (string) $card_number;
+
+    if ($card_number === '') {
+        return '';
+    }
+
+    if ($gateway) {
+        return protect_credit_card_number($card_number);
+    }
+
+    return credit_card_encryption_is_available() ? (string) encrypt_credit_card_number($card_number, ENCRYPTION_KEY) : '';
+}
+
+/**
  * Clear an order's card data: the number masked to its last four digits, the
  * security code emptied. Used once the order is processed (exported, cancelled,
  * or the panel's Remove Card Data).
@@ -2839,7 +2865,8 @@ function pg_cart_restore_unavailable($order_item_id)
         }
     }
 
-    $at_location = pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
+    $at_location = pg_bundle_quantity_at($line['product_id'], $location_id)
+        ?? pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
     $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
     $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
         WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
@@ -4010,8 +4037,10 @@ function pg_catalog_variant_set_minor_units($value)
 /**
  * What would stop a variant set from being written, checked before anything
  * is: the product screen's group mode and POST /product-groups/variant-sets
- * meet the same refusals. Needs no database; the API adds its own checks
- * against the rows (names taken, parent, options) before it writes.
+ * meet the same refusals. Needs no database but for the attributes that tell
+ * no variants apart (pg_product_attribute_several_axis_refusal()); the API
+ * adds its own checks against the rows (names taken, parent, options) before
+ * it writes.
  *
  * @param array $data see pg_catalog_variant_set_create()
  * @return array list of array('field' => ..., 'message' => ...); empty when
@@ -4048,6 +4077,12 @@ function pg_catalog_variant_set_check($data)
         }
     }
 
+    $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+    if ($refusal !== '') {
+        $errors[] = array('field' => 'variants', 'message' => $refusal);
+    }
+
     // What the rules give a row is a price too: a factor or a percentage can
     // take a base the column holds past its top, which the session (not
     // strict) would store as 2147483647 without a word.
@@ -4067,6 +4102,30 @@ function pg_catalog_variant_set_check($data)
     }
 
     return $errors;
+}
+
+/**
+ * The attributes a variant set is written with: the ones its group lists
+ * and the ones its rows name. Pure.
+ *
+ * @param array $data see pg_catalog_variant_set_create()
+ * @return int[]
+ */
+function pg_catalog_variant_set_attribute_ids($data)
+{
+    $ids = array();
+
+    foreach ((isset($data['attribute_meta']) && is_array($data['attribute_meta'])) ? $data['attribute_meta'] : array() as $meta) {
+        $ids[] = (is_array($meta) && isset($meta['id'])) ? (int) $meta['id'] : 0;
+    }
+
+    foreach ((isset($data['variants']) && is_array($data['variants'])) ? $data['variants'] : array() as $variant) {
+        foreach ((is_array($variant) && isset($variant['attributes']) && is_array($variant['attributes'])) ? $variant['attributes'] : array() as $pair) {
+            $ids[] = (is_array($pair) && isset($pair['attribute_id'])) ? (int) $pair['attribute_id'] : 0;
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
 }
 
 /**
@@ -4337,6 +4396,22 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         $group['user'] = $user_id;
     }
 
+    // Until its products are written nothing tells a set's attributes are
+    // chosen by, so no mark is given meanwhile; one given since the check
+    // above refuses the set.
+    $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+    if ($locked) {
+        pg_product_attribute_several_ids(true);
+        $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+        if ($refusal !== '') {
+            pg_product_attribute_several_unlock();
+
+            return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => array(array('field' => 'variants', 'message' => $refusal)), 'parent_note' => '');
+        }
+    }
+
     $group_id = pg_pb_create_group($group);
 
     $ai_posted   = isset($opts['ai_fields']) ? $opts['ai_fields'] : null;
@@ -4363,6 +4438,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_pb_apply_barcode($product_id, isset($variant['barcode']) ? $variant['barcode'] : '', isset($opts['barcode_auto']) ? $opts['barcode_auto'] : null);
 
         $product_ids[] = $product_id;
+    }
+
+    if ($locked) {
+        pg_product_attribute_several_unlock();
     }
 
     if (!empty($data['price_rules'])) {
@@ -6879,7 +6958,7 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
     $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
     if ($folded === '') {
         // Nothing to fold: compared as it is written.
-        $address = "(orders.billing_email_address = '" . e($email) . "')";
+        $address = "(" . pg_email_address_sql('orders.billing_email_address', $email) . ")";
     } else {
         $at = strrpos($folded, '@');
         $local = substr($folded, 0, $at);
@@ -10630,9 +10709,12 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
- * Decimal and thousands separators of the site language, read from the
- * translation of the sample figure "1,234.56". A translation that is missing
- * or does not have that shape leaves the software's own separators.
+ * Decimal and thousands separators of the language being written
+ * (pg_page_language()). The panel's are read from the translation of the
+ * sample figure "1,234.56"; a page or an e-mail in another language takes
+ * that language's sample (pg_tr_number_sample()), whether or not the
+ * software has texts for it. A sample that is missing or does not have that
+ * shape leaves the software's own separators.
  *
  * @return array ['decimal' => string, 'thousands' => string]
  */
@@ -10642,15 +10724,16 @@ function pg_number_separators()
 
     // Kept per language: a request can hold another one for a part of it (a
     // customer's e-mail, pg_tr_hold_language()) and go on in its own.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
-    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+    $language = function_exists('pg_page_language') ? pg_page_language() : '';
+    $other = function_exists('pg_tr_active') && (pg_tr_active() || ($language !== pg_software_language_spoken()));
+    $key = $language . ($other ? '|page' : '');
 
     if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
-        // A page served in another language writes figures that language's
-        // way (Settings > Languages and Translation).
-        if ($locale !== '') $sample = $locale;
+        // Settings > Languages and Translation, else the known languages.
+        $own = $other ? pg_tr_number_sample($language) : '';
+        if ($own !== '') $sample = $own;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
@@ -11487,6 +11570,10 @@ function check_inventory($liveform)
     if (pg_cart_checks_wait()) {
         return;
     }
+
+    // A pre-order with a limit first: its lines are on the back order path,
+    // so no stock check below reads them (includes/fn/preorder.php).
+    pg_preorder_cart_check($liveform);
 
     // A cart with a bundle is checked against one stock pool, so a component
     // in a bundle and bought alone counts once (includes/fn/bundles.php).
@@ -12748,7 +12835,7 @@ function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
 {
     $pairs = array();
 
-    foreach ((array) $copy as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($copy) as $attribute_id => $option_id) {
         $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
     }
 
@@ -15596,7 +15683,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
+    $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
@@ -16856,14 +16943,23 @@ function pg_products_import_price_cents($value)
  * fifteen digits, as on the product screen (pg_pb_price_above_column_top()).
  * A cell that is not an amount at all is refused with 'too_large' false.
  *
+ * With $comma, the file writes its decimals with a comma
+ * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
+ * 1234, not 1.23.
+ *
  * @param mixed $value
+ * @param bool  $comma
  * @return array  'cents' (int, or null when refused), 'too_large' (bool)
  */
-function pg_products_import_price_read($value)
+function pg_products_import_price_read($value, $comma = false)
 {
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        $value = str_replace('.', '', $value);
+    }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
@@ -16905,6 +17001,33 @@ function pg_products_import_price_read($value)
     return array('cents' => (int) $amount, 'too_large' => false);
 }
 
+/**
+ * Whether the prices of a CSV file are written with a decimal comma: one of
+ * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
+ * Excel saves such a file where the comma is the country's decimal mark, and a
+ * whole price beside them, 1.234, is one thousand two hundred and thirty-four.
+ * A file whose prices show neither, or both, says nothing. Pure.
+ *
+ * @param iterable $cells the file's price cells
+ * @return bool
+ */
+function pg_products_import_comma_prices($cells)
+{
+    $comma = false;
+
+    foreach ($cells as $cell) {
+        $figure = (string) preg_replace('/[^0-9.,]/', '', (string) $cell);
+
+        if (preg_match('/\.\d{1,2}$/D', $figure) || preg_match('/^(?:\d*\.\d{4,}|\d{4,}\.\d+|0\.\d+|[\d,]*,\d{3}\.\d+)$/D', $figure)) {
+            return false;
+        }
+
+        $comma = $comma || (preg_match('/,\d{1,2}$/D', $figure) === 1);
+    }
+
+    return $comma;
+}
+
 // The money cells of one import row, read before the database is touched.
 // $money_positions maps each money column the header has (price,
 // extra_shipping_cost, compare_at_price) to its position. Returns
@@ -16918,7 +17041,9 @@ function pg_products_import_price_read($value)
 // A function of its own because the importer keeps each header column's
 // position in a script variable named <column>_key: a loop there with a
 // variable such as $price_key overwrote the price column's position.
-function pg_products_import_row_prices($row, $money_positions)
+// $comma: the file's prices are written with a decimal comma
+// (pg_products_import_comma_prices()).
+function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
@@ -16931,7 +17056,7 @@ function pg_products_import_row_prices($row, $money_positions)
             continue;
         }
 
-        $read = pg_products_import_price_read($cell);
+        $read = pg_products_import_price_read($cell, $comma);
 
         if ($read['cents'] === null) {
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);

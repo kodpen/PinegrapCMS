@@ -29,7 +29,9 @@
  *        with a deposit (includes/fn/booking_deposit_pay.php)
  *   {"action": "payment"}
  *        -> {"ok": true, "state": "open"|"done"|"expired"|"none", …}
- *        ("done" carries message and manage as confirm does, once)
+ *        ("done" carries message and manage as confirm does, once, and
+ *        "when": {"day": "YYYY-MM-DD", "label": "09:00"}, null when the
+ *        booking does not hold its time)
  *   {"action": "release"}
  *        -> {"ok": true}
  *

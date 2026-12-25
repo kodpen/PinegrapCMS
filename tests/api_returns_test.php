@@ -380,8 +380,33 @@ function test_api_returns_write_functions_answer_a_code()
 		pg_assert_contains($code, $refund);
 	}
 
-	pg_assert_same(6, substr_count($move, ', $log_user);'), 'each log line of a move');
+	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
 	pg_assert_same(7, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+}
+
+// The goods' stock: receive may carry it, stock needs it and a return whose
+// goods are here.
+function test_api_returns_goods_into_stock()
+{
+	$row = array('received_at' => '1792908000') + api_returns_test_row('received');
+	$read = api_return_goods_read(array(array('order_item_id' => 50, 'fit_quantity' => 2, 'fit_location_id' => 1, 'unfit_location_id' => 3, 'unfit_reason' => 'cracked')));
+
+	pg_assert_same(array(50 => array('fit_quantity' => 2, 'parts' => array(), 'location' => 1, 'unfit_location' => 3, 'reason' => 'cracked')), $read['said']);
+	pg_assert_same(array(72 => 3), api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72, 'fit_quantity' => 3)))))['said'][51]['parts']);
+
+	foreach (array(array(array('fit_quantity' => 1)), array(array('order_item_id' => 50), array('order_item_id' => 50)), array(array('order_item_id' => 50, 'fit_quantity' => 1.5)), array('x'), array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72))))) as $items) {
+		pg_assert_false(api_return_goods_read($items)['ok']);
+	}
+
+	$checked = api_return_action_check($row, array('action' => 'stock', 'items' => array(1)), array('goods' => $read));
+	pg_assert_same(array(true, 'stock', $read['said']), array($checked['ok'], $checked['to'], $checked['options']['stock']));
+	pg_assert_same('items', api_return_action_check($row, array('action' => 'stock'))['field'], 'nothing said');
+	pg_assert_same('return_not_movable', api_return_action_check(api_returns_test_row('approved'), array('action' => 'stock', 'items' => array(1)), array('goods' => $read))['code']);
+	pg_assert_same($read['said'], api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive', 'items' => array(1)), array('goods' => $read))['options']['stock']);
+	pg_assert_false(isset(api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive'))['options']['stock']), 'left out: as before');
+	pg_assert_same(422, api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'items' => array(1)))['http'], 'another action does not read it');
+	pg_assert_same(array(array('order_item_id' => 50, 'product_id' => 70, 'location_id' => null, 'quantity' => -1, 'fit' => true)),
+		api_return_stock_moves_present(array(array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => -1, 'fit' => true), array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => 0, 'fit' => true))));
 }
 
 function test_api_returns_write_refusals_map_to_codes()

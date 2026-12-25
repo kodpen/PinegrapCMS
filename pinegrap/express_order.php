@@ -159,9 +159,10 @@ if (!$is_gateway_return) {
     // Identity / tax number for the invoice (contacts.tax_number, read by the
     // ERP and the e-document integrations): optional, but when a Turkish
     // billing address carries one it has to be a real one, 10 digits for a
-    // company, 11 for a person. Spaces and dots typed as separators go.
+    // company, 11 for a person. A Turkish number is kept as its digits, any
+    // other as the buyer wrote it (pg_checkout_tax_number()).
     if ($liveform->field_in_session('tax_number')) {
-        $pg_tax_number = preg_replace('/[\s.\-]+/', '', (string) $liveform->get_field_value('tax_number'));
+        $pg_tax_number = pg_checkout_tax_number((string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('billing_country'));
         $liveform->set('tax_number', $pg_tax_number);
         if (($pg_tax_number !== '') && (strtoupper((string) $liveform->get_field_value('billing_country')) === 'TR')
             && !preg_match('/^[0-9]{10,11}$/', $pg_tax_number)) {
@@ -1183,7 +1184,7 @@ if ($order_submitted == false) {
                 // The card is not updated from the billing block, but a card with no
                 // tax number still takes the one typed here: the order keeps none of
                 // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
             }
 
             // So does a card without a phone, when the form had no "Update my

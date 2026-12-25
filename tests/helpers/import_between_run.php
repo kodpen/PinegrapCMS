@@ -105,6 +105,9 @@ eval($holders[0]);
 
 function pg_test_contact_of($id) { return db_item("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"); }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require PG_FUNCTIONS_DIR . '/includes/fn/importers.php';
 require PG_FUNCTIONS_DIR . '/includes/import/shopify.php';
 $out = array();

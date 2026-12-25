@@ -137,7 +137,7 @@ if ($state === 'open') {
 
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h((string) $quote['account_title']) . ' · '
-        . h(lang(array('string' => 'Valid until {var:1}', 'vars' => prepare_form_data_for_output((string) $quote['valid_until'], 'date', false)))) . '</p>'
+        . h(lang(array('string' => 'Valid until {var:1}', 'vars' => erp_quote_page_date((string) $quote['valid_until'])))) . '</p>'
         . '<div class="table-responsive"><table class="table pg-cart-quote-lines pg-cart-quote-stack"><thead><tr><th scope="col" style="min-width:10rem">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h($labels['quantity'])
         . '</th><th scope="col" class="text-end">' . h($labels['price']) . '</th><th scope="col" class="text-end">' . h($labels['discount'])
         . '</th><th scope="col" class="text-end">' . h($labels['tax']) . '</th><th scope="col" class="text-end">' . h($labels['total']) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
@@ -171,7 +171,7 @@ if ($state === 'open') {
 } elseif (($state === 'expired') || ($state === 'closed')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h(($state === 'expired')
-            ? erp_quote_link_expired_text((string) prepare_form_data_for_output((string) $quote['valid_until'], 'date', false))
+            ? erp_quote_link_expired_text(erp_quote_page_date((string) $quote['valid_until']))
             : lang('This quote can no longer be accepted through this link.')) . '</p>' . pg_mail_link_way_on_html();
 } else {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('This link is not valid.')) . '</h1>'
