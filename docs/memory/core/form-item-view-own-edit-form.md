@@ -21,6 +21,9 @@ module: record_page_own_form
 ## What does the Site Log say of a refused field?
 - One line a save, with the page and the fields' labels and never a value, when the sent answer differs from the stored one (`pg_submitted_form_sends_change()`, `pg_submitted_form_refused_line()`). A field sent back unchanged writes nothing, and the save goes on.
 
+## Is a required rows field asked where the page does not offer it?
+- No: `pg_coll_rows_screen_check()` leaves out the fields in `$not_offered`, as the other required fields are.
+
 Tests: `tests/submitted_form_page_offers_test.php`; `tests/design_template_edit_form_test.php` reads every shipped template, backup and the install baseline.
 
 Related: docs/memory/core/form-item-view-offered-fields.md

@@ -172,6 +172,17 @@ function test_page_offers_the_log_line_names_page_and_fields()
 	pg_assert_contains(str_repeat('n, ', 9) . '…)', $line, 'a long list is cut');
 }
 
+function test_page_offers_asks_no_row_of_a_field_it_does_not_offer()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$rows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
+	$check = substr($rows, strpos($rows, 'function pg_coll_rows_screen_check('));
+
+	pg_assert_contains('$office_use_only_access, !$submitted_forms_manager, $not_offered);', $save);
+	pg_assert_contains('array_map(\'intval\', $not_offered)', $check);
+	pg_assert_true(strpos($check, 'array_map(\'intval\', $not_offered)') < strpos($check, 'pg_coll_rows_screen_refusal('), 'left out before it is asked');
+}
+
 function test_page_offers_decides_the_answers_the_rules_read()
 {
 	$liveform = new class {
