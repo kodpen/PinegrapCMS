@@ -262,3 +262,19 @@ function test_every_n_api_fields()
 	pg_assert_true(api_offer_action_in(array('repeat' => 'maybe') + $row)[1] !== '', 'not a switch');
 	pg_assert_true(api_offer_action_in(array('target' => 'product', 'product_id' => 1, 'repeat' => true) + $row)[1] !== '', 'only with cheapest');
 }
+
+// The card "Buy 3 from a group, cheapest is free" promises the least expensive
+// of the three; with the switch off it freed whatever was cheapest in the cart.
+function test_every_n_group_template_frees_the_groups_cheapest()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+
+	pg_assert_true(preg_match("/key === 'groupcheapest'\\) \\{(.*?)\\} else if/s", $js, $template) === 1, 'the template is found');
+	pg_assert_contains("newAction('discount product', { value: 100, target: 'cheapest', group: true })", $template[1], 'only among the products in the condition');
+
+	// A 1,00 bag beside three pieces of the group: a piece of the group is freed.
+	$lines = array(every_n_line(1, 2000, 2), every_n_line(2, 1500, 1), every_n_line(9, 100, 1));
+	$counts = array(array('quantity' => 3, 'products' => array(10, 20, 30)));
+	pg_assert_same(array(9 => 1), pg_offer_cheapest_pick(every_n_action(false, false), $counts, $lines), 'the switch off');
+	pg_assert_same(array(2 => 1), pg_offer_cheapest_pick(every_n_action(false, true), $counts, $lines), 'the switch on');
+}
