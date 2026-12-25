@@ -528,7 +528,7 @@ if (!empty($language_redirect_ready)) {
                             </div>
                         </div>
                     </div>' . $output_language_redirect_check . '
-                    <div class="col-12">' . pg_geo_settings_note() . '
+                    <div class="col-12">' . pg_geo_settings_lead(lang('When the location decides, the redirect finds it through Cloudflare or the location database.')) . '
                     </div>';
 }
 

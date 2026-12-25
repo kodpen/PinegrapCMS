@@ -3640,6 +3640,8 @@
     "Not done: {var:1} is no longer on the canvas.": "Yapılmadı: {var:1} artık tuvalde yok.",
     "Not done: {var:1} is outside the layers chosen.": "Yapılmadı: {var:1} seçilen katmanların dışında.",
     "Not downloaded yet": "Henüz indirilmedi",
+    "Not downloaded, and a setting needs it": "İndirilmedi ve bir ayarın ona ihtiyacı var",
+    "Not downloaded; no setting needs it yet": "İndirilmedi; henüz hiçbir ayarın ihtiyacı yok",
     "Not drawn": "Çizilmiyor",
     "Not drawn yet": "Henüz çizilmedi",
     "Not drawn: no panel tab was open.": "Çizilmedi: açık bir panel sekmesi yoktu.",
