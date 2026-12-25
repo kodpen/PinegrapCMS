@@ -1317,7 +1317,7 @@ function api_orders_cancel_booking_answer($result) {
 
 	return array(
 		'booking'      => api_order_booking_present($result['facts']),
-		'booking_note' => $notices[0]['text']
+		'booking_note' => implode(' ', array_column($notices, 'text'))
 	);
 
 }
