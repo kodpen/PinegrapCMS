@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The page behind the two links of a sign-up's e-mail
- * (includes/fn/email_confirmation.php): one opens the account with a password
- * chosen here, the other ends the request. Opening the page changes nothing,
+ * (includes/fn/email_confirmation.php): one shows what was entered on
+ * the form, to be corrected, and opens the account with what stands there at
+ * the button and a password chosen here, the other ends the request. Opening the page changes nothing,
  * as mail scanners open links; its button does.
  *
  * @author      Erdal Güral (Kodpen)
@@ -41,7 +42,10 @@ if (($pg_su_state === 'confirm') && pg_link_request_address_known($pg_su_row['em
     $pg_su_state = 'invalid';
 }
 
-$pg_su_name_taken = ($pg_su_state === 'confirm') && pg_sign_up_username_taken($pg_su_row);
+// A username nobody typed is asked for only when the one made from the
+// address is taken; a typed one is shown with the rest and checked at the
+// button.
+$pg_su_ask_username = ($pg_su_state === 'confirm') && ((string) ($pg_su_row['data']['username'] ?? '') === '') && pg_sign_up_username_taken($pg_su_row);
 
 if ($pg_su_post && ($pg_su_state === 'refuse')) {
     $pg_su_state = pg_sign_up_refuse($pg_su_row, $pg_su_token) ? 'refused' : 'invalid';
@@ -51,10 +55,7 @@ if ($pg_su_post && ($pg_su_state === 'confirm')) {
     $pg_su_form->remove();
     $pg_su_form->add_fields_to_session();
 
-    // Both are checked, so the page names every error at once.
-    $pg_su_name_ok = !$pg_su_name_taken || pg_sign_up_username_ok($pg_su_form);
-
-    if (pg_link_request_password_ok($pg_su_form, false) && $pg_su_name_ok) {
+    if (pg_sign_up_fields_ok($pg_su_row, $pg_su_form, $pg_su_ask_username)) {
         $pg_su_done = pg_sign_up_confirm($pg_su_row, $pg_su_token, $pg_su_form);
 
         if ($pg_su_done['ok']) {
@@ -75,34 +76,15 @@ $pg_su_action = h(pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/confirm_sign_up
 
 switch ($pg_su_state) {
     case 'confirm':
-        if (!$pg_su_post && !empty($pg_su_row['data']['remember'])) {
-            $pg_su_form->assign_field_value('remember_me', '1');
+        if (!$pg_su_post) {
+            foreach (pg_sign_up_entered($pg_su_row) + array('remember_me' => empty($pg_su_row['data']['remember']) ? '' : '1') as $pg_su_field => $pg_su_value) {
+                $pg_su_form->assign_field_value($pg_su_field, $pg_su_value);
+            }
         }
 
-        if (!$pg_su_name_taken) {
-            $pg_su_ask = lang('Choose a password to open your account.');
-        } elseif ((string) ($pg_su_row['data']['username'] ?? '') !== '') {
-            $pg_su_ask = lang('The username you asked for was taken meanwhile. Choose another one and a password to open your account.');
-        } else {
-            $pg_su_ask = lang('Choose a username and a password to open your account.');
-        }
-
-        $pg_su_content = $pg_su_form->get_messages() . '<p>' . h($pg_su_ask) . '</p>
-            <form action="' . $pg_su_action . '" method="post">' . $pg_su_hidden;
-
-        if ($pg_su_name_taken) {
-            $pg_su_content .= pg_secure_field_row(h(lang('Username')), 'username', $pg_su_form->field(array(
-                'type'         => 'text',
-                'id'           => 'username',
-                'name'         => 'username',
-                'maxlength'    => '100',
-                'class'        => 'pg-input',
-                'required'     => 'true',
-                'autocomplete' => 'username',
-                'spellcheck'   => 'false')));
-        }
-
-        $pg_su_content .= pg_link_request_password_rows($pg_su_form, false) . '
+        $pg_su_content = $pg_su_form->get_messages() . '<p>' . h(lang('Check what was entered, choose a password and open your account.')) . '</p>
+            <form action="' . $pg_su_action . '" method="post">' . $pg_su_hidden
+            . pg_sign_up_fields_html($pg_su_row, $pg_su_form, $pg_su_ask_username) . '
                 <button type="submit" class="pg-button pg-button-fill w-100">' . h(lang('Open the account')) . '</button>
             </form>';
         break;

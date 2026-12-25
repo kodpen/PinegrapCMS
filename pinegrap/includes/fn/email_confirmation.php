@@ -305,6 +305,7 @@ function pg_sign_up_data($form, array $opts, $email)
         'remember'    => (($form->get_field_value('register_remember_me') == 1) || ($form->get_field_value('remember_me') == 1)),
         'answered_at' => time(),
         'language'    => pg_tr_active() ? pg_tr_language() : '',
+        'questions'   => pg_sign_up_questions($opts),
         'opts'        => array_intersect_key($opts, array('contact_fields' => 1, 'contact_group_id' => 1, 'opt_in_asked' => 1, 'sms_opt_in_asked' => 1, 'kvkk_consent' => 1)),
     );
 
@@ -315,6 +316,91 @@ function pg_sign_up_data($form, array $opts, $email)
     }
 
     return $data;
+}
+
+/**
+ * The consent questions the form asked, each in the form's own words, which
+ * the link's page shows beside the answer.
+ *
+ * @param array $opts pg_member_register()'s
+ * @return string[] text, keyed by field: opt_in, opt_in_sms, legal_kvkk
+ */
+function pg_sign_up_questions(array $opts)
+{
+    $questions = array();
+    $asked = array('opt_in' => !empty($opts['opt_in_asked']), 'opt_in_sms' => !empty($opts['sms_opt_in_asked']));
+    $tree = null;
+
+    if (((int) ($opts['widget_id'] ?? 0) > 0) && ($asked['opt_in'] || $asked['opt_in_sms'])) {
+        $tree = json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . (int) $opts['widget_id'] . "'"), true);
+    }
+
+    foreach (array_keys(array_filter($asked)) as $name) {
+        $text = is_array($tree) ? pg_sign_up_widget_question($tree, $name) : '';
+        $questions[$name] = ($text !== '') ? $text : (($name === 'opt_in') ? pg_sign_up_opt_in_label() : pg_sms_opt_in_label());
+    }
+
+    // The consent of the personal data notice stands on every sign-up form of
+    // the site; an application sends it only when it asked.
+    $consent = pg_legal_kvkk_settings()['consent'];
+
+    if (($consent !== '') && (empty($opts['without_browser']) || !empty($opts['kvkk_consent']))) {
+        $questions['legal_kvkk'] = $consent;
+    }
+
+    return array_map('pg_tr_text', $questions);
+}
+
+/**
+ * The site's own sentence for the e-mail question (Site Settings).
+ *
+ * @return string
+ */
+function pg_sign_up_opt_in_label()
+{
+    return defined('OPT_IN_LABEL') ? (string) OPT_IN_LABEL : '';
+}
+
+/**
+ * The words a registration widget puts at a box: its label as the page draws
+ * it, '' when it has none.
+ *
+ * @param array  $tree the widget's tree
+ * @param string $name the box's field name
+ * @return string
+ */
+function pg_sign_up_widget_question(array $tree, $name)
+{
+    // A label bound to the site's own sentence holds a sample text.
+    $bound = function (&$node) use (&$bound) {
+        if (!is_array($node)) {
+            return;
+        }
+
+        if (($node['props']['_bindings']['text'] ?? '') === '__opt_in_label') {
+            $node['props']['text'] = pg_sign_up_opt_in_label();
+        }
+
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as &$child) {
+                $bound($child);
+            }
+
+            unset($child);
+        }
+    };
+
+    $bound($tree);
+    pg_cf_link_labels($tree);
+
+    foreach (_pg_member_controls($tree) as $control) {
+        if (($control['name'] === $name) && ($control['type'] !== 'hidden')) {
+            return trim(str_replace(array('^^__opt_in_label^^', '^^__site_name^^'), array(pg_sign_up_opt_in_label(), _pg_member_site_name()),
+                _pg_member_control_label($tree, $control['node'])));
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -397,34 +483,150 @@ function pg_sign_up_username_taken(array $row)
 }
 
 /**
- * The username typed on the link's page in place of a taken one. Marks the
- * form.
+ * What was entered on the sign-up form, by the field names of the link's
+ * page: the names, the username when the form asked for one, each question
+ * with its answer ('1' or ''), and the mobile number an SMS answer is for.
  *
- * @param object $form username
- * @return bool
+ * @param array $row pg_email_confirmation_by_token()
+ * @return string[]
  */
-function pg_sign_up_username_ok($form)
+function pg_sign_up_entered(array $row)
 {
-    pg_liveform_single_values($form, array('username'));
-    $form->validate_required_field('username', lang('Username is required.'));
-    pg_member_text_lengths($form, array('username' => 'username'));
+    $data = $row['data'];
+    $entered = array('first_name' => (string) ($data['first_name'] ?? ''), 'last_name' => (string) ($data['last_name'] ?? ''));
 
-    if (!$form->check_field_error('username')) {
-        pg_member_username_free($form);
+    if ((string) ($data['username'] ?? '') !== '') {
+        $entered['username'] = (string) $data['username'];
     }
 
-    return !$form->check_field_error('username');
+    foreach (array_keys((array) ($data['questions'] ?? array())) as $name) {
+        $answer = ($name === 'legal_kvkk') ? !empty($data['opts']['kvkk_consent']) : ((string) ($data[$name] ?? '') === '1');
+        $entered[$name] = $answer ? '1' : '';
+    }
+
+    if (isset($entered['opt_in_sms'])) {
+        $number = $data['opts']['contact_fields']['mobile_phone'] ?? '';
+        $entered['mobile_phone'] = is_scalar($number) ? trim((string) $number) : '';
+    }
+
+    return $entered;
+}
+
+/**
+ * The fields of the link's page: what was entered, to be corrected, and the
+ * password.
+ *
+ * @param array  $row
+ * @param object $form
+ * @param bool   $ask_username the username made from the address is taken
+ * @return string HTML
+ */
+function pg_sign_up_fields_html(array $row, $form, $ask_username)
+{
+    $entered = pg_sign_up_entered($row);
+    $html = '';
+    $fields = array(
+        'first_name' => array(lang('First Name'), 'given-name', '50', 'text'),
+        'last_name'  => array(lang('Last Name'), 'family-name', '50', 'text'),
+    );
+
+    if ($ask_username || isset($entered['username'])) {
+        $fields['username'] = array(lang('Username'), 'username', '100', 'text');
+    }
+
+    // Beside the question it is for.
+    if (isset($entered['mobile_phone'])) {
+        $fields['mobile_phone'] = array(lang('Mobile Phone'), 'tel', '50', 'tel');
+    }
+
+    foreach ($fields as $name => $field) {
+        $html .= pg_secure_field_row(h($field[0]), $name, $form->field(array(
+            'type'         => $field[3],
+            'id'           => $name,
+            'name'         => $name,
+            'maxlength'    => $field[2],
+            'class'        => 'pg-input',
+            'required'     => ($name === 'mobile_phone') ? '' : 'true',
+            'autocomplete' => $field[1],
+            'spellcheck'   => 'false')));
+    }
+
+    foreach ((array) ($row['data']['questions'] ?? array()) as $name => $question) {
+        $html .= pg_secure_check_row($name, $form->field(array(
+            'type'  => 'checkbox',
+            'id'    => $name,
+            'name'  => $name,
+            'value' => '1',
+            'class' => 'pg-checkbox')), nl2br(h($question), false));
+    }
+
+    return $html . pg_link_request_password_rows($form, false);
+}
+
+/**
+ * Checks what stands on the link's page at the button. Marks the form.
+ *
+ * @param array  $row
+ * @param object $form
+ * @param bool   $ask_username pg_sign_up_fields_html()'s
+ * @return bool
+ */
+function pg_sign_up_fields_ok(array $row, $form, $ask_username)
+{
+    $entered = pg_sign_up_entered($row);
+
+    pg_liveform_single_values($form, array('first_name', 'last_name', 'username', 'mobile_phone', 'opt_in', 'opt_in_sms', 'legal_kvkk'));
+    $form->validate_required_field('first_name', lang('First Name is required.'));
+    $form->validate_required_field('last_name', lang('Last Name is required.'));
+    pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name', 'username' => 'username'));
+
+    if ($ask_username || isset($entered['username'])) {
+        $form->validate_required_field('username', lang('Username is required.'));
+
+        if (!$form->check_field_error('username')) {
+            pg_member_username_free($form);
+        }
+    } else {
+        // One the page did not ask for is not read.
+        $form->assign_field_value('username', '');
+    }
+
+    if (isset($entered['mobile_phone']) && pg_name_too_long($form->get_field_value('mobile_phone'), 50)) {
+        $form->mark_error('mobile_phone', lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Mobile Phone'), 50))));
+    }
+
+    // Last: it answers for every mark on the form.
+    return pg_link_request_password_ok($form, false);
+}
+
+/**
+ * What the page holds at the button, compared with what was entered.
+ *
+ * @param array  $row
+ * @param object $form
+ * @return array stands (field => value), changed (names of the fields)
+ */
+function pg_sign_up_stands(array $row, $form)
+{
+    $entered = pg_sign_up_entered($row);
+    $stands = array();
+
+    foreach ($entered as $name => $value) {
+        $now = trim((string) $form->get_field_value($name));
+        $stands[$name] = isset($row['data']['questions'][$name]) ? (($now === '1') ? '1' : '') : $now;
+    }
+
+    return array('stands' => $stands, 'changed' => array_keys(array_diff_assoc($stands, $entered)));
 }
 
 /**
  * The confirmation: opens the account with everything the sign-up form does
- * and signs in. The caller has checked the link, the password and the
- * username.
+ * and signs in. What stands on the page at the button counts. The caller has
+ * checked the link and the fields.
  *
  * @param array  $row   pg_email_confirmation_by_token()
  * @param string $token
- * @param object $form  password, password_verify, password_hint, remember_me,
- *                      and username where a taken one was asked for again
+ * @param object $form  pg_sign_up_fields_html()'s fields
  * @return array pg_member_register()'s answer
  */
 function pg_sign_up_confirm(array $row, $token, $form)
@@ -436,18 +638,36 @@ function pg_sign_up_confirm(array $row, $token, $form)
         return array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
     }
 
-    foreach (array('first_name', 'last_name', 'opt_in', 'opt_in_sms') as $name) {
-        $form->assign_field_value($name, (string) ($data[$name] ?? ''));
+    $entered = pg_sign_up_entered($row);
+    $page = pg_sign_up_stands($row, $form);
+    $stands = $page['stands'];
+    $opts = is_array($data['opts'] ?? null) ? $data['opts'] : array();
+
+    // The page does not show the other fields the form filled. They are of
+    // the person who entered them, so another name or number leaves them out.
+    if (array_intersect($page['changed'], array('first_name', 'last_name', 'mobile_phone'))) {
+        $opts['contact_fields'] = array();
     }
 
-    if (!pg_sign_up_username_taken($row)) {
-        $form->assign_field_value('username', (string) ($data['username'] ?? ''));
+    if (isset($stands['mobile_phone'])) {
+        $opts['contact_fields']['mobile_phone'] = $stands['mobile_phone'];
     }
+
+    $opts['kvkk_consent'] = (($stands['legal_kvkk'] ?? '') === '1');
+
+    // A yes to SMS was given for the number entered with it, for no other.
+    $before = array(
+        'email:marketing' => (($entered['opt_in'] ?? '') === '1'),
+        'sms:marketing'   => (($entered['opt_in_sms'] ?? '') === '1') && !in_array('mobile_phone', $page['changed'], true),
+        'contract:kvkk'   => (($entered['legal_kvkk'] ?? '') === '1'),
+    );
 
     $registered = pg_member_register_write($form, array(
-        'email_proven' => true,
-        'answered_at'  => (int) ($data['answered_at'] ?? $row['created_at']),
-    ) + (is_array($data['opts'] ?? null) ? $data['opts'] : array()), $email);
+        'email_proven'    => true,
+        'answered_at'     => (int) ($data['answered_at'] ?? $row['created_at']),
+        'answered_before' => $before,
+        'changed_at_link' => (count($page['changed']) > 0),
+    ) + $opts, $email);
 
     pg_link_request_forget('email_confirmations', $row['id']);
 
@@ -480,27 +700,38 @@ function pg_sign_up_refuse(array $row, $token)
 }
 
 /**
- * Records a sign-up's answers with their two days: a yes waits for
- * confirmation from the day the box was ticked and is given on the day the
- * address was proven; a no counts from the day it was given. The first
- * request's address and browser are not kept.
+ * Records the answers that stood on the link's page at the button. A yes left
+ * standing waits for confirmation from the day it was entered and is given on
+ * the day of the link; a no left standing counts from its own day. An answer
+ * changed there is of the link's day and has the page as its source. The
+ * first request's address and browser are not kept.
  *
  * @param array $person      pg_consent_log_answers()'s
- * @param array $answers     "channel:purpose" => bool
- * @param int   $answered_at
+ * @param array $answers     "channel:purpose" => bool, at the button
+ * @param array $before      the same, as entered on the form
+ * @param int   $answered_at when the form was sent
  * @return void
  */
-function pg_sign_up_consents(array $person, array $answers, $answered_at)
+function pg_sign_up_consents(array $person, array $answers, array $before, $answered_at)
 {
-    $then = array('created_at' => (int) $answered_at, 'ip' => '', 'user_agent' => '', 'source' => 'signup') + $person;
+    $then = array('created_at' => (int) $answered_at, 'ip' => '', 'user_agent' => '');
 
     foreach (pg_consent_log_changes(pg_consent_log_current(pg_consent_log_rows($person)), $answers) as $change) {
         $yes = ($change['status'] === 'granted');
 
-        pg_consent_log_record(array('status' => $yes ? 'pending' : $change['status'], 'announce' => !$yes) + $change + $then);
-
-        if ($yes) {
+        if ($yes !== !empty($before[$change['channel'] . ':' . $change['purpose']])) {
+            pg_consent_log_record($change + array('source' => 'signup_link') + $person);
+        } elseif ($yes) {
+            pg_consent_log_record(array('status' => 'pending', 'announce' => false, 'source' => 'signup') + $change + $then + $person);
             pg_consent_log_record($change + array('source' => 'signup') + $person);
+        } else {
+            pg_consent_log_record($change + array('source' => 'signup') + $then + $person);
+        }
+
+        // The person proved the address with the link: their yes lifts a
+        // block a bounce or a complaint left on it.
+        if (pg_consent_log_resubscribes($change)) {
+            pg_mail_bounce_clear($person['email']);
         }
     }
 }

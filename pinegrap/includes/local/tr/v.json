@@ -786,6 +786,7 @@
     "value is the percentage, such as 50 or -10 (more than -100, at most 1000).": "value yüzdedir; 50 ya da -10 gibi (-100'den büyük, en çok 1000).",
     "value(s) skipped: longer than the field allows.": "değer atlandı: alanın izin verdiğinden uzun.",
     "value-my-car": "aracimi-degerle",
+    "values changed at the link of the e-mail": "değerler e-postadaki bağlantıda değiştirildi",
     "values is an object of record id => new value, at most {var:1}.": "values, kayıt kimliği => yeni değer biçiminde bir nesnedir; en çok {var:1}.",
     "values is an object of record id => new value, or of record id => {field: value}.": "values, kayıt kimliği => yeni değer ya da kayıt kimliği => {alan: değer} biçiminde bir nesnedir.",
     "values, approach, fear free, estimate": "değerler, yaklaşım, korkusuz muayene, fiyat tahmini",

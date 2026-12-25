@@ -167,6 +167,7 @@ function pg_consent_log_sources()
     return array(
         'banner',       // the cookie notice
         'signup',       // registration and membership forms
+        'signup_link',  // an answer changed on the page behind a sign-up's link (email_confirmation.php)
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'unsubscribe',  // the link in an e-mail
@@ -542,7 +543,8 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 
 /**
  * The consent sources whose writes prove the address belongs to the person:
- * a signed-in person's own account, or staff in the panel. Only these (and
+ * a signed-in person's own account, the page behind the link mailed to it, or
+ * staff in the panel. Only these (and
  * the double opt-in confirmation, pg_fs_confirm()) lift a bounce or
  * complaint block. A public form, a checkout, a sign-up, an import, the API,
  * İYS and the cookie banner record consent but never clear. Pure.
@@ -551,7 +553,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
  */
 function pg_consent_log_proving_sources()
 {
-    return array('account', 'panel');
+    return array('account', 'signup_link', 'panel');
 }
 
 /**

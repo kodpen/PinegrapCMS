@@ -682,8 +682,9 @@ function pg_member_register($form, $opts = array())
 // the answers, the sign-in and the staff mail. Reads first_name, last_name,
 // username, password, password_hint, opt_in, opt_in_sms and remember_me from
 // $form. $opts: pg_member_register()'s, email_proven (the address was proven
-// by its link) and answered_at (when the form was sent, where that was an
-// earlier request).
+// by its link), answered_at (when the form was sent, where that was an
+// earlier request), answered_before (its consent answers) and changed_at_link
+// (whether something entered on it was changed since).
 function pg_member_register_write($form, array $opts, $email)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
@@ -730,7 +731,8 @@ function pg_member_register_write($form, array $opts, $email)
 
     // Every contact with this address carries the answer the screen asked
     // for. Without the box the contacts already there keep theirs.
-    pg_audit_site_record('create', 'contacts', $contact_id);
+    pg_audit_site_record('create', 'contacts', $contact_id, array(), empty($opts['changed_at_link']) ? null
+        : pg_audit_label_of('contacts', $columns) . ' · ' . pg_log_lang('values changed at the link of the e-mail'));
     $same_address_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
     if ($same_address_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
@@ -782,7 +784,7 @@ function pg_member_register_write($form, array $opts, $email)
     }
 
     if (!empty($opts['answered_at'])) {
-        pg_sign_up_consents($person, $answers, $opts['answered_at']);
+        pg_sign_up_consents($person, $answers, $opts['answered_before'], $opts['answered_at']);
     } else {
         pg_consent_log_answers($person, $answers, 'signup');
     }

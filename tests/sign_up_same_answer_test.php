@@ -159,26 +159,119 @@ function test_sign_up_username_nobody_typed_is_settled_on_the_links_page()
 	pg_assert_same(false, $asks('', array()), 'made from the address and free: nothing is asked');
 	pg_assert_same(true, $asks('', array('ada')), 'made from the address and taken: the page asks');
 	pg_assert_same(false, $asks('countess', array('ada')), 'a typed one that is free');
-	pg_assert_same(true, $asks('countess', array('countess')), 'a typed one taken since');
 }
 
-// A yes is asked on the day the box was ticked and given on the day the
-// address was proven; a no counts from its own day.
-function test_sign_up_consents_have_both_days()
+// The request of a widget that asks everything, and what the page holds when
+// nothing is touched. $change is what is touched.
+function _sign_up_same_link(array $change = array(), array $entered = array())
 {
-	$rows = _sign_up_same_run(array('door' => 'consents', 'answers' => array('email:marketing' => true, 'sms:marketing' => false, 'contract:kvkk' => true)));
-	$said = array_map(function ($row) {
-		return $row['channel'] . ':' . $row['purpose'] . ' ' . $row['status'] . ' ' . ($row['created_at'] ?? 'now') . ' ' . (($row['announce'] ?? true) ? 'announced' : 'quiet');
-	}, $rows);
+	return _sign_up_same_run(array('door' => 'link', 'accounts' => array('taken'), 'form' => $entered + array(
+		'first_name' => 'Ada', 'last_name' => 'Byron', 'username' => 'ada', 'opt_in' => '1', 'opt_in_sms' => '1',
+		'questions'  => array('opt_in' => 'News by e-mail?', 'opt_in_sms' => 'News by SMS?', 'legal_kvkk' => 'I agree.'),
+		'opts'       => array('opt_in_asked' => true, 'sms_opt_in_asked' => true, 'kvkk_consent' => true, 'contact_fields' => array('mobile_phone' => '05321112233', 'company' => 'Engines Ltd')),
+	), 'stands' => $change + array('first_name' => 'Ada', 'last_name' => 'Byron', 'username' => 'ada', 'mobile_phone' => '05321112233', 'opt_in' => '1', 'opt_in_sms' => '1', 'legal_kvkk' => '1')));
+}
 
+function test_sign_up_link_yes_left_standing()
+{
+	$run = _sign_up_same_link();
+
+	if (!empty($run['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array('first_name' => 'Ada', 'last_name' => 'Byron', 'opt_in' => '1', 'mobile_phone' => '05321112233', 'company' => 'Engines Ltd'), $run['contact']);
 	pg_assert_same(array(
-		'email:marketing pending 500 quiet', 'email:marketing granted now announced',
-		'sms:marketing refused 500 announced',
-		'contract:kvkk pending 500 quiet', 'contract:kvkk granted now announced',
-	), $said);
-	pg_assert_same('', $rows[0]['ip'], 'the first request\'s address is not kept');
-	pg_assert_same(9, $rows[0]['user_id'], 'the person');
-	pg_assert_same(array(), _sign_up_same_run(array('door' => 'consents', 'answers' => array('email:marketing' => true), 'rows' => array(array('id' => 1, 'created_at' => 5, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted')))), 'given before: nothing new');
+		'email:marketing pending signup then', 'email:marketing granted signup now',
+		'sms:marketing pending signup then', 'sms:marketing granted signup now',
+		'contract:kvkk pending signup then', 'contract:kvkk granted signup now',
+	), $run['consents'], 'entered on one day, given on the other');
+	pg_assert_same(array('audit create contacts ', 'account ada', 'unblocked ada@example.org'), $run['done']);
+}
+
+function test_sign_up_link_answers_changed_there()
+{
+	$away = _sign_up_same_link(array('opt_in' => '', 'opt_in_sms' => '', 'legal_kvkk' => ''));
+
+	if (!empty($away['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array('email:marketing refused signup_link now', 'sms:marketing refused signup_link now'), $away['consents'], 'a yes taken away is a no of the day of the link');
+	pg_assert_same('0', $away['contact']['opt_in']);
+	pg_assert_contains('audit create contacts ada@example.org · values changed at the link of the e-mail', implode("\n", $away['done']), 'the trail says so');
+
+	$there = _sign_up_same_link(array(), array('opt_in' => '', 'opt_in_sms' => ''));
+	pg_assert_same(array('email:marketing granted signup_link now', 'sms:marketing granted signup_link now'), array_slice($there['consents'], 0, 2), 'a yes ticked only there');
+
+	$no = _sign_up_same_link(array('opt_in' => '', 'opt_in_sms' => ''), array('opt_in' => '', 'opt_in_sms' => ''));
+	pg_assert_same(array('email:marketing refused signup then', 'sms:marketing refused signup then'), array_slice($no['consents'], 0, 2), 'a no left standing');
+}
+
+function test_sign_up_link_sms_is_for_the_number_shown()
+{
+	$emptied = _sign_up_same_link(array('mobile_phone' => ''));
+
+	if (!empty($emptied['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array(), preg_grep('/^sms/', $emptied['consents']), 'no number, no yes');
+	pg_assert_same(array('mobile_phone' => '', 'company' => ''), array_slice($emptied['contact'], 3), 'the fields the page does not show are left out');
+
+	$other = _sign_up_same_link(array('mobile_phone' => '05339998877'));
+	pg_assert_same(array('sms:marketing granted signup_link now'), array_values(preg_grep('/^sms/', $other['consents'])), 'a yes for another number is of the day of the link');
+	pg_assert_same(array('mobile_phone' => '05339998877', 'company' => ''), array_slice($other['contact'], 3));
+}
+
+function test_sign_up_link_another_name_leaves_the_fields_not_shown_out()
+{
+	foreach (array(array('first_name' => 'Grace'), array('last_name' => 'Hopper')) as $change) {
+		$run = _sign_up_same_link($change);
+
+		if (!empty($run['skipped'])) {
+			return;
+		}
+
+		pg_assert_same($change + array('mobile_phone' => '05321112233', 'company' => ''), array_intersect_key($run['contact'], $change + array('company' => 1, 'mobile_phone' => 1)), key($change));
+	}
+}
+
+function test_sign_up_link_username_is_checked_at_the_button()
+{
+	$run = _sign_up_same_link(array('username' => 'taken'));
+
+	if (!empty($run['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array('username' => 'The username you entered is already in use. Please enter a different username.'), $run['errors']);
+	pg_assert_same(array(), $run['done'], 'nothing is opened');
+	pg_assert_same('account countess', _sign_up_same_link(array('username' => 'countess'))['done'][1], 'another one');
+}
+
+// The e-mails carry nothing that was entered: that is for the link alone.
+function test_sign_up_mails_hold_nothing_entered()
+{
+	foreach (array('pg_sign_up_text', 'pg_email_confirmation_tried_text') as $name) {
+		$source = pg_test_function_source($name);
+		pg_assert_same(0, preg_match('/first_name|last_name|username|\$data/', $source), $name);
+	}
+
+	pg_assert_contains('return pg_sign_up_text(pg_email_confirmation_site(), pg_tr_script_url($url . $token, $data[\'language\']), pg_tr_script_url($url . $refuse, $data[\'language\']));', pg_test_function_source('pg_sign_up_send'), 'the site and the links alone');
+}
+
+// A box is shown with the words the form put at it.
+function test_sign_up_question_words_are_the_forms_own()
+{
+	$label = function (array $props) {
+		return array('type' => 'semantic', 'props' => $props + array('tag' => 'label', '_attrs' => array(array('name' => 'for', 'value' => 'box'))));
+	};
+	$box = array('type' => 'semantic', 'props' => array('tag' => 'input', 'id' => 'box', '_attrs' => array(array('name' => 'type', 'value' => 'checkbox'), array('name' => 'name', 'value' => 'opt_in_sms'))));
+
+	pg_assert_same('Text me about matches', pg_sign_up_widget_question(array('type' => 'root', 'children' => array($box, $label(array('text' => 'Text me about matches')))), 'opt_in_sms'));
+	pg_assert_same('', pg_sign_up_widget_question(array('type' => 'root', 'children' => array($box)), 'opt_in_sms'), 'none: the site\'s sentence stands in');
+	pg_assert_same('', pg_sign_up_widget_question(array('type' => 'root', 'children' => array()), 'opt_in'), 'no such box');
 }
 
 function test_link_request_state()
