@@ -43,7 +43,7 @@ function api_app_guides_test_at($over = array())
 		'mcp'         => 'https://example.com/pinegrap/mcp.php',
 		'mcp_compact' => 'https://example.com/pinegrap/mcp_compact.php',
 		'claude_link' => 'https://claude.ai/settings/connectors?add=1',
-		'start_text'  => 'You are an agent in the Workspace of a Pinegrap site.'
+		'start_texts' => array('computer' => 'You are an agent. Knock.', 'cloud' => 'You are an agent. Poll.')
 	), $over);
 }
 
@@ -62,9 +62,10 @@ function test_api_app_guides_shape()
 
 		pg_assert_true(in_array($guide['acts'], array('application', 'person'), true), $id . ' says who it acts as');
 		pg_assert_true(!empty($guide['kinds']), $id . ' names the kinds it suits');
-		pg_assert_true(count($guide['steps']) >= 2, $id . ' has numbered steps');
+		$ways = isset($guide['ways']) ? array_column($guide['ways'], 'steps') : array($guide['steps']);
+		pg_assert_true(count($ways[0]) >= 2, $id . ' has numbered steps');
 
-		foreach ($guide['steps'] as $step) {
+		foreach (array_merge(...array_values($ways)) as $step) {
 			pg_assert_true($step['title'] !== '', $id . ': every step has a title');
 			pg_assert_true(($step['value'] === '') || ($step['value_id'] !== ''), $id . ': a value has an id for its Copy');
 			pg_assert_true(($step['link'] === '') || ($step['link_label'] !== ''), $id . ': a link has a label');
@@ -87,7 +88,7 @@ function test_api_app_guides_console()
 	pg_assert_same('', $guides['token']['intro'], 'another guide has no first line');
 	pg_assert_same('https://example.com/pinegrap/mcp.php', $values['console_mcp'], 'the MCP server\'s address');
 	pg_assert_same('example.com', $values['console_host'], 'the site\'s host for the allowed hosts');
-	pg_assert_same('You are an agent in the Workspace of a Pinegrap site.', $values['console_start'], 'the start text as the system prompt');
+	pg_assert_same('You are an agent. Poll.', $values['console_start'], 'the start text as the system prompt');
 
 	$titles = implode("\n", array_column($console['steps'], 'title'));
 	pg_assert_contains('vault', $titles, 'the token goes in a vault');
@@ -99,7 +100,7 @@ function test_api_app_guides_console()
 	pg_assert_same('no_secret', api_app_guide_fit($console, 'server', false), 'a key without a secret has no token');
 	pg_assert_same('kind', api_app_guide_fit($console, 'oauth', false), 'never offered on an OAuth application');
 
-	$bare = api_app_guides(api_app_guides_test_at(array('site' => '', 'start_text' => '')));
+	$bare = api_app_guides(api_app_guides_test_at(array('site' => '', 'start_texts' => array())));
 	$ids = array_column($bare['console']['steps'], 'value_id');
 	pg_assert_true(!in_array('console_host', $ids, true), 'no host value without the site address');
 	pg_assert_true(!in_array('console_start', $ids, true), 'no start text without the Workspace');
@@ -136,16 +137,15 @@ function test_api_app_guides_key_and_token_values()
 	$guides = api_app_guides(api_app_guides_test_at());
 	$key = array_column($guides['key_secret']['steps'], 'value', 'value_id');
 	$token = array_column($guides['token']['steps'], 'value', 'value_id');
-	$agent = array_column($guides['agent']['steps'], 'value', 'value_id');
 
 	pg_assert_same('https://example.com', $key['site'], 'the site address comes first');
 	pg_assert_same('curl -u APPLICATION_KEY:SECRET_KEY "https://example.com/pinegrap/integration.php/meta"', $key['curl'], 'one line to try it');
 	pg_assert_same('Authorization: Bearer TOKEN', $token['token_header'], 'the token goes in the Bearer header');
-	pg_assert_same("PINEGRAP_KEY\nPINEGRAP_SECRET", $agent['agent_env'], 'the two environment variables');
-	pg_assert_same('You are an agent in the Workspace of a Pinegrap site.', $agent['agent_start'], 'the start text, English as written');
+	pg_assert_same('You are an agent. Knock.', $guides['agent']['ways']['computer']['start'], 'the start text, English as written');
+	pg_assert_same('You are an agent. Poll.', array_column($guides['console']['steps'], 'value', 'value_id')['console_start'], 'a Console agent polls');
 
-	$no_ws = api_app_guides(api_app_guides_test_at(array('start_text' => '')));
-	pg_assert_true(!in_array('agent_start', array_column($no_ws['agent']['steps'], 'value_id'), true), 'no start text without the Workspace');
+	$no_ws = api_app_guides(api_app_guides_test_at(array('start_texts' => array())));
+	pg_assert_same('', $no_ws['agent']['ways']['cloud']['start'], 'no start text without the Workspace');
 }
 
 // Step 3 of New application knows the key: its curl line says only the
