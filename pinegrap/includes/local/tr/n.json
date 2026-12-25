@@ -3676,6 +3676,7 @@
     "Not in a channel": "Bir kanalda değil",
     "Not in a menu": "Menüde değil",
     "Not in an exhibition": "Bir sergide değil",
+    "Not in the cart: {var:1}, which it requires": "Gereken ürün sepette yok: {var:1}",
     "Not in the feed": "Beslemede yok",
     "Not in the file": "Dosyada yok",
     "Not in the licence": "Lisansta yok",
