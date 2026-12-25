@@ -254,3 +254,17 @@ function test_an_sms_campaign_read_a_week_later_claims_no_figure_it_lost()
 	pg_assert_contains('pg_sms_campaign_queue_words(', pg_test_function_source('pg_messages_campaign_sms_rows'), 'the campaigns list');
 	pg_assert_contains('pg_sms_campaign_queue_words(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php'), 'the campaign itself');
 }
+
+// The links and pictures of pasted HTML that name a page of the site by its
+// path are kept: the campaign puts the site's address before them.
+function test_pasted_html_keeps_the_links_to_the_site_itself()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_html.php');
+	$out = pg_mail_html_clean_outgoing('<body><p><a href="/shop?x=1&amp;y=2#top">Shop</a><a href="/">Home</a><a href="//other.test/a">a</a><a href="/\\other.test">b</a><img src="/files/p.png" alt="P"></p></body>');
+
+	pg_assert_contains('<a href="/shop?x=1&amp;y=2#top">Shop</a>', $out);
+	pg_assert_contains('<a href="/">Home</a>', $out);
+	pg_assert_contains('src="/files/p.png"', $out, 'a picture of the site');
+	pg_assert_true((strpos($out, 'other.test') === false), 'not another host written like a path');
+	pg_assert_true(strpos(pg_mail_html_clean('<p><a href="/shop">Shop</a></p>'), 'href') === false, 'a received mail has no such link');
+}
