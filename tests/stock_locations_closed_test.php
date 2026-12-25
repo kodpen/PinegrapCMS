@@ -297,6 +297,8 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		// A deleted product's rows; the import's before and after picture.
 		'product_builder.php'                    => true,
 		'import_products_f.php'                  => true,
+		// The rows an import locks before it writes them, none is counted.
+		'includes/fn/product_import_run.php'     => true,
 		// The table's own step, its baseline list.
 		'includes/migrations/2026.11.0.php'      => true,
 		'install/index.php'                      => true,

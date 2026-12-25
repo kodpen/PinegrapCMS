@@ -21,7 +21,7 @@ module: order_proofs
 - `pg_order_proof_send()`: the next number, the open version (`sent` or `changes`) becomes `replaced`, an approved one stays. Two senders at once get two numbers (unique key). It runs its own transaction.
 - The file must be the proof's own: a file picked from Files is copied first (`pg_pfu_copy_file()`), as the evidence may not change and it is deleted with the order.
 - `pg_order_proof_answer()`: once, the newest version only. The buyer needs a name, and words for changes; staff may only approve, with a note. Ten answers an hour a line.
-- Both move `orders.last_modified_timestamp`. Both answer `ok`, `code`, `error` (a sentence), `proof`. They check no right and tell nobody: the caller checks first, then mails, rings the bell and announces.
+- Both move `orders.last_modified_timestamp`. Both answer `ok`, `code`, `error` (a sentence), `proof`. They announce the event ([[order-line-proofs-api]]) and do no more: the caller checks the right first, then mails and rings the bell.
 
 ## What does the buyer's link carry?
 - `line=<order item id>&token=…` (`pg_order_proof_link_query()`), an HMAC of the order, the line and the order's reference code under `pg_encryption_key_own()`. It is the same for every version, and `pg_order_proof_link_opens()` refuses it once the order is cancelled. A site without a key of its own makes no link.
@@ -29,9 +29,7 @@ module: order_proofs
 ## Where is the product's switch?
 - Edit Product › After the sale › Proof, "Needs a proof before it is made", off for a new product. The products file has the column `proof_required`, the API and an assistant's proposal the field of that name (a proposal waits for a person), and a copy keeps it.
 
-## What do the later steps find open?
-- Files' "Where is this used?" does not name the proofs' files yet.
-- The erasure, the export and the privacy inventory do not name the table yet; `answer_name`, `answer_note` and `note` are personal.
+## What is open?
 - `delete_order()` removes the rows and files. A marketplace line dropped alone leaves its rows until then; no reader lists them.
 
-Related: docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md
+Related: docs/memory/commerce/order-line-proofs-api.md, docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md

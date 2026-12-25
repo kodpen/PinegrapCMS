@@ -151,7 +151,7 @@ function pg_shop_owed_writes($route_id)
 {
     return in_array((string) $route_id, array(
         'orders.update', 'orders.answers.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
-        'orders.labels.create', 'orders.returns.create', 'returns.update',
+        'orders.labels.create', 'orders.returns.create', 'returns.update', 'orders.proofs.send', 'orders.proofs.approve',
     ), true);
 }
 

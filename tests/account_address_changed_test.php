@@ -25,7 +25,7 @@ function _account_address_run(array $input)
 	$seen = json_decode((string) $output, true);
 	pg_assert_true(is_array($seen), 'the helper answered: ' . (is_array($seen) ? '' : (string) $output));
 
-	return (is_array($seen) ? $seen : array()) + array('changed' => null, 'sessions' => null, 'devices' => null, 'mails' => array(), 'language' => null, 'log' => array());
+	return (is_array($seen) ? $seen : array()) + array('changed' => null, 'sessions' => null, 'devices' => null, 'mails' => array(), 'language' => null, 'log' => array(), 'requests' => array());
 }
 
 function _account_address_source($file)
@@ -42,6 +42,7 @@ function test_account_address_own_change_keeps_the_present_session()
 	pg_assert_same(true, $seen['changed']);
 	pg_assert_same('ad', $seen['sessions'], 'the present browser and the other account\'s');
 	pg_assert_same(array(21), $seen['devices'], 'the account\'s devices end');
+	pg_assert_same(array('lines 1 ana@example.com', 'follow 1'), $seen['requests'], 'its support requests keep a line, then follow when proven');
 }
 
 function test_account_address_staff_change_ends_every_session()

@@ -139,7 +139,9 @@ $accounting_parts['erp-sales'] = array('html' => '
                     </div>' . pg_accounting_settings_choice('local_sale_prices', lang('Prices on the till'), array(
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
-                    ), lang('Product prices are kept without tax and the amount charged is the same.'))
+                    ), pg_prices_include_tax()
+                        ? lang('Product prices are kept with their tax and the amount charged is the same.')
+                        : lang('Product prices are kept without tax and the amount charged is the same.'))
                     . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')))
                     . pg_cash_rounding_setting() . '
                 </div>
