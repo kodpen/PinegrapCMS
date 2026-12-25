@@ -1059,7 +1059,7 @@ function pg_designer_list_designs()
  *
  * @param array $style_ids
  * @param array $user
- * @return array style_id => list of array(id, name, home, draft, locked, stamp, publish_at, unpublish_at)
+ * @return array style_id => list of array(id, name, type, folder, home, draft, locked, stamp, publish_at, unpublish_at)
  */
 function pg_designer_list_pages($style_ids, $user)
 {
@@ -1069,7 +1069,7 @@ function pg_designer_list_pages($style_ids, $user)
     if (!$ids) return $out;
 
     $rows = db_items(
-        "SELECT page_id, page_name, page_style, page_home, page_folder, page_timestamp
+        "SELECT page_id, page_name, page_type, page_style, page_home, page_folder, page_timestamp
          FROM page
          WHERE page_style IN (" . implode(',', $ids) . ") AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql() . "
          ORDER BY (page_home = 'yes') DESC, page_id ASC");
@@ -1080,6 +1080,8 @@ function pg_designer_list_pages($style_ids, $user)
         $out[(int)$r['page_style']][] = array(
             'id'     => (int)$r['page_id'],
             'name'   => (string)$r['page_name'],
+            'type'   => (string)$r['page_type'],
+            'folder' => (int)$r['page_folder'],
             'home'   => ((string)$r['page_home'] === 'yes'),
             'draft'  => pg_page_is_draft($r['page_folder']),
             'locked' => ($access !== 'edit'),
@@ -1474,12 +1476,12 @@ function pg_designer_home_design_card($d, $pages, $ctx)
     $count    = (int)$d['page_count'];
     $home     = ((int)$d['home_count'] > 0);
 
-    // The page the editor and "View on site" open: the home page when the
-    // design has it, otherwise the first page this operator may open.
-    $open = null;
-    foreach ($pages as $p) {
-        if (!$p['locked']) { $open = $p; break; }
-    }
+    // The page the editor and "View on site" open: the design's front page
+    // among the pages this operator may open.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
+    $openable = array_filter($pages, function ($p) { return !$p['locked']; });
+    $front    = pg_design_front_page_key($openable);
+    $open     = ($front === null) ? null : $openable[$front];
     $edit_url = 'edit_system_style.php?id=' . $id . ($open ? '&page=' . (int)$open['id'] : '');
     $view_url = $open ? PATH . encode_url_path($open['name']) : '';
     $add_url  = 'edit_system_style.php?id=' . $id . '&new_page=1';

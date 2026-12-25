@@ -212,6 +212,8 @@ $moving = pg_lbs_move_state_read();
 $busy = pg_lbs_moves_running();
 $report = pg_ltd_report();
 $sets = pg_ltd_sets($report);
+$back_designs = pg_ltc_designs();
+$moved = pg_ltd_moved_styles($report, $back_designs, pg_ltc_runs());
 
 // The one door from All Page Styles (?style=<id>): the style, or the set it
 // moves with, arrives ticked with its dry run drawn; the link's
@@ -263,8 +265,9 @@ $page_list = function ($pages, $summary) {
 
 // One row per style, under its set's head row or under the styles that
 // move alone.
-$style_row = function ($s) use ($state_badges, $region_labels, $page_list, $chosen) {
-    $badge = $state_badges[$s['state']];
+$style_row = function ($s) use ($state_badges, $region_labels, $page_list, $chosen, $moved) {
+    $is_moved = isset($moved[$s['id']]);
+    $badge = $is_moved ? array('bg-1 fg-body border', lang('Already moved')) : $state_badges[$s['state']];
 
     $output_pages = $page_list($s['own'], lang(array('string' => '{var:1} own', 'vars' => array(pg_format_number(count($s['own']), 0)))))
         . $page_list($s['folder'], lang(array('string' => '{var:1} by folder', 'vars' => array(pg_format_number(count($s['folder']), 0)))));
@@ -312,7 +315,7 @@ $style_row = function ($s) use ($state_badges, $region_labels, $page_list, $chos
                 $lines[] = array('fg-secondary', lang(array('string' => '{var:1} pages keep a custom layout inside the system region.', 'vars' => array($s['custom_layouts']))));
                 break;
             case 'no_pages':
-                $lines[] = array('fg-secondary', lang('No page uses this style.'));
+                $lines[] = array('fg-secondary', $is_moved ? lang('Its pages are in the design: it stays so that Back to classic can bring them back.') : lang('No page uses this style.'));
                 break;
         }
     }
@@ -325,7 +328,7 @@ $style_row = function ($s) use ($state_badges, $region_labels, $page_list, $chos
     }
 
     $output_action = '';
-    if ($s['state'] !== 'blocked') {
+    if ($s['state'] !== 'blocked' && !$is_moved) {
         $output_action .= '<input class="check m-1" type="checkbox" name="styles[]" value="' . (int)$s['id'] . '" form="ltd_dry_run" aria-label="' . h($s['name']) . '"' . (isset($chosen[$s['id']]) ? ' checked' : '') . '>';
         $output_action .= '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Open in the Page Design Studio')) . '" href="legacy_to_designer.php?style=' . (int)$s['id'] . '#ltd-dry-run"><i class="bi bi-magic"></i></a>';
     }
@@ -355,11 +358,13 @@ foreach ($sets['sets'] as $set) {
             $files .= '<li class="text-break"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($address) . '</li>';
         }
     }
+    // A set moved whole has nothing left to choose.
+    $set_moved = !array_diff_key(array_flip($set['styles']), $moved);
     $summary = lang(array('string' => '{var:1} stylesheets, {var:2} scripts', 'vars' => array(count($set['refs']['css']), count($set['refs']['js']))));
     $output_rows .= '
         <tbody class="ltd-set">
         <tr class="ltd-set-head">
-            <td class="align-middle text-start"><input class="check m-1" type="checkbox" name="sets[]" value="' . h($set['key']) . '" form="ltd_dry_run" aria-label="' . h($set['name']) . '"' . (isset($chosen_sets[$set['key']]) ? ' checked' : '') . '></td>
+            <td class="align-middle text-start">' . ($set_moved ? '' : '<input class="check m-1" type="checkbox" name="sets[]" value="' . h($set['key']) . '" form="ltd_dry_run" aria-label="' . h($set['name']) . '"' . (isset($chosen_sets[$set['key']]) ? ' checked' : '') . '>') . '</td>
             <th scope="rowgroup" colspan="5" class="align-middle fw-normal">
                 <span class="fw-semibold">' . h($set['name']) . '</span>
                 <span class="small fg-secondary ms-2">' . h(lang(array('string' => '{var:1} styles, {var:2} pages', 'vars' => array(pg_format_number(count($set['styles']), 0), pg_format_number($set['pages'], 0))))) . '</span>
@@ -390,14 +395,13 @@ if ($sets['alone']) {
 // nodes left in its tree and in the components it places
 // (pg_classic_closed_census()); the kinds most often left are named.
 $measure = pg_ltd_closed_measure();
-$figures = pg_ltd_closed_figures($measure['censuses'], count($report), $measure['designs']);
+$figures = pg_ltd_closed_figures($measure['censuses'], count($report) - count($moved), $measure['designs']);
 $left_kinds = array();
 foreach (array_slice($figures['kinds'], 0, 3, true) as $kind => $n) {
     $left_kinds[] = (isset($region_labels[$kind]) ? $region_labels[$kind] : lang('Unknown')) . ' ' . pg_format_number($n, 0);
 }
 // Designs moved earlier: each Legacy design with its fully editable pages,
 // its dry run in a drawer (?earlier=<id>, nothing written) and Convert.
-$back_designs = pg_ltc_designs();
 $earlier_rows = pg_lte_designs($measure, array_column($back_designs, 'id'));
 $earlier_open = is_scalar($_GET['earlier'] ?? null) ? (int)$_GET['earlier'] : 0;
 $earlier_open_row = ($earlier_open > 0) ? pg_lte_row($earlier_rows, $earlier_open) : null;
@@ -410,7 +414,8 @@ $output_summary = '';
 foreach (array(
     array(lang('Pages fully editable'), pg_format_number($figures['editable'], 0) . ' <small>/ ' . pg_format_number($figures['pages'], 0) . '</small>', lang('pages of the moved designs')),
     array(lang('Pages with a classic part'), pg_format_number($figures['classic'], 0), $left_kinds ? implode(' · ', $left_kinds) : lang('no classic part left')),
-    array(lang('Styles still classic'), pg_format_number($figures['styles'], 0), lang('not moved yet')),
+    array(lang('Styles still classic'), pg_format_number($figures['styles'], 0),
+        $moved ? lang(array('string' => 'not moved yet; {var:1} moved ones are kept for Back to classic', 'vars' => array(pg_format_number(count($moved), 0)))) : lang('not moved yet')),
     array(lang('Designs moved'), pg_format_number($figures['designs'], 0), lang('Legacy designs')),
 ) as $tile) {
     $output_summary .= '
