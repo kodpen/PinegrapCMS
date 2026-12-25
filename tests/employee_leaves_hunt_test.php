@@ -88,3 +88,11 @@ function test_employee_leaves_questions_name_scheduled_campaigns()
 	pg_assert_contains("status = 'ready'", $sql);
 	pg_assert_contains("last_modified_user_id = '7' OR (last_modified_user_id = 0 AND created_user_id = '7')", $sql, 'whoever saved it last scheduled it, as pg_email_campaign_scheduler_id() says');
 }
+
+// Only its owner can stop a running timer, so it stops with the account.
+function test_employee_leaves_timer_stops()
+{
+	pg_assert_contains('ws_gone_timer_stop($user_id, true)', pg_test_function_source('ws_channels_user_deleted'), 'a deleted account');
+	pg_assert_contains('ws_gone_timer_stop($user_id, false)', pg_test_function_source('ws_channels_user_left_team'), 'a disabled one or one out of the team');
+	pg_assert_contains('ws_task_time_close($row, null, !$deleted)', pg_test_function_source('ws_gone_timer_stop'), 'as a task that goes to the bin stops it');
+}
