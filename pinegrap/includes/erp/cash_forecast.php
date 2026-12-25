@@ -243,7 +243,28 @@ function erp_cash_forecast_to_base($amount, $currency, $today)
 
     $rate = erp_fx_rate_for($currency, $today);
 
-    return is_array($rate) ? erp_to_base((int) $amount, (float) $rate['rate']) : null;
+    return is_array($rate) ? erp_home_value((int) $amount, (float) $rate['rate']) : null;
+}
+
+/**
+ * What a repeating expense comes to with its tax, in its own currency, as
+ * erp_expense_figures() books it: whole units in a currency without
+ * decimals, unless the amount typed is not whole. Pure.
+ *
+ * @param array $row  amount, includes_tax, tax_rate, currency
+ * @return int
+ */
+function erp_cash_forecast_expense_gross($row)
+{
+    $amount = (int) $row['amount'];
+
+    if ((int) $row['includes_tax'] === 1) {
+        return $amount;
+    }
+
+    $step = pg_money_step_kept(pg_currency_minor_step((string) $row['currency']), array($amount));
+
+    return $amount + erp_apply_rate(intdiv($amount, $step), (float) $row['tax_rate']) * $step;
 }
 
 /**
@@ -342,8 +363,7 @@ function erp_cash_forecast_items($today, $horizon)
     }
 
     foreach (erp_expense_recurrences(true) as $row) {
-        $gross = ((int) $row['includes_tax'] === 1) ? (int) $row['amount'] : (int) $row['amount'] + erp_apply_rate((int) $row['amount'], (float) $row['tax_rate']);
-        $amount = erp_cash_forecast_to_base($gross, (string) $row['currency'], $today);
+        $amount = erp_cash_forecast_to_base(erp_cash_forecast_expense_gross($row), (string) $row['currency'], $today);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
             if ($amount === null) {

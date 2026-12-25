@@ -541,7 +541,7 @@ function pg_contact_wtable_cells_moved(array $types, array $cells, array $merged
  */
 function pg_contact_event_names_contact($event)
 {
-    return (strpos((string) $event, 'customer.') === 0) || ((string) $event === 'contact_group.joined');
+    return (strpos((string) $event, 'customer.') === 0) || in_array((string) $event, array('contact_group.joined', 'affiliate.applied', 'affiliate.approved'), true);
 }
 
 /**
@@ -1451,7 +1451,7 @@ function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array
         FROM opt_in
         INNER JOIN contacts ON contacts.id = opt_in.contact_id
         WHERE
-            (contacts.email_address = '" . e($email_address) . "')
+            (" . pg_email_address_sql('contacts.email_address', $email_address) . ")
             AND (contacts.id != '" . $contact_id . "')
             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -2554,6 +2554,29 @@ function pg_contact_photo_store($user_id, $data)
 }
 
 /**
+ * A tax number typed at a checkout, as the contact card and the invoice carry
+ * it. A Turkish one is its digits: the spaces, dots and dashes typed between
+ * them go. Any other country's is kept as it was written, for its separators
+ * are part of how it is read: 12.345.678/0001-95 without its dots and dash was
+ * 12345678/000195 on the invoice. Searches and the ERP compare two numbers by
+ * their letters and digits. Pure.
+ *
+ * @param string $number  Typed at checkout
+ * @param string $country The billing country's two letters
+ * @return string  At most 20 characters, the width of contacts.tax_number
+ */
+function pg_checkout_tax_number(string $number, string $country): string
+{
+    if (strtoupper(trim($country)) === 'TR') {
+        $number = (string) preg_replace('/[\s.\-]+/u', '', $number);
+    } else {
+        $number = trim((string) preg_replace('/[\s\x{00A0}\p{Cf}]+/u', ' ', $number));
+    }
+
+    return mb_substr($number, 0, 20);
+}
+
+/**
  * The tax fields a checkout writes onto a contact card that is not updated
  * from the billing block: a signed-in customer who unticked "Update my
  * contact info with this billing info", or a checkout layout without that
@@ -2562,17 +2585,18 @@ function pg_contact_photo_store($user_id, $data)
  * it. The order keeps no tax number of its own, so otherwise the number is
  * lost and the account its invoice goes to opens without one.
  *
- * Spaces, dots and dashes typed as separators go, as on the express order
- * screen; both values are cut to their contacts columns.
+ * The number is written as on the express order screen
+ * (pg_checkout_tax_number()); both values are cut to their contacts columns.
  *
  * @param array  $card    The contact row (tax_number, tax_office)
  * @param string $number  Typed at checkout
  * @param string $office  Typed at checkout
+ * @param string $country The billing country's two letters
  * @return array  Column => value to write; empty when nothing is written
  */
-function pg_checkout_contact_tax_fill(array $card, string $number, string $office): array
+function pg_checkout_contact_tax_fill(array $card, string $number, string $office, string $country): array
 {
-    $number = mb_substr((string) preg_replace('/[\s.\-]+/u', '', $number), 0, 20);
+    $number = pg_checkout_tax_number($number, $country);
     $office = mb_substr(trim($office), 0, 100);
 
     if (($number === '') || (trim((string) ($card['tax_number'] ?? '')) !== '')) {
@@ -2595,12 +2619,13 @@ function pg_checkout_contact_tax_fill(array $card, string $number, string $offic
  * @param int    $contact_id
  * @param string $number   Typed at checkout
  * @param string $office   Typed at checkout
+ * @param string $country  The billing country's two letters
  * @param int    $user_id  The signed-in customer, recorded as the card's last editor
  * @param bool   $audit    False for a contact this request made, whose create
  *                         line is written once it is filled in
  * @return bool  True when the card took the number
  */
-function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $office, int $user_id, bool $audit = true): bool
+function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $office, string $country, int $user_id, bool $audit = true): bool
 {
     if ($contact_id <= 0) {
         return false;
@@ -2612,7 +2637,7 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
         return false;
     }
 
-    $fill = pg_checkout_contact_tax_fill($card, $number, $office);
+    $fill = pg_checkout_contact_tax_fill($card, $number, $office, $country);
 
     if ($fill === array()) {
         return false;
@@ -2781,7 +2806,7 @@ function pg_contact_of_address($address)
         return 0;
     }
 
-    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
+    return (int) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $address) . " ORDER BY id LIMIT 1");
 }
 
 /**
@@ -2798,7 +2823,7 @@ function pg_contact_of_recipient($address, $contact_id = 0)
     $contact_id = (int) $contact_id;
 
     if (($address !== '') && ($contact_id > 0)
-        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e($address) . "')") > 0)) {
+        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', $address) . ")") > 0)) {
         return $contact_id;
     }
 

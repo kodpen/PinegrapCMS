@@ -3059,7 +3059,7 @@ if ($selected) {
 						rows="2" minlength="10" maxlength="2000" required></textarea>
 					<div class="d-flex align-items-center gap-3 mt-1">
 						<span class="form-text m-0">' . lang('10 to 2000 characters. The marketplace reviews the answer before the buyer sees it.') . '</span>
-						<button type="submit" class="pg-button pg-button-quiet pg-button-sm ms-auto">' . lang('Answer') . '</button>
+						<button type="submit" class="pg-button pg-button-quiet pg-button-sm ms-auto">' . (lang(array('string' => 'Answer (button)', 'if_known' => true)) ?? lang('Answer')) . '</button>
 					</div>
 				</form>';
 

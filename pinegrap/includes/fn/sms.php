@@ -1185,6 +1185,11 @@ function pg_phone_search_where($column, $value)
  * number, however either is written (pg_phone_search_national()): " OR ..."
  * for each column, or '' when the text is no phone number.
  *
+ * Taking the separators out of a number is dear, one REPLACE() for each kind
+ * of space and dash, so the digits in their order with anything between them
+ * are asked first: 0.1 s for 0.77 s on 200,000 rows. No number is lost, as
+ * one that holds the digits side by side holds them in their order.
+ *
  * @param string[] $columns trusted column names
  * @param mixed    $text    the search box
  * @return string
@@ -1196,7 +1201,8 @@ function pg_phone_search_or_sql(array $columns, $text)
 
     if ($digits !== '') {
         foreach ($columns as $column) {
-            $sql .= " OR " . pg_sms_number_sql($column) . " LIKE '%" . $digits . "%'";
+            $sql .= " OR (" . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
+                . pg_sms_number_sql($column) . " LIKE '%" . $digits . "%')";
         }
     }
 

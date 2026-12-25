@@ -1,6 +1,6 @@
 ---
 name: membership-one-year-hunt
-description: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told in an album and on My Account, what read clean and what was left
+description: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told, from which day a returning member's new days count, what read clean and what was left
 module: membership
 ---
 
@@ -15,6 +15,12 @@ module: membership
 ## What when staff give an ended member a later date?
 - Architect (2026-12-23): a save that starts an ended membership again puts the contact back into the membership contact group, as a renewal does, and the notice names the group. An unticked box is no exception: it is empty for every ended member; staff who do not want the group untick it in the next save. The e-mail consent does not change.
 - The rule is `pg_membership_restarted()` for every writer of the end date; `pg_membership_restart_join()` joins, after the ticked groups are saved. The contact form (`edit_contact.php`) calls it, and so does a contact change approved in the Workspace (`ws_change_write_contact()`), after its UPDATE. The Site API writes no end date, and Import Contacts only adds contacts.
+
+## Does a returning member get the days of an old end date back?
+- Only with a member ID. Staff clear a leaver's member ID and the end date stays on the contact: without an ID there is no membership, whatever the date says, so the new days count from today. Before, the days left were added to the new year.
+- `pg_order_membership_counted_end($member_id, $end)` is the one rule (no ID: no end); a sold renewal (`pg_order_membership_renewal_until()`) and the reward program's days (`pg_order_reward_membership_until()`) both ask it, and so does the receipt's line about the membership.
+- The same at the order and at the payment (`access-opens-when-paid.md`): both go through `pg_order_complete_line_membership()`.
+- Two lines of one order still add up: the first gives the contact a member ID, the second counts from the end the first wrote.
 
 ## What read clean?
 - A renewal before the end or on the last day counts from the old end, a late one from today, both in calendar days; a lifetime membership stays lifetime.

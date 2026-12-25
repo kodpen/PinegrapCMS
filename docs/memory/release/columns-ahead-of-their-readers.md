@@ -6,9 +6,9 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
-| `products.preorder_limit` | 439 | how many pieces may be pre-ordered |
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
 | `erp_cash_transactions` and `erp_cheques`: `account_title`, `account_tax_number` | 434 | the account's name and tax number as they were when the row was written |
+| `orders.prices_include_tax` | 414 | an order whose prices hold their tax (`plans/shop-prices-with-tax.md`, from PT2 on) |
 
 ## What happens when such a job is dropped?
 - It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect reads the table above before the release is cut; a job that lands removes its row.

@@ -30,15 +30,16 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @param array $order          the orders row: id, user_id, status
  * @param bool  $just_completed this session has just placed the order
  * @param bool  $is_mail        the order's own receipt e-mail is drawn
- * @return array account_email, account_url, account_mine (bool), waiting,
+ * @return array account_email, account_url, account_mine (bool),
+ *               account_link_mailed (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
- *               (pg_bundle_order_contents()), bookings (order item id => plain
- *               text), return_url
+ *               (pg_bundle_order_contents()), bookings and events (order
+ *               item id => plain text), return_url
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'return_url' => '');
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'return_url' => '');
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -48,6 +49,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $told['account_email'] = pg_order_new_account_email();
         $told['account_mine'] = pg_order_new_account_drawn_for_customer();
         $told['account_url'] = pg_order_new_account_link();
+        $told['account_link_mailed'] = pg_order_new_account_link_mailed();
     }
 
     // That an order is cancelled its status already says.
@@ -80,6 +82,55 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     }
 
     return $told;
+}
+
+/**
+ * The calendar event dates an order reserved, in words. An order that
+ * reserved none costs one query; nothing is said while the calendars are
+ * off, nor of an event deleted since.
+ *
+ * @param int $order_id
+ * @return array order item id => plain text
+ */
+function pg_order_view_told_events($order_id)
+{
+    $events = array();
+
+    if (!defined('CALENDARS') || (CALENDARS != true)) {
+        return $events;
+    }
+
+    foreach ((array) db_items(
+        "SELECT id, calendar_event_id, recurrence_number
+        FROM order_items
+        WHERE (order_id = '" . (int) $order_id . "') AND (calendar_event_id > 0)" . pg_order_item_active_sql() . "
+        ORDER BY id") as $line) {
+        $words = pg_order_view_told_event_words(get_calendar_event((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
+
+        if ($words !== '') {
+            $events[(int) $line['id']] = $words;
+        }
+    }
+
+    return $events;
+}
+
+/**
+ * One reserved date: the event's name, its day and hour as its page writes
+ * them, and its place. Pure.
+ *
+ * @param array|false $event get_calendar_event()
+ * @return string plain text, '' for an event that is gone
+ */
+function pg_order_view_told_event_words($event)
+{
+    if (!is_array($event)) {
+        return '';
+    }
+
+    $details = array_filter(array(trim((string) $event['date_and_time_range']), trim((string) $event['location'])), 'strlen');
+
+    return $event['name'] . ($details ? ': ' . implode(', ', $details) : '');
 }
 
 /**
@@ -148,6 +199,8 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['account_email'] !== '') && !$placed(array('__new_account_email', '__new_account_set_password_url', 'has_new_account', 'has_set_password_link'))) {
         $lines[] = pg_order_view_told_account_html($told);
+    } elseif (!empty($told['account_link_mailed'])) {
+        $lines[] = h(pg_form_account_no_link_text(true));
     }
 
     if (!empty($told['contents']) && !$placed(array('__item_contents'))) {
@@ -161,6 +214,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['bookings'] !== array()) && !$placed(array('__item_booking'))) {
         $lines[] = h(reset($told['bookings']));
+    }
+
+    if (!empty($told['events']) && !$placed(array('__item_event_name', '__item_event_date'))) {
+        $lines[] = implode('<br>', array_map('h', $told['events']));
     }
 
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {
@@ -194,5 +251,5 @@ function pg_order_view_told_account_html(array $told)
         . '<br>' . h(lang('Email')) . ': <span translate="no">' . h($told['account_email']) . '</span><br>'
         . (($told['account_url'] !== '')
             ? '<a href="' . h($told['account_url']) . '">' . h(lang('Set your password')) . '</a>'
-            : h(lang('You can set a password with "Forgot password" on the sign-in page.')));
+            : h(pg_form_account_no_link_text(!empty($told['account_link_mailed']))));
 }

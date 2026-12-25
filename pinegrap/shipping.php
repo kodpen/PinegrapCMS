@@ -539,11 +539,21 @@ function get_usps_delivery_date($properties) {
             'message' => $message);
     }
 
+    // Without a place the parcel is sent from there is nothing to ask; the
+    // Site Log and the Shipping card tell the owner.
+    $origin = pg_carrier_origin_ask('usps');
+
+    if ($origin === null) {
+        return array(
+            'status' => 'error',
+            'message' => pg_carrier_origin_line('usps', pg_carrier_origin('usps')['missing']));
+    }
+
     $mail_class = pg_usps_mail_class($service);
 
     // One mail class per request: the API answers for the class it is asked
     // about, so only this service's date is cached.
-    $path = pg_usps_delivery_path(ORGANIZATION_ZIP_CODE, $zip_code, $ship_date, $mail_class);
+    $path = pg_usps_delivery_path($origin['zip_code'], $zip_code, $ship_date, $mail_class);
 
     $response = pg_carrier_api_call('usps', 'GET', $path, null);
 
@@ -636,6 +646,16 @@ function get_fedex_delivery_date($properties) {
             'message' => $message);
     }
 
+    // Without a place the parcel is sent from there is nothing to ask; the
+    // Site Log and the Shipping card tell the owner.
+    $origin = pg_carrier_origin_ask('fedex');
+
+    if ($origin === null) {
+        return array(
+            'status' => 'error',
+            'message' => pg_carrier_origin_line('fedex', pg_carrier_origin('fedex')['missing']));
+    }
+
     // If the country is US, then just get the first 5 digits of the zip code. The +4 part
     // probably does not make a difference for the delivery date and it would make the caching
     // less efficient.
@@ -646,7 +666,7 @@ function get_fedex_delivery_date($properties) {
     // Every service is asked for at once, so the delivery dates of the other
     // services land in the cache table from the same answer.
     $request = pg_fedex_rate_request(
-        array('zip_code' => ORGANIZATION_ZIP_CODE),
+        $origin,
         array('zip_code' => $zip_code, 'country' => $country),
         $ship_date,
         $weight,
@@ -1246,6 +1266,14 @@ function get_shipping_realtime_rate($properties) {
                     return false;
                 }
 
+                // No origin, no request: checkout goes on as with a carrier
+                // that gives no rate.
+                $origin = pg_carrier_origin_ask('usps');
+
+                if ($origin === null) {
+                    return false;
+                }
+
                 // Only the mail classes of this service and of enabled shipping
                 // methods are asked for.
                 $mail_classes = array();
@@ -1261,7 +1289,7 @@ function get_shipping_realtime_rate($properties) {
                 // answer.
                 foreach ($pending_packages as $package) {
 
-                    $request = pg_usps_rate_request(ORGANIZATION_ZIP_CODE, $zip_code, $package, $mail_classes, date('Y-m-d'));
+                    $request = pg_usps_rate_request($origin['zip_code'], $zip_code, $package, $mail_classes, date('Y-m-d'));
 
                     log_activity(pg_log_lang(array('string' => 'USPS rate request: {var:1}', 'vars' => array(json_encode($request)))));
 
@@ -1313,9 +1341,17 @@ function get_shipping_realtime_rate($properties) {
                     return false;
                 }
 
+                // No origin, no request: checkout goes on as with a carrier
+                // that gives no rate.
+                $origin = pg_carrier_origin_ask('ups');
+
+                if ($origin === null) {
+                    return false;
+                }
+
                 $ups_account = trim((string) db_value("SELECT ups_account FROM config"));
 
-                $organization_state = ORGANIZATION_STATE;
+                $organization_state = $origin['state'];
 
                 // UPS takes the two-letter code; the site settings may hold
                 // the state's name.
@@ -1334,10 +1370,10 @@ function get_shipping_realtime_rate($properties) {
 
                 $shipper = array(
                     'name'      => (string) ORGANIZATION_NAME,
-                    'address_1' => (string) ORGANIZATION_ADDRESS_1,
-                    'city'      => (string) ORGANIZATION_CITY,
+                    'address_1' => $origin['address_1'],
+                    'city'      => $origin['city'],
                     'state'     => (mb_strlen((string) $organization_state) == 2) ? mb_strtoupper($organization_state) : '',
-                    'zip_code'  => (string) ORGANIZATION_ZIP_CODE);
+                    'zip_code'  => $origin['zip_code']);
 
                 // The rate is cached by ZIP code, so the street is not sent.
                 $ship_to = array(
@@ -1986,6 +2022,9 @@ function get_shipping_methods($properties) {
     
     // determine if an active shipping discount offer exists (we will use this later below)
     $active_shipping_discount_offer_exists = check_if_active_shipping_discount_offer_exists();
+
+    // A recipient who pays no tax is offered the costs without the tax they hold.
+    $untaxed = pg_order_untaxed_recipients($order_id, array((int) $ship_to_id => array('country' => $country, 'state' => $state)))[(int) $ship_to_id] ?? null;
     
     // Loop through all valid shipping methods in order to prepare costs
     foreach ($shipping_methods as $shipping_method_id) {
@@ -2186,8 +2225,8 @@ function get_shipping_methods($properties) {
         }
         
         // convert shipping cost from cents to dollars
-        $shipping_cost = $shipping_cost / 100;
-        $original_shipping_cost = $original_shipping_cost / 100;
+        $shipping_cost = pg_recipient_shipping_cost($shipping_cost, $untaxed) / 100;
+        $original_shipping_cost = pg_recipient_shipping_cost($original_shipping_cost, $untaxed) / 100;
 
         if ($discounted) {
             $cost_info = prepare_price_for_output($original_shipping_cost * 100, $discounted, $shipping_cost * 100, 'html');

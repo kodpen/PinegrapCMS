@@ -1242,9 +1242,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // Shipping — sum across recipients' chosen methods (only meaningful
         // after the visitor has completed the shipping step). The summary
         // names it while it is above zero (has_shipping_charge).
-        $_pg_ship_sum = (int)db_value(
-            "SELECT COALESCE(SUM(shipping_cost), 0) FROM ship_tos WHERE order_id = '$oid_esc'"
-        );
+        $_pg_ship_sum = pg_order_shipping_sum($order_id);
         if ($_pg_ship_sum > 0) $shipping_cents = $_pg_ship_sum;
 
         // Tax — the stored line taxes (order_items.tax_total, written by the
@@ -2327,7 +2325,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__cart_tax'                   => $fmt_money($tax_cents),
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
-        '__cart_shipping'              => $fmt_money($shipping_cents),
+        '__cart_shipping'              => pg_order_shipping_amount_html($order_id, $fmt_money($shipping_cents)),
         '__cart_total'                 => $fmt_money($total_cents),
         '__cart_count'                 => (string)$cart_count,
         '__has_shippable_item'         => $has_shippable_item ? '1' : '0',
@@ -2584,6 +2582,7 @@ function pg_express_order_total_lines($items)
     $lines = array();
     foreach ((array) $items as $it) {
         $lines[] = array(
+            'id'                   => (int) ($it['item_id'] ?? 0),
             'price'                => $it['price'],
             'quantity'             => $it['quantity'],
             'tax_total'            => $it['tax_total'],
@@ -2601,10 +2600,11 @@ function pg_express_order_total_lines($items)
 /**
  * The express order page's totals as submit_order() will charge them
  * (pg_express_order_charged_totals()), with the cart's order discount, the
- * applied gift cards and the recipients' shipping as stored, plus that
- * stored shipping as shipping_drawn: the totals may charge it a minor unit
- * lower (pg_order_charges_reachable()), and the page's shipping script keeps
- * that while the methods picked are the stored ones.
+ * applied gift cards and the recipients' shipping as they are charged it
+ * (pg_order_shipping_costs()), plus that shipping as shipping_drawn: the
+ * totals may charge it a minor unit lower (pg_order_charges_reachable()), and
+ * the page's shipping script keeps that while the methods picked are the
+ * stored ones. shipping_untaxed is the line that says it is without tax.
  *
  * @param int   $order_id
  * @param array $lines           pg_express_order_total_lines()
@@ -2621,12 +2621,15 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
     if ((int) $order_id > 0 && defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD == true) {
         $gift_card_balance = pg_gift_card_applied_balances($order_id);
     }
-    $shipping_drawn = ((int) $order_id > 0 && $needs_shipping)
-        ? (int) db_value("SELECT COALESCE(SUM(shipping_cost),0) FROM ship_tos WHERE order_id = '" . (int) $order_id . "'")
-        : 0;
+    $shipping_costs = ((int) $order_id > 0 && $needs_shipping) ? pg_order_shipping_costs($order_id) : array();
+    $shipping_drawn = (int) array_sum(array_column($shipping_costs, 'cost'));
     $order_discount = isset($_SESSION['ecommerce']['order_discount']) ? $_SESSION['ecommerce']['order_discount'] : 0;
     $clearcommerce = (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
         && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+    $by_id = array_column((array) $lines, null, 'id');
+    $lines = array_values(pg_order_shipping_apart($order_id, array_filter($by_id, function ($line) use ($clearcommerce) {
+        return pg_order_line_charged_today(!empty($line['recurring']), $line['recurring_start_date'], $line['start_days'], date('Y-m-d'), $clearcommerce);
+    }), 'tax_rate') + $by_id);
     $step = pg_order_money_step((int) $order_id);
     $totals = pg_express_order_charged_totals(
         $lines,
@@ -2640,6 +2643,7 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
         $step
     );
     $totals['shipping_drawn'] = $shipping_drawn;
+    $totals['shipping_untaxed'] = pg_order_shipping_untaxed_text($shipping_costs, false);
     return $totals + pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, date('Y-m-d'), $clearcommerce, $step);
 }
 
@@ -2722,6 +2726,7 @@ function pg_express_order_live_tax_answer($totals)
         'gift_card_discount', 'gift_card_credit', 'gift_card_cards', 'gift_card_lines') as $key) {
         $answer[$key] = (int) ($totals[$key] ?? 0);
     }
+    $answer['shipping_untaxed'] = (string) ($totals['shipping_untaxed'] ?? '');
     return $answer;
 }
 
@@ -3037,7 +3042,7 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
             'tax' => (int) $line['tax_total'],
             'gift_card' => !empty($line['gift_card']),
             'donation' => !empty($line['donation']),
-        );
+        ) + (isset($line['apart']) ? array('apart' => (int) $line['apart']) : array());
     }
 
     $tax = max(0, $tax);
@@ -4905,10 +4910,10 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
                 '<select class="form-select' . $invalid('period') . '" required' . $form_attr
               . ' id="' . h($names['period']) . '" name="' . h($names['period']) . '">' . $s['options_html'] . '</select>', true)
           . $field($names['payments'], lang('Number of Payments'),
-                '<input type="number" class="form-control' . $invalid('payments') . '"' . $form_attr
+                '<input type="text" inputmode="numeric" autocomplete="off" class="form-control' . $invalid('payments') . '"' . $form_attr
               . ' id="' . h($names['payments']) . '" name="' . h($names['payments']) . '"'
               . ' value="' . h($s['payments']) . '" min="' . $rules['payments_min'] . '"' . ($rules['payments_max'] > 0 ? ' max="' . $rules['payments_max'] . '"' : '')
-              . ' step="1"' . ($rules['payments_required'] ? ' required' : '') . '>',
+              . ($rules['payments_required'] ? ' required' : '') . '>',
                 $rules['payments_required'], $rules['payments_help']);
     if ($rules['show_start']) {
         $html .= $field($names['start'], lang('Start Date'),

@@ -92,7 +92,7 @@ function test_api_settings_theme_dialogs_named()
 {
 	$source = api_settings_theme_source();
 
-	pg_assert_contains('id="api_drawer" aria-labelledby="d_title"', $source);
+	pg_assert_contains('id="api_window" aria-labelledby="d_title"', $source);
 	pg_assert_contains('id="d_title"', $source);
 	pg_assert_contains('id="api_new" aria-labelledby="api_new_title"', $source);
 	pg_assert_contains('<h5 class="drawer-title mb-0" id="api_new_title">', $source);

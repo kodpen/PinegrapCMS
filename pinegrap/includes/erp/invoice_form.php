@@ -549,6 +549,41 @@ function erp_invoice_form_keep_currency($currency_options, $stored)
 }
 
 /**
+ * The smallest unit of each currency a document can be in that has none
+ * smaller than a whole one, for a form's script to round as the save does.
+ *
+ * @param array $codes currency codes, empty ones passed over
+ * @return array code => step in hundredths
+ */
+function erp_invoice_form_currency_steps($codes)
+{
+    $steps = array();
+
+    foreach ($codes as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
+            $steps[$code] = pg_currency_minor_step($code);
+        }
+    }
+
+    return $steps;
+}
+
+/**
+ * The codes among those a form offers that are counted in thousandths
+ * (pg_currency_thousandths()), for its script: it reads and writes three
+ * digits behind the decimal mark there. Pure.
+ *
+ * @param array $codes
+ * @return string  separated by spaces
+ */
+function erp_invoice_form_currency_thousandths($codes)
+{
+    return implode(' ', array_unique(array_filter(array_map('pg_order_currency_code', $codes), 'pg_currency_thousandths')));
+}
+
+/**
  * The currency a saved form names.
  *
  * With foreign currencies switched on it is the Currency box. With them off
@@ -695,15 +730,8 @@ function erp_invoice_form_cards($liveform, $options = array())
 
     $columns = !empty($options['columns']);
 
-    // The smallest unit of each currency the document can be in, for the
-    // editor to round as the save does (erp_manual_lines_build()).
-    $currency_steps = array();
-    foreach (array_merge(array($base, (string) ($options['stored']['currency'] ?? '')), array_values(erp_fx_currency_options())) as $code) {
-        $code = strtoupper(trim((string) $code));
-        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
-            $currency_steps[$code] = pg_currency_minor_step($code);
-        }
-    }
+    $form_currencies = array_merge(array($base, $options['stored']['currency'] ?? ''), array_values(erp_fx_currency_options()));
+    $currency_steps = erp_invoice_form_currency_steps($form_currencies);
 
     return '
     <div id="erp_invoice_editor"' . ($columns ? ' class="row"' : '') . '
@@ -716,6 +744,7 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '"
          data-max-lines="' . (int) ERP_MANUAL_MAX_LINES . '"
          data-currency-steps="' . h(json_encode((object) $currency_steps)) . '"
+         data-currency-thousandths="' . h(erp_invoice_form_currency_thousandths($form_currencies)) . '"
          data-withholding-rates="' . h(json_encode($withholding_rates)) . '"
          data-text-no-results="' . lang('No products match.') . '"
          data-text-stock="' . h(lang('In stock: {var:1}')) . '"
@@ -909,6 +938,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     </div>
     <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">' . ((string) ($options['save_bar'] ?? '')) . '</div>' : '') . '
     </div>
+    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 
@@ -1192,6 +1222,9 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
             }
+            if (($refusal = pg_money_thousandth_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency)) !== '') {
+                return $fail('lines[' . $index . '][unit_price]', $refusal);
+            }
             // Another product than the order's: a draft may wait for the
             // answer, an issue may not.
             $tie = erp_invoice_form_line_tie($line, $ordered);
@@ -1203,7 +1236,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'description' => (string) ($line['description'] ?? ''),
                 'quantity' => $number($line['quantity'] ?? '', 'erp_quantity_in'),
                 'unit_code' => (string) ($line['unit_code'] ?? 'C62'),
-                'unit_price' => erp_kurus($line['unit_price'] ?? ''),
+                'unit_price' => erp_kurus($line['unit_price'] ?? '', $currency),
                 'offer_id' => (int) ($line['offer_id'] ?? 0),
                 'offer_discount_rate' => $number($line['offer_discount_rate'] ?? '', 'erp_fx_rate_in'),
                 'discount_rate' => $number($line['discount_rate'] ?? '', 'erp_fx_rate_in'),

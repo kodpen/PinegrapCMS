@@ -53,7 +53,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('phone'), $filters['search']) . ")";
+        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -406,6 +406,49 @@ function erp_account_tax_key_sql($column)
 }
 
 /**
+ * A search word as a tax number column is compared with it, separators aside
+ * (erp_account_tax_key_sql()): a number is written with its dots, dashes and
+ * slash on one paper and without them on another. '' for a word that is no
+ * tax number: another sign in it, under six characters, or no digit. Pure.
+ *
+ * @param mixed $text
+ * @return string  Letters and digits only, so safe in SQL as it is
+ */
+function erp_tax_number_search_key($text)
+{
+    $key = strtoupper((string) preg_replace('/[\s\x{00A0}\p{Cf}.\/-]+/u', '', (string) $text));
+
+    return (preg_match('/^[A-Z0-9]{6,32}$/D', $key) && preg_match('/[0-9]/', $key)) ? $key : '';
+}
+
+/**
+ * A tax number column for pg_list_search_where(), compared separators aside;
+ * a word that is no tax number skips it.
+ *
+ * @param string $column  A trusted column name
+ * @return array
+ */
+function erp_tax_number_search_column($column)
+{
+    return array('expr' => erp_account_tax_key_sql($column), 'term' => 'erp_tax_number_search_key');
+}
+
+/**
+ * The condition a LIKE search adds to find an account by its tax number,
+ * however either is written: " OR ...", or '' when the text is no tax number.
+ *
+ * @param string $column  A trusted column name
+ * @param mixed  $text    The search box
+ * @return string
+ */
+function erp_tax_number_search_or_sql($column, $text)
+{
+    $key = erp_tax_number_search_key($text);
+
+    return ($key === '') ? '' : (" OR " . erp_account_tax_key_sql($column) . " LIKE '%" . $key . "%'");
+}
+
+/**
  * The first account whose tax number is the given one, separators aside:
  * 734.512.8907 and 7345128907 are one number.
  *
@@ -702,7 +745,7 @@ function erp_account_save($data)
     // left out of $data, the account keeps what it has.
     if (function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'invoice_email')) {
         if (array_key_exists('invoice_email', $data)) {
-            $invoice_email = trim((string) $data['invoice_email']);
+            $invoice_email = pg_email_one_spelling(trim((string) $data['invoice_email']));
             $columns['invoice_email'] = (($invoice_email !== '') && filter_var($invoice_email, FILTER_VALIDATE_EMAIL)) ? mb_substr($invoice_email, 0, 255) : '';
         }
 
@@ -1349,7 +1392,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
+            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 

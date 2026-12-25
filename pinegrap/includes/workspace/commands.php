@@ -4572,7 +4572,12 @@ function ws_command_away($viewer, $text)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data)))));
+    // Bookings already made on those days, when the writer may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $bookings = ws_leave_bookings_html(ws_leave_bookings_saved((int) $result['event_id'], $viewer));
+
+    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data))))
+        . (($bookings !== '') ? '<br>' . $bookings : ''));
 }
 
 /**
@@ -4747,7 +4752,9 @@ function ws_command_plan($viewer, $text)
  * currency sign or code beside it ignored. The last separator is the decimal
  * point when one or two digits follow it; a separator followed by three
  * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen.
+ * is written, so a misread is seen. In a shop whose currency is counted in
+ * thousandths, three digits after the mark are read as the panel's boxes
+ * read them (pg_amount_typed_figure()), and the third must be 0.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
@@ -4759,6 +4766,15 @@ function ws_command_parse_amount($text)
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
+    }
+
+    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
+        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
+        if (substr($text, -1) !== '0') {
+            return null;
+        }
+
+        $text = substr($text, 0, -1);
     }
 
     $whole = $text;
@@ -4897,7 +4913,9 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            return $error(lang('Write the new price after the product, like 149,90.'));
+            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+
+            return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }
     }
 
@@ -5420,13 +5438,15 @@ function ws_command_row($viewer, $channel, $text, $options)
 
 /**
  * What follows /create contact, read into the contact's first fields: an
- * e-mail address anywhere, then the parts between commas - the person's
+ * e-mail address anywhere, a phone number as a part of its own between the
+ * commas, then the other parts - the person's
  * name (its first word the first name, the rest the last name), then the
  * company. "Ada Lovelace, Acme Ltd, ada@example.com" and
- * "ada@example.com Ada Lovelace, Acme Ltd" read alike. Pure.
+ * "ada@example.com Ada Lovelace, Acme Ltd" read alike; a number alone is a
+ * contact's phone, not its name. Pure.
  *
  * @param string $text
- * @return array first_name, last_name, company, email (each '' when not written)
+ * @return array first_name, last_name, company, email, phone (each '' when not written)
  */
 function ws_command_parse_contact($text)
 {
@@ -5438,7 +5458,17 @@ function ws_command_parse_contact($text)
         $text = str_replace($match[0], '', $text);
     }
 
-    $parts = array_values(array_filter(array_map('trim', explode(',', $text)), 'strlen'));
+    $phone = '';
+    $parts = array();
+
+    foreach (array_filter(array_map('trim', explode(',', $text)), 'strlen') as $part) {
+        if (($phone === '') && (pg_phone_search_digits($part) !== '')) {
+            $phone = $part;
+        } else {
+            $parts[] = $part;
+        }
+    }
+
     $name = preg_split('/ /u', (string) ($parts[0] ?? ''), 2);
 
     return array(
@@ -5446,14 +5476,15 @@ function ws_command_parse_contact($text)
         'last_name'  => trim((string) ($name[1] ?? '')),
         'company'    => trim(implode(', ', array_slice($parts, 1))),
         'email'      => $email,
+        'phone'      => $phone,
     );
 }
 
 /**
  * /create contact: a new contact through the contacts catalogue
  * (ws_command_create_card()): its card shows the first name, last name,
- * company and e-mail it was given, and nothing is written before Create.
- * One of the four is enough, as on the contact screen; a line with none
+ * company, e-mail and phone it was given, and nothing is written before
+ * Create. One of them is enough, as on the contact screen; a line with none
  * answers with what is missing, and the composer opens the drawer's new
  * contact.
  *

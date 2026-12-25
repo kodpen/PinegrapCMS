@@ -75,7 +75,8 @@ function ws_flow_quick_areas()
             'event:application.scored', 'event:application.decided')),
         'customers'     => $area(lang('Customers'), 'bi-people', 'site', array('event:customer.created', 'event:customer.updated',
             'event:contact_group.joined', 'event:customer.consent_changed', 'event:user.created', 'event:credit.issued', 'event:credit.expired', 'event:referral.rewarded',
-            'event:course.completed', 'event:customer.rhythm_stage_changed', 'event:customer.reorder_due', 'event:customer.hot', 'event:customer.returned')),
+            'event:course.completed', 'event:customer.rhythm_stage_changed', 'event:customer.reorder_due', 'event:customer.hot', 'event:customer.returned',
+            'event:affiliate.applied', 'event:affiliate.approved')),
         'bookings'      => $area(lang('Reservations'), 'bi-calendar-event', 'site', array('event:booking.created', 'event:booking.confirmed',
             'event:booking.rescheduled', 'event:booking.cancelled', 'event:booking.completed', 'event:calendar_event.reserved', 'event:ticket.checked_in',
             'event:queue.joined', 'event:queue.called', 'event:queue.served', 'event:queue.no_show')),
@@ -742,6 +743,12 @@ function ws_flow_quick_graph($catalogue, $choices)
 
     if ($start['kind'] === 'event') {
         $config['event'] = $start['event'];
+
+        // A flow made now hears a shipment without a tracking number too, as
+        // a start box newly drawn on the canvas does.
+        if (ws_flow_event_takes_untracked($start['event'])) {
+            $config += array('untracked' => true);
+        }
     }
 
     $build = array('nodes' => array(array('id' => 'start', 'kind' => $start['kind'], 'label' => '', 'x' => 0, 'y' => 0, 'config' => $config)),

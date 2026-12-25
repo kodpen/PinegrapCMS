@@ -34,6 +34,13 @@ require_once __DIR__ . '/order_access_paid.php';
  */
 define('PG_ACCESS_WAITS_PAYMENT', '9999-12-31');
 
+/**
+ * The same for a line whose gift cards the store sent before the payment:
+ * its access alone still waits, and the payment makes no card, also when one
+ * was deleted since.
+ */
+define('PG_ACCESS_WAITS_PAYMENT_CARDS_SENT', '9999-12-30');
+
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
@@ -64,13 +71,21 @@ function pg_preorder_line_access_waits($stored)
 
 /**
  * The condition that a line waits for its order's payment, for a query on
- * order_items once the column is there.
+ * order_items once the column is there. The one place that knows both days
+ * of the mark.
  *
+ * @param bool|null $cards_sent true or false for only the lines whose gift
+ *                              cards the store sent, or did not, before the
+ *                              payment; null for every line that waits
  * @return string
  */
-function pg_order_paid_access_waits_sql()
+function pg_order_paid_access_waits_sql($cards_sent = null)
 {
-    return "(IFNULL(order_items.access_from, '') = '" . PG_ACCESS_WAITS_PAYMENT . "')";
+    $days = array_merge(
+        ($cards_sent === true) ? array() : array(PG_ACCESS_WAITS_PAYMENT),
+        ($cards_sent === false) ? array() : array(PG_ACCESS_WAITS_PAYMENT_CARDS_SENT));
+
+    return "(IFNULL(order_items.access_from, '') IN ('" . implode("', '", $days) . "'))";
 }
 
 /**

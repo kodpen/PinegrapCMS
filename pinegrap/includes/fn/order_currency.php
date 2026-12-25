@@ -59,10 +59,11 @@ function pg_order_currency_code($code)
 }
 
 /**
- * How many decimals a currency is counted in (ISO 4217): none for the
- * currencies without a minor unit, two for every other code. The payment
- * drivers keep their own lists for how they write an amount to their API.
- * Pure.
+ * How many decimals an amount of a currency is kept to: none for the
+ * currencies without a minor unit, two for every other code, those counted
+ * in thousandths included (pg_currency_thousandths()). How many it prints
+ * with is pg_money_decimals(). The payment drivers keep their own lists for
+ * how they write an amount to their API. Pure.
  *
  * @param string $code
  * @return int  0 or 2
@@ -72,6 +73,41 @@ function pg_currency_decimals($code)
     static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
 
     return in_array(pg_order_currency_code($code), $whole, true) ? 0 : 2;
+}
+
+/**
+ * The currencies counted in thousandths (ISO 4217): the dinars and the Omani
+ * rial. Their amounts are kept in hundredths like all others, print with a
+ * third decimal that is always 0 and take no other one typed
+ * (pg_money_fraction_refusal()). The only list of them. Pure.
+ *
+ * @return array  codes
+ */
+function pg_currency_thousandths_codes()
+{
+    return array('BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND');
+}
+
+/**
+ * Whether a currency is one of pg_currency_thousandths_codes(). Pure.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_currency_thousandths($code)
+{
+    return in_array(pg_order_currency_code($code), pg_currency_thousandths_codes(), true);
+}
+
+/**
+ * How many decimals a currency is written with (ISO 4217). Pure.
+ *
+ * @param string $code
+ * @return int  0, 2 or 3
+ */
+function pg_currency_written_decimals($code)
+{
+    return pg_currency_thousandths($code) ? 3 : pg_currency_decimals($code);
 }
 
 /**
@@ -88,16 +124,21 @@ function pg_currency_minor_step($code)
 
 /**
  * How many decimals an amount prints with in a currency: none for a whole
- * amount in a currency without decimals, two for anything else. A fraction
- * such a currency should not have (an older order, a price typed as 19.99)
- * is printed, never hidden behind a rounded figure. Pure.
+ * amount in a currency without decimals, three in one counted in
+ * thousandths, two for anything else. A fraction a currency without
+ * decimals should not have (an older order, a price typed as 19.99) is
+ * printed, never hidden behind a rounded figure. Pure.
  *
  * @param float|int|string $amount  major units
  * @param string           $code
- * @return int  0 or 2
+ * @return int  0, 2 or 3
  */
 function pg_money_decimals($amount, $code)
 {
+    if (pg_currency_thousandths($code)) {
+        return 3;
+    }
+
     if (pg_currency_decimals($code) !== 0) {
         return 2;
     }
@@ -109,7 +150,8 @@ function pg_money_decimals($amount, $code)
 
 /**
  * An amount's figure alone, with the site's separators and the decimals it
- * prints with in its currency (pg_money_decimals()).
+ * prints with in its currency (pg_money_decimals()). A third decimal is
+ * always 0: a converted amount is rounded to the hundredths it is kept in.
  *
  * @param float|int|string $amount  major units
  * @param string           $code
@@ -117,6 +159,10 @@ function pg_money_decimals($amount, $code)
  */
 function pg_money_figure($amount, $code)
 {
+    if (pg_currency_thousandths($code)) {
+        $amount = round(is_numeric($amount) ? (float) $amount : 0.0, 2);
+    }
+
     return pg_format_number($amount, pg_money_decimals($amount, $code));
 }
 
@@ -238,19 +284,65 @@ function pg_shop_money_step()
 }
 
 /**
+ * An amount a person typed, as a dot-decimal text ("-1234.56"), '' when it
+ * has no digit. The rule is told at pg_parse_amount(), which is this text as
+ * a number; the text still has the decimals as they were typed. Pure but for
+ * the site's separators.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_amount_typed_figure($value)
+{
+    $value = trim(str_replace(array("\u{00A0}", ' '), '', is_scalar($value) ? (string) $value : ''));
+    $minus = (strpos($value, '-') === 0) ? '-' : '';
+    $value = (string) preg_replace('/[^0-9.,]/', '', $value);
+
+    if (strpbrk($value, '0123456789') === false) {
+        return '';
+    }
+
+    $at = max((int) strrpos($value, '.'), (int) strrpos($value, ','));
+    $mark = (strpbrk($value, '.,') === false) ? '' : $value[$at];
+
+    if (($mark !== '') && ((strpos($value, '.') === false) || (strpos($value, ',') === false))) {
+        if (substr_count($value, $mark) > 1) {
+            $mark = '';
+        } elseif ((strlen($value) - $at === 4) && preg_match('/^[1-9][0-9]{0,2}$/', substr($value, 0, $at))) {
+            $mark = (pg_number_separators()['decimal'] === $mark) ? $mark : '';
+        }
+    }
+
+    if ($mark === '') {
+        return $minus . str_replace(array('.', ','), '', $value);
+    }
+
+    $whole = str_replace(array('.', ','), '', substr($value, 0, $at));
+
+    return rtrim($minus . (($whole === '') ? '0' : $whole) . '.' . substr($value, $at + 1), '.');
+}
+
+/**
  * Why an amount typed on the panel is refused: a fraction in a currency
- * without decimals. '' when it is whole, the currency has decimals, or the
- * amount is the stored one, so a figure from before the rule does not stop
- * the rest of its form from being saved. Plain text.
+ * without decimals, or a third decimal other than 0 in one counted in
+ * thousandths, whose amounts are kept to two. '' when it can be kept as it
+ * was typed, or is the stored one, so a figure from before the rule does not
+ * stop the rest of its form from being saved. Plain text.
  *
  * @param string          $label   the box's label
  * @param int|float       $minor   what was typed, in hundredths
  * @param string          $code    the currency it is in
  * @param int|string|null $stored  the amount kept now, null for none
+ * @param mixed           $typed   the text of the box; $minor no longer has
+ *                                 its third decimal
  * @return string
  */
-function pg_money_fraction_refusal($label, $minor, $code, $stored = null)
+function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed = null)
 {
+    if (pg_currency_thousandths($code)) {
+        return pg_money_thousandth_refusal($label, $typed, $code);
+    }
+
     if ((pg_currency_decimals($code) !== 0) || (fmod((float) $minor, 100) == 0)) {
         return '';
     }
@@ -262,6 +354,89 @@ function pg_money_fraction_refusal($label, $minor, $code, $stored = null)
     return lang(array(
         'string' => '{var:1}: {var:2} has no decimals. Enter a whole amount.',
         'vars'   => array($label, pg_currency_name_and_code(get_currency_name_from_code($code), $code)),
+    ));
+}
+
+/**
+ * Why an amount typed in a currency counted in thousandths is refused: it
+ * has a third decimal other than 0 ("1.255"; "1.250" is taken). The sentence
+ * writes the amount as it was read, so a mark taken for the other one is
+ * seen. '' for any other amount or currency. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @param string $code
+ * @return string
+ */
+function pg_money_thousandth_refusal($label, $typed, $code)
+{
+    $figure = pg_currency_thousandths($code) ? pg_amount_typed_figure($typed) : '';
+    $parts = explode('.', $figure);
+    $fraction = rtrim($parts[1] ?? '', '0');
+
+    if (strlen($fraction) <= 2) {
+        return '';
+    }
+
+    $mark = pg_number_separators()['decimal'];
+
+    return lang(array(
+        'string' => '{var:1}: Pinegrap keeps {var:2} amounts to two decimals: enter {var:3}, not {var:4}.',
+        'vars'   => array(
+            $label,
+            pg_currency_name_and_code(get_currency_name_from_code($code), $code),
+            $parts[0] . $mark . substr($fraction, 0, 2),
+            $parts[0] . $mark . $fraction,
+        ),
+    ));
+}
+
+/**
+ * The refusal of pg_money_fraction_refusal() for a screen that keeps only a
+ * code of its errors, with an example amount. '' where a currency has no
+ * such limit. Plain text.
+ *
+ * @param string $label
+ * @param string $code
+ * @return string
+ */
+function pg_money_fraction_sentence($label, $code)
+{
+    return pg_money_fraction_refusal($label, 1, $code, null, pg_format_number(1.255, 3));
+}
+
+/**
+ * pg_money_thousandth_refusal() for a cell of a file: a plain figure with a
+ * point (1.250) is read with that point as its decimal mark whatever the
+ * site writes, as pg_products_import_price_read() reads it. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $cell
+ * @param string $code
+ * @return string
+ */
+function pg_money_cell_refusal($label, $cell, $code)
+{
+    $cell = is_scalar($cell) ? trim((string) $cell) : '';
+
+    if (preg_match('/^\d+\.\d+$/', $cell)) {
+        $cell = str_replace('.', pg_number_separators()['decimal'], $cell);
+    }
+
+    return pg_money_thousandth_refusal($label, $cell, $code);
+}
+
+/**
+ * The sentence that tells the limit where a currency counted in thousandths
+ * is chosen. Plain text.
+ *
+ * @return string
+ */
+function pg_currency_thousandths_note()
+{
+    return lang(array(
+        'string' => 'Amounts in this currency are kept to two decimals: {var:1} can be entered, {var:2} cannot.',
+        'vars'   => array(pg_format_number(1.25, 3), pg_format_number(1.255, 3)),
     ));
 }
 
@@ -283,14 +458,15 @@ function pg_money_box($minor, $code)
 /**
  * pg_money_mask_attributes() for a box in a currency: one without decimals
  * leaves them out, but still takes them typed, so "12.50" is refused by
- * name and not read as 1250.
+ * name and not read as 1250. One counted in thousandths has all three, so a
+ * third decimal is refused by name and not dropped by the box.
  *
  * @param string $code
  * @return array  attribute => value
  */
 function pg_money_box_mask($code)
 {
-    $mask = pg_money_mask_attributes();
+    $mask = pg_money_mask_attributes(null, pg_currency_thousandths($code) ? 3 : 2);
 
     if (pg_currency_decimals($code) === 0) {
         $mask['data-inputmask-digitsOptional'] = 'true';
@@ -651,6 +827,26 @@ function pg_money_step_kept($step, $amounts)
     }
 
     return $step;
+}
+
+/**
+ * Why a return's refund with a fraction cannot be given: half a yen cannot
+ * be paid back (pg_money_fraction_refusal()). An order charged in hundredths
+ * before has a fraction to give back, so it takes one.
+ *
+ * @param array $plan    pg_return_refund_plan(): order, remaining,
+ *                       gift_card_owed, suggested
+ * @param int   $amount  minor units of the order's currency
+ * @return string  '' when the amount may be given
+ */
+function pg_return_refund_fraction_refusal($plan, $amount)
+{
+    $code = pg_order_amount_currency($plan['order'] ?? array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $kept = array($plan['remaining'] ?? 0, $plan['gift_card_owed'] ?? 0, $plan['suggested'] ?? 0);
+
+    return (pg_money_step_kept(pg_currency_minor_step($code), $kept) > 1)
+        ? pg_money_fraction_refusal(lang('Amount to refund'), $amount, $code)
+        : '';
 }
 
 /**

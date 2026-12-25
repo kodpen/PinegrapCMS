@@ -8498,7 +8498,20 @@
         return (items || []).filter(function (item) { return !drawn || (item.kind !== 'question') || !item.mine; });
     }
 
-    // From this width the agent questions stand as a stack of cards.
+    // How high the sheet of the agent questions may stand on a phone, and how
+    // far its foot is lifted off the page's bottom edge. seen, top: the height
+    // and the top of what can be seen of the page; whole: the page's own
+    // height. The on-screen keyboard takes from seen alone: the sheet stands
+    // on it and takes what is left. Pure.
+    function questionSheetRoom(seen, whole, top) {
+        var under = Math.max(0, Math.round(whole - top - seen));
+        var keyboard = (whole - seen) > 120;
+
+        return { max: Math.max(140, Math.round(keyboard ? seen - 16 : seen * .85)), under: keyboard ? under : 0 };
+    }
+
+    // From this width the agent questions stand as a stack of cards; under it
+    // they are one line, and the card opens as a sheet.
     var QUESTION_STACK_WIDE = '(min-width: 576px)';
 
     // What was ticked and written in a question not sent yet ({ ticks, words }
@@ -16454,8 +16467,9 @@
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
         // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
+        // the talk is drawn ("Ask the assistant" of a row's menu). guide
+        // ({text, examples}): what the talk opens with (New flow's card).
+        showAssistant: function (key, ref, guide) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -16593,6 +16607,10 @@
                 });
 
                 if (self.assistantTalk) {
+                    if (guide) {
+                        self.assistantTalk.guide(guide);
+                    }
+
                     self.assistantTalk.focus();
                 }
 
@@ -18147,6 +18165,7 @@
 
             // The bar goes with the screen it stands on.
             self.closeBarPanel(null, false);
+            self.closeQuestionSheet();
             self.bar = null;
             self.news = null;
             self.stack = null;
@@ -20080,22 +20099,25 @@
             this.foldAppLines();
         },
 
+        // The day a message is of, cut at midnight in the site's zone like
+        // the time under it (clockText()).
         dayKey: function (message) {
-            var date = new Date(message.timestamp * 1000);
-            return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
+            return window.PGWsDates.text(message.timestamp, 'iso', CFG.timezone);
         },
 
         // The day line over a day's messages: "Thursday 31 December", the
-        // year too when it is not this year's.
+        // year too when it is not this year's, both in the zone of dayKey().
         dayLineText: function (timestamp) {
-            var date = new Date(timestamp * 1000);
             var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+            var year = function (seconds) {
+                return window.PGWsDates.text(seconds, 'iso', CFG.timezone).slice(0, 4);
+            };
 
-            if (date.getFullYear() !== new Date().getFullYear()) {
+            if (year(timestamp) !== year(Date.now() / 1000)) {
                 shape.year = 'numeric';
             }
 
-            return date.toLocaleDateString(CFG.locale || undefined, shape);
+            return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
         appendMessage: function (message, previous, pane) {
@@ -20119,8 +20141,8 @@
         messageNode: function (message, previous) {
             var self = this;
 
-            // What an agent question was answered; on a phone the plain line.
-            if (message.answer_line && self.questionsWide()) {
+            // What an agent question was answered.
+            if (message.answer_line) {
                 return self.answerLineNode(message);
             }
 
@@ -22454,9 +22476,16 @@
                             return;
                         }
 
+                        store('');
+                    });
+
+                    // encoding: '' for the one the file was read in, or
+                    // 'utf-8' once the person took it for letters the other
+                    // has no place for.
+                    var store = function (encoding) {
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send', encoding: encoding }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
@@ -22467,9 +22496,21 @@
                             }
                         }).catch(function (error) {
                             save.disabled = false;
-                            fail(error);
+
+                            if (error.code !== 'encoding') {
+                                fail(error);
+                                return;
+                            }
+
+                            ask(error.message, t('file_text_utf8')).then(function (yes) {
+                                if (yes) {
+                                    store('utf-8');
+                                } else {
+                                    area.focus();
+                                }
+                            });
                         });
-                    });
+                    };
 
                     footer.appendChild(save);
 
@@ -23830,8 +23871,14 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function () {
-                                toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                            api('ws_ai_change_apply', { change_id: change.id }).then(function (answer) {
+                                // A leave over bookings already made says so.
+                                if (answer && answer.bookings) {
+                                    planItemSaved(answer);
+                                } else {
+                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                                }
+
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
@@ -25422,7 +25469,7 @@
             var stack = this.questions;
 
             return !this.isThread && !this.era && !!stack && !!this.channel && (stack.channelId === this.channel.id) && !this.channel.direct
-                && (this.tab === 'messages') && this.questionsWide();
+                && (this.tab === 'messages');
         },
 
         // The stamp a look sends: the stack is asked for only where it is
@@ -25459,7 +25506,7 @@
         // so Tab meets it before the box.
         questionHolder: function () {
             var self = this;
-            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
 
             self.stack = stack;
 
@@ -25498,9 +25545,14 @@
 
         // Folded: what the reader chose for the channel in this tab, else as
         // the room allows, and folded for the first question that comes to
-        // somebody reading further up (questionsLook()).
+        // somebody reading further up (questionsLook()). On a phone always,
+        // but for the sheet the reader opened: a question never opens itself.
         questionsFolded: function () {
             var choice = null;
+
+            if (!this.stack.wide) {
+                return !this.stack.sheet;
+            }
 
             try {
                 choice = window.sessionStorage.getItem('ws-questions-folded:' + this.channel.id);
@@ -25513,6 +25565,22 @@
 
         foldQuestions: function (folded) {
             var self = this;
+            var note = (self.questionNotes || {})[self.channel.id];
+
+            // A word about the question that is put away goes with it.
+            if (folded && note && !note.words) {
+                self.noteQuestions(null);
+            }
+
+            if (!self.stack.wide) {
+                if (folded) {
+                    self.closeQuestionSheet();
+                } else {
+                    self.openQuestionSheet();
+                }
+
+                return;
+            }
 
             self.questionFolds = self.questionFolds || {};
             self.questionFolds[self.channel.id] = folded ? '1' : '0';
@@ -25527,6 +25595,200 @@
             self.drawQuestions(folded ? '' : 'moved');
         },
 
+        // The part of the page the stack is used in: the sheet while it is
+        // open, else its place over the message box.
+        questionsHeld: function () {
+            return (this.stack.sheet || this.stack.host).contains(document.activeElement);
+        },
+
+        // The phone's card: the stack drawn in a sheet from the bottom over the
+        // dimmed page, while its line stays over the message box. to: the part
+        // that takes the focus, its data-ws-qs and the caret, else the sheet.
+        openQuestionSheet: function (to) {
+            var self = this;
+            var stack = self.stack;
+
+            if (stack.sheet || !stack.root) {
+                return;
+            }
+
+            var sheet = el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round');
+            var fit = function () { self.fitQuestionSheet(sheet); };
+            var view = window.visualViewport;
+
+            sheet.tabIndex = -1;
+            sheet.setAttribute('aria-label', t('qs_title'));
+            // The page's own live line is out of reach under an open dialog.
+            sheet.appendChild(el('div', 'visually-hidden ws-qs-say'));
+            sheet.firstChild.setAttribute('aria-live', 'polite');
+            sheet.addEventListener('keydown', function (event) {
+                if (stack.sheet === sheet) {
+                    self.questionKeys(event);
+                }
+            });
+            sheet.addEventListener('focusin', function () {
+                if ((stack.sheet === sheet) && (self.questionsWide() !== stack.wide)) {
+                    self.fitQuestions();
+                }
+            });
+            document.body.appendChild(sheet);
+            stack.sheet = sheet;
+            stack.line = stack.root;
+            stack.root = null;
+            stack.signature = '';
+            fit();
+            self.drawQuestions();
+            // The second press of a double click on the line is no answer: the
+            // sheet slides in under the finger for the first 300 ms of this.
+            stack.quietUntil = Date.now() + 500;
+
+            if (view) {
+                view.addEventListener('resize', fit);
+                view.addEventListener('scroll', fit);
+            }
+
+            pgUI.drawer.on(sheet, 'shown', function () {
+                if (stack.sheet === sheet) {
+                    self.focusQuestions(to);
+                }
+            });
+            // Closed by a press beside it, Escape, Back or its own button.
+            pgUI.drawer.on(sheet, 'hidden', function () {
+                if (view) {
+                    view.removeEventListener('resize', fit);
+                    view.removeEventListener('scroll', fit);
+                }
+
+                sheet.remove();
+                self.leaveQuestionSheet(stack, sheet);
+
+                if ((self.stack === stack) && focusIsLost()) {
+                    var line = stack.host.querySelector('.ws-qs-fold');
+
+                    if (line) {
+                        line.focus({ preventScroll: true });
+                    } else {
+                        self.leaveQuestions();
+                    }
+                }
+            });
+            showOffcanvas(sheet);
+        },
+
+        // The sheet no longer holds the stack: its line does again.
+        leaveQuestionSheet: function (stack, sheet) {
+            if (stack.sheet !== sheet) {
+                return;
+            }
+
+            if (stack.root) {
+                // On its way down nothing in it answers any more.
+                stack.root.inert = true;
+            }
+
+            stack.sheet = null;
+            stack.root = stack.line;
+            stack.line = null;
+            stack.signature = '';
+            stack.composing = false;
+            stack.waits = false;
+
+            if (this.stack === stack) {
+                this.drawQuestions();
+            }
+        },
+
+        // Closes the sheet and runs what comes after it: the page under it is
+        // inert until it has gone.
+        closeQuestionSheet: function (then) {
+            var stack = this.stack;
+            var sheet = stack ? stack.sheet : null;
+
+            if (!sheet) {
+                if (then) {
+                    then();
+                }
+
+                return;
+            }
+
+            this.leaveQuestionSheet(stack, sheet);
+            hideOffcanvas(sheet, function () {
+                if (then) {
+                    then();
+                }
+            });
+        },
+
+        fitQuestionSheet: function (sheet) {
+            var view = window.visualViewport;
+            var whole = document.documentElement.clientHeight || window.innerHeight;
+            var room = questionSheetRoom(view ? view.height : whole, whole, view ? view.offsetTop : 0);
+            var active = document.activeElement;
+
+            sheet.style.setProperty('--ws-qs-max', (room.max - 9) + 'px');
+            sheet.style.setProperty('--ws-qs-under', room.under + 'px');
+
+            if ((this.stack || {}).sheet === sheet) {
+                this.fadeQuestions();
+
+                // The words being written stay in sight.
+                if (/^(INPUT|TEXTAREA)$/.test(active.tagName) && sheet.contains(active)) {
+                    active.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        },
+
+        // The focus to a part of the card by its data-ws-qs ({ key, caret }),
+        // else to the stack itself.
+        focusQuestions: function (to) {
+            var stack = this.stack;
+            var part = (to && to.key) ? stack.root.querySelector('[data-ws-qs="' + to.key + '"]:not(:disabled)') : null;
+
+            (part || stack.sheet || stack.root).focus({ preventScroll: true });
+
+            if (part && to.caret) {
+                part.setSelectionRange(to.caret[0], to.caret[1]);
+            }
+
+            // A phone on its side is lower than the page.
+            if (part) {
+                part.scrollIntoView({ block: 'nearest' });
+            }
+        },
+
+        // The part of the card that has the focus, as focusQuestions() takes it.
+        questionsFocus: function () {
+            var active = this.questionsHeld() ? document.activeElement : null;
+            var key = active ? (active.getAttribute('data-ws-qs') || '') : '';
+
+            return active ? { key: key, caret: (key === 'words') ? [active.selectionStart, active.selectionEnd] : null } : null;
+        },
+
+        // Said to a screen reader, in the sheet while it is open.
+        sayQuestions: function (text) {
+            var stack = this.stack;
+            var line = (stack && stack.sheet) ? stack.sheet.querySelector('.ws-qs-say') : null;
+
+            if (line) {
+                line.textContent = '';
+                clearTimeout(stack.saying);
+                stack.saying = window.setTimeout(function () { line.textContent = text; }, 150);
+            } else if (window.pgAnnounce) {
+                window.pgAnnounce(text);
+            }
+        },
+
+        // The question in front, with its place among those that wait.
+        sayQuestion: function () {
+            var questions = this.questions;
+            var at = questions.items.map(function (item) { return item.poll_id; }).indexOf(questions.front);
+
+            if (at >= 0) {
+                this.sayQuestions(t('qs_place', at + 1, (questions.total > 99) ? '99+' : questions.total) + '. ' + this.questionWords(questions.items[at]));
+            }
+        },
+
         fitQuestions: function () {
             var self = this;
             var stack = self.stack;
@@ -25537,20 +25799,29 @@
 
             var wide = self.questionsWide();
 
-            // Crossing the phone's width: the stack and its chip take the
-            // other form, and so do the lines of the answers.
-            if (wide !== stack.wide) {
-                stack.wide = wide;
-                (self.messages || []).forEach(function (message) {
-                    if (message.answer_line) {
-                        self.redrawMessage(message.id);
-                    }
-                });
-                self.drawBar();
-                self.drawQuestions();
+            // Crossing the phone's width (the phone turned on its side): a card
+            // that is being used stays open in the other form, with the words
+            // and the caret. A picture being looked at over the sheet is not
+            // taken away: the change waits until it is closed.
+            if ((wide !== stack.wide) && !(stack.sheet && stack.sheet.querySelector('.pgl-open'))) {
+                var focus = self.questionsFocus();
 
-                if (wide) {
-                    self.sync();
+                stack.wide = wide;
+
+                if (wide && stack.sheet) {
+                    self.closeQuestionSheet(function () {
+                        if ((self.stack === stack) && stack.root) {
+                            self.focusQuestions(focus);
+                        }
+                    });
+                    self.foldQuestions(false);
+                } else {
+                    stack.signature = '';
+                    self.drawQuestions();
+
+                    if (!wide && focus && focus.key && (focus.key !== 'unfold')) {
+                        self.openQuestionSheet(focus);
+                    }
                 }
             }
 
@@ -25624,8 +25895,8 @@
             // with this look; a discussion's question is said by nobody else.
             var said = !!last && ((messages || []).length <= 3) && (messages || []).some(function (message) { return message.id === last.message_id; });
 
-            if (last && !said && window.pgAnnounce) {
-                window.pgAnnounce(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
+            if (last && !said) {
+                self.sayQuestions(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
             }
 
             // Nothing stood there and the reader is further up: the first
@@ -25679,8 +25950,8 @@
             this.questionNotes = this.questionNotes || {};
             this.questionNotes[this.channel.id] = note;
 
-            if (note && window.pgAnnounce) {
-                window.pgAnnounce(note.text);
+            if (note) {
+                this.sayQuestions(note.text);
             }
         },
 
@@ -25745,7 +26016,14 @@
             var shown = self.questionsShown();
             var items = shown ? self.questions.items : [];
             var note = shown ? ((self.questionNotes || {})[self.channel.id] || null) : null;
-            var held = stack.host.contains(document.activeElement);
+            var held = self.questionsHeld();
+
+            // With the last question the sheet goes too; what is still said
+            // about it stands over the message box.
+            if (!items.length && stack.sheet) {
+                self.closeQuestionSheet();
+                return;
+            }
 
             if (!items.length && !note) {
                 if (stack.root) {
@@ -25780,11 +26058,22 @@
 
             if (!stack.root) {
                 stack.root = el('div', 'ws-qs pg-tone-amber');
-                stack.root.setAttribute('role', 'group');
-                stack.root.setAttribute('aria-label', t('qs_title'));
-                stack.root.tabIndex = -1;
-                stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
-                stack.host.appendChild(stack.root);
+
+                // The sheet has the name, the focus and the keys itself.
+                if (!stack.sheet) {
+                    stack.root.setAttribute('role', 'group');
+                    stack.root.setAttribute('aria-label', t('qs_title'));
+                    stack.root.tabIndex = -1;
+                    stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
+                }
+
+                (stack.sheet || stack.host).appendChild(stack.root);
+            }
+
+            // The line under the open sheet keeps the count.
+            if (stack.line && (stack.lineTotal !== total)) {
+                stack.lineTotal = total;
+                stack.line.replaceChildren(self.questionFoldNode(total));
             }
 
             var layers = folded ? 1 : Math.min(Math.max(total, 1), 4);
@@ -25818,7 +26107,16 @@
                 stack.drawn = item ? item.poll_id : 0;
 
                 Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-card, .ws-qs-fold'), function (node) { node.remove(); });
-                stack.root.appendChild(folded ? self.questionFoldNode(total) : self.questionCardNode(item, note));
+
+                // What is said about a question that left, words taken along,
+                // stands over the line as well: nobody opens it to look.
+                if (!folded || note) {
+                    stack.root.appendChild(self.questionCardNode(folded ? null : item, note));
+                }
+
+                if (folded) {
+                    stack.root.appendChild(self.questionFoldNode(total));
+                }
 
                 if (rows && stack.root.querySelector('.ws-qs-rows')) {
                     stack.root.querySelector('.ws-qs-rows').scrollTop = top;
@@ -25827,7 +26125,7 @@
                 if (held) {
                     var to = (same || /^(prev|next)$/.test(key || '')) ? stack.root.querySelector('[data-ws-qs="' + key + '"]:not(:disabled)') : null;
 
-                    (to || stack.root).focus({ preventScroll: true });
+                    (to || stack.sheet || stack.root).focus({ preventScroll: true });
 
                     if (to && caret) {
                         to.setSelectionRange(caret[0], caret[1]);
@@ -25871,7 +26169,7 @@
 
             // A button that is switched off would drop the focus.
             if (lost) {
-                root.focus({ preventScroll: true });
+                (this.stack.sheet || root).focus({ preventScroll: true });
             }
 
             prev.disabled = at === 0;
@@ -25890,6 +26188,11 @@
             node.appendChild(icon('bi-chevron-up'));
             node.title = t('qs_unfold');
             node.setAttribute('aria-expanded', 'false');
+
+            if (!self.stack.wide) {
+                node.setAttribute('aria-haspopup', 'dialog');
+            }
+
             node.setAttribute('data-ws-qs', 'unfold');
             node.addEventListener('click', function () { self.foldQuestions(false); });
 
@@ -25917,8 +26220,10 @@
                 take.setAttribute('data-ws-qs', 'take');
                 take.addEventListener('click', function () {
                     self.noteQuestions(null);
-                    self.insertText(note.words);
-                    self.drawQuestions();
+                    self.closeQuestionSheet(function () {
+                        self.insertText(note.words);
+                        self.drawQuestions();
+                    });
                 });
                 node.appendChild(take);
             }
@@ -25966,7 +26271,12 @@
             var pager = el('div', 'ws-qs-pager');
             var fold = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('qs_fold'));
 
-            head.querySelector('.ws-card-title').appendChild(el('span', 'pg-pill pg-tone-amber', t('open_yours')));
+            // In the sheet the tile and the pill say what it is; the kind's
+            // words are left to a screen reader.
+            head.querySelector('.ws-card-title').replaceChildren(
+                el('span', self.stack.sheet ? 'visually-hidden' : '', t('aq_title')),
+                el('span', 'pg-pill pg-tone-amber', t('open_yours'))
+            );
 
             [['prev', 'bi-chevron-left', -1], ['next', 'bi-chevron-right', 1]].forEach(function (one, index) {
                 var step = button('pg-icon-button pg-icon-button-sm', '', one[1], t('qs_' + one[0]));
@@ -26216,11 +26526,13 @@
             foot.appendChild(el('span', 'ws-card-count', layout.direct ? t('aq_click_answers') : (names ? t('aq_only', names) : '')));
             go.setAttribute('data-ws-qs', 'open');
             go.addEventListener('click', function () {
-                if (item.thread) {
-                    self.openThread(item.thread.id, item.message_id);
-                } else {
-                    self.jumpTo(item.message_id, true);
-                }
+                self.closeQuestionSheet(function () {
+                    if (item.thread) {
+                        self.openThread(item.thread.id, item.message_id);
+                    } else {
+                        self.jumpTo(item.message_id, true);
+                    }
+                });
             });
             foot.appendChild(go);
             card.appendChild(foot);
@@ -26248,10 +26560,7 @@
 
             self.questions.front = items[at].poll_id;
             self.drawQuestions('moved');
-
-            if (window.pgAnnounce) {
-                window.pgAnnounce(t('qs_place', at + 1, (self.questions.total > 99) ? '99+' : self.questions.total) + '. ' + self.questionWords(items[at]));
-            }
+            self.sayQuestion();
         },
 
         questionKeys: function (event) {
@@ -26282,11 +26591,16 @@
             }
 
             if (act === 'fold') {
+                var sheet = self.stack.sheet;
+
                 if (!self.questionsFolded()) {
                     self.foldQuestions(true);
                 }
 
-                self.leaveQuestions();
+                // A sheet gives the focus back to its line.
+                if (!sheet) {
+                    self.leaveQuestions();
+                }
             } else if (typeof act === 'number') {
                 rows[act - 1].click();
             } else if (!self.questionsFolded()) {
@@ -26294,11 +26608,15 @@
             }
         },
 
-        // The focus goes from the stack to the message box; not under a
-        // finger, where it would bring the keyboard up.
+        // The focus goes from the stack to the message box; under a finger,
+        // where the field would bring the keyboard up, to the button beside it.
         leaveQuestions: function () {
+            var plus = this.composerWrap ? this.composerWrap.querySelector('.ws-composer-plus') : null;
+
             if (this.input && this.input.isConnected && !touchScreen()) {
                 this.input.focus({ preventScroll: true });
+            } else if (plus) {
+                plus.focus({ preventScroll: true });
             }
         },
 
@@ -26328,6 +26646,11 @@
                     }
                 });
                 self.questionLeaves(item.poll_id, 'answered');
+
+                // Somebody answering one after the other hears the next.
+                if (self.stack && self.questionsShown() && self.questionsHeld()) {
+                    self.sayQuestion();
+                }
 
                 if (item.channel_id !== channelId) {
                     self.sync();
@@ -35094,7 +35417,10 @@
     // other one groups thousands; a lone mark with three digits after it
     // groups them in an amount or a whole number, as /price and /stock read
     // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // thousandths: of an amount in a currency written with three decimals, the
+    // site's decimal mark, which tells "1.250" from a thousand and more; the
+    // third decimal must be 0 (pg_amount_typed_figure()).
+    function typedNumber(text, kind, thousandths) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35103,6 +35429,19 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
+            var sign = text.charAt(text.length - 4);
+            var before = text.slice(0, -4);
+
+            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
+                if (text.slice(-1) !== '0') {
+                    return null;
+                }
+
+                text = text.slice(0, -1);
+            }
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35149,7 +35488,7 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -35231,7 +35570,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.thousandths);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35255,7 +35594,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -44695,6 +45034,15 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
+                },
+                // New flow's card asks for the assistant: the talk stands on
+                // the screen beneath, so the layer closes first.
+                onAssistant: function (guide) {
+                    flowLayerClose().then(function (gone) {
+                        if (gone) {
+                            app.showAssistant(app.assistantKey || '', null, guide);
+                        }
+                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);

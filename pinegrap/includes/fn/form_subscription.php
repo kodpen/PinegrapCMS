@@ -542,33 +542,46 @@ function pg_fs_last_pending($email, $group_id)
  * @param string     $resend_ref  pg_fs_resend_ref()
  * @param int        $form_id  the submission it is for: it leaves the queue
  *                             with it (pg_submitted_form_mails_drop())
+ * @param int        $contact_id  whose address it is: the e-mail and the page
+ *                                its link opens are in their language
  * @return bool
  */
-function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '', $form_id = 0)
+function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '', $form_id = 0, $contact_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
-    if (is_array($group) && ((int) $group['email_subscription'] === 1) && ((string) $group['name'] !== '')) {
-        $intro = lang(array(
-            'string' => 'Someone, probably you, asked to add {var:1} to the "{var:2}" mailing list of {var:3}.',
-            'vars'   => array($email, (string) $group['name'], $site)));
-    } else {
-        $intro = lang(array(
-            'string' => 'Someone, probably you, asked to add {var:1} to a mailing list of {var:2}.',
-            'vars'   => array($email, $site)));
-    }
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'email' => $email, 'language' => pg_tr_language()), function () use ($email, $url, $group, $site) {
+        if (is_array($group) && ((int) $group['email_subscription'] === 1) && ((string) $group['name'] !== '')) {
+            $intro = lang(array(
+                'string' => 'Someone, probably you, asked to add {var:1} to the "{var:2}" mailing list of {var:3}.',
+                'vars'   => array($email, pg_tr_text((string) $group['name']), $site)));
+        } else {
+            $intro = lang(array(
+                'string' => 'Someone, probably you, asked to add {var:1} to a mailing list of {var:2}.',
+                'vars'   => array($email, $site)));
+        }
 
-    $body =
-        $intro . "\n\n"
-        . lang('To confirm, open the link below and press the button on the page:') . "\n"
-        . $url . "\n\n"
-        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n";
+        // A link made on a page in the site's own language names none.
+        if (pg_auto_campaign_translated() && (strpos($url, 'pg_lang=') === false)) {
+            $url = pg_tr_script_url($url, pg_tr_language());
+        }
+
+        return array(
+            lang('Confirm your subscription'),
+            $intro . "\n\n"
+                . lang('To confirm, open the link below and press the button on the page:') . "\n"
+                . $url . "\n\n"
+                . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n",
+        );
+    });
 
     return (bool) email(array(
         'to'                 => $email,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your subscription'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,
@@ -653,7 +666,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
         return $url;
     }
 
-    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id), (int) $form_id);
+    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id), (int) $form_id, (int) $contact_id);
 
     return $url;
 }

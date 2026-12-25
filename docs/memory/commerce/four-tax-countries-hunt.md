@@ -14,11 +14,11 @@ module: country_words
 - The installer's line under the country asks the same name ("10% GST"), and `pg_install_region_tax_named()` writes it for a country with a region file and one without.
 - The installer builds the checkout and order pages in the browser without the store's data: `pg_design_starter_for_store()` puts the words in when the layouts are handed in. The editor's own starters read `regionData.country_words` (`_sdTaxWord()`, `_sdTaxOfficeAsked()`).
 - The Tax Office box is written into a new design only where `pg_vat_tax_boxes_offered()` (Turkey, EU); a design that has the box keeps it. Outside them the hint under the tax number no longer speaks of an EU VAT id.
-- The invoice's title: AU, IN, SG, ZA print "TAX INVOICE", a return "ADJUSTMENT NOTE" (AU) or "CREDIT NOTE", when the document carries tax and the seller has a tax number (`pg_country_invoice_title()`).
+- The invoice's title: AU, IN, SG, ZA print "TAX INVOICE", a return "ADJUSTMENT NOTE" (AU) or "CREDIT NOTE", when the document carries tax and the seller has a tax number; what the tax offices say: [[invoice-title-by-country]].
 - The order of an address is not here: order pages made from widgets print "H2X 1Y4 Montréal QC" where the panel prints "Montréal, QC H2X 1Y4"; PR #20062 cures it with one function for every place. The ERP's `erp_address_locality()` took India, New Zealand and Singapore meanwhile.
 
 ## What trap did the sandbox show?
-- The installer reads the chosen template before a database is connected, and a query there ends the installation ("The installation was stopped"). `pg_design_template_for_store()` asks for the connection first.
+- The installer reads the chosen template before the site's tables exist, and a failed query ends the installation. A connection says nothing: `data/config.php` may name an empty database. `pg_address_default_country()` answers '' while there is no `countries` table (`pg_schema_has()`, no query on a running site).
 
 ## What else was fixed?
 - The return form promised a sum exact "to the kurus" in every country and language; the Accountant screen's heading said VAT whatever the tax's name.

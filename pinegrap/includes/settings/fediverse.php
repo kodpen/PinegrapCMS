@@ -238,7 +238,7 @@ foreach (pg_fediverse_fold_list_cut($ap_delivery_asks) as $ap_index) {
     $ap_delivery_shown .= $ap_delivery_rows[$ap_index];
 }
 
-$ap_delivery_help = lang('Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.');
+$ap_delivery_help = lang('Failures first, then the newest 50. A delivery is tried six times over about eight and a half hours; sent and failed rows are removed after 30 days.');
 
 if (count($ap_delivery_rows) > 5) {
     $pg_settings_modals[] = pg_settings_drawer('pgset-fediverse-deliveries-all', h(lang('Deliveries')), implode('', $ap_delivery_rows), !empty($pg_settings_in_dialog), '', h($ap_delivery_help));

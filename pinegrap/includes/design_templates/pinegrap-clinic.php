@@ -1642,7 +1642,7 @@ $pages[] = array(
                         ), lang('first visit, new patient, register, what to bring, ID')),
                         $guide_topic('guide-insurance', 'bi-shield-check', lang('Insurance and payment'), array(
                             lang('We work with most private insurers and send the bill to them directly; you pay only what your policy does not cover.'),
-                            lang('Without insurance, the fees on the services page apply. You can pay by card or cash at reception.'),
+                            lang('Without insurance, the fees on the services page apply; ask at reception how you can pay.'),
                         ), lang('insurance, payment, fees, price, bill, card')),
                         $guide_topic('guide-results', 'bi-clipboard2-pulse', lang('Test results'), array(
                             lang('Most laboratory results are ready the same day. We write to you under your appointment when they are in.'),
@@ -3857,7 +3857,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.8',
+    'version'     => '1.5.9',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

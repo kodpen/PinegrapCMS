@@ -12,7 +12,9 @@
  *   was   the product's pictures as the list left them, the main one first
  *   list  the pictures asked for in their order, each array('name' => file)
  *         or array('url', 'state' waiting|failed, 'tries', 'next', 'reason',
- *         'at')
+ *         'at'). With 'copy' => 1 the address is one the product holds itself
+ *         (product_picture_copy.php): it has no place in the order, its file
+ *         takes the place of the address wherever the product shows it.
  * The row goes when nothing in it waits or failed. Which file an address
  * became is an import_items row of import 0, so one address is one file.
  *
@@ -105,7 +107,8 @@ function pg_product_pictures_fetched($urls)
 
 /**
  * A waiting list for the pictures a product is given, null when none of them
- * has to be fetched. An address that waits already keeps its tries. Pure.
+ * has to be fetched. An address that waits already keeps its tries, and the
+ * copy of an address the product still holds goes on waiting. Pure.
  *
  * @param array    $slots each a file name, or array('url' => address)
  * @param string[] $was   the product's pictures now
@@ -117,10 +120,18 @@ function pg_product_pictures_fetched($urls)
 function pg_product_picture_fetch_plan($slots, $was, $old, $user_id, $now)
 {
     $waiting = array();
+    $copies = array();
+    $held = array_map('pg_product_picture_fetch_address', (array) $was);
 
     foreach ((array) ($old['list'] ?? array()) as $slot) {
-        if (($slot['state'] ?? '') === 'waiting') {
+        if (($slot['state'] ?? '') !== 'waiting') {
+            continue;
+        }
+
+        if (empty($slot['copy'])) {
             $waiting[$slot['url']] = $slot;
+        } elseif (in_array($slot['url'], $held, true)) {
+            $copies[] = $slot;
         }
     }
 
@@ -145,6 +156,12 @@ function pg_product_picture_fetch_plan($slots, $was, $old, $user_id, $now)
         }
 
         $list[] = $waiting[$url] ?? array('url' => $url, 'state' => 'waiting', 'tries' => 0, 'next' => 0);
+        $any = true;
+    }
+
+    if ($copies) {
+        $list = array_merge($list, $copies);
+        $kept += count($copies);
         $any = true;
     }
 
@@ -179,13 +196,21 @@ function pg_product_picture_list($names)
  */
 function pg_product_picture_fetch_settle($row, $url, $answer, $now)
 {
+    $copied = false;
+
     foreach ($row['list'] as $index => $slot) {
         if ((($slot['url'] ?? '') !== $url) || ($slot['state'] !== 'waiting')) {
             continue;
         }
 
         if (!empty($answer['ok'])) {
-            $row['list'][$index] = array('name' => (string) $answer['name']);
+            if (!empty($slot['copy'])) {
+                unset($row['list'][$index]);
+                $copied = true;
+            } else {
+                $row['list'][$index] = array('name' => (string) $answer['name']);
+            }
+
             continue;
         }
 
@@ -203,7 +228,68 @@ function pg_product_picture_fetch_settle($row, $url, $answer, $now)
         $row['list'][$index] = $slot;
     }
 
+    if ($copied) {
+        // The order asked for named the address: it names the file now.
+        foreach ($row['list'] as $index => $slot) {
+            if (isset($slot['name'])) {
+                $row['list'][$index]['name'] = pg_product_picture_fetch_swap(array($slot['name']), $url, $answer['name'])[0];
+            }
+        }
+
+        $row['list'] = array_values($row['list']);
+    }
+
     return $row;
+}
+
+/**
+ * Pictures with one address of another site replaced by its file, however
+ * the address was written (http, https or neither). Pure.
+ *
+ * @param string[] $names
+ * @param string   $url  pg_product_picture_fetch_address()
+ * @param string   $file
+ * @return string[]
+ */
+function pg_product_picture_fetch_swap($names, $url, $file)
+{
+    return array_map(function ($name) use ($url, $file) {
+        return (pg_product_picture_fetch_address($name) === $url) ? (string) $file : $name;
+    }, $names);
+}
+
+/**
+ * The pictures a product gets once an address was fetched: its file in the
+ * place the address had in the order asked for, in the place of the address
+ * the product shows, or both. Pure.
+ *
+ * @param array    $row     before the answer, 'was' as the list left them
+ * @param array    $settled pg_product_picture_fetch_settle()
+ * @param string[] $current the product's pictures now
+ * @param string   $url
+ * @param string   $name
+ * @return string[]
+ */
+function pg_product_picture_fetch_next($row, $settled, $current, $url, $name)
+{
+    $current = pg_product_picture_list($current);
+    $was = array_values((array) $row['was']);
+    $asked = false;
+
+    foreach ($row['list'] as $slot) {
+        if ((($slot['url'] ?? '') !== $url) || ($slot['state'] !== 'waiting')) {
+            continue;
+        }
+
+        if (empty($slot['copy'])) {
+            $asked = true;
+        } else {
+            $current = pg_product_picture_list(pg_product_picture_fetch_swap($current, $url, $name));
+            $was = pg_product_picture_list(pg_product_picture_fetch_swap($was, $url, $name));
+        }
+    }
+
+    return $asked ? pg_product_picture_fetch_pictures(array('was' => $was) + $settled, $current, $name) : $current;
 }
 
 /**
@@ -380,6 +466,18 @@ function pg_product_picture_fetch_one($url, $user_id)
         return array('ok' => true, 'id' => 0, 'name' => $fetched[$url], 'reason' => '', 'again' => false);
     }
 
+    // The full address of one of this site's own files, as an import from the
+    // same domain left it.
+    $own = pg_product_picture_own_name($url, 'https://' . HOSTNAME_SETTING . PATH);
+
+    if ($own !== $url) {
+        $file = (string) db_value("SELECT files.name FROM files WHERE (files.name = '" . e($own) . "') AND " . pg_product_picture_here_sql() . ' LIMIT 1');
+
+        if ($file !== '') {
+            return array('ok' => true, 'id' => 0, 'name' => $file, 'reason' => '', 'again' => false);
+        }
+    }
+
     // The file it became was deleted, or lies in the Recycle Bin: the address
     // is asked again and its new file remembered in place of the old one.
     db("DELETE FROM import_items WHERE import_id = '0' AND kind = 'file' AND source_key = '" . e(pg_import_media_key($url)) . "'");
@@ -395,15 +493,17 @@ function pg_product_picture_fetch_one($url, $user_id)
  * Writes a fetched picture into its product and says the product changed.
  *
  * @param int    $product_id
- * @param array  $row settled
+ * @param array  $row     the list before the answer
+ * @param array  $settled the list after it
+ * @param string $url
  * @param string $name
  * @return string[] the product's pictures now
  */
-function pg_product_picture_fetch_write($product_id, $row, $name)
+function pg_product_picture_fetch_write($product_id, $row, $settled, $url, $name)
 {
     $product_id = (int) $product_id;
     $current = pg_product_picture_names($product_id);
-    $pictures = pg_product_picture_fetch_pictures($row, $current, $name);
+    $pictures = pg_product_picture_fetch_next($row, $settled, $current, $url, $name);
 
     if ($pictures === $current) {
         return $current;
@@ -459,15 +559,19 @@ function pg_product_picture_fetch_product($product_id, $text, $deadline, &$quiet
         return $done;
     }
 
+    $asked = array();
+
     foreach ($row['list'] as $slot) {
         if (microtime(true) >= $deadline) {
             break;
         }
 
-        if ((($slot['state'] ?? '') !== 'waiting') || ((int) $slot['next'] > time())) {
+        // An address the list names twice was answered for both.
+        if ((($slot['state'] ?? '') !== 'waiting') || ((int) $slot['next'] > time()) || in_array($slot['url'], $asked, true)) {
             continue;
         }
 
+        $asked[] = $slot['url'];
         $host = strtolower((string) parse_url($slot['url'], PHP_URL_HOST));
 
         if (pg_product_picture_quiet($quiet, $host, time())) {
@@ -499,13 +603,13 @@ function pg_product_picture_fetch_product($product_id, $text, $deadline, &$quiet
                 $as_left = ($current === array_values($row['was']));
 
                 if ($as_left) {
-                    $settled['was'] = pg_product_picture_fetch_pictures($settled, $current, $answer['name']);
+                    $settled['was'] = pg_product_picture_fetch_next($row, $settled, $current, $slot['url'], $answer['name']);
                 }
             }
 
             if (pg_product_picture_fetch_replace($product_id, $text, $settled)) {
                 if (!empty($answer['ok'])) {
-                    pg_product_picture_fetch_write($product_id, array('was' => $row['was']) + $settled, $answer['name']);
+                    pg_product_picture_fetch_write($product_id, $row, $settled, $slot['url'], $answer['name']);
                     $done['fetched']++;
                 } elseif (!pg_product_picture_waits($settled, $slot['url'])) {
                     $done['failed']++;
@@ -693,7 +797,7 @@ function pg_product_pictures_failed_answer($again)
             }
 
             if ($again) {
-                $row['list'][$index] = array('url' => $slot['url'], 'state' => 'waiting', 'tries' => 0, 'next' => 0);
+                $row['list'][$index] = array('url' => $slot['url'], 'state' => 'waiting', 'tries' => 0, 'next' => 0) + array_intersect_key($slot, array('copy' => 1));
                 $row['since'] = time();
             } else {
                 unset($row['list'][$index]);
