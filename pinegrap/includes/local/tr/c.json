@@ -6205,5 +6205,6 @@
     "customer sign-in through an application was refused (email or username: {var:1})": "bir uygulama üzerinden müşteri girişi reddedildi (e-posta veya kullanıcı adı: {var:1})",
     "customer signed in through an application ({var:1})": "müşteri bir uygulama üzerinden oturum açtı ({var:1})",
     "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})",
+    "customer updated their account through an application ({var:1})": "müşteri bir uygulama üzerinden hesabını güncelledi ({var:1})",
     "customer visits ahead that lose this person: {var:1}": "bu kişiyi kaybeden ileri tarihli müşteri ziyaretleri: {var:1}"
 }
