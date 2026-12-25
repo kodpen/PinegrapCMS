@@ -5334,12 +5334,14 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission',
-			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it, and its e-mails still waiting in the queue are not sent. The contact it was filed under stays. Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. A default IIS install answers DELETE itself before PHP is reached: POST /forms/{id}/submissions/{submission_id}/delete does the same thing and always arrives.',
+			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it, and its e-mails still waiting in the queue are not sent. The contact it was filed under stays. Its unpaid fee order is cancelled with it, an open one never placed is deleted, and one that is paid, partly paid or being paid stays: fee_order says which. Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. A default IIS install answers DELETE itself before PHP is reached: POST /forms/{id}/submissions/{submission_id}/delete does the same thing and always arrives.',
+			'details' => 'fee_order is null for a submission without a fee order, or whose order was cancelled before. Its outcome is cancelled, deleted (an open order, never placed), paid (it stays: paid in whole or in part), paying (it stays: its payment was started or is on its way) or failed (it could not be ended: look at the order). Its id is null for a key without orders:read. A started payment is asked about at its service first, so a dry run may say paying where the call then deletes the order.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'query', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 
@@ -5350,12 +5352,13 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission, addressed as a POST',
 			'description' => 'The same deletion as DELETE /forms/{id}/submissions/{submission_id}, for clients that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 

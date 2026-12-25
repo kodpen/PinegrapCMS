@@ -239,6 +239,7 @@
     "Unpaid": "Ödenmedi",
     "Unpaid Transfers": "Ödenmemiş havaleler",
     "Unpaid expenses": "Ödenmemiş giderler",
+    "Unpaid fee orders cancelled with them: {var:1}.": "Onlarla birlikte iptal edilen ödenmemiş ücret siparişi: {var:1}.",
     "Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.": "Ödenmeyen siparişler {var:1} gün sonra otomatik olarak iptal edilir ve bu sipariş daha eski.",
     "Unpin": "Sabitlemeden kaldır",
     "Unpin one to pin another.": "Başka birini sabitlemek için birini kaldırın.",

@@ -538,13 +538,19 @@ function pg_submitted_form_forget_replaced(array $file_ids, $form_id = 0)
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
- * (pg_coll_rows_delete_rows()).
+ * (pg_coll_rows_delete_rows()). Its unpaid fee order is cancelled with it
+ * (pg_form_fee_delete_apply()); what became of it is read with
+ * pg_form_fee_delete_results().
  *
  * @param int|string $form_id
+ * @param array      $fee_ask what the door says of the fee order
+ *                            (pg_form_fee_delete_apply()); left out: nobody
+ *                            is e-mailed and no payment service is asked, as
+ *                            for the rows deleted with a record
  * @return array|false  The names of the files deleted with it and its rows,
  *                      false when the record could not be deleted
  */
-function pg_submitted_form_delete($form_id)
+function pg_submitted_form_delete($form_id, array $fee_ask = array())
 {
     $form_id = (int) $form_id;
 
@@ -561,6 +567,10 @@ function pg_submitted_form_delete($form_id)
     if ($row_ids === false) {
         return false;
     }
+
+    // Its fee order, read while the record names it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read(array($form_id));
 
     // Only the files the record owns go: an upload nothing else names. A
     // library picture chosen in the Preview stays (record_files.php).
@@ -639,6 +649,10 @@ function pg_submitted_form_delete($form_id)
     if ($row_ids) {
         $deleted_files = array_merge($deleted_files, pg_coll_rows_delete_rows($row_ids, 'pg_submitted_form_delete'));
     }
+
+    // Last, once everything of the record is gone: the order is read again,
+    // and one paid meanwhile stays.
+    pg_form_fee_delete_apply($fees, $fee_ask);
 
     return $deleted_files;
 }

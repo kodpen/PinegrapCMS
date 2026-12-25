@@ -3211,12 +3211,19 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
         pg_submitted_form_mails_drop($form_ids);
     }
 
+    // Their unpaid fee orders go with them, and nobody is e-mailed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read($form_ids);
+
     foreach ($form_ids as $form_id) {
         pg_sfv_delete_views('submitted_form_id', $form_id);
         pg_comment_delete_record_thread($form_id);
     }
 
     _pg_privacy_erase_write('forms', $where, $fields, $name);
+
+    pg_form_fee_delete_apply($fees);
+    pg_form_fee_delete_results();
 }
 
 /**

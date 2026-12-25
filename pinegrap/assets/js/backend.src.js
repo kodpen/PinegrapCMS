@@ -1667,10 +1667,14 @@ $(document).ready(function () {
             var answer = (ask && el.data('pgAsked').answer) || {};
             var check = answer.check || null;
             var checkName = el.attr('data-confirm-check-name') || '';
+            // Further switches the server's answer brings, each with a name
+            // of its own.
+            var checks = answer.checks || [];
             window.pgConfirm({
                 title: $.trim(el.text()) || lang('Confirm'),
                 message: answer.message || confirm_content,
                 check: check,
+                checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary'
@@ -1680,6 +1684,9 @@ $(document).ready(function () {
                         pgConfirmCheckField(document.form, checkName + '_shown', check !== null);
                         pgConfirmCheckField(document.form, checkName, check !== null && check.checked === true);
                     }
+                    checks.forEach(function (extra) {
+                        pgConfirmCheckField(document.form, extra.name, extra.checked === true);
+                    });
                     document.form.submit();
                 } else {
                     document.form.action.value = '';
@@ -12032,6 +12039,9 @@ function pgConfirmFocusAction(variant) {
      * at the start unless on; message is what the line reads while it is
      * on, and
      * check.checked holds the answer once the dialog has closed
+     * checks: optional list of {label, on, off}, further switches under it,
+     * on at the start, each with its line while it is on and off; checked
+     * holds each answer
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -12056,6 +12066,13 @@ function pgConfirmFocusAction(variant) {
         var checkHtml = check
             ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"' + (check.on ? ' checked' : '') + '><span>' + escapeHtml(String(check.label)) + '</span></label>'
             : '';
+
+        var checks = ((message !== '') && Array.isArray(opts.checks)) ? opts.checks : [];
+        checks.forEach(function (extra) {
+            extra.checked = true;
+            checkHtml += '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-extra autocomplete="off" checked><span>' + escapeHtml(String(extra.label)) + '</span></label>' +
+                '<div class="pg-text-meta" aria-live="polite">' + escapeHtml(String(extra.on || '')) + '</div>';
+        });
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
@@ -12094,6 +12111,13 @@ function pgConfirmFocusAction(variant) {
                     }
                 });
             }
+
+            Array.prototype.forEach.call(modalEl.querySelectorAll('[data-pg-confirm-extra]'), function (box, index) {
+                box.addEventListener('change', function () {
+                    checks[index].checked = box.checked;
+                    box.closest('label').nextElementSibling.textContent = String((box.checked ? checks[index].on : checks[index].off) || '');
+                });
+            });
 
             var resolved = false;
             var chosen = false;

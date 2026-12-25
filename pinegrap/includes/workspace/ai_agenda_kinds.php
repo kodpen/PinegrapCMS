@@ -778,10 +778,12 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
     if ($action === 'delete') {
         $id = is_array($record) ? (int) $record['id'] : 0;
 
-        if (($id <= 0) || (pg_submitted_form_delete($id) === false)) {
+        if (($id <= 0) || (pg_submitted_form_delete($id, array('service' => true, 'user_id' => (int) $viewer['id'])) === false)) {
             return array('ok' => false, 'error' => lang('The submission could not be deleted.'), 'id' => $id);
         }
 
+        // Its unpaid fee order went with it; nobody asked for an e-mail.
+        pg_form_fee_delete_results();
         ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was deleted in the Workspace.', 'vars' => (string) $record['reference_code'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id);

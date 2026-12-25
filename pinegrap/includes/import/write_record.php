@@ -706,6 +706,10 @@ function pg_import_unwrite_record($form_id)
         return true;
     }
 
+    // The fee order staff gave it since the import; nobody is e-mailed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read(array($form_id));
+
     db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id));
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
@@ -722,6 +726,9 @@ function pg_import_unwrite_record($form_id)
     if (function_exists('pg_kb_vote_delete_records')) {
         pg_kb_vote_delete_records(array($form_id));
     }
+
+    pg_form_fee_delete_apply($fees);
+    pg_form_fee_delete_results();
 
     if (function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();

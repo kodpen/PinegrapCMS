@@ -1706,21 +1706,31 @@ function pg_order_record_payment_plan(array $order): string
  */
 function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
 {
-    $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
-        . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
-        . " FROM orders WHERE id = '" . $order_id . "'");
-
-    $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
-
-    if (($only !== '') && ($plan !== $only)) {
+    // Under the cancel lock, so no payment is recorded on an order that is
+    // being cancelled: the order is read as that left it.
+    if (!pg_order_cancel_lock($order_id)) {
         return false;
     }
 
-    if ($plan === 'gift_card_short') {
-        return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
-    }
+    try {
+        $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
+            . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
+            . " FROM orders WHERE id = '" . $order_id . "'");
 
-    return ($plan === 'payment') && pg_order_mark_paid($order_id, $user_id);
+        $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+        if (($only !== '') && ($plan !== $only)) {
+            return false;
+        }
+
+        if ($plan === 'gift_card_short') {
+            return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
+        }
+
+        return ($plan === 'payment') && pg_order_mark_paid($order_id, $user_id);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
 }
 
 /**
@@ -14254,13 +14264,18 @@ function get_protected_shipping_method_filter()
  *                                 TRUE and FALSE are the person's answer.
  *                                 NULL (default): nobody was asked, so it
  *                                 stays and its staff member is told.
+ * @param array|null $ask what else the caller says: 'mail' FALSE sends the
+ *                                 customer no e-mail; 'unpaid_only' TRUE
+ *                                 answers 'paid' and writes nothing once the
+ *                                 order's payment is recorded. NULL
+ *                                 (default): neither.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
  *               cancelled) and 'kept', and 'booking' => what became of the
  *               booking, null for an order that is no booking's deposit
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null, $ask = null)
 {
     $order_id = (int) $order_id;
 
@@ -14269,7 +14284,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking, $ask);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14332,7 +14347,7 @@ function pg_order_cancel_reason_text($reason)
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null, $ask = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14462,9 +14477,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             cancellation_reason = '" . escape($reason_clean) . "',
             " . pg_order_touch_sql() . "
          WHERE id = '" . e($order_id) . "'
-           AND status NOT IN ('cancelled', 'incomplete')"
+           AND status NOT IN ('cancelled', 'incomplete')" . ((!empty($ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? " AND paid_at = 0" : '')
     );
     if (mysqli_affected_rows(db::$con) < 1) {
+        if (!empty($ask['unpaid_only']) && ((string) db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'") !== 'cancelled')) {
+            return array('status' => 'paid', 'message' => lang('This order is not awaiting payment.'), 'refund_status' => '', 'order_id' => $order_id);
+        }
+
         return array('status' => 'already', 'message' => lang('Order was already cancelled.'), 'refund_status' => '', 'order_id' => $order_id);
     }
 
@@ -14725,7 +14744,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Defensive: a flaky SMTP server must not block the cancel itself.
     $email_enabled = !defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
         || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false;
-    if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
+    if ($email_enabled && (($ask['mail'] ?? null) !== false) && pg_order_cancellation_mails_customer($order)) {
         try {
             _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
         } catch (\Throwable $e) {
@@ -15745,6 +15764,18 @@ function _orders_has_refund_columns()
 function pg_order_cancellation_mails_customer($order)
 {
     return !(isset($order['type']) && $order['type'] === 'marketplace');
+}
+
+/**
+ * Whether the site sends cancellation e-mails at all: the setting is on and
+ * the site has a sender address.
+ *
+ * @return bool
+ */
+function pg_order_cancellation_mail_on()
+{
+    return (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
+        && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
 }
 
 /**

@@ -2507,10 +2507,9 @@ if (!$_POST) {
         // (pg_order_cancel_effects()), read from the rows
         // process_order_cancellation() changes.
         $cancel_order_id = $id;
-        $cancel_mails = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
+        $cancel_mails = pg_order_cancellation_mail_on()
             && pg_order_cancellation_mails_customer(array('type' => $order_type))
-            && (pg_order_mail_address((int) $id) !== '')
-            && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+            && (pg_order_mail_address((int) $id) !== '');
         $cancel_yesterday = date('Y-m-d', strtotime('-1 day'));
         $cancel_commissions = (pg_schema_has('commissions', 'status_before_cancel')
                 ? (int) db_value("SELECT COUNT(*) FROM commissions WHERE (order_id = '" . $cancel_order_id . "') AND (status IN ('pending', 'payable'))")

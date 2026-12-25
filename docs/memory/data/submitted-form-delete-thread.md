@@ -26,6 +26,9 @@ still wait leave their queues: `pg_submitted_form_mails_drop()`
 The erasure and the retention rule call it too, also for a submission they
 keep for other people's answers: a waiting e-mail quotes the erased texts.
 
+Its unpaid fee order goes with it, a paid one stays
+(`designer/custom-form-fee-record-deleted.md`).
+
 Its contact stays, unless Delete Selected was told otherwise
 (`ui/submitted-form-delete-contacts.md`).
 

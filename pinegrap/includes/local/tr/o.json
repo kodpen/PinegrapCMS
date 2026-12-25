@@ -72,6 +72,7 @@
     "Of the cost of goods, estimated at today's average cost": "Mal maliyetinin bugünkü ortalama maliyetle tahmin edilen kısmı",
     "Of the new contacts, {var:1} are opted in and {var:2} are not.": "Yeni kişilerden {var:1} tanesinin ileti izni var, {var:2} tanesinin yok.",
     "Of the {var:1} numbers of the selected contact groups, about {var:2} can be sent before the messages expire after {var:3} hours.": "Seçilen kişi gruplarındaki {var:1} numaradan yaklaşık {var:2} tanesine, mesajların süresi {var:3} saat sonra dolmadan gönderim yapılabilir.",
+    "Of these, {var:1} wait for an offline payment: the money may already be on its way.": "Bunlardan {var:1} tanesi çevrimdışı ödeme bekliyor: para şu anda yolda olabilir.",
     "Of this, {var:1} was paid by Givex cards: return it at the provider.": "Bunun {var:1} tutarındaki kısmı Givex kartlarıyla ödendi: sağlayıcının kendi panelinden iade edin.",
     "Of this, {var:1} was paid by cards that have expired or were deleted: give an expired card a later expiration date first, and the customer a new card for a deleted one.": "Bunun {var:1} tutarındaki kısmı süresi dolmuş veya silinmiş kartlarla ödendi: önce süresi dolmuş karta daha geç bir son kullanma tarihi verin, silinmiş kart için müşteriye yeni kart verin.",
     "Of vertical drop": "Dikey iniş",

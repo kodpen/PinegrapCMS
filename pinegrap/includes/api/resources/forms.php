@@ -3658,11 +3658,23 @@ function api_form_submission_delete($params) {
 
 	$id = (int)$row['id'];
 
-	api_dry_run_stop('deleted', 'form_submission', array('id' => $id, 'form_id' => (int)$row['page_id']));
-
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
 
-	if (pg_submitted_form_delete($id) === false) {
+	// The order's id is for a key that may read orders.
+	$may_id = api_has_scope(api_current_scopes(), 'orders:read');
+
+	if (api_dry_run_requested()) {
+
+		$fees = pg_form_fee_delete_read(array($id));
+
+		api_dry_run_stop('deleted', 'form_submission', array('id' => $id, 'form_id' => (int)$row['page_id'], 'fee_order' => pg_form_fee_delete_api(isset($fees[$id]) ? $fees[$id] : null, $may_id)));
+
+	}
+
+	$order_id = pg_form_payment_ready() ? (int)db_value("SELECT order_id FROM forms WHERE id = '" . $id . "'") : 0;
+
+	if (pg_submitted_form_delete($id, array('service' => true, 'mail' => !empty($params['notify_customer']), 'user_id' => (int)$app['owner']['id'])) === false) {
 
 		api_fail(500, 'server_error', lang('The submission could not be deleted.'));
 
@@ -3673,7 +3685,20 @@ function api_form_submission_delete($params) {
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	// The record's own order; a row deleted with it may have ended one too.
+	$fee_order = null;
+
+	foreach (pg_form_fee_delete_results() as $result) {
+
+		if (($order_id > 0) && ((int)$result['order_id'] === $order_id)) {
+
+			$fee_order = pg_form_fee_delete_api($result, $may_id);
+
+		}
+
+	}
+
+	api_ok(array('id' => $id, 'deleted' => true, 'fee_order' => $fee_order));
 
 }
 

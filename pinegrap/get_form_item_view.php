@@ -756,7 +756,10 @@ function get_form_item_view($properties) {
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
-                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . addslashes(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form'))))) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
+                // Its unpaid fee order goes with it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+                $delete_question = trim(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))) . ' ' . pg_form_fee_delete_question(pg_form_fee_delete_read(array($submitted_form['id'])), false, false)['text']);
+                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . h(addslashes($delete_question)) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
             }
             
             $output = 
