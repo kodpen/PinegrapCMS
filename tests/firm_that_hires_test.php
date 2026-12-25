@@ -80,7 +80,7 @@ function test_firm_hires_moved_booking_promises_only_a_mail_that_was_made()
 	pg_assert_contains('Keep the address of this page', $alone);
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php');
-	pg_assert_contains("pg_booking_manage_moved_text(pg_booking_manage_move_mailed(\$bm_row))", $page);
+	pg_assert_contains("pg_booking_manage_moved_text(pg_booking_message_mailed(\$bm_id, 'rescheduled', (int) \$bm_row['updated_at']))", $page);
 	pg_assert_false(strpos($page, 'is on its way'), 'the page asks before it promises');
 }
 

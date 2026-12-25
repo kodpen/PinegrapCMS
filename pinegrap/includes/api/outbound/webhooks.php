@@ -101,7 +101,7 @@ function api_webhook_core_events() {
 		// A store-run subscription (includes/fn/subscription_renewal.php,
 		// pg_subscription_announce()). id is the subscription's; customer_id,
 		// product_id, status, previous_status, kind (the history event),
-		// order_id (the renewal order), amount, currency, next_charge_at,
+		// order_id (the renewal order), amount, currency, payment_service, next_charge_at,
 		// retry_count, product_name, order_number (the renewal order's),
 		// new_amount, new_amount_date and new_amount_reason (a price change told
 		// but not charged yet) follow, never the card or its links. next_charge_at is null for a

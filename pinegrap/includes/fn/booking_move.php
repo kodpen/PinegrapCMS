@@ -125,7 +125,9 @@ function pg_booking_move_other_starts($starts, $booking, $staff_id)
 }
 
 /**
- * The free starts of a day a booking may move to with a staff member.
+ * The free starts of a day a booking may move to with a staff member. Its
+ * own time is asked for too, so a colleague whose hours start at another
+ * minute can take it over without moving the customer.
  *
  * @param array  $booking a bookings row
  * @param array  $service its booking_services row
@@ -137,7 +139,7 @@ function pg_booking_move_other_starts($starts, $booking, $staff_id)
 function pg_booking_move_slots($booking, $service, $member, $day, $now)
 {
     return pg_booking_move_other_starts(
-        pg_booking_agenda_free_slots($service, $member, $day, $now, (int) $booking['id']),
+        pg_booking_agenda_free_slots($service, $member, $day, $now, (int) $booking['id'], array((int) $booking['start_at'])),
         $booking,
         (int) $member['id']);
 }
