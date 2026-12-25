@@ -16,7 +16,7 @@ description: Product import price cells (price, extra shipping, compare-at): one
 
 ## How does a row get its amounts?
 - `pg_products_import_row_prices($row, $positions)` reads the row's money cells before the database is touched: `array('prices' => column => cents, 'refused' => bool)`. An empty cell (or spaces) is left out, as is a compare-at cell starting with `-`.
-- A function because `import_products.php` keeps each header column's position in a script variable `${column}_key`: a loop there with `$price_key` overwrote the price column's position, so a row whose last money cell was empty (any export without a compare-at price) lost its price. No script variable there may end in `_key`.
+- A function because `import_products.php` keeps each header column's position in a script variable `${column}_key`: a loop there with `$price_key` overwrote the price column's position, so a row whose last money cell was empty (any export without a compare-at price) lost its price. No variable there may end in `_key`.
 
 ## What happens to a row whose cell is not an amount?
 - The whole row is left out (not created, not updated) and named in an error on the product list after the import ("…is not an amount: …"; a too-large one has its own list, `product-import-row-refusals.md`), up to 50, as `number (name)`, e.g. `4 (KALEM-01)`. The number counts rows the importer reads (header 1; a spreadsheet's empty rows are skipped), so the name finds the row. The name is HTML-escaped. The rest of the file is imported.
@@ -24,7 +24,7 @@ description: Product import price cells (price, extra shipping, compare-at): one
 
 ## What was wrong before? (#749, PR #1262)
 - `price` and `extra_shipping_cost` were `str_replace(',', '', $v) * 100`: `12,50` became 125000, and `₺15,00` stopped the import with a TypeError (PHP 8) after earlier rows were written.
-- `compare_at_price` went through `pg_pb_compare_at_price_from_input()`, so a stored `1799.988` read as thousands (179998800) and the 17-digit form was skipped.
+- `compare_at_price` read a stored `1799.988` as thousands (179998800).
 
 ## How is it checked?
 - `tests/import_products_test.php`: price cents incl. the 32-bit top, row prices with the export header, row value, where the readers live.
