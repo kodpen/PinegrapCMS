@@ -54,8 +54,8 @@ function test_audit_same_address_opt_in_sync_is_recorded()
 	pg_assert_true(($read !== false) && ($sync !== false) && ($record !== false), $file . ': read, sync and record');
 	pg_assert_true(($read < $sync) && ($sync < $record), $file . ': read before the sync, record after it');
 
-	foreach (array('edit_contact.php', 'add_contact.php') as $file) {
-		pg_assert_contains('pg_contact_form_sync_opt_in(', audit_contact_writers_test_source($file), $file . ': syncs through the shared form');
+	foreach (array('edit_contact.php' => 'pg_contact_form_sync_opt_in(', 'add_contact.php' => 'pg_contact_form_new_opt_in_pass_on(') as $file => $writer) {
+		pg_assert_contains($writer, audit_contact_writers_test_source($file), $file . ': syncs through the shared form');
 	}
 }
 
