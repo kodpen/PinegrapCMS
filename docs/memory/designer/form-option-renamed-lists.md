@@ -22,6 +22,7 @@ module: form_option_answers
 - `record_files.php` asks the same as the list, so an upload opens for the records the list shows and no others.
 
 ## What is left?
+- On purpose, not to be reported again (architect, 2026-12-25): the classic Form List View and Form View Directory (no shipped template filters one by a choice), the filter "contains", and an "Other" whose words were changed.
 - The classic Form List View, its feed, sitemap and search entries, and the Form View Directory compare the stored text; the save still names their filters (`pg_cf_option_pointers()`).
 - "Other" reworded: its answers print as they were given.
 - The titles of the recent comments list and a record page's own title field, when that field is a choice.
