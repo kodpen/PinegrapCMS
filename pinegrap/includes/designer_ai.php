@@ -6911,9 +6911,27 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $refused, 'nothing_changed' => true);
         }
 
-        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
+        $ground = null;
+
+        // A 3D draft of this answer under the layers (picture_drawing_3d.php),
+        // one of the few an answer places.
+        if (pg_design_ai_picture_arg($args, 'drawing') !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+            $ground = pg_picture_drawing_3d_asked($row, pg_design_ai_picture_arg($args, 'drawing'));
+            $refused = is_string($ground) ? $ground : ws_canvas_design3d_placed((int) $row['id'], 1);
+
+            if ($refused !== '') {
+                return array('error' => $refused, 'nothing_changed' => true);
+            }
+        }
+
+        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args, $ground);
 
         if (isset($drawn['error'])) {
+            if ($ground) {
+                ws_canvas_design3d_placed((int) $row['id'], -1);
+            }
+
             return array('error' => $drawn['error'], 'nothing_changed' => true);
         }
 
@@ -6941,6 +6959,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     if (!$result['ok']) {
         if ($drawn) {
             pg_design_ai_picture_forget($drawn);
+
+            if (!empty($drawn['laid'])) {
+                ws_canvas_design3d_placed((int) $row['id'], -1);
+            }
         }
 
         return array('error' => $result['error'], 'nothing_changed' => true);

@@ -130,7 +130,7 @@ function ws_assistant_window_kinds()
     return array(
         'talk'    => $talk + $studio + $canvas,
         'canvas'  => $talk + $studio,
-        'studio'  => $talk + $canvas + $drawing + array(
+        'studio'  => $talk + $canvas + array(
             'records'      => 'owed: records, tasks and files cannot be searched or read from here',
             'look_picture' => 'owed: an older picture of the talk cannot be looked at from here',
             'change'       => 'owed: a change to a record cannot be proposed from here',

@@ -5586,6 +5586,13 @@ function ws_ai_tools($row)
         // (report_ai.php).
         $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
 
+        // A 3D drawing under a picture's words (picture_drawing_3d.php).
+        if (pg_drawing_3d_offered()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+
+            return pg_picture_drawing_3d_tools(array_merge($tools, pg_design_ai_tools($row)), $tool);
+        }
+
         return array_merge($tools, pg_design_ai_tools($row));
     }
 

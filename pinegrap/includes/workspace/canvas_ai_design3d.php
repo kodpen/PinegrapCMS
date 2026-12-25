@@ -203,7 +203,8 @@ function ws_canvas_design3d_is($layer)
 
 /**
  * The canvas read_3d_guide and draw_3d work for, on a request of a talk or
- * a channel: the one message_id names, none for a drawing under a new one.
+ * a channel: the one message_id names, none for a drawing under a new one or
+ * under a picture of the Studio (pg_picture_drawing_3d_tools()).
  *
  * @param array $row        the request
  * @param int   $message_id 0 for none
@@ -217,8 +218,13 @@ function ws_canvas_design3d_place($row, $message_id, array $context)
 {
     $read = $context['design'] ?? function ($row, $message_id) use ($context) {
         $asker = ((int) ($row['requested_by'] ?? 0) > 0) ? ws_ai_viewer((int) $row['requested_by']) : null;
+        $window = $asker ? ws_assistant_window_of($row) : '';
 
-        if (!$asker || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true) || !ws_canvas_ai_offered($row, $asker, $context['app'] ?? null)) {
+        if ($window === 'studio') {
+            return pg_design_ai_tools_allowed($row, $asker) ? array() : null;
+        }
+
+        if (!in_array($window, array('talk', 'canvas', 'channel'), true) || !ws_canvas_ai_offered($row, $asker, $context['app'] ?? null)) {
             return null;
         }
 
@@ -847,7 +853,7 @@ function ws_canvas_design3d_made($args, $drawings, $resolve = null, $file = null
         }
 
         if (ws_canvas_design3d_hidden($svg, $drawn['doc']->artboard)) {
-            return $fail('The svg paints its whole ground, which would hide the drawing: leave that rectangle out, or give it an opacity.');
+            return $fail(ws_canvas_design3d_hidden_text());
         }
 
         $operations[] = array('op' => 'add', 'svg' => $svg, 'layers' => $mode) + ws_canvas_edit_scene_box($drawn['doc']->artboard->width, $drawn['doc']->artboard->height, array('width' => $board['w'], 'height' => $board['h']));
@@ -862,6 +868,16 @@ function ws_canvas_design3d_made($args, $drawings, $resolve = null, $file = null
     }
 
     return array('error' => '', 'doc' => ws_canvas_edit_doc_object($edited['doc'])) + array_intersect_key($edited, array('words' => 1));
+}
+
+/**
+ * The refusal of an svg that would hide the drawing. Pure.
+ *
+ * @return string
+ */
+function ws_canvas_design3d_hidden_text()
+{
+    return 'The svg paints its whole ground, which would hide the drawing: leave that rectangle out, or give it an opacity.';
 }
 
 /**
