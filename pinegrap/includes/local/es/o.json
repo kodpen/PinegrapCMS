@@ -2228,6 +2228,7 @@
     "Open the queue": "Abrir la cola",
     "Open the queue to add a number.": "Abra la cola para añadir un número.",
     "Open the quote request's page and attach the file to a message there. Only you and the firm can open it.": "Abra la página de la solicitud de cotización y adjunte allí el archivo a un mensaje. Solo usted y la empresa pueden abrirlo.",
+    "Open the quote: {var:1}": "Abrir la cotización: {var:1}",
     "Open the receipt": "Abrir el cobro",
     "Open the record": "Abrir el registro",
     "Open the record and check the script. If nobody on your team added it, remove it and change the passwords of the accounts that can edit content.": "Abra el registro y revise el script. Si nadie de su equipo lo añadió, quítelo y cambie las contraseñas de las cuentas que pueden editar contenido.",
