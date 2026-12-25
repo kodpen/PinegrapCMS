@@ -3189,6 +3189,9 @@ function get_catalog_search_results($search_query, $product_group_id, $details =
         $products_product_groups_xrefs[] = $row;
     }
     $items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($product_group_id, $product_groups, $products_product_groups_xrefs);
+    // without what only pages closed to the visitor list
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $items_that_can_appear_in_search_results = pg_catalog_open_search_ids($items_that_can_appear_in_search_results);
     // the rows are in the lists of ids now; a large shop's are let go before the search
     unset($product_groups, $products_product_groups_xrefs);
     // initialize array for storing product groups and products that have been added to the items array, so that we don't add duplicate items
@@ -4031,6 +4034,19 @@ function get_catalog_item_from_url($forget = false)
             $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
+    // What only pages closed to the visitor list is not there. A background
+    // pass that names an item scores its page for the site's own reports.
+    if (($item_id !== '') && !pg_seo_rendering()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        if (($item_type === 'product group') ? pg_catalog_group_closed($item_id) : pg_catalog_product_closed($item_id)) {
+            $item_id = $item_image_name = $item_type = $item_name = $item_enabled = $item_short_description = $item_full_description = '';
+            $item_address_name = $item_price = $item_selection_type = $item_brand = $item_meta_description = $item_mpn = $item_gtin = '';
+            $item_inventory = $item_inventory_quantity = $item_backorder = '';
+            $item_preorder = array();
+        }
+    }
+
     // Tell visitor tracking which catalog item this request actually showed.
     // Without this the hourly report only ever sees the host page name, which
     // is the same string ('urun-detay') for every product on the site.

@@ -174,7 +174,8 @@ function pg_catalog_groups_with_match($subtree, $rows)
 function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0)
 {
     if ($depth > 6) return '';
-    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type', pg_catalog_open_below_sql($parent_id)['groups']));
     if (!$rows) return '';
     return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,
         function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix) {
@@ -2128,6 +2129,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                AND enabled = 1
              LIMIT 1"
         );
+        // A group that only pages closed to the visitor list is not there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if (pg_catalog_group_closed($found_id)) $found_id = 0;
         if ($found_id > 0) {
             $active_group_id  = $found_id;
             $url_drill_active = true;
@@ -2447,6 +2451,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                               ON xref.product = products.id
                              AND xref.product_group = '" . (int)$active_group_id . "'";
         }
+        // In the join, so that every query of the list reads it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $_pg_open_products = pg_catalog_open_below_sql($active_group_id)['products'];
+        if ($_pg_open_products !== '') $group_join .= " AND $_pg_open_products";
         $group_where = '';
     } elseif ($order_join_xref) {
         $group_join = "LEFT JOIN products_groups_xref xref ON xref.product = products.id";
@@ -3358,6 +3366,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $_pg_group_columns = 'id, name, address_name, image_name, short_description, display_type, sort_order,
                         full_description, details, keywords, featured, new_date';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $_pg_open_groups = pg_catalog_open_below_sql($_pg_parent_filter)['groups'];
+
         // Search-aware group filter: while the visitor searches, only the
         // groups whose own name, description or address matches are shown.
         // The product list already spans the whole subtree during a search
@@ -3367,7 +3378,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // matching items' — it read as a result that did not match.
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql));
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '')));
             // The groups too: the name that carries the text first.
             if ($children && $_pg_best_first) {
                 $_pg_groups_by_id = array_column($children, null, 'id');
@@ -3375,7 +3386,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
             }
         } else {
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_pg_open_groups));
         }
         // No picture whose file was deleted, asked once for the groups.
         $children = pg_shop_rows_pictures($children, '');
@@ -4183,12 +4194,17 @@ function _civ_breadcrumb_rows($p, $select_group_id, $select_group_name, $catalog
     if ($select_group_id > 0) {
         $start_group_id = (int)$select_group_id;
     } elseif (is_array($p) && !empty($p['id'])) {
-        $start_group_id = (int)db_value(
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        // The first one the visitor may open.
+        foreach ((array)db_values(
             "SELECT product_group FROM products_groups_xref
              WHERE product = '" . (int)$p['id'] . "'
-             ORDER BY sort_order ASC, product_group ASC
-             LIMIT 1"
-        );
+             ORDER BY sort_order ASC, product_group ASC"
+        ) as $_civ_group_id) {
+            if (pg_catalog_group_closed($_civ_group_id)) continue;
+            $start_group_id = (int)$_civ_group_id;
+            break;
+        }
     }
 
     // Walk parent_id upward, collecting groups (excluding the configured root).
@@ -4950,7 +4966,8 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
 function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4, $with_references = true)
 {
     $items = array();
-    if ($product_id <= 0) return $items;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if ($product_id <= 0 || pg_catalog_product_closed($product_id)) return $items;
 
     if (!function_exists('get_cross_sell_items')) {
         $cs_path = PG_FUNCTIONS_DIR . '/get_cross_sell_items.php';
@@ -4996,7 +5013,14 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
+        // Read again without the closed ones, so that others take their place.
+        for ($left_out = $in_cart, $try = 0; $try < 5; $try++) {
+            $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $left_out));
+            $closed = is_array($rows) ? pg_catalog_closed_products(array_column($rows, 'id')) : array();
+            if (!$closed) break;
+            $left_out += $closed;
+            $rows = pg_catalog_open_items($rows);
+        }
         if (is_array($rows)) {
             $rows = pg_shop_rows_pictures($rows);
             pg_market_prices_read($rows);
@@ -5218,7 +5242,8 @@ function _civ_list_part_html($sid, $product_id, $source)
     $node = is_array($tree) ? _civ_list_part_mark($tree, $source) : null;
     if ($node === null) return '';
     $p = db_item("SELECT id, price FROM products WHERE id = '" . (int)$product_id . "' AND enabled = 1 LIMIT 1");
-    if (!$p) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$p || pg_catalog_product_closed($p['id'])) return '';
     $read = pg_sw_list_product_read(array($p), array($source => true));
     $rows = isset($read[$source][(int)$p['id']]) ? $read[$source][(int)$p['id']] : array();
     return $rows ? _civ_list_part_draw($node, (int)$sid, (int)$p['id'], $source, $rows) : '';
@@ -6750,6 +6775,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $select_group_id         = 0;
     $select_group_name       = '';
     $select_group_short_desc = '';
+    $select_by_address       = false;
 
     $_civ_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready());
     // The AI marks of the product's texts (^^__ai_generated^^), read only
@@ -6797,7 +6823,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                    AND pg.display_type = 'select'
                  LIMIT 1"
             );
-            if (is_array($_pg_owning_group)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+            if (is_array($_pg_owning_group) && !pg_catalog_group_closed($_pg_owning_group['id'])) {
                 $is_select_group         = true;
                 $select_group_id         = (int)$_pg_owning_group['id'];
                 $select_group_name       = (string)$_pg_owning_group['name'];
@@ -6822,6 +6849,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             );
             if (is_array($_pg_grp_row)) {
                 $is_select_group         = true;
+                $select_by_address       = true;
                 $select_group_id         = (int)$_pg_grp_row['id'];
                 $select_group_name       = (string)$_pg_grp_row['name'];
                 $select_group_short_desc = (string)$_pg_grp_row['short_description'];
@@ -6875,6 +6903,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                $group_filter
              LIMIT 1"
         );
+    }
+
+    // What only pages closed to the visitor list is not there: the set when
+    // the address names one, the product otherwise.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if ($p && (($select_group_id > 0 && $select_by_address) ? pg_catalog_group_closed($select_group_id) : pg_catalog_product_closed($p['id']))) {
+        $p = null;
+        $is_select_group         = false;
+        $select_group_id         = 0;
+        $select_group_name       = '';
+        $select_group_short_desc = '';
     }
 
     // Tell visitor tracking which product this system widget resolved. The
@@ -8367,7 +8406,8 @@ function _pg_catalog_listing_resolve_active_group($product_group_id, $page_slug_
         $found = (int)db_value(
             "SELECT id FROM product_groups WHERE address_name = '" . e($segment) . "' AND enabled = 1 LIMIT 1"
         );
-        if ($found > 0) $active_group_id = $found;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if ($found > 0 && !pg_catalog_group_closed($found)) $active_group_id = $found;
     }
     return $active_group_id;
 }
@@ -8490,6 +8530,9 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
         $group_join = "INNER JOIN products_groups_xref xref
                           ON xref.product = products.id
                          AND xref.product_group IN ($id_list)";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $open_products = pg_catalog_open_below_sql($active_group_id)['products'];
+        if ($open_products !== '') $group_join .= " AND $open_products";
         // A product can sit in several groups of the same subtree, so the
         // per-group sort_order has to be aggregated rather than read raw —
         // otherwise which row wins is arbitrary.
@@ -8581,6 +8624,13 @@ function _pg_catalog_item_resolve_product($product_group_id)
              WHERE products.enabled = 1 AND pgx.product_group = '" . $product_group_id . "'
              ORDER BY pgx.sort_order ASC, products.id ASC LIMIT 1"
         );
+    }
+
+    // Asked for by its address; the group chosen for the page is the page's
+    // own to show.
+    if ($p && ($product_address_name !== '' || $product_id_direct > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if (!empty($grp_id) ? pg_catalog_group_closed($grp_id) : pg_catalog_product_closed($p['id'])) $p = null;
     }
     return $p;
 }
