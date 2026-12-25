@@ -119,7 +119,7 @@ function test_drawing_3d_page_is_a_row_of_connections()
 	$row = pg_connections_registry()['drawing_3d'];
 
 	pg_assert_same(array('ai', 'connections.php'), array($row['group'], $row['place']), 'in the group AI, on its own page');
-	pg_assert_same(pg_connections_registry()['pinegrap_ai']['place'], $row['found_at'], 'under the gate of Pinegrap AI\'s row');
+	pg_assert_false(isset($row['found_at']), 'under no Site Settings card\'s gate, the Workspace\'s neither');
 	pg_assert_same('includes/fn/drawing_3d.php', pg_connections_screen_reader_file($row['state']['function']), 'its reader is found where nothing loaded it');
 	pg_assert_same(array('status', 'details', 'uses'), pg_connections_screen_page_cards('drawing_3d', array()), 'Status, Today, Where it is used');
 	pg_assert_true(pg_connections_screen_page_here('drawing_3d', array()), 'its page holds its settings');
@@ -139,6 +139,103 @@ function test_drawing_3d_page_waits_for_nobody()
 
 	pg_assert_same(1, substr_count($screen, 'pg_drawing_3d_status('), 'asked in one place');
 	pg_assert_same(0, substr_count($page, 'pg_drawing_3d_status('), 'and never while the page is drawn');
-	pg_assert_true(preg_match('/connections_drawing_3d_may_see\(\$user\)\) \{.*?session_write_close\(\);\s+pg_drawing_3d_status\(/s', $screen) === 1, 'behind the gate, the session let go first');
-	pg_assert_contains("(\$action === 'drawing_3d_switch') && connections_drawing_3d_may_manage(\$user)", $screen, 'the switch is an administrator\'s');
+	pg_assert_true(preg_match('/pg_drawing_3d_page_may_open\(\$user\)\) \{\s+session_write_close\(\);\s+pg_drawing_3d_status\(/', $screen) === 1, 'behind the gate, the session let go first');
+}
+
+// Whoever may open Connections, whatever the Workspace does: no switch of
+// the Workspace is asked, and the row, "Check again" and the switch's post
+// ask the one function.
+function test_drawing_3d_page_opens_as_connections_does()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+
+	foreach (array(0, 1, 2) as $role) {
+		pg_assert_true(pg_drawing_3d_page_may_open(array('id' => 7, 'role' => $role)), 'role ' . $role . ' opens Connections');
+		pg_assert_true(pg_drawing_3d_page_may_open(array('id' => 7, 'role' => (string) $role)), 'as the database gives it');
+	}
+
+	pg_assert_false(pg_drawing_3d_page_may_open(array('id' => 7, 'role' => 3)), 'a user below a manager does not');
+	pg_assert_false(pg_drawing_3d_page_may_open(array()), 'nor a person without a role');
+
+	pg_assert_contains("(\$id === 'drawing_3d') && !pg_drawing_3d_page_may_open(\$user)", $screen, 'the row, so its page');
+	pg_assert_contains("(\$action === 'drawing_3d_ask') && pg_drawing_3d_page_may_open(\$user)", $screen, 'Check again');
+	pg_assert_contains("(\$action === 'drawing_3d_switch') && pg_drawing_3d_page_may_open(\$user)", $screen, 'the switch');
+	pg_assert_same(0, substr_count($screen, 'function connections_drawing_3d_may_'), 'and nothing beside it');
+}
+
+// The other rows of the group keep the assistants' gate.
+function test_drawing_3d_page_leaves_the_other_gates()
+{
+	$registry = pg_connections_registry();
+	$tools = array('connections.php' => 'Connections');
+
+	$shown = function (array $categories) use ($registry, $tools) {
+		$ids = array();
+
+		foreach ($registry as $id => $row) {
+			if (($row['group'] === 'ai') && pg_connections_screen_may_see($row['place'], $categories, $tools, true)
+				&& (!isset($row['found_at']) || pg_connections_screen_may_see($row['found_at'], $categories, $tools, true))) {
+				$ids[] = $id;
+			}
+		}
+
+		return $ids;
+	};
+
+	$off = $shown(array('languages' => true));
+
+	pg_assert_true(in_array('drawing_3d', $off, true), 'with the Workspace off the row is there');
+	pg_assert_same(array(), array_values(array_intersect($off, array('pinegrap_ai', 'claude', 'openai', 'anthropic', 'gemini', 'mistral', 'deepseek', 'openrouter', 'azure_openai'))), 'the assistants\' rows are not');
+	pg_assert_true(in_array('drawing_3d', $shown(array('workspace_assistants' => true)), true), 'and with it on');
+}
+
+// The searches read the services' names by their place: 3D drawings is found
+// at Connections, and at no card of the Workspace's.
+function test_drawing_3d_page_is_found_at_connections()
+{
+	$places = array();
+
+	foreach (pg_connections_place_keys() as $place => $names) {
+		if (in_array('3d drawings', $names, true)) {
+			$places[] = $place;
+		}
+	}
+
+	pg_assert_same(array('connections.php'), $places);
+}
+
+// The Privacy centre and the registry's state ask the reader, never the
+// Workspace.
+function test_drawing_3d_page_is_offered_without_the_workspace()
+{
+	$reader = pg_test_function_source('pg_drawing_3d_offered') . pg_test_function_source('pg_drawing_3d_page_facts') . pg_test_function_source('pg_drawing_3d_switch');
+
+	pg_assert_same(0, preg_match('/WORKSPACE|\bws_/', $reader));
+}
+
+function test_drawing_3d_page_links_what_can_draw()
+{
+	$tools = array('answer', 'draw_canvas', 'draw_3d');
+	$routes = array(array('method' => 'POST', 'path' => '/files'), array('method' => 'POST', 'path' => '/files/drawings/3d-drafts'));
+	$names = function (array $tools, array $routes, $agents_url = '#agents', $api_url = 'api_settings.php') {
+		return array_keys(pg_drawing_3d_page_places($tools, $routes, $agents_url, $api_url));
+	};
+
+	pg_assert_same(array('canvas'), $names(array('answer', 'draw_canvas'), array(array('method' => 'POST', 'path' => '/files/drawings'))), 'neither can draw: the canvas stands alone');
+	pg_assert_same(array('canvas', 'assistants'), $names($tools, array()), 'the assistants\' tool is there');
+	pg_assert_same(array('canvas', 'api'), $names(array(), $routes), 'the API\'s route is there');
+	pg_assert_same(array('canvas', 'assistants', 'api'), $names($tools, $routes), 'both');
+	pg_assert_same(array('canvas'), $names($tools, $routes, '', ''), 'a person their pages refuse is led to neither');
+	pg_assert_same(array('canvas'), $names(array('read_3d_guide'), array(array('method' => 'GET', 'path' => '/files/drawings/3d-guide'), array('method' => 'GET', 'path' => '/files/drawings/3d-drafts'))), 'reading how is not drawing');
+}
+
+// Neither list is kept here: the assistants' is the one a request's tools are
+// held against, the API's is the one the router answers from.
+function test_drawing_3d_page_asks_the_lists()
+{
+	$source = pg_test_function_source('pg_drawing_3d_page_places_for');
+
+	pg_assert_contains('ws_assistant_abilities()', $source);
+	pg_assert_contains('api_schema()', $source);
+	pg_assert_contains("pg_settings_may_open(\$category, \$user)", $source, 'the assistants\' settings refuse who may not open them, everybody while the Workspace is off');
 }
