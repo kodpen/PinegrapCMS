@@ -236,7 +236,7 @@ function run($place, $script, $sql = array(), $tool_sql = array(), $most = 20)
 }
 PHP;
 
-	$result = pg_test_php_run($world . "\neval(" . var_export(str_replace('mysqli_affected_rows(db::$con)', 'affected()', $sources), true) . ");\n"
+	$result = pg_test_php_run($world . "\neval(" . var_export(str_replace(array('mysqli_affected_rows(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');"), array('affected()', ''), $sources), true) . ");\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');\n" . $scenario);
 
 	if (is_array($result) && isset($result['error']) && is_string($result['error'])) {

@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
 // The things of a drawing an outline names, the bytes the 3D drawings of one

@@ -32,6 +32,7 @@ class db
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/source_reader.php');
 
 // Loaded with the firewall on a site; asked for by name.

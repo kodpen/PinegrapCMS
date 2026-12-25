@@ -1184,7 +1184,7 @@
     // (pictures), so its version keeps the document and the project opens
     // again.
     Editor.prototype.saveAnimationFile = function (blob, mode, name) {
-        var self = this, pictures = M.animPictures(this.doc), set = this.animSet, head = {
+        var self = this, pictures = M.animPictures(this.doc), turns = this.drawing3dTurns ? this.drawing3dTurns() : [], set = this.animSet, head = {
             // The dialog's choices go with the document (animation.save), so
             // a language's copy is made with the same size, rate, repeat,
             // dithering and sound; the server writes the rest of the member.
@@ -1204,8 +1204,18 @@
             head.pictures = pictures;
         }
 
+        // The views of its turning objects (pg_image_editor_drawing3dturning.js).
+        if (turns.length) {
+            head.turns = turns;
+        }
+
         return this.uploadSend(blob, 'animation', head, { error: t('animSaveError'), progress: this.uploadInto(this.animEls && this.animEls.caption) }).then(function (r) {
             M.picturesTaken(self.doc, r.pictures);
+
+            if (self.drawing3dTurnsTaken) {
+                self.drawing3dTurnsTaken(r.turns);
+            }
+
             // The next save replaces this file, as when it was opened.
             self.animFile = { id: r.id, name: r.name, format: r.format, replace: true };
 

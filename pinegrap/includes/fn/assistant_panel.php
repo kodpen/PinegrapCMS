@@ -639,6 +639,8 @@ function pg_assistant_talk_open($user, $request)
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
         ws_talk_side_read($viewer, $talk);
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // The switch "Read my plans" of this talk (ai_own_plans.php).
     $data['plans'] = ws_ai_own_plans_view($key);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
@@ -652,6 +654,8 @@ function pg_assistant_talk_open($user, $request)
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
     // So is "Watch my screen", for a look while a request runs (ai_screen.php).
     ws_ai_screen_keep((int) $viewer['id']);
 
@@ -712,6 +716,7 @@ function pg_assistant_talk_send($user, $request)
     // (assistant_panel_state) where the screen has one.
     if (pg_assistant_panel_place($request['place'] ?? '') === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);
     }
 
@@ -777,6 +782,8 @@ function pg_assistant_talk_send($user, $request)
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, pg_assistant_panel_place($request['place'] ?? ''), $screen_text));
     // "Think deeply" was on, for an assistant that takes it.
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // "Read my plans" is on (ai_own_plans.php).
     ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
@@ -884,6 +891,7 @@ function pg_assistant_talk_attach($user, $request)
 
     if ($place === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);
     }
 
@@ -919,6 +927,8 @@ function pg_assistant_talk_attach($user, $request)
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, $place, $screen_text));
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // "Read my plans" is on (ai_own_plans.php).
     ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
@@ -1003,6 +1013,8 @@ function pg_assistant_talk_sync($user, $request)
         $data['again'] = ws_talk_view_lines($viewer, (array) db_items("SELECT * FROM ws_messages
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', $again) . ") ORDER BY id"));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
     // An assistant's look at the screen waits for its text: the column
     // sends it with its next sync, which answers the look (ai_screen.php).
@@ -1182,6 +1194,8 @@ function pg_assistant_talk_decide($user, $request)
             ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
     // A message to Kodpen drafted in the talk (ai_feedback.php): sent by the
     // card itself before, or dismissed.
@@ -1719,9 +1733,7 @@ function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
         return array('icon' => 'bi-list-ul');
     }
 
-    if (!function_exists('ws_report_ai_catalogue')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
     $report = ws_report_ai_catalogue()[substr($source, 7)] ?? null;
 

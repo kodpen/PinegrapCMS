@@ -9601,6 +9601,8 @@
     "Asked in the note {var:1}: {var:2}": "{var:1} notunda soruldu: {var:2}",
     "Asked of me": "Bana sorulanlar",
     "Asked of the channel's people; empty for the usual weekly question.": "Kanaldaki kişilere sorulur; olağan haftalık soru için boş bırakın.",
+    "Asked on the task {var:1}": "{var:1} görevinde soruldu",
+    "Asked on the task {var:1}: {var:2}": "{var:1} görevinde soruldu: {var:2}",
     "Asked on {var:1}": "{var:1} tarihinde istendi",
     "Asked once for this channel.": "Bu kanal için bir kez sorulur.",
     "Asked to change many records at once - every product's price, the missing meta descriptions of the pages - Pinegrap AI and Claude propose one bulk change. It shows how many records it reaches; the person who asked applies it with their own rights, record by record.": "Birçok kaydı birden değiştirmesi istendiğinde (tüm ürünlerin fiyatı, sayfaların eksik meta açıklamaları) Pinegrap AI ve Claude tek bir toplu değişiklik önerir. Kaç kayda dokunduğunu gösterir; soran kişi kendi yetkileriyle, kayıt kayıt uygular.",

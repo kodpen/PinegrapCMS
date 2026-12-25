@@ -7544,6 +7544,12 @@ body.pg-code-field-open {
   .erp-list-table > tbody > tr > td {
     min-width: 6rem;
   }
+  /* The names are what Expense categories is about: wide enough for the ones
+     the ERP comes with, in the cell rule's own selector, which is stronger
+     than the column's class alone. */
+  .erp-list-table > tbody > tr > td.erp-category-cell-name {
+    min-width: 16rem;
+  }
 }
 /* The ERP audit trail on a phone: an entry's date, user and action one
    under the other, the heading row kept for a screen reader only. Scrolling
@@ -34794,6 +34800,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     border-bottom: 1px solid var(--pg-border-color-translucent);
     font-size: .8125rem;
     color: var(--pg-fg-2);
+}
+/* A channel's name may be one long word: it breaks inside the card. */
+.ws-nb-info-part {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .ws-nb-info-part > .bi {
     margin-right: .3rem;

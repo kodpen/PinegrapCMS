@@ -298,7 +298,10 @@
             var counts = preview.counts || {};
             var pills = el('div', 'ws-bi-pills');
 
-            [t('bi_lists', counts.lists || 0), t('bi_cards', counts.cards || 0), t('bi_labels', counts.labels || 0), t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
+            // The lists below count open cards alone: archived ones are named.
+            var cards = (preview.archived > 0) ? t('bi_cards_archived', counts.cards || 0, preview.archived) : t('bi_cards', counts.cards || 0);
+
+            [t('bi_lists', counts.lists || 0), cards, t('bi_labels', counts.labels || 0), t('bi_people', counts.members || 0), t('bi_fields', counts.fields || 0)].forEach(function (text) {
                 pills.appendChild(el('span', 'ws-bi-pill', text));
             });
             body.appendChild(pills);
