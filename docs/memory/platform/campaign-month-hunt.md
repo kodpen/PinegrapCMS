@@ -16,6 +16,7 @@ module: sms_campaigns, email_campaign_send, email_campaign_pick, campaign_hold
 - Pasted HTML lost the address of links by path such as `/shop` (`designer/campaign-email-body-mail-pass.md`).
 - The dry run of `POST /campaigns` passed a campaign with nobody to go to (`api/api-campaign-create.md`).
 - Fixed with it: the Twilio help said a number without a country code is Turkish (#20574).
+- Who unticked one list and had just met the rules of the campaign's other group was picked, then dropped at the send (#20573): `core/email-campaign-pick-at-send.md`.
 - Tests: `tests/campaign_month_hunt_test.php`.
 
 ## What was tried and is right?
@@ -26,7 +27,6 @@ module: sms_campaigns, email_campaign_send, email_campaign_pick, campaign_hold
 - SMS: Turkish letters count as UCS-2, one message a number, a German number read by its contact's country, unreadable ones counted alike on screen and in the API.
 
 ## What was left?
-- Picked but dropped at the send: who unticked one list and has just met the rules of another group of the campaign (#20573).
 - After 30 days the expired messages leave the queue as well, so "queued" counts them again; no column keeps their number.
 - Read in the code only: a flow's e-mail to a group, and Try. Not tried: a real SMS provider, İYS.
 
