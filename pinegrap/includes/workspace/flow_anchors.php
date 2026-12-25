@@ -431,6 +431,9 @@ function ws_flow_event_outputs()
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
 
+    // A proof of an order line (pg_order_proof_event_payload()).
+    $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
+
     return array(
         'order.created'          => array($order),
         'order.status_changed'   => array($order, $value('status', 'text', lang('Status')), $value('previous', 'text', lang('Previous status'))),
@@ -443,6 +446,9 @@ function ws_flow_event_outputs()
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.proof.sent'       => $proof,
+        'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
+        'order.proof.changes_requested' => $proof,
         'marketplace.order.imported' => array($order, $value('provider', 'text', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
         'shipment.problem_resolved' => array_merge($problem, array($value('reason', 'text', lang('What settled it')))),

@@ -995,6 +995,8 @@ function pg_form_reply_request_write($request, $thread, $user_id, $to, $subject,
     db("UPDATE ws_mail_conversations SET last_out_at = '" . $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . $now . "', first_reply_at), updated_at = '" . $now . "'
         WHERE id = '" . $conversation_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow($conversation_id);
     ws_mail_notice_answered($conversation);
 
     if ($card_shown) {
