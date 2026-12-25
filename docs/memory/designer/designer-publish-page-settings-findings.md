@@ -8,7 +8,8 @@ description: The Publish check's findings about the page itself: how an empty br
 - `title_present` is of the concept `page_title` and kept over `title_tag_missing` and `a11y_page_title`: one finding, one id. Its text is the sheet's own ("The browser title is empty."), never the server's label.
 
 ## Where does "Show me" lead for a finding of the page?
-- `settingsPlace(code)` gives `{ pane, field }` from one table (`SETTINGS`): the title, description, indexing, canonical and structured data fields are on "Search Engines", the keywords and the name on "Page"; a code without a field opens "Page". The field is scrolled into view and focused.
+- `settingsPlace(code)` (`assets/js/pg_publish_findings.js`) gives `{ pane, field }` from one table (`SETTINGS`): the title, description, indexing, canonical and structured data fields are on "Search Engines", the keywords and the name on "Page"; a code without a field opens "Page". The field is scrolled into view and focused.
+- `_sdOpenSettingsPane()` focuses the field once the window is shown (a code editor's or a token box's own input through `_sdSettingsFieldFocus()`) and scrolls the tab row to the open tab, which was out of view at 390 px.
 
 Tests: `tests/designer_publish_findings_test.php`, `tests/designer_publish_check_test.php`.
 

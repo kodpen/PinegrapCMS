@@ -16,6 +16,8 @@ description: The Publish check's card over the canvas after "Show me" or a press
 
 ## When does it go?
 - Escape (listened for in the editor's document and the canvas frame from the next turn), its close button, "Back to Publish" (reopens the sheet on this page's suggestions), and the sheet opening by any other way (`_pgPublishSheet()` calls the part's `away()`). Its markup, its one `keydown` listener per document and its `ResizeObserver` go with it (`_pcWalkOff()`).
+- An Escape inside a window over the card (`dialog[open]`) is that window's and keeps the card; when Page Settings closes, the focus goes to the card's "Back to Publish". Before #20971 the Escape took the card, and the way back, away under the window.
+- "Back to Publish" keeps the sheet's ticks and "Publish anyway" (`designer-publish-sheet-coming-back.md`).
 - A press elsewhere, on the canvas or in Options, keeps it: the walk is used while editing.
 
 ## Where do its looks come from?
