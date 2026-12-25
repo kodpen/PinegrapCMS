@@ -818,6 +818,31 @@ function pg_preorder_order_waiting_since_sql($days, $now)
 }
 
 /**
+ * A condition on an order line joined with its order: the order was placed
+ * in the last $days, or the line was sold on pre-order for a day in them or
+ * still ahead and the order is no older than PG_PREORDER_ORDER_DAYS.
+ *
+ * @param  int       $days
+ * @param  int       $now
+ * @param  string    $order the order's name in the query, trusted SQL
+ * @param  string    $line  the line's name in the query, trusted SQL
+ * @param  bool|null $ready null reads pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'order_items', $ready = null)
+{
+    $since = (int) $now - ((int) $days * 86400);
+    $recent = $order . ".order_date >= " . $since;
+
+    if (!(($ready === null) ? pg_order_item_preorder_ready() : $ready)) {
+        return $recent;
+    }
+
+    return "(" . $recent . " OR (" . $line . ".preorder_date >= '" . date('Y-m-d', $since) . "' AND "
+        . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "))";
+}
+
+/**
  * The read that finds one order placed before the last $days, but within
  * PG_PREORDER_ORDER_DAYS, with a line whose own pre-order day falls in the
  * last $ready_days or is still ahead.

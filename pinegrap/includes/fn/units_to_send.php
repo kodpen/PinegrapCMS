@@ -92,7 +92,8 @@ function pg_shipment_pill_word(array $parcel)
  *   was, all of the line left once its address has a parcel that left
  *   (pg_shipment_left_shop()), and none before. The orders' Shipped pill reads the same.
  * - Nothing recorded for the line: a new order's units are still here; of an
- *   order older than $waiting_days nobody knows.
+ *   order older than $waiting_days nobody knows. A line sold on pre-order
+ *   counts from its own day, on an order no older than PG_PREORDER_ORDER_DAYS.
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
@@ -103,7 +104,8 @@ function pg_shipment_pill_word(array $parcel)
  *                            show_shipped_quantity (a quantity was typed),
  *                            tracked (its address has a parcel that left),
  *                            refunded (units the order screen's refunds gave
- *                            back), returned (units of refunded returns)
+ *                            back), returned (units of refunded returns),
+ *                            preorder_date (Y-m-d) of a line sold on pre-order
  * @param int   $now          unix time
  * @param int   $waiting_days how long an order with nothing recorded counts
  *                            as waiting
@@ -112,7 +114,9 @@ function pg_shipment_pill_word(array $parcel)
  */
 function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
 {
-    $old = ((int) ($order['order_date'] ?? 0) < (int) $now - (int) $waiting_days * 86400);
+    $placed = (int) ($order['order_date'] ?? 0);
+    $advance = ($placed >= (int) $now - PG_PREORDER_ORDER_DAYS * 86400);
+    $since = (int) $now - (int) $waiting_days * 86400;
     $out = array();
 
     foreach ($lines as $line) {
@@ -120,6 +124,8 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
         $sent = min($ordered, max(0, (int) ($line['shipped_quantity'] ?? 0)));
         $typed = !empty($line['show_shipped_quantity']) || ($sent > 0);
         $known = true;
+        $day = $advance ? (string) ($line['preorder_date'] ?? '') : '';
+        $old = ($placed < $since) && ($day < date('Y-m-d', $since));
 
         if ((string) ($order['type'] ?? '') === 'local') {
             $sent = $ordered;
@@ -231,7 +237,7 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
 
         $refunds = pg_orders_units_refunded($chunk);
 
-        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity
+        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity" . (pg_order_item_preorder_ready() ? ', order_items.preorder_date' : '') . "
             FROM order_items
             WHERE (order_items.order_id IN (" . $in . "))" . pg_order_item_active_sql() . "
             ORDER BY order_items.id") as $line) {
