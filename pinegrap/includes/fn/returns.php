@@ -609,6 +609,24 @@ function pg_return_window($dates, $today)
 }
 
 /**
+ * The dates pg_return_window() reads for an address that got a part of its
+ * goods and waits for the rest: the period runs from the last part, so the
+ * arrival of the first is no known delivery, and the rest cannot have come
+ * before today. Pure.
+ *
+ * @param array  $dates pg_return_window()'s
+ * @param string $today Y-m-d in the site's time zone
+ * @return array
+ */
+function pg_return_dates_part_sent($dates, $today)
+{
+    $dates['delivered'] = '';
+    $dates['delivery_date'] = max(pg_return_date($dates['delivery_date'] ?? ''), pg_return_date($today));
+
+    return $dates;
+}
+
+/**
  * Whether a return came in time, as the panel's side column and the external
  * API's OrderReturn read it: the delivery's window (pg_return_window(), as the
  * delivery is known today) and the request's own day. A delivery date learned
@@ -1319,13 +1337,17 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 
     $arrived = pg_return_parcel_delivery($arrivals);
 
-    $window = pg_return_window(array(
+    $dates = array(
         'delivered'        => $arrived['delivered'],
         'parcel_delivered' => $arrived['latest'],
         'ship_date'        => ($sale !== null) ? $sale['ship_date'] : (string) $ship_to['ship_date'],
         'delivery_date'    => ($sale !== null) ? $sale['delivery_date'] : (string) $ship_to['delivery_date'],
         'parcel_sent'      => ($sent_at > 0) ? date('Y-m-d', $sent_at) : '',
-    ), $today);
+    );
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $window = pg_return_window(pg_ship_to_part_sent($order_id, $ship_to_id) ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
         'ship_to'    => array(

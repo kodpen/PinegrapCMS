@@ -65,3 +65,28 @@ function test_order_sent_in_parts_is_not_announced_as_delivered()
 	pg_assert_contains("'first' => !pg_ship_to_part_sent(\$order['id'], \$delivered_recipient['id'])", $update);
 	pg_assert_true(strpos($update, 'shipped_quantity = \'" . e($shipped_quantity)') < strpos($update, 'pg_ship_to_part_sent('), 'asked once the quantities of the save are written');
 }
+
+// The 14 days run from the last part. Here the wardrobe's parcel arrived on
+// 1 December and the table is still in the workshop on the 20th.
+function test_order_sent_in_parts_keeps_the_return_window_open()
+{
+	$today = '2026-12-20';
+	$dates = array('delivered' => '2026-12-01', 'parcel_delivered' => '2026-12-01', 'ship_date' => '2026-11-30', 'delivery_date' => '2026-12-01', 'parcel_sent' => '2026-11-30');
+
+	pg_assert_false(pg_return_window($dates, $today)['open'], 'all of it delivered: the period has ended');
+
+	$window = pg_return_window(pg_return_dates_part_sent($dates, $today), $today);
+	pg_assert_true($window['open']);
+	pg_assert_true($window['estimated'], 'nobody knows yet when the rest arrives');
+	pg_assert_same('2026-12-20', $window['delivered'], 'not before today');
+	pg_assert_same('2027-01-03', $window['deadline']);
+
+	$window = pg_return_window(pg_return_dates_part_sent(array('delivery_date' => '2027-01-08') + $dates, $today), $today);
+	pg_assert_same('2027-01-22', $window['deadline'], 'the day the shop promised for the rest');
+
+	$window = pg_return_window(pg_return_dates_part_sent(array(), $today), $today);
+	pg_assert_same('2027-01-03', $window['deadline'], 'no date at all');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	pg_assert_contains('pg_ship_to_part_sent($order_id, $ship_to_id)', $source);
+}
