@@ -24,7 +24,7 @@ module: form_opened_values
 ## What read clean?
 - Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a calendar event, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
 - A Workspace task: the page of an existing task saves each row at once.
-- The eight records above deleted while the form was open: not made again, and the save says so.
+- Seven of the eight records (the product was not tried) deleted while the form was open: not made again, and the save says so.
 
 ## What was left?
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
