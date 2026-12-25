@@ -218,6 +218,9 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // The signatures drawn on the form, stored after the loop.
     $signature_pending = array();
 
+    // The files stored here, filed by the chosen option after the loop.
+    $stored_uploads = array();
+
     foreach ($fields as $field) {
         if (!pg_submitted_form_field_writable($field, $office_use_only_access)) {
             continue;
@@ -234,6 +237,7 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
                 $file_id = $given_id;
             } else if ((isset($files[$field['id']]) == true) && ($files[$field['id']]['name'] != '')) {
                 $file_id = (int) pg_submitted_form_store_upload($field, $user_id);
+                $stored_uploads[] = $file_id;
             }
 
             // A field without a file still gets its row, as a visitor's
@@ -269,6 +273,10 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         }
     }
 
+    if ($stored_uploads) {
+        pg_submitted_form_files_follow_option($form_id, $page_id, 0, $stored_uploads);
+    }
+
     if ($signature_pending) {
         pg_signature_store_pending($form_id, $page_id, $signature_pending);
     }
@@ -294,6 +302,99 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     }
 
     return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+}
+
+/**
+ * The folder the answers of a submitted form file its uploads in: a choice
+ * of a pick list or radio button may name one (custom_form.php), which then
+ * stands before the upload fields' own. The last field with such a choice
+ * wins, as on the first send.
+ *
+ * @param int $form_id
+ * @param int $page_id  the custom form's page
+ * @return int folder id, 0 when no answer names one
+ */
+function pg_submitted_form_option_folder($form_id, $page_id)
+{
+    $folder_id = (int) db_value(
+        "SELECT folder.folder_id
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+        INNER JOIN folder ON folder.folder_id = form_field_options.upload_folder_id
+        WHERE
+            (form_data.form_id = '" . (int) $form_id . "')
+            AND (form_fields.page_id = '" . (int) $page_id . "')
+            AND ((form_fields.type = 'radio button') OR ((form_fields.type = 'pick list') AND (form_fields.multiple = 0)))
+            AND " . pg_cf_option_answer_sql($page_id) . "
+        ORDER BY form_fields.sort_order DESC, form_fields.id DESC
+        LIMIT 1");
+
+    return ($folder_id > 0) ? (int) pg_cf_upload_folder($folder_id) : 0;
+}
+
+/**
+ * Which uploads of a record change folder when it is saved: the ones this
+ * save stored, and, when the choice changed, the ones still where the
+ * earlier choice filed them. A file somebody moved elsewhere stays. Pure.
+ *
+ * @param array $files   id, folder, home (its field's own upload folder)
+ * @param array $new_ids files.id stored by this save
+ * @param int   $before  pg_submitted_form_option_folder() before the save
+ * @param int   $after   the same after it
+ * @return array files.id => folder id
+ */
+function pg_submitted_form_files_to_move(array $files, array $new_ids, $before, $after)
+{
+    $moves = array();
+
+    foreach ($files as $file) {
+        $id = (int) $file['id'];
+        $folder = (int) $file['folder'];
+        $from = ((int) $before > 0) ? (int) $before : (int) $file['home'];
+        $to = ((int) $after > 0) ? (int) $after : (int) $file['home'];
+
+        if (($folder !== $to) && (in_array($id, $new_ids, true) || ($folder === $from))) {
+            $moves[$id] = $to;
+        }
+    }
+
+    return $moves;
+}
+
+/**
+ * Files the uploads of a submitted form where its answers, just written, say.
+ *
+ * @param int   $form_id
+ * @param int   $page_id  the custom form's page
+ * @param int   $before   pg_submitted_form_option_folder() before the answers were written
+ * @param array $new_ids  files.id stored by this save
+ */
+function pg_submitted_form_files_follow_option($form_id, $page_id, $before, array $new_ids)
+{
+    $after = pg_submitted_form_option_folder($form_id, $page_id);
+
+    if ((int) $before === $after && ($after === 0 || !$new_ids)) {
+        return;
+    }
+
+    $files = (array) db_items(
+        "SELECT files.id, files.folder, form_fields.upload_folder_id AS home
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        INNER JOIN files ON files.id = form_data.file_id
+        WHERE
+            (form_data.form_id = '" . (int) $form_id . "')
+            AND (form_fields.type = 'file upload')
+            AND (files.attachment = '1')");
+
+    foreach ($files as $key => $file) {
+        $files[$key]['home'] = pg_cf_upload_folder($file['home']);
+    }
+
+    foreach (pg_submitted_form_files_to_move($files, array_map('intval', $new_ids), $before, $after) as $file_id => $folder_id) {
+        db("UPDATE files SET folder = '" . (int) $folder_id . "' WHERE id = '" . (int) $file_id . "'");
+    }
 }
 
 /**

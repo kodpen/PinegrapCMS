@@ -95,21 +95,21 @@ function test_image_editor_keyframes_set_move_drop()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(
-		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
-		array('t' => 1500, 'x' => 30, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out')
+		array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
+		array('t' => 1500, 'x' => 30, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear')
 	), $r['k1'], 'a key at rest at 0, then the new one');
-	pg_assert_same(array('t' => 1500, 'x' => 30, 'y' => 12, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'), $r['k2'], 'the same key changed');
+	pg_assert_same(array('t' => 1500, 'x' => 30, 'y' => 12, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'), $r['k2'], 'the same key changed');
 	pg_assert_same(array(array(0, 1500, 3000), 30), $r['k3'], 'a new key keeps the state it adds at');
 	pg_assert_same(array(0, 1500, 5000), $r['k4'], 'clamped to the end');
-	pg_assert_same(array(array('t' => 0, 'x' => 5, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out')), $r['zero'], 'a key at 0 alone');
+	pg_assert_same(array(array('t' => 0, 'x' => 5, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear')), $r['zero'], 'a key at 0 alone');
 	pg_assert_same(array(1, -1, 2), $r['at'], 'a key within 5 ms');
 	pg_assert_same(array(0, 1500, 2000), $r['moved'], 'moved and rounded');
 	pg_assert_same(array(0, 1500), $r['over'], 'moved onto another replaces it');
 	pg_assert_same(array(0, 3000), $r['far'], 'clamped to 0, replacing the key there');
 	pg_assert_same(array(0, 3000), $r['dropped'], 'dropped');
 	pg_assert_same(array(
-		array('t' => 100, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out'),
-		array('t' => 300, 'x' => 4, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out')
+		array('t' => 100, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear'),
+		array('t' => 300, 'x' => 4, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 1, 'ease' => 'linear')
 	), $r['clean'], 'sorted, numbers, limits, defaults');
 }
 
@@ -130,4 +130,35 @@ function test_image_editor_keyframes_path()
 	pg_assert_same(array(array(20, 20, 0), array(120, 20, 1000), array(120, 70, 2000)), $r['dots'], 'a dot at each key');
 	pg_assert_same(array(array(20, 20), array(70, 20), array(120, 20), array(120, 45), array(120, 70)), $r['line'], 'the line sampled');
 	pg_assert_same(null, $r['none'], 'no keys, no path');
+}
+
+// A key's ease when it names none is even, one constant read by the model,
+// the server's twin and an agent's key steps: half the time is half the
+// way, so a layer passes through its keys. A stored "in-out" plays as it
+// did. The spans an ease shapes are those the lane marks.
+function test_image_editor_keyframes_even_by_default()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+
+	$r = image_editor_motion_node(
+		'var l = { type: "rect", x: 0, y: 0, w: 10, h: 10 };' . "\n"
+		. '[[1000, 100], [2000, 300], [3000, 0]].forEach(function (k) { l.anim = { keys: M.keySet(l, k[0], { x: k[1] }, 5000) }; });' . "\n"
+		. 'var g = M.clone(l); g.anim.keys.forEach(function (k) { k.ease = "in-out"; });' . "\n"
+		. 'var some = M.clone(l); some.anim.keys[0].ease = "out"; some.anim.keys[2].ease = "bounce";' . "\n"
+		. 'function at(a) { return [250, 500, 1250, 1500, 2500].map(function (t) { return r(M.keyAt(a, t).x); }); }' . "\n"
+		. 'console.log(JSON.stringify({ ease: M.KEY_EASE, even: at(l), stored: at(g), kept: M.keySet(g, 2000, { x: 1 }, 5000)[2].ease,' . "\n"
+		. ' spans: [M.keyEases(M.keyList(l)), M.keyEases(M.keyList(some)), M.keyEases([])] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same('linear', $r['ease'], 'even');
+	pg_assert_same($r['ease'], pg_picture_motion_lists()['key_ease'], 'the twin reads the same default');
+	pg_assert_same(array(25, 50, 150, 200, 150), $r['even'], 'halfway in time is halfway in place');
+	pg_assert_same(array(6.25, 50, 112.5, 200, 150), $r['stored'], 'a stored in-out plays as before');
+	pg_assert_same('in-out', $r['kept'], 'a changed key keeps its ease');
+	pg_assert_same(array(array(), array(array('from' => 1000, 'to' => 2000, 'ease' => 'bounce')), array()), $r['spans'], 'the eased spans; the first key eases nothing');
 }

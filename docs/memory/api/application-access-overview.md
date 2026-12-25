@@ -4,7 +4,7 @@ description: Application Access (api_settings.php) as a whole after its redraw: 
 ---
 
 ## What is it?
-- System tools › Application Access: who may reach the site (keys, OAuth, team devices, agents). Connections beside it holds the services the site reaches; each links the other ("Open Connections" under the heading; Connections' "What connects to the site" block leads here, `ui/connections-screen-drawers.md`).
+- System tools › Application Access: who may reach the site (keys, OAuth, team devices, agents). Connections beside it holds the services the site reaches; each links the other (`ui/connections-screen-drawers.md`).
 - A key or the one token acts as the application; OAuth and team devices as the person who signs in.
 - Redrawn to the drawings in `application-access-drawings/` (`app-new`, `app-edit`; in git at `592ad1f18a`; polls 188 and 189, `workflow/decisions-made-panel-12.md`).
 
@@ -18,13 +18,14 @@ description: Application Access (api_settings.php) as a whole after its redraw: 
 ## Which parts are there, by label?
 - New application: a drawer in three steps (What connects, Details and permissions, Connect), the starting point cards: `application-access-new-sheet.md`.
 - The permission picker (search, "{n} of {m} chosen", an area's rail, "Custom", None, All read, All write): `application-access-permission-picker.md`.
-- The edit drawer (Overview, Connect, Permissions, Events, Devices, Logs, AI agent) and the connection guides: `application-access-drawer-guides.md`; the Claude Console guide: `application-access-console-guide.md`, from `claude-console-agents.md`.
+- An application's window: `application-access-window.md`; its General and Connect tabs, the connection guides: `application-access-drawer-guides.md`; the Claude Console guide: `application-access-console-guide.md`, from `claude-console-agents.md`.
 - The AI agent tab and the "Agent in a channel" starting point: `application-access-agent-tab.md`; the agent's own MCP tools: `mcp-agent-own-tools.md`.
 - The key as one token (`Authorization: Bearer pgkt_…`): `api-app-token.md`.
 - Rows, secrets, grace day, locked rows, one OAuth app, Logs: `application-access-keys.md`. Automation platforms, New subscription, Send a sample: `application-access-automation.md`. The look: `ui/look-settings-pages-outside.md`.
 
 ## Which file holds what?
-- `api_settings.php`: the list, the POST branches, `openApp()`. `includes/api/app_templates.php` (starting points), `app_new_view.php` (the sheet), `app_permissions_view.php` (picker) with `assets/js/api_app_access.js` and `pg_reach.js` (the rails), `app_drawer_view.php` (drawer, step 3), `app_guides.php` (guides), `app_agent_view.php` (AI agent tab), `app_access.php` (pure rules), `keys.php` (rows, secrets, token). `includes/workspace/agent_app_setup.php` writes the agent.
+- `api_settings.php`: the list, the POST branches, `openApp()`. `includes/api/app_templates.php` (starting points), `app_new_view.php` (the sheet), `app_permissions_view.php` (picker) with `assets/js/api_app_access.js` and `pg_reach.js` (the rails), `app_drawer_view.php` (the window, step 3), `app_window.php` with `assets/js/api_app_window.js`, `app_guides.php` (guides).
+- `includes/api/app_agent_view.php` (AI agent tab), `app_access.php` (pure rules), `keys.php` (rows, secrets, token). `includes/workspace/agent_app_setup.php` writes the agent.
 
 ## How is a part added?
 - A starting point: a row in `api_app_templates()` (tested: never ticks a row that moves money). A guide: a row in `api_app_guides()` with its fit. A permission: its scope group in `api_scope_groups()` with an area, icon and line (the picker's test fails without them).

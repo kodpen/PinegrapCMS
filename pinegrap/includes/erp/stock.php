@@ -1154,6 +1154,150 @@ function erp_stock_shortage_warnings($invoice_id)
 }
 
 /**
+ * The products a sales invoice sold past the stock: the pieces its moves
+ * asked for and the ones the stock gave. A product that takes back orders is
+ * sold past its stock on purpose and is left out. Pure.
+ *
+ * @param array $moves    erp_stock_document_moves()
+ * @param array $changed  erp_stock_changed()
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_sale_short_rows(array $moves, array $changed)
+{
+    return erp_stock_shortage_rows(array_filter($moves, function ($move) {
+        return (int) ($move['backorder'] ?? 0) !== 1;
+    }), $changed);
+}
+
+/**
+ * The same of a draft's lines against the stock now, the lines of one product
+ * added up. Only what issuing it would count: tracked products in whole
+ * units; a bundle's parts are known once it is issued. Pure.
+ *
+ * @param array $lines  product_id, product_name, product_sku, quantity,
+ *                      inventory, inventory_quantity, backorder, bundle
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_draft_short_rows(array $lines)
+{
+    $rows = array();
+
+    foreach ($lines as $line) {
+        $product_id = (int) $line['product_id'];
+
+        if (($product_id <= 0) || ((int) $line['inventory'] !== 1) || ((int) $line['backorder'] === 1)
+            || ((int) ($line['bundle'] ?? 0) === 1) || !erp_stock_whole($line['quantity'])) {
+            continue;
+        }
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $line['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $line['product_sku'], 'asked' => 0, 'taken' => max(0, (int) $line['inventory_quantity']));
+        }
+
+        $rows[$product_id]['asked'] += (int) round((float) $line['quantity']);
+    }
+
+    return array_filter($rows, function ($row) {
+        return $row['taken'] < $row['asked'];
+    });
+}
+
+/**
+ * Those products in words, escaped for the page: a line per product, the
+ * place counted when there are stock locations, then what is left to do.
+ *
+ * @param array  $rows        erp_stock_sale_short_rows() or erp_stock_draft_short_rows()
+ * @param string $place       the stock location, '' without locations
+ * @param string $counts_url  the Stock counts screen
+ * @param bool   $issued      the invoice is issued, else still a draft
+ * @return array  HTML, empty when there is none
+ */
+function erp_stock_sale_short_texts(array $rows, $place, $counts_url, $issued)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $vars = array($row['name'], erp_quantity_text($row['asked']), erp_quantity_text($row['taken']));
+        $texts[] = h($issued
+            ? lang(array('string' => 'This invoice sells {var:2} × {var:1}, the stock gave {var:3}.', 'vars' => $vars))
+            : lang(array('string' => 'This draft sells {var:2} × {var:1}, the stock holds {var:3}.', 'vars' => $vars)));
+    }
+
+    if ((string) $place !== '') {
+        $texts[] = h(lang(array('string' => 'Counted at the stock location {var:1}.', 'vars' => (string) $place)));
+    }
+
+    $texts[] = h(lang('The missing pieces may already be sold in an order or at the counter: check before you hand the goods over. If they are in the shop, correct the stock with a stock count.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it issued a typed invoice: the products it sold
+ * past the stock. An order's invoice moves no count and a purchase brings
+ * goods in, so neither says anything.
+ *
+ * @param int $invoice_id
+ * @return array  HTML lines for liveform's warnings
+ */
+function erp_stock_sale_short_warnings($invoice_id)
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    $moves = erp_stock_document_moves($invoice_id);
+    $rows = erp_stock_sale_short_rows($moves, erp_stock_changed(array_column($moves, 'id')));
+
+    return erp_stock_sale_short_texts($rows,
+        ($rows && pg_stock_has_locations()) ? pg_stock_location_name(pg_stock_default_location()) : '',
+        'erp_stock_counts.php', true);
+}
+
+/**
+ * What a sales invoice draft says while it is open: the products the stock
+ * holds too few of, sold since the draft or its quote was written.
+ *
+ * @param array $invoice  erp_invoices row
+ * @return array  HTML lines
+ */
+function erp_stock_draft_short_warnings($invoice)
+{
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')
+        || ((int) $invoice['order_id'] > 0) || !erp_stock_documents_on()) {
+        return array();
+    }
+
+    $lines = (array) db_items("SELECT l.product_id, l.quantity, p.name AS product_sku, p.short_description AS product_name,
+            p.inventory, p.inventory_quantity, p.backorder" . (erp_stock_bundles_ready() ? ', p.bundle' : '') . "
+        FROM erp_invoice_items l
+        INNER JOIN products p ON p.id = l.product_id
+        WHERE l.invoice_id = '" . (int) $invoice['id'] . "'
+        ORDER BY l.line_no ASC, l.id ASC");
+    $place = '';
+
+    // The invoice takes its goods from the default location.
+    if ($lines && pg_stock_has_locations()) {
+        $default = pg_stock_default_location();
+        $place = pg_stock_location_name($default);
+
+        foreach ($lines as $key => $line) {
+            $here = pg_stock_quantity_at((int) $line['product_id'], $default, (int) $line['inventory_quantity']);
+            $lines[$key]['inventory_quantity'] = ($here === null) ? $line['inventory_quantity'] : $here;
+        }
+    }
+
+    return erp_stock_sale_short_texts(erp_stock_draft_short_rows($lines), $place, 'erp_stock_counts.php', false);
+}
+
+/**
  * Whether a move left the count as it was because it carries a part of a
  * unit (erp_stock_whole()) of a product that tracks stock. Pure.
  *
@@ -1255,7 +1399,7 @@ function erp_stock_document_moves($invoice_id)
         return array();
     }
 
-    return (array) db_items("SELECT m.*, p.name AS product_sku, p.short_description AS product_name, p.inventory
+    return (array) db_items("SELECT m.*, p.name AS product_sku, p.short_description AS product_name, p.inventory, p.backorder
         FROM erp_stock_moves m
         LEFT JOIN products p ON p.id = m.product_id
         WHERE m.invoice_id = '" . (int) $invoice_id . "'

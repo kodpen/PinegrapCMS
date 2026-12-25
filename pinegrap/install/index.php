@@ -3940,6 +3940,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_review_country_row, #pg_review_currency_row, #pg_review_timezone_row").toggleClass("d-none", !country);
 			$("#pg_review_country").text(country ? country.name : "-");
 			$("#pg_review_currency").text(country ? country.currency : "-");
+			$("#pg_review_currency_note").toggleClass("d-none", !country || $("#pg_review_currency_note").attr("data-codes").split(" ").indexOf(country.code) < 0);
 			$("#pg_review_timezone").text(country ? country.place : "-");
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);

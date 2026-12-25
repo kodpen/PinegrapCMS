@@ -11,7 +11,7 @@ description: Read a Pinegrap store's products and stock, and prepare product or 
 - `meta_read` says whether the store is on and its currency. Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. Show prices to the person in the currency.
 
 ## Reading
-- Find products: `products_list` with `search`, `sku`, `barcode`, `enabled`, `in_stock`, `limit`.
+- Find products: `products_list` with `search`, `sku`, `barcode`, `enabled`, `in_stock`, `without_zone` (goods that ship to no address), `limit`.
 - One product: `products_get` with `id`.
 - Stock: `inventory_list` with `product_id` or `in_stock`; the past moves of a product: `inventory_moves` with `product_id`.
 

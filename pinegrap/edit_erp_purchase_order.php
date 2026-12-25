@@ -374,6 +374,10 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
             </div>';
 }
 
+// What the PDF cannot draw, said before it is opened or sent.
+$pdf_letters = erp_pdf_letters_of('purchase_order', $order_id);
+$pdf_letters_url = 'get_erp_purchase_order_pdf.php?id=' . $order_id;
+
 // E-mail: the form and every e-mail the order already went out in.
 $output_mail = '';
 $output_mail_button = '';
@@ -431,6 +435,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . lang('The purchase order PDF is attached. Once it has gone, the order is marked as sent.') . '</div>
+                    ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
                     <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
@@ -536,6 +541,7 @@ pg_page_shell([
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . (($output_mail === '') ? $output_mail_result : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $order['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>

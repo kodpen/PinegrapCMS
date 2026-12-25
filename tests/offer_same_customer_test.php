@@ -6,8 +6,9 @@
  * (includes/fn/ecommerce.php: pg_offer_customer_orders_sql(), read by the
  * "new customer" and the "per customer" usage conditions). A member's are the
  * account's orders and the guest orders given with the account's address, a
- * guest's are the guest orders given with the same address. The conditions
- * run in a PHP process of their own on a fake orders table.
+ * guest's are every order whose billing address is the cart's, whatever
+ * account it carries. The conditions run in a PHP process of their own on a
+ * fake orders table.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -55,7 +56,7 @@ function fake_orders($sql)
 {
 	preg_match("/user_id = '([1-9]\d*)'/", $sql, $account);
 	preg_match("/orders\.type = 'local'\) AND \(orders\.contact_id = '(\d+)'/", $sql, $buyer);
-	$guest = (strpos($sql, "orders.user_id = '0'") !== false);
+	$guest_only = (strpos($sql, "orders.user_id = '0'") !== false);
 	preg_match_all("/billing_email_address LIKE '([^']*)%'/", $sql, $starts);
 	preg_match("/'\+', 1\)(, '\.', ''\))? = '([^']*)'/", $sql, $local);
 	preg_match("/'@', -1\) IN \(([^)]*)\)/", $sql, $domains);
@@ -66,7 +67,7 @@ function fake_orders($sql)
 		$type = $order[2] ?? 'online';
 		$contact = $order[3] ?? 0;
 
-		if (!$account && !$guest) {
+		if (!$account && !$local) {
 			$found++;
 			continue;
 		}
@@ -78,7 +79,7 @@ function fake_orders($sql)
 			$found++;
 			continue;
 		}
-		if (!$guest || ($order_user !== 0) || !$local) {
+		if (!$local || ($guest_only && ($order_user !== 0))) {
 			continue;
 		}
 
@@ -170,6 +171,14 @@ function test_offer_member_counts_the_account_and_its_guest_orders()
 	offer_same_customer_assert(true, 6, '', array(), 'no order at all');
 }
 
+// A member's orders are told by the account: an order of another account does
+// not count for them by its billing address.
+function test_offer_member_is_not_told_by_the_billing_address_alone()
+{
+	offer_same_customer_assert(true, 6, '', array(array(5, 'new@example.test')), 'an order of another account with the member\'s address');
+	offer_same_customer_assert(true, 6, 'cemkaya@gmail.com', array(array(0, 'cemkaya@gmail.com')), 'the address on the member\'s cart is not asked');
+}
+
 // A counter sale keeps the cashier in user_id and its buyer in contact_id:
 // account 5 has contact 50, account 6 contact 60.
 function test_offer_counter_sale_is_the_buyers_order()
@@ -180,10 +189,13 @@ function test_offer_counter_sale_is_the_buyers_order()
 	offer_same_customer_assert(false, 5, '', array(array(5, '', 'online', 0)), 'an online order of the account still counts');
 }
 
-function test_offer_guest_counts_guest_orders_with_the_same_address()
+function test_offer_guest_counts_every_order_with_the_same_address()
 {
 	offer_same_customer_assert(false, 0, ' Ayse@Example.test ', array(array(0, 'ayse+list@example.test')), 'a guest order with the address');
-	offer_same_customer_assert(true, 0, 'ayse@example.test', array(array(5, 'ayse@example.test')), 'only guest orders count');
+	offer_same_customer_assert(false, 0, 'ayse@example.test', array(array(7, 'ayse@example.test')), 'an order that opened an account');
+	offer_same_customer_assert(false, 0, 'ayse@example.test', array(array(5, 'Ayse+x@example.test')), 'an order of a member with that billing address');
+	offer_same_customer_assert(false, 0, 'ayse@example.test', array(array(5, 'ayse@example.test', 'local', 60)), 'a counter sale made out to the address');
+	offer_same_customer_assert(true, 0, 'ayse@example.test', array(array(5, 'fatma@example.test'), array(0, 'fatma@example.test'), array(5, '', 'local', 0)), 'other addresses');
 	offer_same_customer_assert(true, 0, 'a.yse@example.test', array(array(0, 'ayse@example.test')), 'a dot counts outside Gmail');
 	offer_same_customer_assert(true, 0, '', array(array(0, 'ayse@example.test'), array(0, '')), 'no address written yet');
 }
@@ -210,10 +222,10 @@ function test_offer_customer_orders_sql()
 	pg_assert_same("(" . $account . " OR ((orders.type = 'local') AND (orders.contact_id = '50')))", pg_offer_customer_orders_sql(5, '', 50), 'and the counter sales to its contact');
 
 	$guest = pg_offer_customer_orders_sql(0, 'O_Neil+x@Example.test');
-	pg_assert_contains("(orders.user_id = '0') AND", $guest, 'guest orders only');
+	pg_assert_same(false, strpos($guest, 'user_id'), 'whatever account the order carries');
 	pg_assert_contains("LIKE '" . e(escape_like('o_neil@example.test')) . "%'", $guest, 'the address itself, its underscore literal');
 	pg_assert_contains("LIKE '" . e(escape_like('o_neil+')) . "%'", $guest, 'and with a tag');
-	pg_assert_same("(" . $account . " OR " . $guest . ")", pg_offer_customer_orders_sql(5, 'o_neil@example.test'), 'a member: the account or the same guest orders');
+	pg_assert_same("(" . $account . " OR ((orders.user_id = '0') AND " . $guest . "))", pg_offer_customer_orders_sql(5, 'o_neil@example.test'), 'a member: the account or the guest orders with the address');
 
 	// Every search starts with written characters, so the index is read.
 	$gmail = pg_offer_customer_orders_sql(0, 'c.e.m.kaya@googlemail.com');

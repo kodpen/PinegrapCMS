@@ -613,7 +613,7 @@ if ($import === null) {
             $main .= $card(lang('Notes, skipped and failed'), '<div class="table-responsive"><table class="table"><thead><tr>
                 <th scope="col">' . h(lang('Result')) . '</th>
                 <th scope="col">' . h(lang('Kind')) . '</th>
-                <th scope="col">' . h(lang('Item')) . '</th>
+                <th scope="col">' . h((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item'))) . '</th>
                 <th scope="col">' . h(lang('Why')) . '</th>
             </tr></thead><tbody>' . $lines . '</tbody></table></div>'
                 . (($more > 0) ? '<p class="mb-0">' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($more, 0))))) . '</p>' : ''));

@@ -310,3 +310,28 @@ function test_order_ship_report_with_hyphens_is_no_news()
 	pg_assert_false(pg_order_ship_report_new(array('AB-123 456-785 GB'), $stored, true, false));
 	pg_assert_true(pg_order_ship_report_new(array('AB-123 456-786 GB'), $stored, true, false));
 }
+
+// An address marked shipped with no new number is told to the flows alone,
+// while the save lets the customer be told, as the shipping e-mail is. A
+// number is announced to everybody instead: a save with both, and a number
+// entered later on an address already marked, are that one announcement.
+function test_order_ship_flows_only()
+{
+	pg_assert_true(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true), true), 'the mark alone');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true), false), 'the customer is not to be told');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => true, 'new_tracking_number' => true), true), 'a number and the mark, or a later number: once, to everybody');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11), true), 'an address this save did not ship');
+	pg_assert_false(pg_order_ship_flows_only(array('id' => 11, 'shipped' => false), true), 'a caller that says it is not shipped');
+}
+
+// The webhooks, the texts and the WhatsApp messages stay behind the number.
+function test_order_ship_flows_only_is_not_announced()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'));
+	$start = strpos($source, 'if ($flows_only) {');
+	$record = strpos($source, "pg_event_record('order.shipped'", (int) $start);
+	$next = strpos($source, 'continue;', (int) $start);
+	$announce = strpos($source, "pg_announce('order.shipped'");
+
+	pg_assert_true(($start !== false) && ($start < $record) && ($record < $next) && ($next < $announce), 'recorded for the flows, then the next address');
+}

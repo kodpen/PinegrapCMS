@@ -341,6 +341,7 @@ $shop_card = function ($icon_name, $title, $text, $price, $lg = '3', $picture = 
                     $el('div', '', lang('Price'), array(
                         $span($price, 'psk-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($price),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -361,6 +362,7 @@ $price_line = function ($title, $price) use ($el, $link, $span, $bind, $shop_ref
         $el('dd', 'mb-0 text-end', lang('Price'), array(
             $span($price, 'psk-price fw-bold', lang('Price'), $bind('__price_formatted')),
             $shop_reference($price),
+            pg_sw_stock_note(),
         )),
     ));
 };

@@ -12,6 +12,10 @@
  * pg_product_switched_off_sentence() after it, so only the change from on to
  * off is told and a later save of a product already off says nothing.
  *
+ * A door that takes many off at once (a group, a delete, the price shield, a
+ * supplier feed) says how many of them go on and names the first
+ * (pg_product_off_sale_facts_named()): one answer, not one for each product.
+ *
  * Loaded where it is used, not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -46,6 +50,57 @@ function pg_products_on_sale_among($product_ids)
     }
 
     return array_map('intval', (array) db_values("SELECT id FROM products WHERE (enabled = '1') AND (id IN (" . implode(',', $ids) . '))'));
+}
+
+/**
+ * The products a switch-off of some groups takes off sale, read before it:
+ * those on sale in the groups and the groups under them, but for one that a
+ * group on sale outside them lists as well. The rule of
+ * update_product_group_status(); a product or a group in the Recycle Bin is
+ * out of it.
+ *
+ * @param array $group_ids
+ * @return int[]
+ */
+function pg_product_groups_going_off($group_ids)
+{
+    $tree = array();
+
+    foreach (array_unique(array_filter(array_map('intval', (array) $group_ids))) as $group_id) {
+        if (!isset($tree[$group_id])) {
+            foreach (get_product_groups(array('id' => $group_id, 'live' => true)) as $group) {
+                $tree[(int) ($group['id'] ?? 0)] = true;
+            }
+        }
+    }
+
+    unset($tree[0]);
+
+    if (!$tree) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values(pg_product_groups_going_off_sql(array_keys($tree))));
+}
+
+/**
+ * The query of pg_product_groups_going_off(). Pure but for the Recycle Bin's
+ * columns.
+ *
+ * @param int[] $group_ids the groups with those under them, at least one
+ * @return string
+ */
+function pg_product_groups_going_off_sql($group_ids)
+{
+    $ids = implode(',', array_map('intval', $group_ids));
+
+    return "SELECT DISTINCT products.id FROM products
+        INNER JOIN products_groups_xref AS inside ON inside.product = products.id
+        WHERE (inside.product_group IN (" . $ids . ")) AND (products.enabled = '1')" . pg_catalog_bin_live_sql('products') . "
+            AND (NOT EXISTS (SELECT 1 FROM products_groups_xref AS outside
+                INNER JOIN product_groups ON product_groups.id = outside.product_group
+                WHERE (outside.product = products.id) AND (product_groups.enabled = '1')
+                    AND (outside.product_group NOT IN (" . $ids . "))))";
 }
 
 /**
@@ -97,6 +152,87 @@ function pg_product_off_sale_facts($product_ids)
 }
 
 /**
+ * Those of some products that go on being sold.
+ *
+ * @param int[]      $product_ids
+ * @param array|null $facts pg_product_off_sale_facts() of them, null to read it
+ * @return int[]
+ */
+function pg_product_off_sale_going_on($product_ids, $facts = null)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $facts = ($facts === null) ? pg_product_off_sale_facts($ids) : $facts;
+    $going = array_keys(array_filter($facts['subscriptions']));
+
+    if ($ids && $facts['bundles']) {
+        $going = array_merge($going, (array) db_values("SELECT DISTINCT product_id FROM product_bundle_items
+            WHERE (product_id IN (" . implode(',', $ids) . ")) AND (bundle_id IN (" . implode(',', array_map('intval', array_column($facts['bundles'], 'id'))) . '))'));
+    }
+
+    return array_values(array_unique(array_map('intval', $going)));
+}
+
+/**
+ * The same facts for a door that takes many products off at once and does not
+ * show them (a group, a supplier feed, the price shield, a delete): of the
+ * products only those that go on are counted, and the first few are named.
+ *
+ * @param int[] $product_ids the products taken off
+ * @return array pg_product_off_sale_facts() of those that go on, with which:
+ *               rows with id, name and short_description
+ */
+function pg_product_off_sale_facts_named($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $facts = pg_product_off_sale_facts($ids);
+
+    $going = pg_product_off_sale_going_on($ids, $facts);
+
+    if (!$going) {
+        return $facts;
+    }
+
+    $facts['products'] = count($going);
+    $facts['which'] = (array) db_items("SELECT id, name, short_description FROM products
+        WHERE id IN (" . implode(',', $going) . ")
+        ORDER BY short_description, name, id LIMIT " . PG_PRODUCT_OFF_SALE_NAMES_MAX);
+
+    return $facts;
+}
+
+/**
+ * The facts cut to what the sentence reads of them, to be kept with a report:
+ * bundles past the ones named keep their number alone, and subscriptions past
+ * the products the list's address takes are one sum. Pure.
+ *
+ * @param array $facts pg_product_off_sale_facts()
+ * @return array the same shape; empty when the products go on nowhere
+ */
+function pg_product_off_sale_facts_kept($facts)
+{
+    $bundles = array_values((array) ($facts['bundles'] ?? array()));
+    $subscriptions = array_filter((array) ($facts['subscriptions'] ?? array()));
+
+    if (!$bundles && !$subscriptions) {
+        return array();
+    }
+
+    if (count($bundles) > PG_PRODUCT_OFF_SALE_NAMES_MAX) {
+        $bundles = array_fill(0, count($bundles), 0);
+    }
+
+    if (count($subscriptions) > (PG_SUBSCRIPTION_RENEWS_MAX + 1)) {
+        $kept = array_slice($subscriptions, 0, PG_SUBSCRIPTION_RENEWS_MAX + 1, true);
+        end($kept);
+        $kept[key($kept)] += array_sum($subscriptions) - array_sum($kept);
+        $subscriptions = $kept;
+    }
+
+    return array('products' => (int) ($facts['products'] ?? 1), 'bundles' => $bundles, 'subscriptions' => $subscriptions)
+        + (empty($facts['which']) ? array() : array('which' => array_values($facts['which'])));
+}
+
+/**
  * The addresses the facts lead to: each bundle named, or the products list's
  * view of them once they are counted, and the subscriptions. Pure but for the
  * language.
@@ -143,11 +279,11 @@ function pg_product_off_sale_links($facts, $counted = false)
  * Joined, the texts of the pieces that are no list link read as one sentence.
  * Pure but for the language.
  *
- * @param array $facts   pg_product_off_sale_facts()
+ * @param array $facts   pg_product_off_sale_facts(), or _named() of many
  * @param bool  $counted the bundles are counted and never named (an import)
  * @return array[] rows with text, url ('' for plain words), product (the id
- *                 of the bundle a piece names, else 0) and list (whether it
- *                 is a link that stands after the sentence)
+ *                 of the product or bundle a piece names, else 0) and list
+ *                 (whether it is a link that stands after the sentence)
  */
 function pg_product_off_sale_pieces($facts, $counted = false)
 {
@@ -157,15 +293,16 @@ function pg_product_off_sale_pieces($facts, $counted = false)
             $pieces[] = array('text' => $text, 'url' => $url, 'product' => (int) $product, 'list' => (bool) $list);
         }
     };
-    // A sentence with one value in it, which are pieces of their own.
-    $say = function ($string, $values) use (&$pieces, $piece) {
-        $text = lang(array('string' => $string, 'vars' => array('[[1]]')));
+    // A sentence whose last value is pieces of their own; the values before
+    // it are words of the sentence.
+    $say = function ($string, $values, $words = array()) use (&$pieces, $piece) {
+        $text = lang(array('string' => $string, 'vars' => array_merge($words, array('[[1]]'))));
         $around = explode('[[1]]', $text, 2);
 
         $piece(($pieces ? ' ' : '') . $around[0]);
 
         foreach (array_values($values) as $at => $value) {
-            $piece(($at > 0) ? ', ' : '');
+            $piece(($at > 0) ? ($value['join'] ?? ', ') : '');
             $piece($value['label'], $value['url'] ?? '', $value['product'] ?? 0);
         }
 
@@ -175,7 +312,31 @@ function pg_product_off_sale_pieces($facts, $counted = false)
     $links = pg_product_off_sale_links($facts, $counted);
     $bundles = count(isset($facts['bundles']) ? (array) $facts['bundles'] : array());
     $subscriptions = (int) array_sum(isset($facts['subscriptions']) ? (array) $facts['subscriptions'] : array());
-    $several = ((int) ($facts['products'] ?? 1) > 1);
+    $products = (int) ($facts['products'] ?? 1);
+    $several = ($products > 1);
+
+    if (($bundles || $subscriptions) && !empty($facts['which'])) {
+        $panel = pg_product_picture_panel_url();
+        $which = array();
+
+        foreach ($facts['which'] as $row) {
+            $title = trim((string) $row['short_description']);
+            $which[] = array(
+                'label' => ($title !== '') ? $title : (string) $row['name'],
+                'url' => $panel . 'edit_product.php?id=' . (int) $row['id'],
+                'product' => (int) $row['id']);
+        }
+
+        if ($products > count($which)) {
+            $which[] = array('label' => lang(array('string' => 'and {var:1} more', 'vars' => array($products - count($which)))), 'join' => ' ');
+        }
+
+        if ($several) {
+            $say('{var:1} products go on being sold: {var:2}.', $which, array((string) $products));
+        } else {
+            $say('1 product goes on being sold: {var:1}.', $which);
+        }
+    }
 
     if ($links['bundles']) {
         $say(($bundles === 1) ? 'Still sold in the bundle {var:1}.' : 'Still sold in the bundles {var:1}.', $links['bundles']);
@@ -242,6 +403,17 @@ function pg_product_off_sale_sentence($facts, $html = true, $counted = false)
 function pg_product_switched_off_facts($on_sale_before)
 {
     return pg_product_off_sale_facts(array_diff((array) $on_sale_before, pg_products_on_sale_among($on_sale_before)));
+}
+
+/**
+ * The same of many products taken off at once and not shown (a group).
+ *
+ * @param int[] $on_sale_before pg_product_groups_going_off() before the write
+ * @return array pg_product_off_sale_facts_named()
+ */
+function pg_products_switched_off_facts_named($on_sale_before)
+{
+    return pg_product_off_sale_facts_named(array_diff((array) $on_sale_before, pg_products_on_sale_among($on_sale_before)));
 }
 
 /**

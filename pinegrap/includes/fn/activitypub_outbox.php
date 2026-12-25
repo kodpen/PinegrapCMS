@@ -50,6 +50,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
 
 // Seconds between two sweeps when nothing announced a change.
 if (!defined('PG_AP_SWEEP_EVERY')) {
@@ -133,11 +134,34 @@ function pg_ap_content_html($html, $site)
 }
 
 /**
+ * A description without the e-mail addresses in it, as the feeds print it
+ * (pg_html_without_email()). One that held nothing else comes back empty,
+ * as if it had not been filled in: a lone ellipsis tells a reader nothing.
+ *
+ * @param string $html pg_ap_content_html()
+ * @return string
+ */
+function pg_ap_html_without_email($html)
+{
+    $clean = pg_html_without_email($html);
+
+    if (($clean === $html) || preg_match('~<img\b~i', $clean)) {
+        return $clean;
+    }
+
+    $text = html_entity_decode(strip_tags($clean), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return (preg_match('~[\p{L}\p{N}]~u', $text) === 0) ? '' : $clean;
+}
+
+/**
  * The Article for one published object.
  *
  * @param array $site pg_ap_site()
  * @param array $item id, url, name, description (HTML), published (time),
- *                    updated (time), images (list of absolute addresses)
+ *                    updated (time), images (list of absolute addresses),
+ *                    hide_email (whether the description leaves out the
+ *                    e-mail addresses in it)
  * @return array
  */
 function pg_ap_article($site, $item)
@@ -145,6 +169,10 @@ function pg_ap_article($site, $item)
     $urls = pg_ap_urls($site);
     $link = htmlspecialchars((string) $item['url'], ENT_QUOTES, 'UTF-8');
     $description = pg_ap_content_html(isset($item['description']) ? $item['description'] : '', $site);
+
+    if (!empty($item['hide_email'])) {
+        $description = pg_ap_html_without_email($description);
+    }
 
     if (($description !== '') && (stripos($description, '<p') !== 0)) {
         $description = '<p>' . $description . '</p>';
@@ -187,7 +215,8 @@ function pg_ap_article($site, $item)
 }
 
 /**
- * The Article of a page.
+ * The Article of a page. Its texts are the ones typed for search results and
+ * share cards, so an e-mail address in them was meant to be read and stays.
  *
  * @param array $page page_id, page_name, page_title, page_meta_description,
  *                    published (time), updated (time), address (only when
@@ -213,7 +242,8 @@ function pg_ap_object_for_page($page, $site)
 }
 
 /**
- * The Article of a record.
+ * The Article of a record. While e-mail protection is on, its texts leave out
+ * the e-mail addresses in them, as the page's head and its feed do.
  *
  * @param array $row  id, url (absolute), title, description (HTML or
  *                    text), images, published (time), updated (time),
@@ -224,6 +254,11 @@ function pg_ap_object_for_page($page, $site)
 function pg_ap_object_for_record($row, $site)
 {
     $title = trim((string) $row['title']);
+    $hide = pg_email_protection_on(false, '');
+
+    if ($hide) {
+        $title = pg_text_without_email($title);
+    }
 
     return pg_ap_article($site, array(
         'id'          => isset($row['address']) ? (string) $row['address'] : pg_ap_object_id($site, 'r', $row['id']),
@@ -233,6 +268,7 @@ function pg_ap_object_for_record($row, $site)
         'published'   => (int) $row['published'],
         'updated'     => (int) $row['updated'],
         'images'      => isset($row['images']) ? (array) $row['images'] : array(),
+        'hide_email'  => $hide,
     ));
 }
 

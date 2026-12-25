@@ -86,7 +86,7 @@ function test_order_mails_language_cancellation_reason_callers()
 	pg_assert_contains('_send_order_cancellation_email($order, $mail_reason, $refund_status_outcome)', $cancel, 'the e-mail words it itself');
 
 	$callers = array(
-		'view_order.php' => "/function \(\) use \(\\\$refund_mail\) \{\s+return trim\(lang\('The full amount was refunded\.'\)/",
+		'includes/fn/order_refund.php' => "/function \(\) use \(\\\$mail\) \{\s+return trim\(lang\('The full amount was refunded\.'\)/",
 		'job.php' => "/\\\$cancel_reason = function \(\) use \(\\\$cancel_days\) \{\s+return lang\(array\('string' => 'Cancelled automatically: bank transfer/",
 		'includes/api/resources/orders.php' => "/: function \(\) use \(\\\$app\) \{\s+return lang\(array\('string' => 'Cancelled through the API by/",
 		'includes/workspace/changes.php' => "/\\\$reason = function \(\) \{\s+return ws_change_sentence\('Cancelled in the Workspace, on/",

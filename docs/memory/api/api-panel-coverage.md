@@ -31,4 +31,5 @@ description: How far the external API covers what the panel manages (gap list #5
 - Redirects need none of their own: short links carry `redirect_code` and `*` patterns (`POST /short-links`).
 - An HTML campaign: `api-campaign-create.md`.
 - A market is read only (`GET /store/markets`): it decides in which currency a whole country is charged (`api-store-markets.md`).
+- Settling a held renewal (`view_subscriptions.php`): not yet, it comes with the mark of routes that move money ([[subscriptions-held-settled-in-panel]]).
 - Saved reports and the back-in-stock list wait for a client that asks; such a need is free work or an architect issue, not a plan step.

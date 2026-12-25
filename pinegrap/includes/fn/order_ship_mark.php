@@ -642,3 +642,17 @@ function pg_order_ship_mark_unlock($order_id)
         db_value("SELECT RELEASE_LOCK('" . e($name) . "')");
     }
 }
+
+/**
+ * Is an address update_order() just saved told to the flows alone: marked
+ * shipped with no new tracking number, by a save that lets the customer be
+ * told? A new number is announced to everybody instead, once. Pure.
+ *
+ * @param array $recipient      shipped, new_tracking_number
+ * @param bool  $mails_customer whether the save lets the customer be mailed
+ * @return bool
+ */
+function pg_order_ship_flows_only($recipient, $mails_customer)
+{
+    return $mails_customer && !empty($recipient['shipped']) && empty($recipient['new_tracking_number']);
+}

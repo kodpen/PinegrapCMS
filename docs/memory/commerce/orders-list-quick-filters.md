@@ -7,7 +7,7 @@ module: order_list
 ## What do the quick filters list?
 - A segmented control (`pg-seg pg-seg-wrap`) under the bar, above the figure strip, each with its count (`pg_order_list_quick_html()`). Below 768 px it is one line that scrolls sideways, no scrollbar (`.pg-seg.pg-seg-wrap.pg-orders-quick`, #13286); it had wrapped to two or three rows.
 - Awaiting payment: `pg_order_awaiting_payment()` (bank transfer, a card to be charged (`card-to-be-charged.md`) or a pending method, `paid_at = 0`, complete or exported) with a total above zero, as the Payment pill. Off (`1 = 0`) before `orders.paid_at`.
-- To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address not shipped that has a unit left to send, whatever the other addresses say (`order-shipped-from-facts.md`).
+- To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address not shipped that has a unit left to send, whatever the other addresses say (`order-shipped-from-facts.md`). An address with only advance orders is not to ship before their day (`preorder-said-everywhere.md`).
 - Shipped, Delivered: the order's Shipping pill reads Shipped (every address shipped, not all delivered), Delivered (every address delivered); an address refunded whole unsent is not asked.
 
 ## How is the SQL written?

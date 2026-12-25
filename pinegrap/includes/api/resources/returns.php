@@ -567,7 +567,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			}
 
-			$fraction = pg_order_refund_amount_refusal(isset($plan['order']) ? $plan['order'] : array(), $amount, array((int)$plan['remaining'], isset($plan['gift_card_owed']) ? (int)$plan['gift_card_owed'] : 0));
+			$fraction = pg_return_refund_fraction_refusal($plan, $amount);
 
 			if ($fraction !== '') {
 

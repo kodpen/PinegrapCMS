@@ -42,15 +42,19 @@ function software_money_decimals(amount, suffix) {
 	var code = String(suffix || '').trim();
 	var own = !code || (code === base.code);
 	var shown = !own && (code === String(format.suffix || '').trim());
-	if ((own ? base.decimals : (shown ? format.decimals : 2)) !== 0) {
-		return 2;
+	var decimals = own ? base.decimals : (shown ? format.decimals : 2);
+	if (decimals !== 0) {
+		return (decimals === 3) ? 3 : 2;
 	}
 	return ((shown && format.whole) || (Math.round(Math.abs(amount) * 100) % 100 === 0)) ? 0 : 2;
 }
 
-// The figure alone, with the site's separators.
+// The figure alone, with the site's separators. A third decimal is always 0:
+// the amount is rounded to the hundredths it is kept in (pg_money_figure()).
 function software_money_figure(amount, suffix) {
-	return Math.abs(amount).toFixed(software_money_decimals(amount, suffix)).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
+	var decimals = software_money_decimals(amount, suffix);
+	var figure = (decimals === 3) ? Math.round(Math.abs(amount) * 100) / 100 : Math.abs(amount);
+	return figure.toFixed(decimals).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
 }
 
 function software_format_money(amount, symbol, suffix) {
@@ -5179,6 +5183,11 @@ var software = {
             software_$('.software_catalog_detail .preorder_label:first').text(
                 (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
             );
+
+            // What only the chosen product is (its options of an attribute a product can have several of).
+            software_$('.software_catalog_detail [data-pg-quality-of]').each(function() {
+                this.hidden = (matched_products.length != 1) || (this.getAttribute('data-pg-quality-of') != matched_products[0].id);
+            });
 
             // If there is only one matched product, and it is different from the
             // current matched product, then get product info.

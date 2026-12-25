@@ -121,8 +121,8 @@ function test_workspace_flows_member_canvas_config_keeps_staff_extras_from_membe
 	pg_assert_contains('ws_scheduled_js_config($viewer, true)', $config);
 	pg_assert_same(array(), ws_flow_mcp_offered(array('id' => 4, 'role' => 3, 'member' => true)), 'no MCP servers for a member');
 
-	foreach (array('$staff_build && is_array', "'template_save' => \$staff_build", "'ai_sketch' => \$staff_build") as $gate) {
-		pg_assert_contains($gate, $config, 'templates and the AI draft stay staff-only');
+	foreach (array('$staff_build && is_array', "'template_save' => \$staff_build", "'ai_start' => \$staff_build") as $gate) {
+		pg_assert_contains($gate, $config, 'templates and the assistant\'s card stay staff-only');
 	}
 
 	$scheduled = ws_flows_member_canvas_test_function('includes/workspace/scheduled.php', 'ws_scheduled_js_config');
