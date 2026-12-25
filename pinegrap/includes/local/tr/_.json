@@ -1618,6 +1618,7 @@
     "{var:1} good of {var:2} measured": "{var:2} ölçümün {var:1} kadarı iyi",
     "{var:1} good, last 7 days": "{var:1} iyi, son 7 gün",
     "{var:1} got it": "{var:1} kişi aldı",
+    "{var:1} group(s) of contacts with the same phone number are not merged: one merge takes at most ten such groups of up to ten contacts each, with no more than one user account in a group. Select fewer contacts.": "Telefon numarası aynı olan {var:1} kişi grubu birleştirilmez: bir birleştirme, her biri en çok on kişilik ve en çok bir kullanıcı hesabı olan böyle en çok on grup alır. Daha az kişi seçin.",
     "{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has a current account.": "{var:1} yinelenen kişi grubu birleştirilmedi: grubun birden fazla kişisinin cari hesabı var.",
     "{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.": "{var:1} yinelenen kişi grubu birleştirilmedi: grubun birden fazla kişisinin kendi ortaklık kodu var.",
     "{var:1} group(s) of duplicate contacts were not merged: the contacts of the address have different first names, so they may be different people. To merge contacts of one person, select them and use Merge Selected.": "{var:1} yinelenen kişi grubu birleştirilmedi: adresin kişilerinin adları farklı, yani farklı kişiler olabilirler. Aynı kişiye ait kayıtları birleştirmek için onları seçip Seçilenleri Birleştir düğmesini kullanın.",

@@ -1,6 +1,6 @@
 ---
 name: contact-merge-refused
-description: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names), why, and the one notice of both merge screens
+description: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names, a shared phone), why, and the one notice of both merge screens
 module: contacts
 ---
 
@@ -9,6 +9,7 @@ module: contacts
 - `erp`: more than one contact has an ERP account (`pg_contact_merge_conflicts()`).
 - `note`: the notes together do not fit their column (`contact-merge-note.md`).
 - `names`: Merge alone, not Merge Selected: the contacts of the address have different first names (`merge_contacts()` asks it, [[contact-merge-different-names]]).
+- `phone`: Merge Selected alone: contacts that share a phone number, past what one merge takes or with two user accounts ([[contact-duplicates-by-phone]]).
 - `affiliate`: a code would go that earned or still earns (`pg_contact_merge_affiliate_code_lost()`, pure).
 
 ## When is an affiliate code one that earns?

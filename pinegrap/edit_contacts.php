@@ -53,8 +53,8 @@ if ($contact_ids === null) {
 }
 
 // The question of Merge Selected, before it is asked: it names the ticked
-// contacts of one address whose first names differ. Without a message the
-// button asks its own.
+// contacts that share a phone number, and those of one address whose first
+// names differ. Without a message the button asks its own.
 if (isset($_POST['merge_question'])) {
     $rows = ($contact_ids && pg_contact_list_may_merge($user)) ? pg_contact_merge_reread(array_map(function ($contact_id) {
         return array('id' => $contact_id);
@@ -325,28 +325,8 @@ if ($contact_ids) {
                 $selected_contacts[] = $row;
             }
             
-            $duplicate_contacts_to_merge = array();
-            
-            // loop through all contacts to remove any contacts that are not duplicates
-            foreach ($selected_contacts as $selected_contact) {
-                $duplicate_counter = 0;
-                
-                // loop through all contacts to determine if this contact has any duplicates
-                foreach ($selected_contacts as $current_contact) {
-                    // if the selected contact email is the same as the current contact email then increment the counter
-                    if (mb_strtolower($selected_contact['email_address']) == mb_strtolower($current_contact['email_address'])) {
-                        $duplicate_counter++;
-                    }
-                }
-                
-                // if the counter is greater than one, then add this contact to the duplicate contacts to be merged array
-                if ($duplicate_counter > 1) {
-                    $duplicate_contacts_to_merge[] = $selected_contact;
-                }
-            }
-            
             // merge the contacts, then refresh the screen with a notice
-            $number_of_merged_contacts = merge_contacts($duplicate_contacts_to_merge, $refused_groups, true);
+            $number_of_merged_contacts = merge_contacts($selected_contacts, $refused_groups, true);
 
             if ($number_of_merged_contacts > 0) {
                 log_activity(pg_contact_merge_notice($number_of_merged_contacts, array()), $_SESSION['sessionusername']);
