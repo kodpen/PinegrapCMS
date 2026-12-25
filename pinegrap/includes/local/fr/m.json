@@ -112,7 +112,7 @@
     "Mail queue worked: {var:1} sent, {var:2} not sent.": "File d’attente des e-mails traitée : {var:1} envoyé(s), {var:2} non envoyé(s).",
     "Mail service": "Service de messagerie",
     "Mail to it is stopped": "L’envoi vers cette adresse est arrêté",
-    "Mail to this conversation's customer bounced or was refused, so it is not sent there.": "Les e-mails au client de cette conversation sont revenus ou ont été refusés, rien n'y est donc envoyé.",
+    "Mail to this conversation's customer bounced or was refused, so it is not sent there.": "Les e-mails au client de cette conversation sont revenus ou ont été refusés, rien n’y est donc envoyé.",
     "Mail to {var:1} bounced or was refused, so it is not sent there.": "Un e-mail à {var:1} a été rejeté ou refusé : il n’y est donc pas envoyé.",
     "Mail waiting to be sent": "E-mails en attente d’envoi",
     "MailChimp": "MailChimp",
