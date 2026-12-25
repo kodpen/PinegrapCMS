@@ -913,7 +913,7 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}. The order already records this refund: the store made it itself. The order was not changed.', 'vars' => array($source, $order_id)));
 
         case 'disputed':
-            return pg_log_lang(array('string' => '{var:1} for order #{var:2}. The order was not changed. Answer the dispute on {var:3}\'s own screen before the date shown there, and do not refund this payment meanwhile: the bank may give the same money back.', 'vars' => array($source, $order_id, $service)));
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}. Answer it on {var:3}\'s own screen in time, and do not refund this payment meanwhile. The order was not changed.', 'vars' => array($source, $order_id, $service)));
 
         case 'saved_not_matching':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which is still incomplete, but the card was not saved for the order as it is now. Nothing was charged and the order was not completed.', 'vars' => array($source, $order_id)));
