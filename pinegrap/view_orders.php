@@ -486,7 +486,7 @@ if (($_GET['summary'] ?? '') === '1') {
         ORDER BY n DESC") as $payment_row) {
 
         $payment_split[] = array(
-            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : lang((string) $payment_row['payment_method'])),
+            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : pg_payment_method_label($payment_row['payment_method'])),
             'value' => (int) $payment_row['n'],
         );
     }
@@ -1035,7 +1035,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 		}
         
 		// The payment provider's own merchant panel, in a tab of its own.
-		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => ECOMMERCE_PAYMENT_GATEWAY))) . '</a>';
+		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => pg_payment_driver_label('iyzico')))) . '</a>';
 	}
 
 

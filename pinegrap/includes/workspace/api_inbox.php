@@ -311,8 +311,16 @@ function ws_api_inbox_present_rows($viewer, $rows)
 {
     $out = array();
 
-    foreach (ws_api_inbox_reachable_rows($viewer, $rows) as $row) {
-        $out[] = ws_api_inbox_present($viewer, $row);
+    $ahead = ws_inbox_rows_ahead($viewer, $rows, true);
+
+    try {
+        foreach (ws_api_inbox_reachable_rows($viewer, $rows) as $row) {
+            $out[] = ws_api_inbox_present($viewer, $row);
+        }
+    } finally {
+        if ($ahead) {
+            ws_rows_ahead_forget();
+        }
     }
 
     return $out;

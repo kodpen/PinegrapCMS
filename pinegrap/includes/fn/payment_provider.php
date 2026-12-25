@@ -395,7 +395,7 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
     }
 
     return array(
-        'label' => 'Iyzipay',
+        'label' => 'iyzico',
         'url'   => 'https://' . (((string) $mode === 'test') ? 'sandbox-merchant' : 'merchant') . '.iyzipay.com/'
             . ((($provider['key'] !== '') && ($transaction_id !== '')) ? 'transactions/' . rawurlencode($transaction_id) : 'dashboard'),
     );
