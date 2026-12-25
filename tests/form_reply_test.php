@@ -672,6 +672,7 @@ $GLOBALS['sql'] = array(); $GLOBALS['lines'] = array(); $GLOBALS['card'] = array
 class db { public static $con; }
 function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
 function db_q($sql, $values) { $GLOBALS['sql'][] = $sql . ' ' . json_encode($values); return true; }
+function db_item($sql) { return null; }
 function mysqli_insert_id_stub() { return 77; }
 function ws_mail_hash($id, $other) { return 'h'; }
 function ws_person_name($id) { return 'Ann'; }
