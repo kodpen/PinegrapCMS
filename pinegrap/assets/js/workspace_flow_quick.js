@@ -140,8 +140,13 @@
         return out;
     }
 
-    // The comparisons a value of the start offers.
+    // The comparisons a value of the start offers; one of a few values is
+    // picked from a list, so nothing is looked for inside it.
     function opsFor(field) {
+        if (field && field.values) {
+            return OPS.text.filter(function (op) { return op !== 'contains'; });
+        }
+
         return OPS[(field && field.type === 'number') ? 'number' : 'text'];
     }
 
@@ -974,7 +979,9 @@
         row.field = field.key;
         var pick = K.select(start.fields.map(function (item) { return [item.key, item.label]; }), field.key);
         var op = K.select(opsFor(field).map(function (key) { return [key, operators[key] || key]; }), row.op);
-        var value = el('input', 'pg-input pg-input-sm wsf-quick-when-value');
+        var value = field.values
+            ? K.select([['', t('fl_cond_value_pick')]].concat(Object.keys(field.values).map(function (key) { return [key, field.values[key]]; })), row.value || '')
+            : el('input', 'pg-input pg-input-sm wsf-quick-when-value');
         var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('fl_quick_remove_condition'));
 
         pick.className = 'pg-input pg-input-sm wsf-quick-when-field';
@@ -983,8 +990,14 @@
         op.setAttribute('aria-label', t('fl_quick_condition_op'));
         value.setAttribute('aria-label', t('fl_quick_condition_with'));
         remove.setAttribute('aria-label', t('fl_quick_remove_condition'));
-        value.type = (field.type === 'number') ? 'number' : 'text';
-        value.value = row.value || '';
+
+        if (field.values) {
+            value.className = 'pg-input pg-input-sm wsf-quick-when-value';
+        } else {
+            value.type = (field.type === 'number') ? 'number' : 'text';
+            value.value = row.value || '';
+        }
+
         value.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
 
         pick.addEventListener('change', function () {
@@ -996,13 +1009,18 @@
                 row.op = opsFor(chosen)[0];
             }
 
+            // What was typed for another value is none of the few.
+            if (chosen && chosen.values && !chosen.values[row.value]) {
+                row.value = '';
+            }
+
             drawWhen(line.closest('.wsf-quick-when'));
         });
         op.addEventListener('change', function () {
             row.op = op.value;
             value.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
         });
-        value.addEventListener('input', function () {
+        value.addEventListener(field.values ? 'change' : 'input', function () {
             row.value = value.value;
         });
         remove.addEventListener('click', function () {
@@ -1506,7 +1524,7 @@
         return onlyWhen(state.quick, start, state.chosen.only_when).map(function (row) {
             var field = fieldOf(start, row.field);
 
-            return t('fl_quick_only_when_line', [field ? field.label : row.field, operators[row.op] || row.op, row.value].join(' ').trim());
+            return t('fl_quick_only_when_line', [field ? field.label : row.field, operators[row.op] || row.op, (field && field.values && field.values[row.value]) || row.value].join(' ').trim());
         });
     }
 

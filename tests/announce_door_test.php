@@ -39,6 +39,7 @@ function announce_door_test_quiet_calls()
 		'includes/api/resources/inventory.php'      => array('inventory.changed', 'stock.low'),
 		'includes/fn/ecommerce.php'                 => array('order.cancelled'),
 		'includes/fn/order_completion.php'          => array('order.created'),
+		'includes/fn/submitted_form_writes.php'     => array('form.submitted'),
 	);
 }
 

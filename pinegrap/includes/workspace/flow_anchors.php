@@ -337,12 +337,32 @@ function ws_flow_task_field_lists($viewer)
 }
 
 /**
+ * Where a submitted form's record came from, as form.submitted says it in
+ * source (api_webhook_event_payloads()): each value with the words the flow
+ * editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_form_sources()
+{
+    return array(
+        'site'      => lang('Sent on the site'),
+        'draft'     => lang('Saved for later, completed afterwards'),
+        'panel'     => lang('Added in the panel'),
+        'api'       => lang('Added through the API'),
+        'workspace' => lang('Added in the Workspace'),
+        'order'     => lang('Made by an order'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
- * parcels) is never one. Pure.
+ * parcels) is never one. A value that is one of a few carries them in
+ * values (value => label), so a condition offers a list. Pure.
  *
- * @return array event => list of key, type, label
+ * @return array event => list of key, type, label, values
  */
 function ws_flow_event_outputs()
 {
@@ -440,7 +460,8 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        'form.submitted'         => array(),
+        // order_id only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),

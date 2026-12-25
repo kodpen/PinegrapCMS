@@ -841,9 +841,12 @@ function api_webhook_event_payloads_site() {
 				'form_name'      => array('string', 'The form\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
 				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.'),
-				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. Only a submission sent from the site carries it.')
+				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. Only a submission sent from the site carries it.'),
+				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on). Read a missing source as unknown.'),
+				'order_id'       => array('integer', 'The order that made the record (GET /orders/{id}). Only with source order.'),
+				'order_item_id'  => array('integer', 'The order line that made the record. Only with source order.')
 			),
-			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false)
+			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_item_id' => 9041)
 		),
 
 		'application.scored' => array(

@@ -1978,6 +1978,7 @@ if ($liveform->check_form_errors() == false) {
         'form_name'      => $form_name,
         'reference_code' => $reference_code,
         'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        'source'         => 'site',
         // Whoever listens writes nothing to the sender either; a flow's
         // boxes ask ws_flow_address_held_line().
         'address_held'   => ($form_address_outcome !== '')

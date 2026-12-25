@@ -1534,7 +1534,8 @@ function ws_api_flow_kinds_list($params)
 function ws_api_flow_choices_schema()
 {
     $pair = array(array('key' => 'string', 'label' => 'string'));
-    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string'));
+    // values: the few a value is one of, empty when it may be anything.
+    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string', 'values' => $pair));
     $fields = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'values' => $pair, 'column' => 'boolean'));
 
     return array(

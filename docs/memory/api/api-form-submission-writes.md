@@ -20,7 +20,7 @@ module: submitted_form_writes
 - A field sent has its form_data rows written again, as Edit Submitted Form's save: `api_form_answer_rows()` (pure) gives a row per choice, one empty row for a cleared field, dates and times through `prepare_form_data_for_input()` with their own type, rich text as `html`. A multi-choice field keeps only the choices sent; an empty value clears it. The revision is taken around the write as the screen's.
 - The answers are put into a live form (`liveform('api_form_submission', $page_id)`, removed afterwards). The screen's checks read it: required fields only when `complete` (default true), dates, times, e-mail, a Title whose address name is taken, and collection fields. The first refusal is a 422 on `values`.
 - The update refuses a taken Title too, when it sends the Title or a slug (`api_form_update_address_refusal()`, #13102); before, a numbered address.
-- `api_dry_run_stop()` comes after these checks. A complete record announces `form.submitted` (the payload of `custom_form.php`, `contact_id` null). `send_notifications` sends the visitor e-mails, as the screen's switch. Answers 201.
+- `api_dry_run_stop()` comes after these checks. A complete record announces `form.submitted` ([[form-submitted-source]]). `send_notifications` sends the visitor e-mails, as the screen's switch. Answers 201.
 
 ## What does a write answer?
 - The FormSubmission with `removed` (cut by the rich text filter); a rehearsal gives it in its `detail`. Every FormSubmission carries `url`, `visible`, `preview_url` and `preview_kind` (`api-form-record-view.md`), `answered` (`api-form-reply.md`), and per upload value `file_id` and `url`. `replaced`: [[submitted-form-replaced-change]].

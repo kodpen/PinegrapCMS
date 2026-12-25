@@ -473,7 +473,13 @@ function ws_flow_choices($config, $kinds)
     $triggers = is_array($config['trigger_outputs'] ?? null) ? $config['trigger_outputs'] : array();
     $event_outputs = (array) ($triggers['events'] ?? array());
     $value = function ($output) {
-        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label']);
+        $choices = array();
+
+        foreach ((array) ($output['values'] ?? array()) as $key => $label) {
+            $choices[] = array('key' => (string) $key, 'label' => (string) $label);
+        }
+
+        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label'], 'values' => $choices);
     };
 
     $starts = array();
@@ -494,7 +500,7 @@ function ws_flow_choices($config, $kinds)
 
         // The event start's own two values, then those its payload gives,
         // as ws_flow_trigger_outputs() puts them.
-        $outputs = array(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened')), array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record')));
+        $outputs = array($value(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened'))), $value(array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record'))));
         $keys = array('event', 'record_id');
 
         foreach ((array) ($event_outputs[$event] ?? array()) as $output) {

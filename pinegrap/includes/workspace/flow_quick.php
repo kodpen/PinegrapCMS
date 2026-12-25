@@ -185,7 +185,8 @@ function ws_flow_quick_start($key, $events, $kinds)
 
     foreach ($outputs as $output) {
         if ($output['key'] !== 'event') {
-            $fields[] = array('key' => 'trigger.' . $output['key'], 'type' => $output['type'], 'label' => $output['label']);
+            $fields[] = array('key' => 'trigger.' . $output['key'], 'type' => $output['type'], 'label' => $output['label'])
+                + (isset($output['values']) ? array('values' => $output['values']) : array());
         }
     }
 

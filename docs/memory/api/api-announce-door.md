@@ -12,6 +12,7 @@ module: events
 ## What does `array('listeners' => false)` do?
 - Records and queues the event without the in-process listeners: page cache dirty, back-in-stock (`pg_stock_notify_heard()`), ActivityPub, contact-group mail, feedback sends, Slack/Teams/Telegram (`pg_notify_announced()`).
 - The callers that queued directly before #11479 pass it, so nothing changed for them: the API resources (products, product groups, pages, files, customers, orders, inventory), `order.created` (`pg_order_complete()`), `order.cancelled` (`process_order_cancellation()`), `order.shipped` (`update_order.php`, `shipworks.php`, marketplace import), `product.deleted` (`product_builder.php`), `form.submitted` (`custom_form.php`) and `erp_event()`.
+- Add Submitted Form passes it for a reason of its own (`form-submitted-source.md`).
 - Several of them call a listener themselves (the stock API calls `pg_stock_notify_heard()`, `custom_form.php` calls `pg_feedback_heard()`); turning the listeners on for one of them would run it twice. Opening a quiet caller to the listeners is a change of its own, checked listener by listener.
 
 ## What does `erp_event()` do now?

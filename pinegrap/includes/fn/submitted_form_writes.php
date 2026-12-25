@@ -177,7 +177,8 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  * form, after pg_submitted_form_create_check() found nothing: the forms row
  * (the creating user as the submitter; no visitor columns), one form_data row
  * per field, the uploads, the signatures, the address name, and on request
- * the notification e-mails a visitor's submission would send.
+ * the notification e-mails a visitor's submission would send. Announces
+ * nothing: each caller does (pg_submitted_form_typed_announce()).
  *
  * @param object $liveform
  * @param array  $fields   pg_submitted_form_fields()
@@ -302,6 +303,44 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     }
 
     return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+}
+
+/**
+ * Announces form.submitted for a completed record staff typed in on Add
+ * Submitted Form with "Send notification e-mails" on, the switch that starts
+ * the form's "form submitted" campaign profiles; a record saved quietly is
+ * announced to nobody. At once for a form with a fee too, as a form sent on
+ * the site is. The API and the Workspace, which write through the same
+ * pg_submitted_form_create(), announce by themselves.
+ *
+ * @param int    $page_id        the custom form
+ * @param int    $form_id        forms.id
+ * @param string $form_name
+ * @param string $reference_code
+ * @param bool   $complete       false: saved for later
+ * @param bool   $notify         "Send notification e-mails" was on
+ * @return bool whether it was announced
+ */
+function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $reference_code, $complete, $notify)
+{
+    // A form switched off sends nothing and starts no profile
+    // (pg_send_custom_form_notifications()).
+    if (!$complete || !$notify || !db_value("SELECT enabled FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'")) {
+        return false;
+    }
+
+    // Without the listeners: the record has no contact and its user is the
+    // member of staff, who would get the sender's satisfaction survey.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $form_id,
+        'form_id'        => (int) $page_id,
+        'form_name'      => (string) $form_name,
+        'reference_code' => (string) $reference_code,
+        'contact_id'     => null,
+        'source'         => 'panel',
+    ), array('listeners' => false));
+
+    return true;
 }
 
 /**

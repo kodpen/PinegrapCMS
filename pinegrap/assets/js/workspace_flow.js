@@ -7141,7 +7141,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null, values: item.values || null });
             }
         };
 
@@ -15217,12 +15217,17 @@
 
     // The comparisons a value takes: a task field those of a workflow table
     // column of its type (ws_wtable_where_type_operators()) a value rule
-    // keeps, any other value its type's.
+    // keeps, one of a few values a text's without "contains", any other
+    // value its type's.
     function valueOps(value) {
         if (value && value.column) {
             var all = VALUE_OPS.number.concat(['contains']);
 
             return (stepLists().where.types[value.column.type] || ['eq']).filter(function (op) { return all.indexOf(op) !== -1; });
+        }
+
+        if (value && value.values) {
+            return VALUE_OPS.text.filter(function (op) { return op !== 'contains'; });
         }
 
         return VALUE_OPS[(value && (value.type === 'number')) ? 'number' : 'text'];
@@ -15329,6 +15334,11 @@
                 rule.value = (values[rule.ref].column.type === 'checkbox') ? '1' : '';
             }
 
+            // One of a few values: what was typed for another value goes.
+            if (values[rule.ref] && values[rule.ref].values && !values[rule.ref].values[rule.value]) {
+                rule.value = '';
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -15345,6 +15355,13 @@
             if ((rule.op !== 'empty') && (rule.op !== 'not_empty')) {
                 conditionFieldValue(box, node, rule, picked.column);
             }
+
+            return;
+        }
+
+        // One of a few values is picked by its label, as a record's status is.
+        if (picked && picked.values) {
+            conditionCompare(box, node, rule, choices, { kind: 'enum', values: Object.keys(picked.values), labels: picked.values });
 
             return;
         }
