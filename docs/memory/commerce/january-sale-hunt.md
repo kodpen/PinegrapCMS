@@ -20,7 +20,6 @@ module: widgets_express_order
 - Sales by offer, the orders list's total and the sum by hand agree, a PLN order at its own rate.
 
 ## What was left?
-- Lists and structured data of the designed catalogue in a market print the converted base price: #18974.
 - The designed order page names no offer and prints "Discount" 0.00 for an order of product discounts: #20305.
 - On the designed checkout the free shipping offer is named only once a shipping method is stored on the order.
 - No product has a dated price: 500 prices are lowered by hand at midnight, or by an offer. No page can be looked at as of tomorrow.
