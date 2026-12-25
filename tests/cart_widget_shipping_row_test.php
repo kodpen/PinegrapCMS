@@ -174,7 +174,7 @@ function test_cart_shipping_row_flag_and_notice_wiring()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_contains("'has_shipping_charge' => \$shipping_cents > 0", $source);
 	pg_assert_contains('pg_cart_add_shipping_row($tree_decoded);', $source);
-	pg_assert_contains('$_pg_cart_names_shipping && $shipping_cents > 0)', $source);
+	pg_assert_contains('$_pg_cart_names_shipping && $shipping_cents > 0, $_pg_include)', $source);
 }
 
 function test_cart_notice_with_a_shipping_cost_shown()

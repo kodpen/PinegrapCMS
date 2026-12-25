@@ -475,7 +475,8 @@ function pg_cart_price_changes_take($order_id)
 }
 
 /**
- * What the shopper reads about the prices that moved, a sentence a product.
+ * What the shopper reads about the prices that moved, a sentence a product,
+ * after the one about the shop's changed rule for the tax in its prices.
  * HTML. Told where a cart or checkout page is drawn, which prices the cart
  * here first: a sent form keeps them for the page after it, and an order
  * being paid completes as it was sent.
@@ -494,10 +495,11 @@ function pg_cart_price_change_notices($order_id)
 
     update_order_item_prices();
 
+    $rule = pg_cart_tax_rule_notices($order_id);
     $changes = pg_cart_price_changes_take($order_id);
 
     if (!$changes) {
-        return array();
+        return $rule;
     }
 
     // The amounts are in the cart's own money.
@@ -515,5 +517,5 @@ function pg_cart_price_change_notices($order_id)
 
     pg_order_display_end($display);
 
-    return array_values($notices);
+    return array_merge($rule, array_values($notices));
 }

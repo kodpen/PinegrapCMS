@@ -446,6 +446,7 @@
     "Tax exemption is allowed": "Vergi muafiyetine izin var",
     "Tax exemption label": "Vergi muafiyeti etiketi",
     "Tax is charged": "Vergi alınıyor",
+    "Tax is now added to our prices, so the total of your order has changed. Please check the total before you continue.": "Vergi artık fiyatlarımıza ekleniyor, bu yüzden siparişinizin toplamı değişti. Lütfen devam etmeden önce toplamı kontrol edin.",
     "Tax is on, but no tax zone covers a country: no tax is charged": "Vergi açık, ama hiçbir vergi bölgesi bir ülkeyi kapsamıyor: vergi alınmıyor",
     "Tax is on, but no tax zone has the shop's own country, so buyers there pay no tax. Add a tax zone for it.": "Vergi açık, ama mağazanın kendi ülkesi hiçbir vergi bölgesinde yok; oradaki alıcılar vergi ödemiyor. Bu ülke için bir vergi bölgesi ekleyin.",
     "Tax is taken on this sale again.": "Bu satıştan yeniden vergi alınıyor.",
