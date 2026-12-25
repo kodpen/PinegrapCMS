@@ -16,7 +16,7 @@ module: stock_waiting
 - Not: a supplier feed's stock (what the supplier holds, nothing came in), a cancel's or a deleted order's put-back, a bundle (its components are served), a product whose tracking was just switched on.
 
 ## Which lines wait, for how many units?
-- `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, no counter sale, last 90 days (`PG_PICK_WAITING_DAYS`).
+- `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, no counter sale, last 90 days (`PG_PICK_WAITING_DAYS`); a line sold on pre-order for a day in them or ahead, up to 365 days back (`pg_preorder_line_recent_sql()`, read by a shelf count's and Pack's held units too).
 - `pg_stock_waiting_owed()`: units still to send (`units-to-send.md`: tracking, shipped quantity, refunds before sending) less those taken and not yet sent. `ship_date` is not read.
 - Stock Planning's owed units are the same lines (`erp/erp-stock-plan-owed-units.md`): a unit given leaves the stock and the owed units together.
 
@@ -31,7 +31,7 @@ module: stock_waiting
 
 ## What are its limits?
 - A line sold while its product tracked no stock records 0 taken (`order-stock-taken.md`), so once tracking is on it reads as waiting for up to 90 days unless its sending was recorded.
-- An order older than 90 days with nothing recorded is not served.
+- An order older than 90 days with nothing recorded is not served, unless it was a pre-order (above).
 
 Tests: `tests/stock_waiting_test.php`.
 

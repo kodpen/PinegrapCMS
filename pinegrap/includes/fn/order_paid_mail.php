@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
 /**
  * The amount the mail names, in minor units of the order's currency, or 0
@@ -133,7 +134,8 @@ function pg_order_paid_mail_line(array $order)
  * The body of the mail. Pure but for lang().
  *
  * @param array $data customer, order_number, amount (plain text), order_url
- *                    ('' for no link), from_name
+ *                    ('' for no link), from_name, memberships
+ *                    (pg_order_paid_mail_memberships())
  * @return string HTML
  */
 function pg_order_paid_mail_body(array $data)
@@ -145,6 +147,12 @@ function pg_order_paid_mail_body(array $data)
         return '<p style="margin:0 0 12px;">' . $html . '</p>';
     };
 
+    $members = '';
+
+    foreach ((array) ($data['memberships'] ?? array()) as $membership) {
+        $members .= $paragraph('<strong>' . h($membership['name']) . '</strong><br>' . pg_order_receipt_member_words($membership['note']));
+    }
+
     return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
         . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
         . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('We received your payment')) . '</h2>'
@@ -153,9 +161,77 @@ function pg_order_paid_mail_body(array $data)
             'string' => 'The payment of your order #{var:1} has been received.',
             'vars'   => array((string) ($data['order_number'] ?? ''))))))
         . $paragraph('<strong>' . h(lang('Amount')) . ':</strong> ' . h((string) ($data['amount'] ?? '')))
+        . $members
         . (($url !== '') ? $paragraph('<a href="' . h($url) . '" style="color:#0b57d0;">' . h(lang('View your order')) . '</a>') : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h((string) ($data['from_name'] ?? '')) . '</p>'
         . '</div></body></html>';
+}
+
+/**
+ * A membership's line for the address the mail goes to. The customer's address
+ * may have changed since the order, and the number of an account's membership
+ * is written to that account's own address alone, as on the receipt e-mail
+ * (pg_order_receipt_member_number_shown()). Pure.
+ *
+ * @param array  $note          number, where, url
+ * @param int    $user_id       the order's account, 0 for none
+ * @param string $account_email
+ * @param string $to
+ * @return array the note, its number '' when it is not to be written
+ */
+function pg_order_paid_mail_member_note(array $note, $user_id, $account_email, $to)
+{
+    $shown = pg_order_receipt_member_number_shown(array(
+        'audience'       => 'customer',
+        'user_id'        => $user_id,
+        'viewer_id'      => 0,
+        'opened_id'      => 0,
+        'sent_to'        => $to,
+        'account_email'  => $account_email,
+        'number'         => $note['number'],
+        'reference_code' => '',
+    ));
+
+    return $shown ? $note : array('number' => '') + $note;
+}
+
+/**
+ * The memberships the order opened, for its buyer: the receipt of an order
+ * that waits for its payment keeps the member number back, so this mail is
+ * the first that can name it.
+ *
+ * @param array  $order orders row
+ * @param string $to    the address the mail goes to
+ * @return array rows: name, note (pg_order_receipt_member_lines())
+ */
+function pg_order_paid_mail_memberships(array $order, $to)
+{
+    $order_id = (int) $order['id'];
+    $user_id = pg_order_rights_user_id($order);
+    $account_email = ($user_id > 0) ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'") : '';
+    $audience = pg_order_receipt_audience();
+    pg_order_receipt_audience('customer');
+
+    try {
+        $members = pg_order_receipt_notes($order_id)['members'];
+    } finally {
+        pg_order_receipt_audience($audience);
+    }
+
+    $rows = array();
+
+    foreach ($members as $order_item_id => $note) {
+        // The product's title, as the receipt names a waiting line; the code
+        // it was sold under when it has none.
+        $name = (string) db_value(
+            "SELECT IF(products.short_description <> '', products.short_description, order_items.product_name)
+            FROM order_items
+            INNER JOIN products ON products.id = order_items.product_id
+            WHERE order_items.id = '" . (int) $order_item_id . "'");
+        $rows[] = array('name' => (string) pg_tr_data_text($name), 'note' => pg_order_paid_mail_member_note($note, $user_id, $account_email, $to));
+    }
+
+    return $rows;
 }
 
 /**
@@ -358,7 +434,7 @@ function pg_order_paid_mail_send($order_id, $short = 0)
 
         // Staff or a payment service records the payment: the mail speaks
         // the buyer's language, not the request's.
-        $mail = pg_order_mail_lang($order, function () use ($order, $amount, $customer, $from_name) {
+        $mail = pg_order_mail_lang($order, function () use ($order, $amount, $customer, $from_name, $to) {
             $order_number = pg_order_log_number($order);
 
             return array(
@@ -369,6 +445,7 @@ function pg_order_paid_mail_send($order_id, $short = 0)
                     'amount'       => pg_order_money($order, $amount),
                     'order_url'    => pg_order_paid_mail_url($order),
                     'from_name'    => $from_name,
+                    'memberships'  => pg_order_paid_mail_memberships($order, $to),
                 )),
             );
         });

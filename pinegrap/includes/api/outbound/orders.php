@@ -1156,6 +1156,8 @@ function mp_order_date($package, $now) {
 // the map row.
 function mp_order_write($account, $package, $map_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
 	$lines = isset($package['lines']) ? (array)$package['lines'] : array();
 
 	if (!$lines) {
@@ -1224,6 +1226,11 @@ function mp_order_write($account, $package, $map_id) {
 		charged_currency = '" . e($charged['currency']) . "',
 		charged_rate    = '" . e($charged['rate']) . "',";
 
+	// The marketplace showed its own terms; the store's documents were not
+	// shown to this buyer.
+	$legal_sql = pg_schema_has('orders', 'legal_acceptance') ? "
+		legal_acceptance = '" . e(pg_order_no_document_shown_json(time())) . "'," : '';
+
 	// A marketplace order is a sale to a customer, so it is typed as one and
 	// shows up in the order list beside the web orders rather than behind a
 	// filter nobody changed.
@@ -1249,7 +1256,7 @@ function mp_order_write($account, $package, $map_id) {
 		shipping        = '" . e((int)$shipping) . "',
 		surcharge       = 0,
 		total           = '" . e((int)$total) . "',
-		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . "
+		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . $legal_sql . "
 		transaction_id  = '" . e(mb_substr((string)$package['remote_order_id'], 0, 50)) . "',
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',
@@ -1274,6 +1281,11 @@ function mp_order_write($account, $package, $map_id) {
 		return 0;
 
 	}
+
+	// This order never passes the checkout's completion, so each line is
+	// inserted with the proof mark of its product, once: a known package comes
+	// back without this function. One that already left waits for nothing.
+	$proof_open = (mp_order_stage($account, $package) === 'open');
 
 	// The recipient, when the marketplace told us where it goes and this shop
 	// ships at all. order_items.ship_to_id may be 0 and often is; what a
@@ -1301,7 +1313,7 @@ function mp_order_write($account, $package, $map_id) {
 			ship_to_id   = '" . e((int)$ship_to_id) . "',
 			product_id   = '" . e((int)$entry['product']['id']) . "',
 			product_name = '" . e(mb_substr((string)$entry['product']['name'], 0, 100)) . "',
-			quantity     = '" . e($quantity) . "',
+			quantity     = '" . e($quantity) . "'" . ($proof_open ? pg_order_proof_line_mark_sql($entry['product']['id']) : '') . ",
 			price        = '" . e((int)$line['price']) . "',
 			tax          = '" . e((int)$line['tax']) . "',
 			tax_total    = '" . e($line_tax['tax_total']) . "'" . $line_tax_sql . ",

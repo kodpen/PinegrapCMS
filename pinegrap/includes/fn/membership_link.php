@@ -289,6 +289,20 @@ function pg_membership_link_visitor()
 }
 
 /**
+ * Whether a page of the Membership Entrance type sends its signed-in visitor
+ * on instead of opening: only an account that can still link a membership
+ * has something to do there. Pure.
+ *
+ * @param bool $link_visitor pg_membership_link_visitor()
+ * @param bool $member       the account's membership runs
+ * @return bool
+ */
+function pg_membership_entrance_forwards($link_visitor, $member)
+{
+    return !$link_visitor || $member;
+}
+
+/**
  * The message for a member number that links nothing. HTML.
  *
  * @return string

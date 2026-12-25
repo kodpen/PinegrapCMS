@@ -14,6 +14,7 @@
 - erp-account-fc-position-side.md: An ERP account kept in another currency writes its own-currency position with its own side when it runs against the base balance, on the panel screens and in the reconciliation letter.
 - erp-account-lead-days.md: erp_accounts.lead_days (11.0.251, #10654): the supplier's typed lead time, saved on every account save, clamped 0 to 365; the account card's Lead time field
 - erp-account-overview.md: Start file of the ERP account card notes: the card's rules by country, its link to a contact, saving part of a card, the accounts CSV out and in, prices and currency, which note holds what
+- erp-account-postal-address.md: A person's ERP account whose postal address is not its linked contact's: the notice on Edit Account, Fill in this address, the Accounts filter, how the two addresses are compared [decision: decisions-made-product-361.md]
 - erp-account-prices-api.md: An ERP account's own prices over the Site API and MCP (#19871): discount_rate on the account, its price rows read in pages, set and removed up to 500 a call, all or none
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them. [decision: decisions-made-product-255.md]
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
@@ -273,6 +274,7 @@
 - erp-profit-report-returns-rest.md: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes.
+- erp-profit-service-without-cost.md: Labour, services and digital products without a cost count with a cost of 0 and no "no cost known" mark in Profit and loss, an order's profit and Profitability; the one rule, the note, stored profits [decision: here]
 - erp-profitability-hunt.md: The bug hunt of Accounting › Profitability and the order profit pass (2026-12-18): what it fixed, what it read clean, what was left
 - erp-profitability-line-without-cost.md: Accounting › Profitability marks only the product without a known cost in an incomplete order, and gives a product without a cost no break-even price [decision: decisions-made-product-351.md]
 - erp-purchase-order-double-press.md: Two people or two presses on one purchase order: a save from an outdated screen is refused once, the invoice draft is made under the row lock, status moves announce once. [decision: decisions-made-product-325.md]

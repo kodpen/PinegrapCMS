@@ -1804,6 +1804,10 @@ function convert_column_name($column_name)
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
+        if ($column === 'proof_required') {
+            return pg_schema_has('products', 'proof_required') ? $column : false;
+        }
+
         return $column;
     }
 

@@ -239,7 +239,8 @@ function test_contact_import_screen()
 	pg_assert_contains('accept=".csv,.txt,text/csv,\' . PG_SHEET_IMPORT_ACCEPT . \'"', $source, 'the file box suggests CSV and the workbooks');
 	pg_assert_contains('A file exported from the contacts list can be imported as it is.', $source, 'the screen names the export');
 	pg_assert_contains('pg_import_unique_columns($column_names)', $source, 'repeated headings are left out');
-	pg_assert_same(2, substr_count($source, '$contact_values($row, $line, $row_opt_in[\'values\'])'), 'both import modes read the cells with their problems');
+	pg_assert_same(1, substr_count($source, '$contact_values($row, $line, $row_opt_in[\'values\'])'), 'the one insert reads the cells with their problems');
+	pg_assert_same(2, substr_count($source, '$add_contact($row, $line, $row_opt_in);'), 'both import modes use it');
 }
 
 function test_contact_import_affiliate_code_taken()
@@ -286,7 +287,7 @@ function test_contact_import_list_opt_outs_kept()
 function test_user_import_list_opt_outs_kept()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
-	$join = strpos($source, 'foreach ($contact_groups_for_contact as $contact_group)');
+	$join = strpos($source, '$contact_groups_for_contact, $made_contact > 0) as $contact_group)');
 	$keep = strpos($source, 'pg_contact_import_keep_list_opt_outs(');
 	pg_assert_true($join !== false, 'the user importer puts the contact into its groups');
 	pg_assert_true(($keep !== false) && ($keep > $join), 'the user importer keeps the lists the address left, after the joins');

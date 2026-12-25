@@ -569,6 +569,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         return defined($name) ? trim((string) constant($name)) : '';
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
     $logo = erp_document_logo();
 
     $seller = array(
@@ -583,6 +584,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'web_address' => $constant('ERP_WEB_ADDRESS'),
         'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
+        'phone' => pg_organization_phone(),
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
@@ -596,6 +598,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $seller = $seller_kept + $seller;
     }
 
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 

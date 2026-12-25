@@ -24,4 +24,4 @@ description: Decisions made, product part 355 (2026-12-25, architect), rules onl
 
 ## What does an unproven account read of its support requests? (architect, 2026-12-25)
 - The row in full (subject, number, state, the date of the last answer, "Answered by e-mail") and no link; one sentence above the list says the answers went to the address, masked, and are shown once it is confirmed.
-- An ordinary sign-up proves no address, so this is nearly every new account; the sentence never sends people to "Forgot password". The way to confirm waits for owner poll 502.
+- An ordinary sign-up proves no address, so this is nearly every new account; the sentence never sends people to "Forgot password". The way to confirm is the button "Confirm my address" (owner 2026-12-25, `core/confirm-my-address.md`).

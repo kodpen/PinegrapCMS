@@ -119,7 +119,8 @@ function pg_older_forms_url($oldest, $now)
         'unread'           => '0',
         'payment'          => 'any',
         'answered'         => 'no',
-        'recent'           => 'older'), (int) $oldest, (int) $now - 86400);
+        'recent'           => 'older',
+        'sender'           => 'any'), (int) $oldest, (int) $now - 86400);
 }
 
 /**

@@ -409,9 +409,15 @@ case 'membership entrance':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
+	// An account without a membership stays: it types its member number here.
 	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
 	{
-		send_user_to_login_home();
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+
+		if (pg_membership_entrance_forwards(pg_membership_link_visitor(), USER_MEMBER == true))
+		{
+			send_user_to_login_home();
+		}
 	}
 break;
 case 'my account':
@@ -564,7 +570,7 @@ case 'membership':
 			date('Y-m-d'));
 		if ($membership_refusal === 'member_id')
 		{
-			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
+			output_error(pg_membership_page_no_member_message(pg_url_with_send_to(pg_membership_entrance_url(), pg_visitor_return_url())), 403);
 		}
 		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
 		{
@@ -3468,6 +3474,13 @@ elseif (!empty($pg_feed_kept)) {
 // and a reader that sends them back unchanged gets 304 with no body.
 if (isset($pg_feed_newest)) {
 	$content = pg_feed_conditional_answer($content, $pg_feed_newest);
+}
+
+// A save that did not take every answer says so on the page it leads to,
+// put in after the page cache took its copy.
+if (isset($_SESSION['software']['form_refused_sentence'])) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+	$content = pg_form_refused_said($content);
 }
 
 echo $content;

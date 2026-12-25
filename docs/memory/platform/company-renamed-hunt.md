@@ -14,7 +14,7 @@ module: company_renamed
 ## Which seller does an invoice print after the change?
 
 - The one it was issued by. The details in force before each change are kept in `config_text`, name `company_history`, each with the time it ended; `erp_invoice_seller_kept()` picks the set by the issue movement on the account (or the end of the invoice's own day, if later: Move to today). It matters where the invoice is drawn again: a cancelled one, one with no kept PDF. They used to print the new seller.
-- The e-mail and web address on it stay today's: they are contact details.
+- The e-mail and web address on it stay today's: they are contact details. The phone goes with the address: the one of its day.
 - A change made before this version is not known, so an older invoice prints today's seller.
 
 ## Which other papers keep the old details, and which print today's?
@@ -31,4 +31,4 @@ module: company_renamed
 ## What read clean?
 
 - A tall, a very wide and a transparent logo and a name of five lines on the invoice, on screen and in the PDF; a name with an apostrophe, an ampersand and Turkish letters in the footers, sender names and feeds.
-- There is no separate organization phone setting: a phone number is only in page content.
+- The organization's phone (`organization-phone.md`) is kept with the old details; the save does not look for the old number in other places.

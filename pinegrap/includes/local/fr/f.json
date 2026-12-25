@@ -2896,6 +2896,7 @@
     "field needs form_id, the form the field is on.": "field a besoin de form_id, le formulaire où se trouve le champ.",
     "field(s)": "champ(s)",
     "field_name": "field_name",
+    "fields ({var:1}) were not saved because the page ({var:2}) does not offer them for editing (form name: {var:3}, reference code: {var:4})": "les champs ({var:1}) n’ont pas été enregistrés, car la page ({var:2}) ne propose pas de les modifier (nom du formulaire : {var:3}, code de référence : {var:4})",
     "fields names at least one field and its new value.": "fields nomme au moins un champ et sa nouvelle valeur.",
     "file": "fichier",
     "file ({var:1}) from a submitted form was deleted because a custom form field was deleted": "fichier ({var:1}) d’un formulaire envoyé supprimé, car un champ de formulaire personnalisé a été supprimé",

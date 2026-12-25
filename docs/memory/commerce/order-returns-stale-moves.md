@@ -5,7 +5,7 @@ description: A staff move posts the status its page showed (status_was) and is r
 
 ## Why does a staff move carry the status its page showed?
 - Before (PR #1612): `view_return.php` read the row again and checked only `pg_return_staff_actions(<status now>)`, so a move from a page that showed another status went through. A driver refund in flight shows `refunded` with a Close button; the service refused, the return went back to `received`, and Close closed it. Closed with `received_at > 0` still holds the goods (`pg_return_holds_goods()`), the reminder job reads only shipped/received: the money never went back and nobody was told.
-- Only close (from 5 statuses) and received (from approved or shipped) could act on an unseen state; every other move has one starting status, so `pg_return_can_move()` and the conditional UPDATE already refused it.
+- Only close (from 5 statuses) and received (from approved, shipped, or closed with the parcel on its way) could act on an unseen state; every other move has one starting status, so `pg_return_can_move()` and the conditional UPDATE already refused it.
 
 ## Where is it checked, and why twice?
 - Every form posts `status_was` (`$form_keys`: token, id, status). The screen compares it with the row before any action, so every stale page gets one sentence.

@@ -152,6 +152,7 @@ $editor = array(
         'selectContactGroup'     => lang('Please select a contact group.'),
         'contactGroupPlaceholder' => '– ' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('contact group')))) . ' –',
         'noContactGroups'        => lang('No contact groups have been created yet.'),
+        'groupBeforePayment'     => lang('This group is joined before the payment'),
         'contactGroupHint'       => lang('only a signed-in customer whose contact is in the group; a guest never'),
         'days'                   => lang('days'),
         'enterDays'              => lang('Please enter a number of days of at least 1.'),
