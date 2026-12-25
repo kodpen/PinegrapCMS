@@ -574,7 +574,7 @@ if ($import === null) {
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
-                <td>' . h((string) ($line['detail'] ?? '')) . '</td>
+                <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
                 <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
@@ -626,13 +626,13 @@ if ($import === null) {
                 $names .= '<tr>
                     <td><a href="edit_contact.php?id=' . (int) $contact['id'] . '">' . h(pg_import_tax_exempt_name($contact)) . '</a></td>
                     <td>' . h($contact['company']) . '</td>
-                    <td>' . h($contact['email_address']) . '</td>
+                    <td class="text-break" style="min-width:14rem;">' . h($contact['email_address']) . '</td>
                 </tr>';
             }
 
             $more = $exempt['total'] - count($exempt['contacts']);
             $main .= $card(lang('Tax exempt in the old shop'), '
-                <p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number($exempt['total'], 0))))) . '</p>
+                <p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number($exempt['total'] + $exempt['gone'] + $exempt['no_contact'], 0))))) . '</p>
                 <p>' . h(pg_import_tax_exempt_sentence()) . '</p>'
                 . (($exempt['gone'] > 0) ? '<p>' . h(lang(array('string' => 'Deleted here since, so not named: {var:1}', 'vars' => array(pg_format_number($exempt['gone'], 0))))) . '</p>' : '')
                 . (($exempt['no_contact'] > 0) ? '<p>' . h(lang(array('string' => 'Rows marked tax exempt that made no contact: {var:1}', 'vars' => array(pg_format_number($exempt['no_contact'], 0))))) . '</p>' : '')

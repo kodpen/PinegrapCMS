@@ -91,7 +91,7 @@ $rows = array(
 );
 $one = $upload(1, $rows);
 $dry = pg_import_dry_run($one, 20);
-$out['dry'] = array('count' => (int) $dry['tax_exempt'], 'details' => array($dry['lines'][0]['detail'], $dry['lines'][1]['detail'], $dry['lines'][5]['detail']));
+$out['dry'] = array('count' => (int) $dry['tax_exempt'], 'details' => array($dry['lines'][0]['detail'], $dry['lines'][1]['detail'], $dry['lines'][5]['detail']), 'title' => $dry['lines'][5]['title']);
 $import = $run($one);
 $out['first'] = $named($one);
 $out['first_two'] = $named($one, 2);

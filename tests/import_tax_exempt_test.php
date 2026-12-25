@@ -60,6 +60,7 @@ function test_import_tax_exempt_dry_run_tells_it()
 
 	pg_assert_same(8, $a['dry']['count']);
 	pg_assert_same(array('a@x.test · Tax exempt', 'b@x.test', 'Tax exempt'), $a['dry']['details']);
+	pg_assert_same('+15550000001', $a['dry']['title'], 'a customer with a number alone is named by it');
 }
 
 function test_import_tax_exempt_again_and_cut_off()

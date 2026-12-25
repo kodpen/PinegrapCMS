@@ -10,7 +10,7 @@ module: importers
 - The cell is read by `pg_opt_in_answer($cell, true)`: yes, true, 1 in any case, and what a spreadsheet saves TRUE as in another language (DOĞRU, WAHR). Anything else is no.
 
 ## What does the screen say?
-- Import from another platform, a finished import: the card "Tax exempt in the old shop" with the number, the first 50 with a link to the contact, "and N more" and "Download the customers (CSV)" (`import.php?id=…&export=tax-exempt`, all of them, a line in the Site Log).
+- Import from another platform, a finished import: the card "Tax exempt in the old shop" with the number (the ones deleted since and the rows without a contact in it, each said on a line of its own), the first 50 with a link to the contact, "and N more" and "Download the customers (CSV)" (`import.php?id=…&export=tax-exempt`, all of them, a line in the Site Log).
 - Before the start: the number under "What the file holds" and "Tax exempt" beside the item.
 - One sentence (`pg_import_tax_exempt_sentence()`): no exemption is taken over, and staff switch on Tax-Exempt in Add Local Order. The step that puts certificates on the contact card (TE2 of `plans/tax-exemption-certificates.md`) rewrites it.
 

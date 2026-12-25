@@ -202,7 +202,9 @@ function pg_import_shopify_plan($item)
     if (($item['kind'] ?? '') === 'contact') {
         $parts = array((string) ($data['email_address'] ?? ''), !empty($data['tax_exempt']) ? lang('Tax exempt') : '');
 
-        return array('title' => (string) ($item['title'] ?? ''), 'detail' => implode(' · ', array_filter($parts, 'strlen')));
+        $title = (string) ($item['title'] ?? '');
+
+        return array('title' => ($title !== '') ? $title : (string) ($data['mobile_phone'] ?? ''), 'detail' => implode(' · ', array_filter($parts, 'strlen')));
     }
 
     $detail = (($data['type'] ?? '') === 'variable')
