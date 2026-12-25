@@ -133,6 +133,7 @@
 - api-item-ids-whole.md: An id inside a batch item or a list of the site API is read whole or refused, never by the digits at its front ("500-BLK" is not product 500): the shared helper, the router's rule, what is left
 - api-launch-journey.md: GET /launch (launch.read, MCP launch_read): the launch journey's steps, blockers and warnings as data, scope system:read, the LaunchJourney object, the start topic's line
 - api-lead-journey.md: The visitor journey's API (LJ6): GET /customers/hot (the MCP read tool, followed_by), /customers/{id}/journey, /customers/{id}/score, /reports/lead-sources, interest_score and topics on Customer
+- api-line-answers-write.md: "POST /orders/{id}/answers (MCP orders_answers_update): corrects the product form answers of one piece of an order line; what GET /orders/{id} gives for it, answers_was, the refusal codes"
 - api-list-newest-device-lists.md: Which cursor-paged lists a team device reads take sort=newest (M8a), which are newest first already, and which cannot take it
 - api-list-newest-first.md: sort=newest on cursor-paged lists (the automation samples, and the team device lists in api-list-newest-device-lists.md): the walk, the marked cursor, list_order.php
 - api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed [decision: here]
