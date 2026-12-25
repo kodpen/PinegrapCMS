@@ -8213,7 +8213,10 @@ const StyleDesigner = (function () {
             // <img> is wrapped in <div class="ratio ratio-Xx Y"> so Bootstrap enforces
             // the aspect ratio (plain .ratio on <img> doesn't work — it needs the
             // wrapper div + direct-child absolute positioning).
-            defaultProps: { src: '', alt: 'Image', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
+            // No alt: it is the author's to write, in the site's language. A
+            // missing one is undecided, which the audit names; an alt of ''
+            // would say the picture is decorative (_sdAuditAltDecided()).
+            defaultProps: { src: '', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
             render: function (doc, p) {
                 var inner;
                 if (p.src && p.src.trim() !== '') {
@@ -25077,7 +25080,7 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '6', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '' }, [
-                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', alt: _sdT('Hero image'), fluid: true, rounded: true, cssClass: 'shadow' })
+                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', fluid: true, rounded: true, cssClass: 'shadow' })
                                 ])
                             ])
                         ])
@@ -25492,7 +25495,7 @@ const StyleDesigner = (function () {
                 if (ctype === 'image-grid') {
                     var _igCell = function (n, seed) {
                         return createNode('col', { xs: '6', sm: '', md: '4', lg: '', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Gallery Cell {var}', n) }, [
-                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', alt: _sdT('Gallery image {var}', n), cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
+                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
  })
                         ]);
                     };
@@ -25515,7 +25518,7 @@ const StyleDesigner = (function () {
                     var _imCell = function (n, seed, ratio) {
                         return createNode('semantic', { tag: 'div', cssClass: 'col', customName: _sdT('Masonry Cell {var}', n) }, [
                             createNode('semantic', { tag: 'div', cssClass: 'ratio ratio-' + ratio + ' rounded overflow-hidden shadow-sm', customName: _sdT('Ratio Frame') }, [
-                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', alt: _sdT('Masonry image {var}', n), cssClass: 'w-100 h-100 object-fit-cover'
+                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', cssClass: 'w-100 h-100 object-fit-cover'
  })
                             ])
                         ]);
@@ -26336,7 +26339,7 @@ const StyleDesigner = (function () {
                             createNode('row', { gutter: '4', justify: '', align: '', cssClass: '', customName: _sdT('Blog Row') }, [
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '7', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Featured Col') }, [
                                     createNode('semantic', { tag: 'article', cssClass: 'card border-0 shadow-sm h-100 overflow-hidden', customName: _sdT('Featured Card') }, [
-                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', alt: _sdT('Featured'), cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
+                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
  }),
                                         createNode('semantic', { tag: 'div', cssClass: 'card-body p-4', customName: _sdT('Featured Body') }, [
                                             createNode('content', { contentType: 'heading', tag: 'span', text: _sdT('Featured'), cssClass: 'badge text-bg-warning mb-2' }),
@@ -26895,7 +26898,7 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card shadow border-0 overflow-hidden', customName: _sdT('Newsletter Card') }, [
                                     createNode('semantic', { tag: 'div', cssClass: 'row g-0', customName: _sdT('Card Row') }, [
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-5 d-none d-md-block', customName: _sdT('Image Col') }, [
-                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', alt: _sdT('Newsletter'), cssClass: 'img-fluid h-100 w-100 object-fit-cover'
+                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', cssClass: 'img-fluid h-100 w-100 object-fit-cover'
  })
                                         ]),
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-7', customName: _sdT('Content Col') }, [
@@ -30718,7 +30721,7 @@ const StyleDesigner = (function () {
                 // ── Figure ──
                 if (ctype === 'figure') {
                     return createNode('semantic', { tag: 'figure', cssClass: 'figure', customName: _sdT('Figure') }, [
-                        createNode('content', { contentType: 'image', src: '', alt: _sdT('Figure image'), cssClass: 'figure-img img-fluid rounded' }),
+                        createNode('content', { contentType: 'image', src: '', cssClass: 'figure-img img-fluid rounded' }),
                         createNode('semantic', { tag: 'figcaption', cssClass: 'figure-caption', customName: _sdT('Caption') }, [
                             createNode('content', { contentType: 'text', text: _sdT('A caption for the figure.') })
                         ])
@@ -69163,7 +69166,6 @@ const StyleDesigner = (function () {
                         var imgNode = createNode('content', {
                             contentType: 'image',
                             src: '',
-                            alt: '',
                             cssClass: newCls,
                             customName: _sdT('Card Image')
                         });
@@ -99343,6 +99345,19 @@ const StyleDesigner = (function () {
         if (id) id.value = data.style_id;
     }
 
+    // Asks for the site search lines of the pages a save brought to the site
+    // (update_search_index.php). Nothing waits for it: the run goes on when
+    // the editor moves to the new design's address, and one that does not
+    // come is made up for by the next scheduled run.
+    function _sdSearchNewPages(form) {
+        var token = form.querySelector('input[name="token"]');
+        if (!token) return;
+        var fd = new FormData();
+        fd.append('token', token.value);
+        fd.append('new_pages', '1');
+        fetch('update_search_index.php', { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+    }
+
     // The options of a save asked for before its new pages got their ids
     // (`pages`, the answer's): the pages held back go by their new keys, and
     // the caller is told of every page by the key it knows.
@@ -99507,6 +99522,7 @@ const StyleDesigner = (function () {
         // What the save did, told on screen and to the caller. `take` is left
         // out when the answer was taken in before.
         var _tell = function (data, opts, take) {
+            if (data.search_new) _sdSearchNewPages(form);
             // successMessage may be worked out from what the server did.
             var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(data) : opts.successMessage;
             var _okDur = _okMsg ? 4500 : 2500;
@@ -110866,9 +110882,9 @@ const StyleDesigner = (function () {
     // alt, role="presentation" / "none", and aria-hidden="true" on the image
     // or an ancestor (ctx._ariaHidden, kept by validateTree()). An image with
     // no alt prop at all, such as an imported <img> without the attribute,
-    // has none, and neither has one that still carries the palette image's
-    // placeholder alt (CONTENT.image.defaultProps.alt, 'Image') or its
-    // translation in the editor's language: nobody wrote it.
+    // or a picture just placed from the palette, has none, and neither has one
+    // that still carries the word earlier versions placed it with ('Image') or
+    // its translation in the editor's language: nobody wrote it.
     function _sdAuditAltDecided(node, ctx) {
         var p = node.props;
         if (p._bindings && p._bindings.alt) return true;
