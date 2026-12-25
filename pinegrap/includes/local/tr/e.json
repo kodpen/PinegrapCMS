@@ -934,6 +934,7 @@
     "Empty System Widget": "Boş Sistem Widget",
     "Empty button/link": "Boş buton/link",
     "Empty canvas": "Boş tuval",
+    "Empty cart": "Boş sepet",
     "Empty cart message": "Boş sepet mesajı",
     "Empty for any kind.": "Her tür için boş bırakın.",
     "Empty for every linked row; else a JSON list of conditions on the other table's columns, as the tables API takes them.": "Bağlanan her satır için boş bırakın; değilse diğer tablonun sütunlarına koşulların JSON listesi, tablolar API'sinin aldığı gibi.",
