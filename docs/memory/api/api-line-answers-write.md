@@ -12,7 +12,7 @@ module: order_line_answers
 
 ## What does GET /orders/{id} give for it?
 - On each line: `answers` as before (`unit`, `field_id`, `value`), `answer_fields` (per field: label, type, required, multiple, rich_text, format, max_length, options, changeable) and `answer_units` (per piece: changeable, and when not `reason`, the code the write answers, with `reason_text`).
-- Both are empty on a line with no form. A shipment's `answers` have neither: the shipping form is not corrected here.
+- One field stands once however many pieces answered it. Both are empty on a line with no form. A shipment's `answers` have neither: the shipping form is not corrected here.
 
 ## How is a value sent?
 - As `answers[].value` gives it: a date `YYYY-MM-DD`, a time `HH:MM`, a date and time `YYYY-MM-DD HH:MM`, whatever the panel's day order is; "05/06/2026" is refused.
@@ -25,12 +25,12 @@ module: order_line_answers
 - An answer that already reads as sent is no change, so a repeated call answers `changed: 0`.
 
 ## Which refusals does it give?
-- 404 `not_found`: no such order. 422 `validation_failed`: a line of another order, a piece or a field that is not there, a value the cart would refuse.
+- 404 `not_found`: no such order. 422 `validation_failed`: a line of another order, a piece or a field that is not there, a value the cart would refuse (each in `error.errors`, `answers[<place>]`).
 - 409 `order_incomplete`, `order_cancelled`, `piece_not_waiting` (sent, refunded, a counter sale, too old to know), `answer_is_file` (a file or a signature), `answer_changed`, `order_busy`.
 
 ## What does it leave behind?
 - The audit line and the log line of the panel, with source `api` and the application's name. No webhook: the panel announces none either; `modified_at` moves, so `modified_since` finds the order.
 
-Tests: `tests/api_order_answers_test.php`.
+Tests: `tests/api_order_answers_test.php`, over the SQLite shop of `tests/helpers/api_order_answers_shop.php`.
 
 Related: docs/memory/commerce/order-line-answers-edit.md, docs/memory/api/api-order-shipment-answers.md, docs/memory/api/api-returns.md
