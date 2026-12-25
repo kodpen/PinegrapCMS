@@ -123,6 +123,10 @@ if ($_POST && !$readonly) {
 
         if (($held_answer === 'send') && (pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) !== '')) {
             $liveform->add_error(h(pg_email_campaign_sender_refused_text('sms')));
+        } elseif (($held_answer === 'send') && pg_campaign_unfilled_unread(pg_campaign_unfilled_fields('sms', $campaign), $_POST['unfilled_shown'] ?? '')) {
+            // Not released: the screen names the fields first.
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_sms_campaign.php?id=' . $id . '&unfilled=ask');
+            exit;
         } elseif (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
             $liveform->add_error(lang('Nothing was changed: the campaign is no longer paused.'));
         } elseif ($held_answer === 'send') {
@@ -390,13 +394,15 @@ if ($errors) {
 // that they were read.
 $unfilled = $readonly ? array() : pg_campaign_unfilled_fields('sms', $campaign);
 $output_unfilled = pg_campaign_unfilled_alert($unfilled, lang('Write the text without them.'),
-    $ask_unfilled ? lang('Nothing has been saved yet. Correct the text, or press the same button again to go on as it is.') : '');
+    $ask_unfilled
+        ? lang('Nothing has been saved yet. Correct the text, or press the same button again to go on as it is.')
+        : ((($_GET['unfilled'] ?? '') === 'ask') ? lang('Nothing has been sent yet.') : ''));
 
 // A campaign held for its scheduler's right, or for being more than a day
 // late, asks what to do with it.
 $held = pg_sms_campaign_held($campaign, time());
 $output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held,
-    pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) === '', 'sms');
+    pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) === '', 'sms', pg_campaign_unfilled_field($unfilled));
 
 $output_buttons = '';
 

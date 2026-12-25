@@ -15,6 +15,7 @@ module: campaign_merge_fields
 ## What does the warning say, and where?
 - Each field, where it stands (Subject, Text, Link, Picture, HTML), what is read there, and for a near miss "Did you mean ^^first_name^^?" (`pg_campaign_field_meant()`). A right field that is still not filled (bold inside it, a stray `^^` before it on the line, stored percent-encoded) says so.
 - Edit Campaign and Edit SMS Campaign show it above the form while the campaign can still go. A save that sets it to go with a field the screen had not shown yet saves nothing, draws the form with what was typed and says to press the button again. The hidden `unfilled_shown` carries the marks of what was shown; a draft or paused save never asks.
+- "Send now" on a held campaign (e-mail, SMS) posts the same marks: a field that screen has not shown, such as one written in another tab, releases nothing and opens the screen with the warning. Shown fields need no second press.
 - Send Campaign sends its first batch while the window is drawn, so it shows the warning first, with "Send anyway" (`?unfilled_shown=`) and Close.
 - New campaign stores the campaign paused and opens Edit Campaign, which shows it.
 - API: `unfilled_fields` (`field`, `place`, `reads`, `suggestion`) in the single e-mail campaign, in every SMS campaign and in `detail` of the dry runs. It refuses nothing.

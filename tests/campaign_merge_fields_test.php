@@ -214,6 +214,23 @@ function test_campaign_unfilled_is_said_on_every_road()
 	pg_assert_contains('^^first_name^^', $card, 'the help stands by the text');
 }
 
+// "Send now" on a held campaign releases it with one press, so it asks the
+// same question: were these fields shown?
+function test_campaign_unfilled_held_send_now_asks_too()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php';
+
+	foreach (array('edit_email_campaign.php' => 'pg_email_campaign_held_answer($id', 'edit_sms_campaign.php' => 'pg_sms_campaign_held_answer($id') as $file => $release) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$asked = strpos($source, "(\$held_answer === 'send') && pg_campaign_unfilled_unread(");
+		pg_assert_true(($asked !== false) && ($asked < strpos($source, $release)), $file . ': asked before it is released');
+	}
+
+	$found = campaign_merge_fields_test_email('^^key_code^^');
+	$card = pg_campaign_held_card('edit_email_campaign.php', 7, array('late' => 100000, 'sent' => 0, 'waiting' => 3), true, 'email', pg_campaign_unfilled_field($found));
+	pg_assert_contains('name="unfilled_shown" value="' . pg_campaign_unfilled_marks($found) . '"', $card, 'the answer says what was shown');
+}
+
 function test_campaign_unfilled_in_the_api()
 {
 	require_once PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php';
