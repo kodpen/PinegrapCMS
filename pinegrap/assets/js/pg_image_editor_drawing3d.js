@@ -4,10 +4,11 @@
  * Image editor: a 3D drawing as a picture layer. Its pixels are a free
  * photo's; the layer's field drawing3d keeps what they were made from:
  *
- *   { scene, kind, id, name, items, free, beside, want }
+ *   { scene, kind, id, name, size, names, items, free, beside, want }
  *
  * scene is the recipe's JSON text, kind the size shown (draft or final), id
- * the drawing shown, name its first thing's name by language, items, free
+ * the drawing shown, name its first thing's name by language, size its
+ * picture's in pixels, names the things' words are laid on, items, free
  * and beside where its things and its empty sides are, want the id of a
  * full size still to come. A draft is drawn at once; the full size is
  * ordered when the drawing is left (another layer chosen, the panel closed,
@@ -175,6 +176,405 @@
     Object.assign(M, {
         DRAWING3D_ROOM: DRAWING3D_ROOM, drawing3dOn: drawing3dOn, drawing3dLayers: drawing3dLayers, drawing3dFits: drawing3dFits, drawing3dSeen: drawing3dSeen,
         drawing3dKeep: drawing3dKeep, drawing3dLaid: drawing3dLaid, drawing3dSettle: drawing3dSettle, drawing3dName: drawing3dName
+    });
+
+    // ---- words and pictures laid on a thing: the model's part ----
+    //
+    // A layer laid on a thing keeps on: { layer, item, n, fit }: the
+    // drawing's layer (its att too), the thing, which of its places, and fit
+    // true while it stands as it was fitted there. size, where one was asked
+    // for, is the largest its letters may be; words are its words before
+    // they were broken into lines. The functions here have PHP twins in
+    // includes/fn/drawing_3d_layer.php, held by
+    // tests/drawing_3d_words_test.php.
+
+    function r2(n) {
+        return Math.round(n * 100) / 100;
+    }
+
+    function byId(layers) {
+        var out = {};
+
+        (layers || []).forEach(function (l) { out[l.id] = l; });
+
+        return out;
+    }
+
+    // Layer l's tie; null without a well formed one.
+    function onOf(l) {
+        var on = l ? l.on : null;
+
+        return (on && (typeof on === 'object') && (typeof on.layer === 'string') && (typeof on.item === 'string')) ? on : null;
+    }
+
+    // Place n of a thing as the answer names it; null for none.
+    function writeOf(l, item, n) {
+        var items = drawing3dOn(l) ? l.drawing3d.items : null, thing = (items && Object.prototype.hasOwnProperty.call(items, item)) ? items[item] : null;
+        var w = (thing && Array.isArray(thing.write)) ? thing.write[Number(n) || 0] : null;
+
+        return (w && Array.isArray(w.middle) && isFinite(w.middle[0]) && isFinite(w.middle[1]) && (w.width > 0) && (w.height > 0)) ? w : null;
+    }
+
+    // Where place n of a thing stands on the canvas: a layer's box (x, y, w,
+    // h, turned by rot round its middle) with its ground and ink. Its
+    // percents are the picture's, its angle is in the picture's own pixels
+    // (drawing3d.size), so a stretched drawing slants the face: the largest
+    // upright box inside it is taken. Mirrored with a mirrored picture,
+    // whose words still read; a frame draws its picture unmirrored. A crop
+    // leaves the part inside it, unless whole asks for all. Null when there
+    // is no such place or the crop cut it away.
+    function drawing3dPlace(l, item, n, whole) {
+        var write = writeOf(l, item, n), pic = !write ? null : ((l.type === 'frame') ? (M.deviceKind(l) ? null : M.frameFit(l)) : l);
+
+        if (!pic || !(pic.w > 0) || !(pic.h > 0)) {
+            return null;
+        }
+
+        var size = Array.isArray(l.drawing3d.size) && (l.drawing3d.size[0] > 0) && (l.drawing3d.size[1] > 0) ? l.drawing3d.size : [pic.w, pic.h];
+        var kx = pic.w / size[0], ky = pic.h / size[1], flip = l.mirror && (l.type === 'image');
+        var a = (flip ? -1 : 1) * (Number(write.angle) || 0) * Math.PI / 180, wide = write.width / 100 * size[0], high = write.height / 100 * size[1];
+        var ux = wide * Math.cos(a) * kx, uy = wide * Math.sin(a) * ky, vx = -high * Math.sin(a) * kx, vy = high * Math.cos(a) * ky;
+        var w = Math.hypot(ux, uy), h = Math.abs(ux * vy - uy * vx) / w, slant = Math.abs(ux * vx + uy * vy) / w, part = (slant > 0) ? Math.min(1, w / (2 * slant)) : 1;
+        var cx = pic.x + pic.w * (flip ? 100 - write.middle[0] : write.middle[0]) / 100, cy = pic.y + pic.h * write.middle[1] / 100;
+        var cos = ux / w, sin = uy / w, turn = Math.atan2(uy, ux) * 180 / Math.PI, gone = false, p, q;
+
+        w -= part * slant;
+        h *= part;
+        p = [-w / 2, w / 2];
+        q = [-h / 2, h / 2];
+
+        // Each edge of the crop takes from the side that loses the least.
+        ((whole || (l.type !== 'frame')) ? [] : [[-1, 0, -l.x], [1, 0, l.x + l.w], [0, -1, -l.y], [0, 1, l.y + l.h]]).forEach(function (e) {
+            var nu = e[0] * cos + e[1] * sin, nv = e[1] * cos - e[0] * sin;
+            var over = cx * e[0] + cy * e[1] + Math.max(p[0] * nu, p[1] * nu) + Math.max(q[0] * nv, q[1] * nv) - e[2];
+            var du = (Math.abs(nu) > 1e-9) ? over / Math.abs(nu) : Infinity, dv = (Math.abs(nv) > 1e-9) ? over / Math.abs(nv) : Infinity;
+
+            if (gone || (over <= 1e-6)) {
+                return;
+            }
+
+            if (du * (q[1] - q[0]) <= dv * (p[1] - p[0])) {
+                p[(nu > 0) ? 1 : 0] -= (nu > 0) ? du : -du;
+            } else {
+                q[(nv > 0) ? 1 : 0] -= (nv > 0) ? dv : -dv;
+            }
+
+            gone = (p[1] - p[0] < 0.1 * w) || (q[1] - q[0] < 0.1 * h);
+        });
+
+        if (gone) {
+            return null;
+        }
+
+        var mx = (p[0] + p[1]) / 2, my = (q[0] + q[1]) / 2, rot = Number(l.rot) || 0, b = rot * Math.PI / 180;
+        var dx = cx + mx * cos - my * sin - (l.x + l.w / 2), dy = cy + mx * sin + my * cos - (l.y + l.h / 2);
+        var x = l.x + l.w / 2 + dx * Math.cos(b) - dy * Math.sin(b), y = l.y + l.h / 2 + dx * Math.sin(b) + dy * Math.cos(b);
+
+        w = p[1] - p[0];
+        h = q[1] - q[0];
+
+        return { x: x - w / 2, y: y - h / 2, w: w, h: h, rot: r2(wrapTurn(turn + rot)), ground: String(write.ground || ''), ink: String(write.ink || '') };
+    }
+
+    // An angle between -180 and 180.
+    function wrapTurn(d) {
+        return d - 360 * Math.floor((d + 180) / 360);
+    }
+
+    // A text's words before they were broken into lines: its own while they
+    // are still those, else the text as it is.
+    function drawing3dWords(l) {
+        var text = String(l.text || ''), on = onOf(l), bare = function (s) { return s.replace(/\s+/g, ''); };
+
+        return (on && (typeof on.words === 'string') && (bare(on.words) === bare(text))) ? on.words : text;
+    }
+
+    // Highlight marks of text from as marks of to, the same letters broken
+    // otherwise: each edge keeps the letters before it.
+    function marksOver(marks, from, to) {
+        var count = function (at) { return Array.from(from).slice(0, at).filter(function (c) { return /\S/.test(c); }).length; }, list = Array.from(to);
+        var place = function (n, end) {
+            var seen = 0, i;
+
+            for (i = 0; i < list.length; i++) {
+                if (end && (seen === n)) {
+                    return i;
+                }
+
+                if (/\S/.test(list[i]) && (seen++ === n) && !end) {
+                    return i;
+                }
+            }
+
+            return list.length;
+        };
+
+        return marks.map(function (m) { return Object.assign({}, m, { from: place(count(m.from), false), to: place(count(m.to), true) }); });
+    }
+
+    // Layer l fitted into place p, changed in place: a text in the lines
+    // that give the largest letters, none larger than on.size, in the
+    // middle; anything else whole at its own shape. layout: a text layer =>
+    // its laid out w, h; hint: what an empty text is measured by. False,
+    // and nothing changed, when it cannot be laid out.
+    function drawing3dLay(l, p, layout, hint) {
+        var on = onOf(l), w = l.w, h = l.h, words, probe, box, size, share, i;
+
+        if (l.type === 'text') {
+            words = drawing3dWords(l);
+            probe = Object.assign({}, l, { text: words.trim() ? words : String(hint || ''), size: 2 * p.h });
+
+            if (on && (on.size > 0)) {
+                probe.size = Math.min(probe.size, on.size);
+            }
+
+            box = layout ? layout(probe) : null;
+
+            if (!box || !(box.w > 0) || !(box.h > 0)) {
+                return false;
+            }
+
+            box = words.trim() ? M.languageWrapped(probe, box, layout, p.w, p.h) : box;
+            size = probe.size;
+
+            // The letters' widths are not quite in step with their size.
+            for (i = 0; i < 6; i++) {
+                share = Math.min(1, p.w / box.w, p.h / box.h);
+
+                if (share > 1 - 1e-6) {
+                    break;
+                }
+
+                size = probe.size = Math.max(0.5, Math.floor(size * share * 100) / 100);
+                box = layout(probe);
+            }
+
+            if (words.trim() && (probe.text !== l.text)) {
+                if (Array.isArray(l.marks)) {
+                    l.marks = marksOver(l.marks, String(l.text || ''), probe.text);
+                }
+
+                l.text = probe.text;
+            }
+
+            l.size = size;
+            w = box.w;
+            h = box.h;
+        } else if (!(w > 0) || !(h > 0)) {
+            return false;
+        } else {
+            share = Math.min(p.w / w, p.h / h);
+            w = r2(w * share);
+            h = r2(h * share);
+        }
+
+        l.w = w;
+        l.h = h;
+        l.x = r2(p.x + (p.w - w) / 2);
+        l.y = r2(p.y + (p.h - h) / 2);
+        l.rot = p.rot;
+
+        if (on) {
+            on.fit = true;
+            delete on.words;
+
+            if ((l.type === 'text') && words.trim() && (words !== l.text)) {
+                on.words = words;
+            }
+        }
+
+        return true;
+    }
+
+    // Layer l moved by hand: from now on it goes along with its place.
+    function loosen(l) {
+        l.on.fit = false;
+        delete l.on.words;
+    }
+
+    // How place p became q: both middles, the size and the turn.
+    function placeMove(p, q) {
+        return { from: [p.x + p.w / 2, p.y + p.h / 2], to: [q.x + q.w / 2, q.y + q.h / 2], s: Math.sqrt(q.w * q.h / (p.w * p.h)), r: q.rot - p.rot };
+    }
+
+    function placeSame(p, q) {
+        return ['x', 'y', 'w', 'h', 'rot'].every(function (k) { return Math.abs(p[k] - q[k]) < 1e-6; });
+    }
+
+    // Point x, y carried by move m.
+    function placePoint(m, x, y) {
+        var a = m.r * Math.PI / 180, dx = x - m.from[0], dy = y - m.from[1];
+
+        return [m.to[0] + m.s * (dx * Math.cos(a) - dy * Math.sin(a)), m.to[1] + m.s * (dx * Math.sin(a) + dy * Math.cos(a))];
+    }
+
+    // The box, turn and letters layer was carried by move m has.
+    function placeCarried(was, m) {
+        var c = placePoint(m, was.x + was.w / 2, was.y + was.h / 2), w = was.w * m.s, h = was.h * m.s;
+        var out = { x: r2(c[0] - w / 2), y: r2(c[1] - h / 2), w: r2(w), h: r2(h), rot: r2(wrapTurn((Number(was.rot) || 0) + m.r)) };
+
+        if (was.type === 'text') {
+            out.size = Math.max(0.5, r2((Number(was.size) || 1) * m.s));
+        }
+
+        return out;
+    }
+
+    // A text's boxes corrected by hand for a language go along too.
+    function placeCorrections(l, was, m) {
+        Object.keys(((l.type === 'text') && l.corrections) || {}).forEach(function (code) {
+            var fix = M.languageCorrection(was, code), h, c;
+
+            if (fix) {
+                h = was.h * fix.size / (Number(was.size) || 1);
+                c = placePoint(m, fix.x + fix.w / 2, fix.y + h / 2);
+                l.corrections[code] = { x: r2(c[0] - fix.w * m.s / 2), y: r2(c[1] - h * m.s / 2), w: r2(fix.w * m.s), size: Math.max(0.5, r2(fix.size * m.s)) };
+            }
+        });
+    }
+
+    // Whether layer l stands as box b says, its middle and sides within off
+    // pixels, its letters and its turn as nearly.
+    function standsAs(l, b, off) {
+        return ((l.type === 'text') ? (Math.abs(l.size - b.size) <= off * 0.02 * b.size) : ((Math.abs(l.w - b.w) <= off) && (Math.abs(l.h - b.h) <= off)))
+            && (Math.abs(l.x + l.w / 2 - b.x - b.w / 2) <= off) && (Math.abs(l.y + l.h / 2 - b.y - b.h / 2) <= off) && (Math.abs(wrapTurn((Number(l.rot) || 0) - (Number(b.rot) || 0))) <= off * 0.1);
+    }
+
+    // What a text's fit depends on beside its place.
+    function letters(l) {
+        return JSON.stringify([drawing3dWords(l)].concat(['font', 'weight', 'italic', 'spacing', 'lineHeight', 'align', 'pad', 'arc'].map(function (k) { return l[k] || 0; }), [!!l.bg]));
+    }
+
+    // After a change from the layers was to layers (one scene's, changed in
+    // place): each layer on a thing fitted anew where its place, its words
+    // or its letters changed, carried with its place when it was moved,
+    // turned or sized by hand, and let go where it stands when the thing,
+    // its place or the tie is gone. o: layout and hint as for
+    // drawing3dLay(); typing, the id of the text being typed; whole, the
+    // change moved every layer itself (a turned photo, another board size);
+    // plain, no text is fitted (3D is not offered), all are carried.
+    function drawing3dKeepWords(was, layers, o) {
+        var old = byId(was), now = byId(layers);
+
+        layers.forEach(function (l) {
+            var on = onOf(l), before = old[l.id], tie = onOf(before), p, q, seen, shown, m, carried;
+
+            if (!l.on) {
+                return;
+            }
+
+            // A copy made with its drawing stands on that one's copy.
+            if (on && !before && (l.att !== on.layer) && writeOf(now[l.att], on.item, on.n)) {
+                on.layer = l.att;
+            }
+
+            q = (on && (l.att === on.layer)) ? drawing3dPlace(now[on.layer], on.item, on.n, true) : null;
+
+            if (!q) {
+                delete l.on;
+
+                return;
+            }
+
+            shown = drawing3dPlace(now[on.layer], on.item, on.n);
+            p = (tie && (tie.layer === on.layer) && (tie.item === on.item) && ((tie.n || 0) === (on.n || 0))) ? drawing3dPlace(old[tie.layer], tie.item, tie.n, true) : null;
+
+            if (!p) {
+                // New here: fitted when it is being typed or an old layer was
+                // tied just now; a copy that stands beside its place is moved.
+                if (on.fit && shown && !o.plain && (before || (o.typing === l.id))) {
+                    drawing3dLay(l, shown, o.layout, o.hint);
+                } else if (on.fit && shown && ((Math.abs(l.x + l.w / 2 - shown.x - shown.w / 2) > 0.5) || (Math.abs(l.y + l.h / 2 - shown.y - shown.h / 2) > 0.5))) {
+                    loosen(l);
+                }
+
+                return;
+            }
+
+            m = placeMove(p, q);
+            carried = placeCarried(before, m);
+
+            if (!o.whole && !standsAs(l, before, 1e-6) && (placeSame(p, q) || !standsAs(l, carried, 0.5))) {
+                loosen(l);
+
+                return;
+            }
+
+            if (!placeSame(p, q)) {
+                placeCorrections(l, before, m);
+            }
+
+            if ((l.type === 'text') && p.ink && (p.ink !== q.ink) && (String(l.color || '').toLowerCase() === p.ink.toLowerCase()) && /^#[0-9a-f]{6}$/i.test(q.ink)) {
+                l.color = q.ink;
+            }
+
+            seen = drawing3dPlace(old[tie.layer], tie.item, tie.n);
+
+            // The same room elsewhere: the same letters, only moved.
+            if (on.fit && shown && !o.plain && (!seen || (Math.abs(seen.w - shown.w) > 1e-6) || (Math.abs(seen.h - shown.h) > 1e-6) || (letters(l) !== letters(before)) || (l.text !== before.text))
+                && drawing3dLay(l, shown, o.layout, o.hint)) {
+                return;
+            }
+
+            if (!placeSame(p, q)) {
+                Object.assign(l, (on.fit && shown && seen) ? placeCarried(before, placeMove(seen, shown)) : carried);
+            }
+        });
+    }
+
+    // The room of a translated text on a thing, in its own turned frame
+    // (M.languageRoom()): its place. A text moved by hand inside it takes
+    // the place too, turned otherwise its own box; one that left it is read
+    // as any text. tight: smaller than its floor rather than past the room.
+    function drawing3dRoom(layers, l) {
+        var on = onOf(l), p = (on && (l.att === on.layer)) ? drawing3dPlace(byId(layers)[on.layer], on.item, on.n) : null, a, dx, dy, x, y;
+
+        if (!p) {
+            return null;
+        }
+
+        if (!M.corners(l).every(function (c) { return M.insideBox(p, c[0], c[1], -0.5); })) {
+            return null;
+        }
+
+        if (Math.abs(wrapTurn((Number(l.rot) || 0) - p.rot)) > 0.05) {
+            return { x: l.x, y: l.y, w: l.w, h: l.h, tight: true };
+        }
+
+        a = p.rot * Math.PI / 180;
+        dx = p.x + p.w / 2 - l.x - l.w / 2;
+        dy = p.y + p.h / 2 - l.y - l.h / 2;
+        x = l.x + l.w / 2 + dx * Math.cos(a) + dy * Math.sin(a);
+        y = l.y + l.h / 2 - dx * Math.sin(a) + dy * Math.cos(a);
+
+        return { x: r2(x - p.w / 2), y: r2(y - p.h / 2), w: r2(p.w), h: r2(p.h), tight: true };
+    }
+
+    // The places of a drawing words fit on now, in the answer's order:
+    // [{ item, n, name }]; things of one name are numbered.
+    function drawing3dPlaces(l, lang) {
+        var out = [], names = (l.drawing3d && l.drawing3d.names) || {}, items = (l.drawing3d && l.drawing3d.items) || {}, many = {};
+
+        Object.keys(items).forEach(function (item) {
+            ((items[item] && Array.isArray(items[item].write)) ? items[item].write : []).forEach(function (w, n) {
+                if (drawing3dPlace(l, item, n)) {
+                    out.push({ item: item, n: n, name: drawing3dName({ name: names[item] }, lang) || item });
+                }
+            });
+        });
+        out.forEach(function (p) { many[p.name] = (many[p.name] || 0) + 1; });
+        out.filter(function (p) { return many[p.name] > 1; }).reduce(function (count, p) {
+            count[p.name] = (count[p.name] || 0) + 1;
+            p.name += ' ' + count[p.name];
+
+            return count;
+        }, {});
+
+        return out;
+    }
+
+    Object.assign(M, {
+        drawing3dPlace: drawing3dPlace, drawing3dPlaces: drawing3dPlaces, drawing3dWords: drawing3dWords, drawing3dLay: drawing3dLay, drawing3dKeepWords: drawing3dKeepWords, drawing3dRoom: drawing3dRoom
     });
 
     // ---- asking the site ----
@@ -620,6 +1020,222 @@
         return (drawing3dOn(l) && this.drawing3dOffered()) ? 'drawing3d' : layerIcon.apply(this, arguments);
     };
 
+    // ---- words and pictures laid on a thing: the editor's part ----
+
+    // How the change being made fits words; without one, as in a test, by
+    // no layout at all: everything is carried.
+    var acting = {};
+
+    // The model's attachment after a change: a layer on a thing goes with
+    // its place, never with the drawing's box, and its own followers with
+    // it.
+    var attachKeep = M.attachKeep;
+
+    M.attachKeep = function (before, doc, fit) {
+        var layers = (doc && doc.layers) || [], tied = {};
+
+        if (before && before.layers && (before.scene === doc.scene) && layers.some(function (l) { return !!l.on; })) {
+            drawing3dKeepWords(before.layers, layers, acting);
+            layers.forEach(function (l) {
+                if (l.on) {
+                    tied[l.id] = l.att;
+                    l.att = '';
+                }
+            });
+        }
+
+        attachKeep(before, doc, fit);
+        doc.layers.forEach(function (l) {
+            if (tied[l.id]) {
+                l.att = tied[l.id];
+            }
+        });
+
+        return doc;
+    };
+
+    // The same layers at another board size, every scene's.
+    var resizeDoc = M.resizeDoc;
+
+    M.resizeDoc = function (doc) {
+        var made = resizeDoc.apply(this, arguments), closed = byId(doc.scenes), o = { whole: true, layout: Editor.prototype.textLayout, plain: !X.config().drawing3d };
+
+        drawing3dKeepWords(doc.layers, made.doc.layers, o);
+        (made.doc.scenes || []).forEach(function (s) {
+            if (Array.isArray(s.layers) && closed[s.id]) {
+                drawing3dKeepWords(closed[s.id].layers, s.layers, o);
+            }
+        });
+
+        return made;
+    };
+
+    Editor.prototype.drawing3dActing = function (more) {
+        return Object.assign({ layout: Editor.prototype.textLayout, hint: t('textPlaceholder'), plain: !this.drawing3dOffered() }, more || {});
+    };
+
+    var changeKept = Editor.prototype.change;
+
+    Editor.prototype.change = function (mutate, key, viewOnly) {
+        var self = this, was = acting;
+
+        acting = this.drawing3dActing({});
+
+        try {
+            return changeKept.call(this, function (doc) {
+                var l = (self.textEdit && self.textEdit.id) ? X.find(doc, self.textEdit.id) : null, words = l ? drawing3dWords(l) : '';
+
+                // What is typed is an edit of the words, not of their lines.
+                if (l && onOf(l) && (words !== l.text)) {
+                    if (Array.isArray(l.marks)) {
+                        l.marks = marksOver(l.marks, l.text, words);
+                    }
+
+                    l.text = words;
+                    delete l.on.words;
+                }
+
+                mutate(doc);
+                acting.typing = self.textEdit ? self.textEdit.id : null;
+            }, key, viewOnly);
+        } finally {
+            acting = was;
+        }
+    };
+
+    var replaceDoc = Editor.prototype.replaceDoc;
+
+    // A turned or flipped photo moves every layer itself.
+    Editor.prototype.replaceDoc = function (next) {
+        if (next && next.layers && this.doc && (this.doc.scene === next.scene)) {
+            drawing3dKeepWords(this.doc.layers, next.layers, this.drawing3dActing({ whole: true }));
+        }
+
+        return replaceDoc.apply(this, arguments);
+    };
+
+    // Typing shows the words as they were typed; the box breaks them.
+    var startTextEdit = Editor.prototype.startTextEdit, placeTextEdit = Editor.prototype.placeTextEdit;
+
+    if (startTextEdit) {
+        Editor.prototype.startTextEdit = function (l) {
+            var ed, words;
+
+            startTextEdit.apply(this, arguments);
+            ed = this.textEdit;
+            words = (ed && ed.id && onOf(l)) ? drawing3dWords(l) : '';
+
+            if (words && (words !== ed.area.value)) {
+                ed.area.value = words;
+                ed.area.setSelectionRange(words.length, words.length);
+            }
+        };
+
+        // A letter typed may change the size: the panel's figure follows.
+        var typeText = Editor.prototype.typeText;
+
+        Editor.prototype.typeText = function () {
+            var id = this.textEdit ? this.textEdit.id : null, l = id ? this.layer(id) : null, size = l ? l.size : 0;
+
+            typeText.apply(this, arguments);
+            l = id ? this.layer(id) : null;
+
+            if (l && onOf(l) && l.on.fit && (l.size !== size)) {
+                this.renderPanel();
+            }
+        };
+
+        Editor.prototype.placeTextEdit = function () {
+            var ed = this.textEdit, l = ed ? ((ed.id && this.layer(ed.id)) || ed.layer) : null, on = onOf(l), p;
+
+            // Not in the document yet: a face chosen for it fits it anew.
+            if (on && !ed.id) {
+                p = drawing3dPlace(this.layer(on.layer), on.item, on.n);
+
+                if (p) {
+                    drawing3dLay(l, p, Editor.prototype.textLayout, t('textPlaceholder'));
+                }
+            }
+
+            placeTextEdit.apply(this, arguments);
+
+            if (ed) {
+                ed.area.style.whiteSpace = (on && on.fit) ? 'pre-wrap' : '';
+            }
+        };
+        Editor.views[Editor.views.indexOf(placeTextEdit)] = Editor.prototype.placeTextEdit;
+    }
+
+    // Before the layers are drawn, once the full sizes are laid in: a fitted
+    // text whose letters are not as
+    // wide as they were (its face has loaded since) is fitted again, without
+    // an undo step, as the stage keeps every text's box.
+    Editor.views.splice(1, 0, function () {
+        var self = this;
+
+        if (!this.ready || this.saving || !this.drawing3dOffered()) {
+            return;
+        }
+
+        this.doc.layers.forEach(function (l) {
+            var on = (l.type === 'text') ? onOf(l) : null, box = (on && on.fit && String(l.text || '').trim()) ? self.textLayout(l) : null, p;
+
+            if (box && ((Math.abs(box.w - l.w) > 0.5) || (Math.abs(box.h - l.h) > 0.5))) {
+                p = drawing3dPlace(self.layer(on.layer), on.item, on.n);
+
+                if (p && drawing3dLay(l, p, Editor.prototype.textLayout)) {
+                    self.layersDirty = true;
+                }
+            }
+        });
+    });
+
+    // "Write on it": the text that stands fitted there, else a new one in
+    // the place's ink, ready for typing.
+    Editor.prototype.drawing3dWriteOn = function (id, item, n) {
+        var p = drawing3dPlace(this.layer(id), item, n), there, l;
+
+        if (!p) {
+            return;
+        }
+
+        there = this.doc.layers.filter(function (o) {
+            var on = (o.type === 'text') && !o.hidden && !o.locked ? onOf(o) : null;
+
+            return on && on.fit && (on.layer === id) && (on.item === item) && ((on.n || 0) === n);
+        })[0];
+        this.toSelect();
+
+        if (there) {
+            this.select([there.id]);
+            this.startTextEdit(this.layer(there.id));
+
+            return;
+        }
+
+        l = this.newText(p.x + p.w / 2, p.y + p.h / 2);
+        ['bg', 'bgGrad', 'arc'].forEach(function (k) { delete l[k]; });
+        l.align = 'center';
+        l.color = /^#[0-9a-f]{6}$/i.test(p.ink) ? p.ink : l.color;
+        l.att = id;
+        l.on = { layer: id, item: item, n: n, fit: true };
+        drawing3dLay(l, p, Editor.prototype.textLayout, t('textPlaceholder'));
+        this.startTextEdit(l);
+    };
+
+    // The part's rows, one a place.
+    Editor.prototype.drawing3dWriteRows = function (l) {
+        var self = this, places = this.newText ? drawing3dPlaces(l, this.drawing3dLang()) : [];
+
+        return places.map(function (p) {
+            var text = (places.length > 1) ? t('drawing3dWriteNamed').replace('{name}', function () { return p.name; }) : t('drawing3dWrite');
+
+            return el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.drawing3dWriteOn(l.id, p.item, p.n); } }, [
+                el('span', { text: text }), X.icon('text')
+            ]);
+        });
+    };
+
     // ---- the panel ----
 
     // The part "3D drawing": how the drawing stands, then what kept it from
@@ -653,7 +1269,7 @@
             }
         }
 
-        return X.part(t('drawing3dPart'), rows);
+        return X.part(t('drawing3dPart'), rows.concat(this.drawing3dWriteRows(l)));
     };
 
     ['image', 'frame'].forEach(function (type) {

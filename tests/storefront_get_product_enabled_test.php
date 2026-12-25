@@ -84,6 +84,14 @@ function pg_number_separators() { return array('decimal' => '.', 'thousands' => 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/measure_units.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php');
 
+// The pictures: red.jpg is in the File Manager, the gallery is empty.
+function db_items($sql) { $GLOBALS['queries'][] = $sql; return array(); }
+function db_values($sql) { $GLOBALS['queries'][] = $sql; return array('0'); }
+function e($text) { return addslashes((string) $text); }
+function pg_recycle_bin_folder_ids() { return array(); }
+function pg_product_more_images($ids) { return array(); }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_pictures.php');
+
 // The pictures' addresses, as the site makes them.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/asset_version.php');
 

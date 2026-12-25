@@ -683,8 +683,9 @@ function pg_image_draw_known($layer, $own)
     // and Animate's keys (pg_image_draw_group_opacity(); keys move only
     // in an animation, never at rest): a group draws as its layers do
     // ungrouped, faded by its opacity. drawing3d is the recipe a 3D
-    // drawing's pixels were made from; the picture is drawn as any other.
-    $known = array_merge(array('id', 'type', 'name', 'locked', 'hidden', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'grp', 'gfx', 'att', 'drawing3d'), $own);
+    // drawing's pixels were made from; the picture is drawn as any other. on
+    // ties a layer to a thing of one: it is drawn where it stands.
+    $known = array_merge(array('id', 'type', 'name', 'locked', 'hidden', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'grp', 'gfx', 'att', 'drawing3d', 'on'), $own);
 
     foreach ($layer as $key => $value) {
         if (!in_array((string) $key, $known, true) && !empty($value)) {

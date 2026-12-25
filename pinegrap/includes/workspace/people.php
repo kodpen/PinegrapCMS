@@ -396,6 +396,48 @@ function ws_is_team_member($user_id)
 }
 
 /**
+ * The people a record names after a save, of those sent: members of the team,
+ * and whoever the record names already though they are no longer on it, so
+ * that a record of somebody who left can still be changed and never passes to
+ * somebody else unasked. Pure.
+ *
+ * @param mixed $asked the ids sent
+ * @param int[] $named the ids the record names now, none for a new one
+ * @param int[] $team  ws_team_ids()
+ * @return array people (int[]), refused (int[]: neither on the team nor named)
+ */
+function ws_people_asked($asked, $named, $team)
+{
+    $out = array('people' => array(), 'refused' => array());
+    $named = array_map('intval', (array) $named);
+
+    foreach ((array) $asked as $user_id) {
+        $user_id = (int) $user_id;
+
+        if ($user_id <= 0) {
+            continue;
+        }
+
+        $kept = in_array($user_id, $team, true) || in_array($user_id, $named, true);
+        $out[$kept ? 'people' : 'refused'][$user_id] = $user_id;
+    }
+
+    return array('people' => array_values($out['people']), 'refused' => array_values($out['refused']));
+}
+
+/**
+ * The people a record names who are not in the team now, as the forms draw
+ * them beside the team.
+ *
+ * @param int[] $user_ids
+ * @return array[] ws_people() briefs
+ */
+function ws_people_left($user_ids)
+{
+    return array_values(ws_people(array_diff(array_map('intval', (array) $user_ids), ws_team_ids())));
+}
+
+/**
  * Briefs for a set of accounts, keyed by id. Accounts that left the team are
  * still named - their old messages keep a sender.
  *

@@ -25,7 +25,6 @@ description: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' d
 - Not built: a settlement run over all growers, a bonus by turnover, one invoice a month over many orders. The per-grower commission is typed.
 - A purchase issued at price 0 pulls the average stock cost down; keep the delivery a draft until it is priced.
 - The aging report and its CSV list two accounts of one name by name alone.
-- A bank line whose name fits two accounts still falls back to the one open invoice of its amount, which may be a third account's; the screen names the reason.
 - Unit prices finer than a hundredth: #20505.
 - Not walked again here: the weekly box with its skip, sale by weight, the stall's counter; their own hunts read them.
 

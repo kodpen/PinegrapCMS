@@ -466,6 +466,19 @@ function ws_change_write_campaign($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('No writable field was sent.'), 'id' => $id);
     }
 
+    // Made ready again with a start time more than a day old it goes now, as
+    // on the campaign screen: the job would hold it again.
+    if (isset($set['status']) && ((string) ($record['type'] ?? '') === 'manual')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+        $kept = (string) ($set['start_time'] ?? ($record['start_time'] ?? ''));
+        $released = pg_email_campaign_released_start($kept, (string) $record['status'], $set['status'], time());
+
+        if ($released !== $kept) {
+            $set['start_time'] = $released;
+        }
+    }
+
     $columns = array();
     $params = array();
 
