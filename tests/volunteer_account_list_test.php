@@ -78,6 +78,7 @@ function test_volunteer_account_list_wiring()
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	pg_assert_contains("\$out['volunteering'] = pg_volunteer_account_views(\$volunteer_ids);", $account, 'my account keeps the views');
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("pg_sw_list_account_volunteer_rows(\$values['account_id'], \$extras['volunteer_programmes'])", $widgets, 'and the opened section\'s rows');
 	pg_assert_contains("pg_sw_list_account_volunteering_rows(\$values['account_id'], \$extras['volunteering'])", $widgets, 'and files the rows');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
@@ -107,9 +108,12 @@ function test_volunteer_account_section_twin()
 	$row = pg_sw_list_account_volunteering_rows(1, array($views[0]))['account.volunteering'][1][0];
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$from = strpos($source, '    function _sdAccountVolunteeringHtml(');
-	pg_assert_true($from !== false, 'the designer has the twin');
-	$twin = substr($source, $from, strpos($source, "\n    function ", $from + 10) - $from);
+	$twin = '';
+	foreach (array('_sdAccountVolunteeringHtml', '_sdAccountVolunteerForm') as $name) {
+		$from = strpos($source, '    function ' . $name . '(');
+		pg_assert_true($from !== false, 'the designer has ' . $name . '()');
+		$twin .= substr($source, $from, strpos($source, "\n    function ", $from + 10) - $from) . "\n";
+	}
 	$script = "function esc(s) { if (!s && s !== 0) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
 		. "function _sdT(s) { return s; }\n" . $twin . "\n"
 		. 'console.log(JSON.stringify(_sdAccountVolunteeringHtml(' . json_encode(array($row)) . ')));';

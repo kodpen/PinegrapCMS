@@ -666,3 +666,48 @@ function pg_subscription_customer_view_html($view)
 
     return $html . '</div>';
 }
+
+/**
+ * The names of the products among these that a customer already has a
+ * subscription to: one that charges, or is paused and may go on. Only
+ * products an order would start a subscription for now.
+ *
+ * @param int   $user_id
+ * @param int[] $product_ids
+ * @return string[]
+ */
+function pg_subscription_running_names($user_id, $product_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', (array) $product_ids)));
+
+    if (((int) $user_id <= 0) || !$ids || !pg_subscriptions_ready()) {
+        return array();
+    }
+
+    return (array) db_values("SELECT DISTINCT COALESCE(NULLIF(p.short_description, ''), p.name)
+        FROM subscriptions AS s
+        INNER JOIN products AS p ON p.id = s.product_id AND p.recurring = 1
+        WHERE s.user_id = '" . (int) $user_id . "' AND s.status IN ('active', 'past_due', 'paused')
+            AND s.product_id IN (" . implode(',', $ids) . ")
+        ORDER BY s.product_id");
+}
+
+/**
+ * What a customer reads when a product they have a subscription to is put in
+ * a cart from an earlier order: the renewals' orders stand in the order
+ * history beside the others, and one ordered again is no box sent again but a
+ * second subscription. Plain text. Pure.
+ *
+ * @param string[] $names pg_subscription_running_names()
+ * @return string[]
+ */
+function pg_subscription_second_notices($names)
+{
+    $notices = array();
+
+    foreach (array_unique(array_filter(array_map('trim', (array) $names), 'strlen')) as $name) {
+        $notices[] = lang(array('string' => 'You already have a subscription to {var:1}. This order starts a second one beside it.', 'vars' => array($name)));
+    }
+
+    return $notices;
+}

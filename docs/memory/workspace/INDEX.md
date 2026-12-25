@@ -97,7 +97,7 @@
 - agent-route-words.md: The words an application agent reads on its own routes: the brief's tool line, the answer route's 403, no-channel 422 and unheard-answer 422 and its description, a paused agent's 403 (CA6, #9768)
 - agent-sessions.md: The asker's own Claude session over OAuth: @Claude waits 2 min for the asker's online connection, then the routine; claimed_device_id; via_client_id in the depth brake
 - agent-shown.md: How a registry agent shows (A4b2): the line under its waking message ("saw it · no answer needed", #8919), its tag and @ picker entry, kept off tasks, its own edits, two applications' lines kept apart [decision: decisions-made-workspace-19.md, decisions-made-workspace-21.md]
-- agent-start-text.md: The "Start text for the agent" box in an application agent's drawer on the Agents card: the short bootstrap it holds, who gets it, the shared Copy field and script
+- agent-start-text.md: The start text of an application agent: the short bootstrap it holds, the token first, both ways to wait, the screens that copy it, the Agents card's box and its Copy field
 - agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name [decision: here]
 - agent-status-line-fit.md: How the agent status lines under a message drop the word of "since HH:MM": one ResizeObserver for every box, read all then write, held while a panel edge is dragged
 - agent-tasks.md: A task handed to an app or model agent its channel allows (agent:<id> / model:<id>): the request and its brief, answer, fail, Stop, the drawer and holder tag (AF4a #9792, AF4b #9826) [decision: decisions-made-workspace-33.md]
@@ -227,6 +227,7 @@
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
+- assistant-task-note-proposals.md: What an assistant proposes when asked on a task or in a note: tasks, bulk changes, scheduled actions, flows; where the cards stand, who may press, the line in the note, the card "Permission needed"
 - assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
@@ -710,6 +711,7 @@
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - task-files-approval-hunt.md: Bug hunt of a task's files, cover picture and Customer approval form (2026-12-22, #17579): the eight faults fixed, the approval form's draft, what read clean, what was left
 - task-from-message.md: "Make a task of it" on a channel message: how New task's title and description are filled, the tags' names, somebody else's message read back from what is drawn (fromDrawn()), raw only to the author
+- task-handover-away.md: Who may hand a task to, or leave it with, somebody who is away (leave) on its days, however it is moved: the one function ws_task_handover(), which department counts, which moves ask nothing
 - task-label-names-hunt.md: Task label names: taken case not counted by the general and the Turkish rule (ws_label_names_same(), task field names too, bringing a label back); a refused label write answers save_failed
 - task-links-hunt.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
@@ -885,6 +887,7 @@
 - workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card() [decision: decisions-made-workspace-2.md]
 - workspace-bulk-step.md: The slice runner of Workspace bulk changes (ws_bulk_step()): status read again under the lock, a start still matching waited for, place kept before a write; generate asks Pinegrap AI's own readiness
 - workspace-bulk-update-rules.md: Bulk update rules (bulk.php, #12739): money never lowered to zero, over 1000 records refused, sample only of records one may change, text change refused at Apply without Pinegrap AI
+- workspace-bulk-variant-sets.md: Many variant products in one card: a bulk create of the kind variant_set, up to twenty sets a card, each row checked and written as the single variant_set create, one set a slice
 - workspace-calc-numbers.md: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(), #3398): read the site's way, leading %, English comma separates arguments, "=" line errors [decision: decisions-made-product-32.md]
 - workspace-calendar-cells.md: The Work Calendar's cells (CM4): chips that give the title the cell's width, three a day then "+N more" opening the day's list in a card beside the cell, the side column folded behind "Figures"
 - workspace-calendar-month-days.md: Which days of the Work Calendar a plan item is drawn on (ws_calendar_plan_place()): the end is exclusive, so a meeting until midnight draws no 00:00 line on the next day
@@ -902,7 +905,7 @@
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
-- workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary [decision: here]
+- workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives
 - workspace-change-proposals.md: Record changes an application proposes as cards (proposals.php, api_proposals.php): routes, agents oauth:/app:, checks, role-3 contacts, the hourly limit and its lock, who applies, what is written
 - workspace-change-readers.md: Who reads a change card's values: ws_change_sees() asks the kind's right, else the gate of its record; a kind with neither is closed; where a new kind is entered
@@ -957,6 +960,7 @@
 - workspace-channel-timeline-reread.md: The conversation timeline read again: the message shown kept by id (timelineKeep()), the read token, the total without the reader's hidden messages (bug hunt channel-customer)
 - workspace-channel-timeline-zoom.md: The conversation timeline's zoom and movement: buttons in the well, Ctrl+wheel, Shift+wheel, pinch, the keys, where a strip opens, the zoom kept per channel [decision: here]
 - workspace-channel-timeline.md: Conversation timeline as an upright rail beside the conversation, with a switch (Channel info on the other tabs): days, runs as bars, writer colours, the window, the counts, the read, live updates [decision: decisions-made-workspace-44.md, decisions-made-workspace-46.md, decisions-made-workspace-54.md]
+- workspace-channel-told-changes.md: What a channel is told of a change, field by field (value, label alone, nothing): the one function every text asks, the settings that read "changed", a change box's request
 - workspace-channel-window.md: A channel opened on an old message holds only that part of the conversation: has_newer, Later messages, the arrow to the newest page, sending from there, a screen asleep for days
 - workspace-checklist-to-task.md: A checklist item of a Workspace message made into a task (ws_checklist_item_task(), step 9b): read as /task reads it, item tied by message + words, button, tag, edits, rights, API
 - workspace-claude-bootstrap.md: Claude's routine reads its instructions and each request's briefing (ws_ai_briefing()) from the site; the short versioned bootstrap pasted on claude.ai and the card's warning

@@ -46,6 +46,17 @@
  *                                     checks, for a visitor not signed in
  *   pg_record_file_classic_standard_sql()
  *                                     get_standard_fields_for_view()
+ *   pg_record_file_page_view()        pg_sw_page_widget() for the record view
+ *   pg_record_file_page_view_access(), pg_record_file_page_view_form()
+ *                                     what pg_sw_record_comment_context()
+ *                                     reads of that widget
+ *   pg_record_file_page_view_passes() pg_sw_record_filter_state()
+ *   pg_record_file_page_standard()    pg_sw_standard_fields(), and
+ *                                     pg_sw_form_yields() for the names a
+ *                                     form's own field takes
+ *   pg_record_file_slug()             pg_sw_slugify()
+ *   pg_record_file_site_date()        prepare_form_data_for_input(), 'date'
+ *   pg_record_file_reference_code()   pg_coll_reference_lookup()
  *   pg_record_file_classic_filter_sql() the filters get_form_list_view.php
  *                                     builds from form_list_view_filters, and
  *                                     pg_form_list_view_filters_closed()
@@ -56,6 +67,7 @@
  * initialize_timezone() behind function_exists(), pg_site_datetime_sql() of
  * includes/fn/site_time_sql.php (which needs nothing else and is loaded where
  * it is used), the pure functions of includes/fn/duration_field.php (the
+ * same), pg_form_payment_ended_sql() of includes/fn/form_payments.php (the
  * same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
@@ -409,6 +421,10 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  * compared with "is (not) equal to" a value. Those keep the file closed,
  * never open.
  *
+ * With $page they are built too: who reads the page is known then
+ * (pg_record_file_page_view_passes(), whose query has the standard fields'
+ * joins).
+ *
  * @param mixed $filters the widget's `filters`
  * @param array $fields  the form's fields keyed by lower-case name (id, name,
  *                       type, multiple, and collection_kind with
@@ -416,9 +432,11 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  *                       information blocks and nameless fields left out
  *                       (pg_sw_filter_form_fields())
  * @param bool  $strict
+ * @param array|null $page viewer (pg_record_file_classic_filter_sql()'s) and
+ *                       form_page_id
  * @return array where (string), closed (bool)
  */
-function pg_record_file_filter_sql($filters, $fields, $strict = false)
+function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = null)
 {
     $out    = array('where' => '', 'closed' => false);
     $closed = array('where' => ' AND (0 = 1)', 'closed' => true);
@@ -468,23 +486,29 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         }
 
         $key = mb_strtolower($field, 'UTF-8');
-        if (isset($standard[$key]) || !isset($fields[$key]) || !is_array($fields[$key])) return $closed;
+        $own = ($page === null) ? null : pg_record_file_page_standard($field, $page['form_page_id']);
+        if ($own === null && (($page === null && isset($standard[$key])) || !isset($fields[$key]) || !is_array($fields[$key]))) return $closed;
 
-        $field_id = (int)$fields[$key]['id'];
-        $type     = isset($fields[$key]['type']) ? (string)$fields[$key]['type'] : '';
-        $multiple = isset($fields[$key]['multiple']) ? (int)$fields[$key]['multiple'] : 0;
+        $row      = ($own === null) ? $fields[$key] : array('id' => 0, 'type' => $own['type']);
+        $field_id = (int)$row['id'];
+        $type     = isset($row['type']) ? (string)$row['type'] : '';
+        $multiple = isset($row['multiple']) ? (int)$row['multiple'] : 0;
 
         // A collection's reference field compared with a value: the forms
         // module looks the value up among the target form's records and
-        // asks whether a text box's list of codes holds it. Neither is
-        // here, and the raw text would pass records the page keeps out.
+        // asks whether a text box's list of codes holds it. Without $page
+        // that is not asked, and the raw text would pass records the page
+        // keeps out.
+        $reference = null;
         if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
-            && pg_record_file_reference_field($fields[$key])) {
-            return $closed;
+            && pg_record_file_reference_field($row)) {
+            if ($page === null) return $closed;
+            $reference = pg_record_file_reference_code($row['reference_page_id'], $value);
+            if ($reference !== null) $value = $reference;
         }
 
         // A length of time is compared by its seconds, as the list does it.
-        $kind = (isset($fields[$key]['collection_kind']) && is_string($fields[$key]['collection_kind'])) ? $fields[$key]['collection_kind'] : '';
+        $kind = (isset($row['collection_kind']) && is_string($row['collection_kind'])) ? $row['collection_kind'] : '';
         if ($type === 'text box' && stripos($kind, 'duration') !== false) {
             require_once(dirname(__FILE__) . '/fn/duration_field.php');
             $duration_sql = pg_duration_filter_sql($field_id, pg_duration_unit($kind), $operator, $value);
@@ -494,7 +518,9 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
             }
         }
 
-        if (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
+        if ($own !== null) {
+            $operand_1 = $own['sql'];
+        } elseif (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
             if ($operator === 'is equal to' || $operator === 'is not equal to') {
                 $operand_1 = "(SELECT COUNT(*) FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') AND (form_data.data = '" . escape($value) . "'))";
                 $operator  = ($operator === 'is equal to') ? 'is greater than' : 'is equal to';
@@ -503,6 +529,10 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
             } else {
                 $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id'))";
             }
+        } elseif ($reference !== null && $type === 'text box') {
+            $operand_1 = "(FIND_IN_SET('" . escape($value) . "', REPLACE(IFNULL(" . pg_record_file_answer_sql($field_id) . ", ''), ' ', '')) > 0)";
+            $value     = '1';
+            $dynamic   = '';
         } elseif ($type === 'file upload' || $type === 'signature') {
             $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
         } else {
@@ -510,10 +540,10 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         }
 
         if ($value !== '') {
-            // A date typed in the site's format is converted by the forms
-            // module, which is not here.
+            // A date typed in the site's format is compared as stored.
             if ($type === 'date' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && preg_match('/^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}$/', $value)) {
-                return $closed;
+                if ($page === null) return $closed;
+                $value = pg_record_file_site_date($value);
             }
             if ($type === 'date and time') {
                 $value = str_replace('T', ' ', $value);
@@ -537,8 +567,15 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
                     $operand_2 = date('Y-m-d H:i:s', time() - (86400 * $attribute));
                     break;
                 default:
-                    // The viewer and the viewer's e-mail address.
-                    return $closed;
+                    // The viewer and the viewer's e-mail address. One who is
+                    // not known equals no value.
+                    if ($page === null) return $closed;
+                    $operand_2 = (string)$page['viewer'][($dynamic === 'viewer') ? 'username' : 'email_address'];
+                    if (trim($operand_2) === '') {
+                        $out['where'] .= ($operator === 'is not equal to' || $operator === 'does not contain')
+                            ? ' AND ((TRUE = TRUE))' : ' AND ((TRUE = FALSE))';
+                        continue 2;
+                    }
             }
         } else {
             $operand_2 = '';
@@ -548,6 +585,135 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
     }
 
     return $out;
+}
+
+/**
+ * The SQL of a record's one answer in a field.
+ *
+ * @param int $field_id
+ * @return string
+ */
+function pg_record_file_answer_sql($field_id)
+{
+    return "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . (int)$field_id . "') LIMIT 1)";
+}
+
+/**
+ * The standard field a designed page's filter names, by its exact name, or
+ * null when it names none: also for a name the form's own field takes
+ * (pg_sw_form_field_wins()), and for the names with no SQL of their own.
+ *
+ * @param string $name
+ * @param int    $form_page_id
+ * @return array|null sql, type ('date and time' or '')
+ */
+function pg_record_file_page_standard($name, $form_page_id)
+{
+    $name = (string)$name;
+    if (in_array($name, array('submitter_name', 'order_number', 'paid'), true)) {
+        if ($name !== 'submitter_name') {
+            foreach (array('custom_form_pages' => 'payment', 'forms' => 'order_id') as $table => $column) {
+                if (!pg_auth_column_exists($table, $column)) return null;
+            }
+            if (!pg_auth_column_exists('forms', 'paid_at')) return null;
+        }
+        foreach (pg_record_file_rows("SELECT name, label FROM form_fields WHERE page_id = '" . (int)$form_page_id . "'") as $row) {
+            $own = pg_record_file_field_identifiers(trim((string)$row['name']), trim((string)$row['label']));
+            if (isset($own[$name]) || pg_record_file_slug($row['label']) === $name) return null;
+        }
+        if ($name === 'order_number') {
+            $sql = '(SELECT orders.order_number FROM orders WHERE (forms.order_id != 0) AND (orders.id = forms.order_id) AND (orders.order_number != 0))';
+        } elseif ($name === 'paid') {
+            if (!function_exists('pg_form_payment_ended_sql')) require_once(dirname(__FILE__) . '/fn/form_payments.php');
+            $sql = 'CASE WHEN (forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . ' = \'\') THEN "Paid" ELSE "" END';
+        } else {
+            $sql = "IFNULL(NULLIF(TRIM(CONCAT_WS(' ', NULLIF(TRIM(submitter_contact.first_name), ''), NULLIF(TRIM(submitter_contact.last_name), ''))), ''),"
+                . " IFNULL(TRIM(submitter_contact.nickname), ''))";
+        }
+        return array('sql' => $sql, 'type' => '');
+    }
+    $standard = pg_record_file_classic_standard_sql();
+    if (!isset($standard[$name])) return null;
+    return array('sql' => $standard[$name], 'type' => (substr($name, -14) === '_date_and_time') ? 'date and time' : '');
+}
+
+/**
+ * A label as the identifier a template may name it by (pg_sw_slugify()).
+ *
+ * @param mixed $label
+ * @return string
+ */
+function pg_record_file_slug($label)
+{
+    $label = strtr(mb_strtolower(trim((string)$label), 'UTF-8'), array(
+        'ı' => 'i', 'İ' => 'i', 'ğ' => 'g', 'Ğ' => 'g',
+        'ü' => 'u', 'Ü' => 'u', 'ş' => 's', 'Ş' => 's',
+        'ö' => 'o', 'Ö' => 'o', 'ç' => 'c', 'Ç' => 'c',
+        'â' => 'a', 'î' => 'i', 'û' => 'u',
+    ));
+    return trim(preg_replace('/[^a-z0-9_]+/', '_', $label), '_');
+}
+
+/**
+ * A date typed in the site's own order (31.12.2026 or 12/31/2026) as it is
+ * stored. get_file.php defines no DATE_FORMAT, so the setting is read there.
+ *
+ * @param string      $value three numbers, the year last
+ * @param string|null $format config.date_format; null reads the site's
+ * @return string
+ */
+function pg_record_file_site_date($value, $format = null)
+{
+    if ($format === null) {
+        if (defined('DATE_FORMAT')) {
+            $format = DATE_FORMAT;
+        } else {
+            $config = pg_record_file_rows("SELECT date_format FROM config LIMIT 1");
+            $format = $config ? $config[0]['date_format'] : '';
+        }
+    }
+    $parts = preg_split('/[-\/.]/', (string)$value) + array('', '', '');
+    $month = ($format == 'month_day') ? $parts[0] : $parts[1];
+    $day   = ($format == 'month_day') ? $parts[1] : $parts[0];
+    return str_pad($parts[2], 4, '0', STR_PAD_LEFT) . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '-' . str_pad($day, 2, '0', STR_PAD_LEFT);
+}
+
+/**
+ * The code of the complete record of a form a filter value names, by address
+ * name (one it had before too) or by reference code; null when none has it.
+ *
+ * @param int    $form_page_id
+ * @param string $value
+ * @return string|null
+ */
+function pg_record_file_reference_code($form_page_id, $value)
+{
+    $form_page_id = (int)$form_page_id;
+    $value        = (string)$value;
+    if ($form_page_id <= 0 || $value === '' || strlen($value) > 255) return null;
+    $same = "= CAST('" . escape($value) . "' AS BINARY)";
+    $rows = pg_record_file_rows(
+        "SELECT forms.reference_code FROM forms
+         WHERE forms.page_id = '" . $form_page_id . "'
+           AND forms.complete = 1
+           AND forms.reference_code != ''
+           AND (CAST(forms.address_name AS BINARY) $same OR CAST(forms.reference_code AS BINARY) $same)
+         ORDER BY (CAST(forms.address_name AS BINARY) $same) DESC, forms.id ASC
+         LIMIT 1");
+    if (!$rows && trim($value) !== '') {
+        $same = "= CAST('" . escape(trim($value)) . "' AS BINARY)";
+        $rows = pg_record_file_rows(
+            "SELECT forms.reference_code FROM form_old_address
+             INNER JOIN forms ON forms.id = form_old_address.form_id AND forms.page_id = form_old_address.page_id
+             WHERE form_old_address.page_id = '" . $form_page_id . "'
+               AND CAST(form_old_address.address_name AS BINARY) $same
+               AND forms.address_name != form_old_address.address_name
+               AND forms.complete = 1
+               AND forms.reference_code != ''
+             ORDER BY form_old_address.id DESC
+             LIMIT 1");
+    }
+    return $rows ? (string)$rows[0]['reference_code'] : null;
 }
 
 /**
@@ -908,6 +1074,131 @@ function pg_record_file_find_detail_view($detail_page_id, $form_page_id, $form_p
 }
 
 /**
+ * The config of the record view a designed page shows its records with: the
+ * first form_item_view placed on it, the one its comments and watchers belong
+ * to. Null for a page without one, and when a query fails.
+ *
+ * @param int $page_id
+ * @return array|null
+ */
+function pg_record_file_page_view($page_id)
+{
+    $tree = pg_record_file_rows(
+        "SELECT " . pg_record_file_tree_sql() . " AS tree
+         FROM page
+         INNER JOIN style ON page.page_style = style.style_id
+         WHERE page.page_id = '" . (int)$page_id . "' LIMIT 1");
+    $sids = $tree ? pg_record_file_tree_shared_ids((string)$tree[0]['tree']) : array();
+    if (!$sids) return null;
+    $configs = array();
+    foreach (pg_record_file_rows(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE id IN (" . implode(',', $sids) . ")
+           AND system_region_config IS NOT NULL AND system_region_config != ''") as $row) {
+        $configs[(int)$row['id']] = json_decode((string)$row['system_region_config'], true);
+    }
+    foreach ($sids as $sid) {
+        if (isset($configs[$sid]['regionType']) && $configs[$sid]['regionType'] === 'form_item_view') return $configs[$sid];
+    }
+    return null;
+}
+
+/**
+ * Who a record view shows its records to: 'public', 'logged_in' or
+ * 'submitter_only'. A setting the page does not know is drawn as public.
+ *
+ * @param array $cfg
+ * @return string
+ */
+function pg_record_file_page_view_access($cfg)
+{
+    return (isset($cfg['access_control']) && in_array($cfg['access_control'], array('public', 'submitter_only', 'logged_in'), true))
+        ? $cfg['access_control'] : 'public';
+}
+
+/**
+ * The custom form whose records a record view's comments belong to
+ * (pg_sw_record_view_form_page_id()), 0 when it names none.
+ *
+ * @param array $cfg
+ * @return int
+ */
+function pg_record_file_page_view_form($cfg)
+{
+    foreach (array('custom_form_page_id', 'form_page_id') as $key) {
+        if (!empty($cfg[$key])) return is_scalar($cfg[$key]) ? (int)$cfg[$key] : 0;
+    }
+    return 0;
+}
+
+/**
+ * Whether a record view's filters, and its rule on records that are not
+ * complete, let one record of its form through for one reader. Its access
+ * setting is the caller's to ask.
+ *
+ * @param array $cfg     the widget's config (pg_record_file_page_view())
+ * @param int   $page_id the page it is on, whose counters a standard field reads
+ * @param int   $form_id the record (forms.id)
+ * @param array $viewer  username and email_address (proven), blank for a
+ *                       reader who is not known
+ * @return bool
+ */
+function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
+{
+    $form_page_id  = pg_record_file_page_view_form($cfg);
+    $filters       = pg_record_file_merge_filters(array(), $cfg);
+    $complete_only = pg_record_file_view_complete_only($cfg);
+    if ($form_page_id <= 0 || (int)$form_id <= 0) return false;
+    if (!$filters) {
+        if (!$complete_only) return true;
+        $clause = array('where' => '');
+    } else {
+        // The filters' dates are the site's: PHP's zone, and the database
+        // session's as init.php sets it.
+        if (function_exists('initialize_timezone')) initialize_timezone();
+        pg_record_file_rows("SET time_zone = '" . date('P') . "'");
+        $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
+            'viewer'       => $viewer,
+            'form_page_id' => $form_page_id,
+        ));
+        if ($clause['closed']) return false;
+        if ($clause['where'] === '' && !$complete_only) return true;
+    }
+    $matches = pg_record_file_rows(
+        "SELECT COUNT(*) AS matches FROM forms" . ($clause['where'] === '' ? '' : "
+         LEFT JOIN user AS submitter ON forms.user_id = submitter.user_id
+         LEFT JOIN user AS last_modifier ON forms.last_modified_user_id = last_modifier.user_id
+         LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)
+         LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . (int)$page_id . "'))
+         LEFT JOIN comments AS newest_comment ON submitted_form_info.newest_comment_id = newest_comment.id") . "
+         WHERE (forms.id = '" . (int)$form_id . "')
+           AND (forms.page_id = '" . $form_page_id . "')" . ($complete_only ? '
+           AND (forms.complete = 1)' : '') . $clause['where']);
+    return $matches && (int)$matches[0]['matches'] > 0;
+}
+
+/**
+ * A form's fields as pg_record_file_filter_sql() takes them.
+ *
+ * @param int $form_page_id
+ * @return array lower-case name => row
+ */
+function pg_record_file_form_fields($form_page_id)
+{
+    $fields = array();
+    $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
+        ? ', collection_kind, reference_page_id' : '';
+    foreach (pg_record_file_rows(
+        "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
+         WHERE page_id = '" . (int)$form_page_id . "'
+           AND type != 'information'
+           AND name != ''") as $row) {
+        $fields[mb_strtolower((string)$row['name'], 'UTF-8')] = $row;
+    }
+    return $fields;
+}
+
+/**
  * The query that tells whether the record passes a widget's filter clause
  * (pg_record_file_filter_sql()), or '' when nothing needs asking. A list and
  * a public record view show Complete records only, so they always ask; a
@@ -1098,16 +1389,7 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
         if (!$candidates) return false;
     }
 
-    $fields = array();
-    $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
-        ? ', collection_kind, reference_page_id' : '';
-    foreach (pg_record_file_rows(
-        "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
-         WHERE page_id = '" . $custom_form_page_id . "'
-           AND type != 'information'
-           AND name != ''") as $row) {
-        $fields[mb_strtolower((string)$row['name'], 'UTF-8')] = $row;
-    }
+    $fields = pg_record_file_form_fields($custom_form_page_id);
 
     // The pages the widgets usually sit on, read by id; the widgets not
     // found there on a page the visitor may view go to one scan of every

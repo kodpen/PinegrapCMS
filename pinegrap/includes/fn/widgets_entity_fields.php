@@ -272,9 +272,11 @@ function pg_sw_entity_recurrence_words($type)
 // customer reads them, in the interface language; '' for none. A refund
 // still to do by hand or one the gateway refused reads "in progress", as
 // the cancellation e-mail tells the customer: a failure is the shop's to fix.
+// 'partly' is pg_order_refund_state()'s word for some of the money.
 function pg_sw_entity_refund_words($status)
 {
     if ($status === 'refunded') return (string)lang('Refunded');
+    if ($status === 'partly') return (string)lang('Partially refunded');
     if ($status === 'pending' || $status === 'failed' || $status === 'manual_required') return (string)lang('Refund in progress');
 
     return '';
@@ -589,6 +591,10 @@ function pg_sw_entity_order_read($id)
 
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
+
+    // Only a cancellation writes a refund status: a refund or a return of an
+    // order that stands is told by the money that came back.
+    if ((string)$row['refund_status'] === '') $row['refund_status'] = pg_order_refund_state_of($id);
 
     // Tax-exempt as the classic receipt reads it: the box, or a reverse
     // charge VIES confirmed, as the order was sold; the note names that charge.

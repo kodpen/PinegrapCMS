@@ -370,7 +370,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
-	upgrade_2026_11_0_beta_shipping_mail_flow();  // 11.0.384
+	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_beta_shipping_mail_flow();
 
 }
 
@@ -13258,9 +13260,120 @@ function upgrade_2026_11_0_campaign_base_text() {
 
 }
 
-// The "Order Shipped" e-mail of a shop installed from a beta of
-// this version becomes a flow, as a new shop's does. Its installer wrote the
-// profile after the step for upgraded sites had set its mark, so the profile
+// 11.0.384 - A contact's tax exemption certificates: contact_tax_exemptions,
+// read by pg_contact_tax_exempt() alone (includes/fn/tax_exemption.php). An
+// empty country holds everywhere, an empty state in the whole country;
+// valid_until is the last day it holds, NULL for no end. The table starts
+// empty, and a contact without a row is taxed as before.
+function upgrade_2026_11_0_contact_tax_exemptions() {
+
+	install_create_table('contact_tax_exemptions', "CREATE TABLE contact_tax_exemptions (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		country            VARCHAR(50) NOT NULL DEFAULT '',
+		state              VARCHAR(50) NOT NULL DEFAULT '',
+		certificate_number VARCHAR(100) NOT NULL DEFAULT '',
+		valid_until        DATE NULL DEFAULT NULL,
+		note               VARCHAR(255) NOT NULL DEFAULT '',
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		created_user_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_contact (contact_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - A marketing refusal belongs to the address and is kept in the
+// consent log, whoever wrote it down: the answers staff and applications set on
+// contacts and the erasures of personal data that only the audit trail holds go
+// into consent_log once, each with its own time (includes/fn/consent_trail.php).
+// What is written from this version on goes there at once. No schema change and
+// nothing is announced.
+//
+// The trail is read by its primary key, 5,000 lines at a time. The config_text
+// row consent_from_trail keeps the last line read, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun reads nothing.
+function upgrade_2026_11_0_consent_from_trail() {
+
+	foreach (array('consent_log', 'audit_log', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'consent_from_trail'");
+
+	// Without the site's key no address has a token.
+	if (($place === 'done') || (pg_privacy_person_token('a@example.com') === '')) {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+		return;
+
+	}
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('consent_from_trail', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	static $written = 0;
+
+	$after = (int) $place;
+	$last = (int) db_value("SELECT MAX(id) FROM audit_log");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Consent log: the marketing answers of the audit trail are being copied, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$rows = pg_consent_trail_copy($after, $to);
+
+		if (($rows === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$written += $rows;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($written > 0) {
+
+		install_ran(lang(array('string' => 'Consent log: {var:1} marketing answers copied from the audit trail', 'vars' => $written)));
+
+	} else {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+	}
+
+}
+
+// The "Order Shipped" e-mail of a shop installed from a beta of this
+// version becomes a flow, as a new shop's does. Its installer wrote the profile
+// after the step for upgraded sites had set its mark, so the profile
 // stood above the mark and stayed one. No schema: the step marks the
 // conversion due once more and the general job turns the profile
 // (includes/fn/campaign_profile_switch.php). Only the installer's own profile

@@ -91,8 +91,10 @@ function test_assistant_permission_card_origin()
 	pg_assert_same('message', ws_ai_permission_origin(assistant_permission_test_row()));
 	pg_assert_same('message', ws_ai_permission_origin(assistant_permission_test_row(array('agent' => 'claude'))));
 	pg_assert_same('page', ws_ai_permission_origin(assistant_permission_test_row(array('page_id' => 5))));
+	pg_assert_same('task', ws_ai_permission_origin(assistant_permission_test_row(array('task_id' => 1, 'channel_id' => 0, 'message_id' => 0))));
+	pg_assert_same('note', ws_ai_permission_origin(assistant_permission_test_row(array('note_id' => 1, 'channel_id' => 0, 'message_id' => 0))));
 
-	foreach (array(array('mcp_server_id' => 2), array('agent' => 'mcp'), array('agent' => 'agent:4'), array('note_id' => 1), array('task_id' => 1), array('assist_job_id' => 1), array('message_id' => 0)) as $other) {
+	foreach (array(array('mcp_server_id' => 2), array('agent' => 'mcp'), array('agent' => 'agent:4'), array('agent' => 'agent:4', 'task_id' => 1), array('mcp_server_id' => 2, 'task_id' => 1), array('assist_job_id' => 1), array('message_id' => 0)) as $other) {
 		pg_assert_same('', ws_ai_permission_origin(assistant_permission_test_row($other)), key($other));
 	}
 }

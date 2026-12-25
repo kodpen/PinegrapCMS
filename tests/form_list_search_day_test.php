@@ -63,5 +63,5 @@ function test_list_search_day_is_asked_by_the_list()
 	$start = strpos($widget, 'function _render_system_widget_form_list(');
 	$widget = substr($widget, $start, strpos($widget, "\nfunction ", $start + 10) - $start);
 
-	pg_assert_contains("pg_sw_list_search_found(\$q_found, 'fd_q.data', \$text, pg_sw_default_date_format('date'))", $widget);
+	pg_assert_contains("pg_sw_list_search_found(\$q_found, 'fd_q.data', \$text, \$search_day_format)", $widget);
 }

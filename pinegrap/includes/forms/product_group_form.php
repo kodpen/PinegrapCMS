@@ -82,6 +82,11 @@ function pg_product_group_form_unselected_rows($products, $show_image)
     $more_images = $show_image ? pg_product_more_images(array_column($products, 'id')) : array();
     $output_rows = '';
 
+    if ($show_image) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $products = pg_product_rows_pictures_shown($products, 'image_name', $more_images);
+    }
+
     foreach ($products as $urow) {
         $urow['price'] = $urow['price'] / 100;
         $urow['type'] = 'product';

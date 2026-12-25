@@ -1497,10 +1497,9 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // channel note's Edit window and a file's preview window draw it.
     $output .= pg_doc_head_includes();
 
-    // The cards of what an assistant's answer made, for every reader.
-    if ($mode === 'channels') {
-        $output .= ws_ai_made_script();
-    }
+    // The cards under an assistant's answer, for every reader: in a channel
+    // and on a task, whose drawer opens on every screen.
+    $output .= ws_ai_made_script();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the
     // player in workspace.min.js asks for.

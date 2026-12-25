@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_attention.php');
 
 $user = validate_user();
 pg_pick_validate_access($user);
@@ -92,6 +93,8 @@ $pw_in_wave = count(array_filter($pw_addresses, function ($row) {
 // The pick list: one row per product and location, the shelf address
 // first in large type; the whole row is the tick's label.
 $pw_rows = '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+$pw_list['lines'] = pg_product_rows_pictures_shown($pw_list['lines'], 'image');
 
 foreach ($pw_list['lines'] as $index => $line) {
     $field = 'pick_line_' . $index;
@@ -147,6 +150,12 @@ $pw_slips = array_flip(($pw_view === 'addresses') ? pg_pack_slip_ids($user, arra
     return (int) $row['removed_at'] === 0;
 }), 'ship_to_id')) : array());
 
+// The orders whose ERP account is over its limit or overdue: told, never held
+// back. A closed wave has nothing left to prepare.
+$pw_attention = (($pw_view === 'addresses') && !$pw_closed) ? pg_orders_account_attention(array_column(array_filter($pw_addresses, function ($row) {
+    return (int) $row['removed_at'] === 0;
+}), 'order_id'), $user) : array();
+
 foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
@@ -155,6 +164,7 @@ foreach ($pw_addresses as $row) {
     // An order sent to several addresses has a row for each: the name tells
     // them apart, and its firm names who it is for.
     $order .= ((string) $row['recipient'] !== '') ? '<div class="small fg-secondary text-wrap text-break">' . pg_rtl_isolate(h((string) $row['recipient'])) . '</div>' : '';
+    $order .= (!$gone && isset($pw_attention[(int) $row['order_id']])) ? pg_account_attention_wave_html($pw_attention[(int) $row['order_id']]) : '';
     $tone = pg_pick_ship_by_tone($row['ship_by'], $pw_today);
     $day = ((int) $row['ship_by'] > 0)
         ? h(get_absolute_time(array('timestamp' => (int) $row['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))

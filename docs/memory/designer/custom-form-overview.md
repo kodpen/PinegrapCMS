@@ -15,18 +15,19 @@ description: Start of the custom-form-* files: what a designed form is, the deci
 - Translation switch: per field, every field included by default (owner, 2026-10-23, `custom-form-translate-switch.md`).
 
 ## What are its parts, by the label a person sees?
-- Form palette (`CF_PALETTE`): `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`; `form-option-renamed.md`.
-- "Form settings" button and the Custom Form Settings section: notification, auto-reply, confirmation, the silent-form warning (`custom-form-settings-shortcut.md`); empty mail, no next page: `custom-form-email-and-confirmation-fallbacks.md`.
+- Form palette: `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`; `form-option-renamed.md`.
+- "Form settings" button and the Custom Form Settings section: mails, the silent-form warning (`custom-form-settings-shortcut.md`); empty mail, no next page: `custom-form-email-and-confirmation-fallbacks.md`.
 - Form Field panel rows:
   - "Hide from the visitor (staff only)": `custom-form-render.md`;
-  - "Not before today" and "Required when": `custom-form-field-rules.md`;
+  - "Not before today", "Required when": `custom-form-field-rules.md`;
+  - "Not before this field": `custom-form-not-before-field.md`;
   - "Shown when": `custom-form-shown-when.md`;
   - "Fill from the address": `custom-form-url-prefill.md`;
   - "Rich-text Editor": `custom-form-rich-text.md`;
   - "Include in translation": `custom-form-translate-switch.md`.
 - Step (progress, Back/Next, the browser draft): `custom-form-steps.md`.
 - Quiz: `custom-form-quiz.md`.
-- Fee rows of the settings, the payment step, staff screens and API, mails after payment: `custom-form-payment.md`, `custom-form-payment-step.md`, `custom-form-payment-staff.md`, `custom-form-mails.md`; template fee products: `design-template-form-fees.md`.
+- Fee rows of the settings, the payment step, staff screens and API, mails: `custom-form-payment.md`, `custom-form-payment-step.md`, `custom-form-payment-staff.md`, `custom-form-mails.md`; template fee products: `design-template-form-fees.md`.
 
 ## Which file holds what?
 - Field columns, `props._cf` keys, form source: `custom-form-model.md`.

@@ -16,6 +16,10 @@ module: campaign_profile_switch, install_first_day, order_ship_mark
 - A tick already running keeps a mark made meanwhile (`pg_profile_flow_switch_keep()`).
 - A design template request sent again answers `keep` once the profile is a flow; it would otherwise have enabled the profile beside its flow and mailed twice.
 
+## Where is the installer's mark, and why was it not found?
+- An installation that finishes in one request (a fast server) has no `DB_DATABASE` constant yet and wrote the mark as `md5(database)`; the site read `md5(database@host)` only. The general job never saw it, so a new shop's shipping e-mail stayed a profile.
+- `pg_profile_flow_switch_file()` reads the newer of the two files (`pg_profile_flow_switch_newer()`, #20536).
+
 ## What when data/ cannot be written?
 - No mark: the profile stays and mails as a profile. The installer says nothing, as nothing is wrong.
 

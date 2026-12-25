@@ -22,11 +22,13 @@ module: ecommerce
 ## How are they charged?
 - As one free piece was: spread over their line, rounded down (`offer-discounted-units.md`). Two free pieces on two lines are two spreads. The order, its papers and a refund read that one unit price.
 - Another offer that is better on a line takes that line alone.
-- A gift taken from a line whose picked pieces are at part of their price takes the full-price units first (`pg_offer_covered_units()`). Two gifts of one product on such a line still count the second from the list price: the first gift's row no longer says how many were covered.
+- A freed piece may be alone in its recipient (`pg_free_lines_alone()`, #20528): the pieces that earned it are paid for.
+- A gift taken from a line whose picked pieces are at part of their price takes the full-price units first (`pg_offer_covered_units()`); so do several gifts of one product (`offer-two-gifts-one-line.md`).
 
 ## What do the editor and the API ask?
 - Repeating needs a condition of at least 2 pieces, the other switch one that names products or a product group (`_pg_offer_cheapest_switch_error()`, `cheapestSwitchError()` in `offer_editor.js`).
 - `/offers`: `repeat` and `from_condition` on `discount_product` with target `cheapest`; refused with another target. The Workspace's new offer takes the same.
+- The template "Buy 3 from a group, cheapest is free" turns the second switch on (#20528).
 - A product page's quantity prices leave the four values out: the cart decides the line.
 
 Tests: `tests/offer_every_n_cheapest_test.php`.

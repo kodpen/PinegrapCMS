@@ -9,7 +9,7 @@ description: ERP bank statement suggestions worked out once per statement (erp_b
 - Before, each line was asked alone: two lines of one amount both offered the one open invoice, the bulk counted 2, recorded 1 and said "0 could not be", and the second line's button said "That invoice is already closed." Now a line the bulk could not record is named (date, amount, reason) in the notice.
 
 ## How is an account's name found in a line?
-- `erp_bank_line_account()` picks the account: a tax number only as a whole digit run, else the longest name found; two accounts alike give none (erp-bank-statements-hunt).
+- `erp_bank_line_account()` picks the account: a tax number only as a whole run (ten digits, or eight characters with a letter, as ATU12345675), else the longest name found; two accounts alike give none (erp-bank-statements-hunt). A passive account counts as one of them and is never suggested itself: the money of a member who left went to an active namesake.
 - `erp_bank_line_names()` folds the line's words and the account's name alike with `erp_bank_name_fold()`: `pg_list_search_fold()` (İ, I, ı, i one letter), then ş ç ğ ö ü to ASCII, the circumflex of â î û dropped, and runs of space to one; a name of at least six letters must appear. Before, `mb_strtolower()` turned `İ` into i + U+0307 and `I` into i, so a capitals line ("EFT MÜŞTERİ A.Ş.", "YILMAZ") never named its account and only the one-open-invoice rule could suggest one (#3999, PR #4184).
 - Until PR #15788 the circumflex stayed, so an account named "Kâğıt Dünyası" or "Millî Gıda" was never suggested by name from a line the bank wrote as "KAGIT DUNYASI" or "MILLI GIDA".
 - The line's hash key (`erp_bank_line_key()`, erp-bank-statement-lines) keeps `mb_strtolower()`: stored hashes depend on it.

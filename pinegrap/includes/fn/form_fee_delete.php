@@ -253,7 +253,9 @@ function pg_form_fee_delete_confirm($question, $check)
  *                    service (bool: a payment service may be asked about a
  *                    started payment; left out: that order stays),
  *                    by_customer (bool: the sender's own delete), user_id
- *                    (left out: the person signed in)
+ *                    (left out: the person signed in), of_form (the id of a
+ *                    record that is there and may still name the order: its
+ *                    sender leaves it), reason (closure: the cancel's words)
  * @return void
  */
 function pg_form_fee_delete_apply(array $fees, array $ask = array())
@@ -297,7 +299,7 @@ function pg_form_fee_delete_results($result = null)
 }
 
 /**
- * Ends one fee order whose record is gone. The order is read again under the
+ * Ends one fee order whose record is gone, or is let go by $ask['of_form']. The order is read again under the
  * cancel's lock, an open one also under the lock a payment holds, so an order
  * paid meanwhile is left.
  *
@@ -309,7 +311,9 @@ function pg_form_fee_delete_results($result = null)
  */
 function pg_form_fee_delete_one($order_id, $reference_code, array $ask)
 {
-    if ((int) db_value("SELECT COUNT(*) FROM forms WHERE order_id = '" . (int) $order_id . "'") > 0) {
+    $of_form = (int) ($ask['of_form'] ?? 0);
+
+    if ((int) db_value("SELECT COUNT(*) FROM forms WHERE (order_id = '" . (int) $order_id . "')" . (($of_form > 0) ? " AND (id <> '" . $of_form . "')" : '')) > 0) {
         return null;
     }
 
@@ -339,7 +343,9 @@ function pg_form_fee_delete_one($order_id, $reference_code, array $ask)
             if (($deleted['status'] ?? '') === 'success') {
                 $result['outcome'] = 'deleted';
                 $result['note'] = (string) $deleted['payment_note'];
-                log_activity(pg_log_lang(array('string' => 'The open fee order {var:1} was deleted with its submitted form {var:2}.', 'vars' => array($order_id, $reference_code))));
+                log_activity(($of_form > 0)
+                    ? pg_log_lang(array('string' => 'The open fee order {var:1} was deleted when the account that sent its submitted form {var:2} was taken off it.', 'vars' => array($order_id, $reference_code)))
+                    : pg_log_lang(array('string' => 'The open fee order {var:1} was deleted with its submitted form {var:2}.', 'vars' => array($order_id, $reference_code))));
             } else {
                 $result['outcome'] = !empty($deleted['paid']) ? 'paid' : (!empty($deleted['busy']) ? 'paying' : 'failed');
                 $result['order_number'] = pg_form_fee_delete_orders(array($order_id))[$order_id]['order_number'] ?? '';
@@ -355,7 +361,7 @@ function pg_form_fee_delete_one($order_id, $reference_code, array $ask)
         // What became of its record stands on the order that stays: staff
         // read it there, and a payment still to come is told by it
         // (pg_form_fee_record_gone()).
-        if (($result['outcome'] !== 'cancelled') && ($result['outcome'] !== 'deleted')) {
+        if (($of_form <= 0) && ($result['outcome'] !== 'cancelled') && ($result['outcome'] !== 'deleted')) {
             pg_audit('record_deleted', 'order', $order_id, array(), array('submitted_form' => $reference_code),
                 ($result['order_number'] !== '') ? $result['order_number'] : (string) db_value("SELECT reference_code FROM orders WHERE id = '" . (int) $order_id . "'"));
         }
@@ -385,14 +391,14 @@ function pg_form_fee_delete_one($order_id, $reference_code, array $ask)
 function pg_form_fee_delete_cancel($order_id, $reference_code, array $ask)
 {
     $before = pg_audit_fetch('orders', $order_id);
-    $reason = function () use ($reference_code) {
+    $reason = $ask['reason'] ?? function () use ($reference_code) {
         return lang(array('string' => 'The submitted form {var:1} was deleted.', 'vars' => array($reference_code)));
     };
 
     // No refund is tried: nothing was taken.
     $done = process_order_cancellation($order_id, $reason, empty($ask['by_customer']),
         (int) ($ask['user_id'] ?? (defined('USER_ID') ? USER_ID : 0)), false, null, null, null, null,
-        array('mail' => array_key_exists('mail', $ask) ? $ask['mail'] : false, 'unpaid_only' => true));
+        array('mail' => array_key_exists('mail', $ask) ? $ask['mail'] : false, 'unpaid_only' => true, 'fee_record_deleted' => true));
 
     if ($done['status'] === 'success') {
         pg_audit_record('cancel', 'orders', $order_id, $before);

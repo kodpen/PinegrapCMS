@@ -372,6 +372,7 @@ function erp_invoice_document_labels()
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
         'po_no' => lang('PO Number'),
+        'waybill_no' => lang('Delivery Note No'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
         'exchange_rate' => lang(array('string' => 'Exchange Rate ({var:1})', 'vars' => array($base_currency))),
@@ -503,6 +504,24 @@ function erp_line_code_html($code, $description, $class = 'small fg-secondary te
 }
 
 /**
+ * Whether a document prints the account as it stands instead of the copy
+ * kept on the invoice. A draft does: issuing it copies the account anew, so
+ * its own copy, taken at the last save, may name an address the issued
+ * invoice will not. A draft whose account is gone has only the copy. Pure.
+ *
+ * @param array $invoice  status, account_title (the copy), live_title
+ * @return bool
+ */
+function erp_invoice_reads_live_account($invoice)
+{
+    if (trim((string) ($invoice['account_title'] ?? '')) === '') {
+        return true;
+    }
+
+    return ((string) ($invoice['status'] ?? '') === 'draft') && (trim((string) ($invoice['live_title'] ?? '')) !== '');
+}
+
+/**
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
@@ -581,11 +600,12 @@ function erp_invoice_document_data($invoice_id, $source = null)
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
-    // invoice written before the copy existed reads the live card instead.
+    // invoice written before the copy existed reads the live card instead,
+    // and so does a draft (erp_invoice_reads_live_account()).
     // Since 4.64 the copy carries the district and the postcode of its own,
     // which is what these templates print on their second address line; a
     // copy from before that upgrade has them empty and prints as it did.
-    if (trim((string) ($invoice['account_title'] ?? '')) !== '') {
+    if (!erp_invoice_reads_live_account($invoice)) {
         $account = array(
             'title' => (string) $invoice['account_title'],
             'is_person' => ((int) $invoice['live_is_person'] === 1),
@@ -648,6 +668,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $order_number = ((string) $invoice['order_number'] !== '') ? (string) $invoice['order_number'] : ('#' . (int) $invoice['order_id']);
     }
 
+    // As they were issued. A typed invoice names its note in its Notes.
+    $waybills = (!is_array($source) && ($doc_type === 'invoice') && ((int) $invoice['order_id'] > 0) && ((string) $invoice['direction'] !== 'purchase')
+        && function_exists('erp_waybills_for_invoice')) ? array_map('strval', array_column(erp_waybills_for_invoice($invoice_id), 'full_number')) : array();
+
     // The payment method is stored as a code. The label map lives with the
     // order bridge where the codes are written; when it is not there the code
     // itself is printed rather than nothing.
@@ -681,6 +705,9 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'status_label' => erp_invoice_status_label((string) $invoice['status']),
         'is_cancelled' => ((string) $invoice['status'] === 'cancelled'),
         'order_number' => $order_number,
+        // An order's invoice names the delivery notes its goods went with.
+        'has_waybills' => ($waybills !== array()),
+        'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
         'po_number' => trim((string) ($invoice['po_number'] ?? '')),
         'against_number' => $against_number,

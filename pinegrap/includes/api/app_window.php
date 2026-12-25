@@ -82,6 +82,8 @@ function api_app_window_style() {
 		#api_window, #api_new { height: min(46rem, calc(100dvh - 3.5rem)); }
 	}
 	#api_window > form, #api_new > form { height: 100%; }
+	#n_done_ack_field { flex: 1 1 0; }
+	#api_window [data-mask-of], #api_new [data-mask-of] { overflow: hidden; white-space: nowrap; }
 	#nc_env_copy { height: auto; min-height: 28px; max-width: 100%; padding-block: 4px; line-height: 1.3; white-space: normal; }
 	#api_window .stepper .pg-list-row-title, #api_new .stepper .pg-list-row-title { white-space: normal; }
 	#api_window .dialog-body, #api_new .dialog-body { flex: 1 1 auto; }

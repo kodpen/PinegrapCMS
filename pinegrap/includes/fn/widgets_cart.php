@@ -1800,6 +1800,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // catalog cards / product detail / cross-sell so the
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
+                    'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
                     'unit_orig_price'          => $unit_orig_price_str,
                     'line_orig_total'          => $line_orig_total_str,
                     'has_discount'             => (string)$has_d,
@@ -2073,7 +2074,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => !empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2089,7 +2090,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price'],
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without
@@ -2561,10 +2562,15 @@ function pg_express_order_tax_pass($order_id, $ship_tos, $fields, $same_as_shipp
     if ((int) $order_id > 0) {
         $addresses = pg_express_order_tax_addresses($ship_tos, $fields, $same_as_shipping);
         $map = $addresses['ship_tos'];
+        // Drawing the page is no form of the visit's: an order somebody else is
+        // paying keeps its billing address.
         if ($addresses['billing']['country'] !== '') {
-            db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
-             . " billing_state = '" . e($addresses['billing']['state']) . "'"
-             . " WHERE id = '" . (int) $order_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+            pg_order_under_payment_bill((int) $order_id, function () use ($addresses, $order_id) {
+                db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
+                 . " billing_state = '" . e($addresses['billing']['state']) . "'"
+                 . " WHERE id = '" . (int) $order_id . "'");
+            });
         }
     }
 

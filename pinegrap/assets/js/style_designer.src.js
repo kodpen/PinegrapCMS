@@ -349,6 +349,7 @@ const StyleDesigner = (function () {
     var _systemRenameFn       = null; // assigned inside initLeftPanel — exposes _renameSystemWidget
     var _customFormsCache     = null; // [{page_id, page_name, page_title}, …] — list of all custom forms
     var _formFieldsCache      = {};   // page_id (form id) → [{id, name, label, type}, …]
+    var _formSearchColumns    = {};   // page_id (form id) → [{name, label}, …]: record columns a list's search can read
     // Detail-page candidates for form_list_view widgets. Keyed by the widget's
     // selected `custom_form_page_id` because each form_item_view page is bound
     // to ONE custom form via form_item_view_pages.custom_form_page_id; mixing
@@ -1992,6 +1993,24 @@ const StyleDesigner = (function () {
         }, true);
     }
 
+    // ── Searchable names of a list ───────────────────────────────────────
+    // search_fields holds names of the form's fields and of the record's
+    // columns; the server reads them trimmed and without regard to case.
+    function _swSearchNameKey(name) {
+        return String(name).trim().toLowerCase();
+    }
+    function _swSearchNameOn(names, token) {
+        return Array.isArray(names) && names.some(function (n) { return _swSearchNameKey(n) === _swSearchNameKey(token); });
+    }
+    // The names after one switch: only that one changes, so a name the
+    // screen has no switch for stays.
+    function _swSearchNamesSwitched(names, token, on) {
+        var list = Array.isArray(names) ? names.slice() : [];
+        if (on) return _swSearchNameOn(list, token) ? list : list.concat([token]);
+        return list.filter(function (n) { return _swSearchNameKey(n) !== _swSearchNameKey(token); });
+    }
+    // ── end of searchable names ──────────────────────────────────────────
+
     // Fetch the form_fields rows for a given custom form page_id. Caches per page_id.
     // Calls cb(items) on completion. Idempotent unless `force` is true.
     function _fetchFormFields(formPageId, cb, force) {
@@ -2009,6 +2028,7 @@ const StyleDesigner = (function () {
             try {
                 var resp = JSON.parse(xhr.responseText);
                 _formFieldsCache[formPageId] = (resp && resp.status === 'success' && Array.isArray(resp.fields)) ? resp.fields : [];
+                _formSearchColumns[formPageId] = (resp && Array.isArray(resp.search_columns)) ? resp.search_columns : [];
             } catch (e) { _formFieldsCache[formPageId] = []; }
             if (cb) cb(_formFieldsCache[formPageId]);
         };
@@ -2081,7 +2101,8 @@ const StyleDesigner = (function () {
      *                       JSON); absent, the field row keeps its own flag
      *                       (form_fields.translate_values, new fields on)
      *   rules               visitor rules (form_fields.rules): min_date
-     *                       'today' on a day picker, required_when and
+     *                       'today' on a day picker, not_before {field,
+     *                       same_day} on a date box, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
      *                       (or the first shape {field, answers}), and
      *                       kind {is, …} (_cfKindOf()); on the field's
@@ -3261,6 +3282,7 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        html += _cfNotBeforeHtml(w.tree, ruleLead);
         var fieldKind = _cfKindOf(ruleLead);
         // A text box that takes the address of a video, and a date and time
         // that tells when the record was updated (record_video_update.php).
@@ -3404,6 +3426,81 @@ const StyleDesigner = (function () {
     function _cfRulesOf(n) {
         var r = (n && n.props && n.props._cf && n.props._cf.rules) || null;
         return (r && typeof r === 'object' && !Array.isArray(r)) ? r : {};
+    }
+
+    /* ── "Not before this field" on a date box ───────────────────────────
+       `_cf.rules.not_before` {field, same_day}; twin of
+       pg_cf_not_before_of() (includes/fn/form_date_order.php). */
+
+    // A box holding a day: a month or a week holds none.
+    function _cfDayBox(n) {
+        return ['date', 'datetime-local'].indexOf(_cfInputType(n)) !== -1;
+    }
+
+    // What the rule of `lead` is held to: {other, why}. `why` is '' when it
+    // stands, else the reason it asks nothing: 'none' (no rule), 'gone',
+    // 'type' (no date field any more), 'staff', or 'circle' (the rules go
+    // round, and this field is the first of them in the form).
+    function _cfNotBeforeOf(fields, lead) {
+        var named = function (f) {
+            var rule = _cfRulesOf(f.lead).not_before;
+            if (!rule || typeof rule !== 'object' || !rule.field) return { other: null, why: 'none' };
+            var key = String(rule.field).trim().toLowerCase();
+            var o = fields.filter(function (x) { return x.key === key; })[0];
+            if (!o || o === f) return { other: null, why: 'gone' };
+            return { other: o, why: !_cfDayBox(o.lead) ? 'type' : (o.office_use_only ? 'staff' : '') };
+        };
+        var own = fields.filter(function (f) { return f.lead === lead; })[0];
+        if (!own) return { other: null, why: 'none' };
+        var got = named(own), circle = [own], at = got;
+        while (at.why === '') {
+            if (at.other === own) {
+                if (fields.filter(function (f) { return circle.indexOf(f) !== -1; })[0] === own) got = { other: got.other, why: 'circle' };
+                break;
+            }
+            if (circle.indexOf(at.other) !== -1) break;
+            circle.push(at.other);
+            at = _cfDayBox(at.other.lead) ? named(at.other) : { other: null, why: 'type' };
+        }
+        return got;
+    }
+
+    // The rule's row in the Form Field panel: the form's other date fields,
+    // "The same day is allowed", and why a rule asks nothing.
+    function _cfNotBeforeHtml(root, lead) {
+        if (!_cfDayBox(lead)) return '';
+        var fields = _cfFieldsOf(root), rule = _cfRulesOf(lead).not_before || null;
+        var picks = fields.filter(function (f) { return f.lead !== lead && _cfDayBox(f.lead) && !f.office_use_only; })
+            .map(function (f) { return [f.name, f.label]; });
+        if (!picks.length && !rule) return '';
+        var got = _cfNotBeforeOf(fields, lead), current = '';
+        if (rule) {
+            current = String(rule.field || '');
+            picks.forEach(function (p) { if (p[0].toLowerCase() === current.trim().toLowerCase()) current = p[0]; });
+            if (!picks.some(function (p) { return p[0] === current; })) {
+                picks.push([current, got.other ? got.other.label : _sdT('{var} (not on this form)', current)]);
+            }
+        }
+        var why = {
+            gone:   _sdT('This field is no longer in the form.'),
+            type:   _sdT('This field is no longer a date field.'),
+            staff:  _sdT('Only staff fill in this field.'),
+            circle: _sdT('The two fields name each other. The rule on the later field stands.')
+        }[got.why] || '';
+        var timed = got.other && _cfInputType(lead) === 'datetime-local' && _cfInputType(got.other.lead) === 'datetime-local';
+        var html = _cfSel('sd-cf-notbefore', current, picks, _sdT('— No other date —'))
+            .replace('<select ', '<select aria-label="' + esc(_sdT('Not before this field')) + '" ');
+        if (why) {
+            html = '<div class="sd-cf-cond is-gone">' + html +
+                   '<div class="sd-cf-cond-gone"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                   esc(why) + ' ' + esc(_sdT('The rule asks nothing.')) + '</div></div>';
+        }
+        if (rule) html += '<div class="mt-2">' + _cfSwitch('sd-cf-notbefore-same', rule.same_day !== false, _sdT('The same day is allowed')) + '</div>';
+        html += _cfHint(esc(timed
+            ? _sdT('Both fields hold a time, so date and time are compared together. Switched off, this one must be later than the other.')
+            : _sdT('A visitor cannot give a day before the one in the field chosen here. Staff can still record it in the panel.')));
+        return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(_sdT('Not before this field')) +
+               '</label><div class="sd-prop-control">' + html + '</div></div>';
     }
 
     // Write a control's visitor rules; none left removes the key, and an
@@ -4460,13 +4557,13 @@ const StyleDesigner = (function () {
         if (group.indexOf(lead) === -1) group.push(lead);
         var was = String(_cfControlName(lead) || '').toLowerCase();
         group.forEach(function (n) { _cfSetAttr(n, 'name', name); });
-        // Another field's "Required when" or "Shown when" names this field
+        // Another field's "Required when", "Shown when" or "Not before" names this field
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
         if (was && was !== name.toLowerCase()) {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
-                ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
                 // An update time counts from the field it names.
                 if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
@@ -4703,6 +4800,23 @@ const StyleDesigner = (function () {
         on('sd-cf-mindate', 'change', function (el) {
             var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
             if (el.checked) r.min_date = 'today'; else delete r.min_date;
+            _cfWriteRules(fl, r);
+            commit(false);
+        });
+        on('sd-cf-notbefore', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (el.value) {
+                r.not_before = { field: el.value, same_day: !(r.not_before && r.not_before.same_day === false) };
+            } else {
+                delete r.not_before;
+            }
+            _cfWriteRules(fl, r);
+            commit(true);
+        });
+        on('sd-cf-notbefore-same', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (!r.not_before) return;
+            r.not_before.same_day = !!el.checked;
             _cfWriteRules(fl, r);
             commit(false);
         });
@@ -17560,6 +17674,20 @@ const StyleDesigner = (function () {
               __volunteering_role: _sdT('Packer'), __volunteering_state: 'waiting', __volunteering_state_label: _sdT('On the waitlist'),
               __volunteering_tone: 'warning' }
         ],
+        // The volunteering card's: one programme, a waitlist place after the
+        // signed shift, one shift offered, an expired document after the valid one.
+        'account.volunteer_programmes': [
+        ],
+        'account.volunteer_shifts': [
+            { __volunteer_shift_when: '12.12.2026 14:00–18:00 · ' + _sdT('Warehouse'), __volunteer_shift_role: _sdT('Packer'),
+              __volunteer_shift_state_label: _sdT('On the waitlist'), __volunteer_shift_tone: 'warning', __volunteer_shift_note: '' }
+        ],
+        'account.volunteer_offers': [
+        ],
+        'account.volunteer_documents': [
+            { __volunteer_document_kind: _sdT('First aid certificate'), __volunteer_document_is_expired: '1',
+              __volunteer_document_date: _sdT('Expired on {var:1}').replace('{var:1}', '30.06.2026') }
+        ],
         // The second line of the sample order (_sdOrderSampleLineTwo()): the
         // mug, no product form.
         'checkout.lines': [
@@ -17669,7 +17797,7 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -20045,6 +20173,15 @@ const StyleDesigner = (function () {
         '__subscription_actions_html': function () {
             return _sdAccountSubscriptionActionsHtml((_sdListSample && _sdListSample.__subscription_status) || 'active');
         },
+        // A volunteer's buttons and forms (_sdAccountVolunteerForm()).
+        '__volunteer_shift_actions_html': function () {
+            return _sdAccountVolunteerForm((_sdListSample && _sdListSample.__volunteer_shift_tone === 'warning') ? 'waiting' : 'signed');
+        },
+        '__volunteer_offer_actions_html': function () { return _sdAccountVolunteerForm('offer'); },
+        '__volunteer_hours_form_html': function () { return _sdAccountVolunteerForm('hours'); },
+        '__volunteer_document_form_html': function () { return _sdAccountVolunteerForm('document'); },
+        '__volunteer_calls_form_html': function () { return _sdAccountVolunteerForm('calls'); },
+        '__volunteer_moves_html': function () { return _sdAccountVolunteerForm('moves'); },
         // pg_return_actions_html(): the parcel's tracking number and the
         // customer's two moves.
         '__return_actions_html': function () {
@@ -21888,7 +22025,7 @@ const StyleDesigner = (function () {
     // checkout.gift_cards sample, 25 + 40 + 10); due: what the checkout
     // charges after them. The order view's order was paid without one.
     function _sdOrderAmounts() {
-        return { price1: 450, total1: 900, price2: 150, total2: 150,
+        return { price1: 450, total1: 900, was1: 500, wasTotal1: 1000, price2: 150, total2: 150,
                  subtotal: 1050, discount: 105, shipping: 49.9, tax: 189, total: 1183.9,
                  gift: 75, due: 1108.9 };
     }
@@ -21922,7 +22059,7 @@ const StyleDesigner = (function () {
             __item_short_description: _sdT('Ceramic Mug'), __item_image_alt: _sdT('Ceramic Mug'),
             __item_qty: '1', __item_quantity: '1', __item_shipped_qty: '1',
             __item_price: _sdMoney(m.price2), __item_total: _sdMoney(m.total2),
-            __item_original_price: _sdMoney(m.price2), __item_original_total: _sdMoney(m.total2),
+            __item_original_price: '', __item_original_total: '',
             __item_vat: _sdMoney(25), __item_has_form_data: '', __item_has_gift_card: ''
         };
     }
@@ -22013,7 +22150,7 @@ const StyleDesigner = (function () {
             __item_short_description: _sdT('Linen Shirt'), __item_image_alt: _sdT('Linen Shirt'),
             __item_qty: '2', __item_quantity: '2', __item_shipped_qty: '2',
             __item_price: _sdMoney(m.price1), __item_total: _sdMoney(m.total1),
-            __item_original_price: _sdMoney(m.price1), __item_original_total: _sdMoney(m.total1),
+            __item_original_price: _sdMoney(m.was1), __item_original_total: _sdMoney(m.wasTotal1),
             __item_vat: _sdMoney(150), __item_ship_to: _sdOrderAddressLine(ship),
             __item_has_form_data: '1', __item_has_gift_card: '',
             __item_out_of_stock: '', __item_is_donation: '', __item_added_by_offer: '', __item_discounted_by_offer: '',
@@ -22054,7 +22191,7 @@ const StyleDesigner = (function () {
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
-            __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
+            __return_delivery_deadline: day, __return_delivery_shipping: _sdT('You pay nothing for sending the goods back.'), __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
             __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
@@ -33087,6 +33224,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Items of the order'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'order.items' } },
                 { label: _sdT('Parcels of the order'), type: 'loop_area', icon: 'bi-truck', extra: { listSource: 'order.parcels' } },
                 { label: _sdT('Steps of the order'), type: 'loop_area', icon: 'bi-signpost-split', extra: { listSource: 'order.steps' } },
+                { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'order.offers' } },
                 { label: _sdT('Orders of the member'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.orders' } },
                 { label: _sdT('Upcoming bookings of the member'), type: 'loop_area', icon: 'bi-calendar-check', extra: { listSource: 'account.upcoming_bookings' } },
                 { label: _sdT('Past bookings of the member'), type: 'loop_area', icon: 'bi-calendar', extra: { listSource: 'account.past_bookings' } },
@@ -33097,6 +33235,10 @@ const StyleDesigner = (function () {
                 { label: _sdT('Requests of the member'), type: 'loop_area', icon: 'bi-chat-left-text', extra: { listSource: 'account.requests' } },
                 { label: _sdT('Referrals of the member'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'account.referrals' } },
                 { label: _sdT('Volunteer shifts of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteering' } },
+                { label: _sdT('Volunteer programmes of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteer_programmes' } },
+                { label: _sdT('Next shifts of the programme'), type: 'loop_area', icon: 'bi-calendar-check', extra: { listSource: 'account.volunteer_shifts' } },
+                { label: _sdT('Shifts for the member'), type: 'loop_area', icon: 'bi-calendar-plus', extra: { listSource: 'account.volunteer_offers' } },
+                { label: _sdT('Documents of the volunteer'), type: 'loop_area', icon: 'bi-file-earmark-check', extra: { listSource: 'account.volunteer_documents' } },
                 { label: _sdT('Products in the cart'), type: 'loop_area', icon: 'bi-cart', extra: { listSource: 'cart.items' } },
                 { label: _sdT('Offers applied to the cart'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'cart.offers' } },
                 { label: _sdT('Recurring totals by period'), type: 'loop_area', icon: 'bi-arrow-repeat', extra: { listSource: 'cart.periods' } },
@@ -46326,6 +46468,7 @@ const StyleDesigner = (function () {
             'order.items':        _sdT('One row for every item of the order; inside a list of the recipients, that recipient\'s items. The receipt e-mail draws it too.'),
             'order.parcels':      _sdT('One row for every tracking number of the order; inside a list of the recipients, that recipient\'s. A parcel whose carrier is not known has no tracking link: a condition on "Shipment tracking link" shows the number without one.'),
             'order.steps':        _sdT('One row for every step of the order: created, paid, shipped, delivered, cancelled. A shipping or delivery date still to come is estimated; a condition on "Estimated" marks it.'),
+            'order.offers':       _sdT('One row for every offer applied to the order, as its receipt names them: also an offer that has ended since. An offer without a message shows its code.'),
             'order.item_forms':   _sdT('One row for every product form of the item the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s fields inside the row.'),
             'order.item_form_fields': _sdT('One row for every field of the product form the row stands in, with the buyer\'s answer; an information field gives its text. A condition on "Information field" tells them apart.'),
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
@@ -46343,6 +46486,10 @@ const StyleDesigner = (function () {
             'account.requests':   _sdT('One row for every support request of the signed-in member, latest first, at most 50, with the link to its page.'),
             'account.referrals':  _sdT('One row for every friend\'s order that earned the signed-in member a referral reward, newest first, at most 50.'),
             'account.volunteering': _sdT('One row for every coming volunteer shift the signed-in member signed up or waits for, in every programme, soonest first. Its buttons stay in the volunteering section.'),
+            'account.volunteer_programmes': _sdT('One row for every programme the signed-in member volunteers in. Put a list of its next shifts, the shifts for the member or the documents inside the row.'),
+            'account.volunteer_shifts': _sdT('One row for every coming shift of the programme the row stands in that the member signed up or waits for, with its buttons.'),
+            'account.volunteer_offers': _sdT('One row for every shift of the programme the row stands in that the member can sign up for, with its buttons.'),
+            'account.volunteer_documents': _sdT('One row for every document of the member in the programme the row stands in, with its last day.'),
             'cart.items':         _sdT('One row for every product in the visitor\'s cart, lines saved for later left out: a mini cart in the cart link, or a summary beside the cart\'s own rows.'),
             'cart.item_gift_cards': _sdT('One row for every gift card of the cart line the row stands in, one per unit: put the recipient controls in it; the cart gives them their names and values, and the recipient\'s e-mail comes back when it is deleted.'),
             'cart.item_forms':    _sdT('One row for every product form of the cart line the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s fields inside the row.'),
@@ -46958,17 +47105,19 @@ const StyleDesigner = (function () {
                 var _fieldsLoading = (_ff === null);
                 if (!_ff) _ff = [];
 
-                // Searchable-fields list — one pill toggle per form field, only
-                // shown when search is enabled. Wire-format stays the same: each
+                // Searchable-fields list — one pill toggle per form field and
+                // per column of the record the search can read (the server's
+                // list, _formSearchColumns), only shown when search is enabled. Wire-format stays the same: each
                 // selected toggle's data-token contributes to system_region_config
                 // .search_fields (string[]). Toggles are independent, so the user
                 // can flip them one-at-a-time without losing other selections —
                 // matching the rest of the props panel's UX (no Ctrl-click).
                 var _searchFieldsRows = '';
-                _ff.forEach(function (ff) {
+                var _searchCols = _formSearchColumns[_curFormId] || [];
+                _ff.concat(_searchCols).forEach(function (ff) {
                     var token = (ff.name && ('' + ff.name).trim()) || ('field_' + ff.id);
                     var label = ff.label || ff.name || ('#' + ff.id);
-                    var on    = _searchFlds.indexOf(token) !== -1;
+                    var on    = _swSearchNameOn(_searchFlds, token);
                     _searchFieldsRows +=
                         '<label class="sd-prop-switch sd-sw-search-field-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0">' +
                             '<span class="sd-sw-search-field-label" style="font-size:.7rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(label) + '">' + esc(label) + '</span>' +
@@ -46983,11 +47132,12 @@ const StyleDesigner = (function () {
                     ? row(_sdT('Searchable fields'),
                         (_fieldsLoading
                             ? '<div style="font-size:.7rem;color:#888;padding:4px"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading the fields...')) + '</div>'
-                            : (_ff.length
+                            : (_searchFieldsRows
                                 ? ('<div class="sd-sw-search-fields-list" style="display:flex;flex-direction:column;gap:1px;padding:2px 0">' +
                                    _searchFieldsRows +
                                    '</div>' +
-                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on the form fields the search should match.')) + '</div>')
+                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on what the search should match. Visitors find records by a form field also where the list does not show it, unless the field is set to staff only.')) +
+                                   (_searchCols.length ? ' ' + esc(_sdT('Of the record\'s own details, such as the reference code or the sender, a visitor\'s search reads only what the list shows. Those who may edit the form\'s records can search everything turned on here.')) : '') + '</div>')
                                 : '<div style="font-size:.7rem;color:#888;padding:4px">' + esc(_sdT('This form has no fields.')) + '</div>')
                         )
                     )
@@ -49886,7 +50036,6 @@ const StyleDesigner = (function () {
                 // toggle has to repaint the canvas to stay honest.
                 _patchSysCfg(sid, function (cfg) {
                     cfg.search_enabled = on;
-                    if (!on) cfg.search_fields = [];
                 }, { afterSave: function () { render(); renderProperties(); } });
             });
         }
@@ -49944,21 +50093,18 @@ const StyleDesigner = (function () {
             });
         }
 
-        // ── search_fields (one pill toggle per form field) ─────────────────
-        // Each toggle owns a single token; rebuilding the array from the live
-        // DOM on every change keeps the persisted order reflecting on-screen
-        // order and is robust against missed events. Same wire-format the PHP
-        // renderer expects: string[] of form_fields.name tokens.
+        // ── search_fields (one pill toggle per name) ───────────────────────
+        // Each toggle owns a single name and changes that one in the stored
+        // list: a name without a toggle stays. Same wire-format the PHP
+        // renderer expects: string[] of names.
         var sfToggles = document.querySelectorAll('.sd-sw-search-field');
         sfToggles.forEach(function (el) {
             el.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var picked = [];
-                document.querySelectorAll('.sd-sw-search-field').forEach(function (t) {
-                    if (t.checked && t.dataset.token) picked.push(t.dataset.token);
-                });
-                _patchSysCfg(sid, function (cfg) { cfg.search_fields = picked; });
+                var token = this.dataset.token, on = !!this.checked;
+                if (!token) return;
+                _patchSysCfg(sid, function (cfg) { cfg.search_fields = _swSearchNamesSwitched(cfg.search_fields, token, on); });
             });
         });
 
@@ -52213,6 +52359,8 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
+        '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
+        '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
         '__return_item_pieces_html', '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
         '__line_stock_html', '__line_forms_html',
@@ -54447,6 +54595,7 @@ const StyleDesigner = (function () {
             ['__item_number',            _sdT('Stock code (SKU)')],
             ['__item_qty',               _sdT('Quantity')],
             ['__item_price',             _sdT('Unit price')],
+            ['__item_original_price',    _sdT('Original unit price (when discounted, to be struck through)')],
             ['__item_total',             _sdT('Row total')],
             ['__item_image',             _sdT('Image URL')],
             ['__item_image_alt',         _sdT('Image alt text')],
@@ -57056,6 +57205,7 @@ const StyleDesigner = (function () {
                 ])
             ])];
         }
+        if (section === 'volunteering') return _sdAccountVolunteeringPart();
         if (section === 'referral') {
             var when = function (flag, props) {
                 return Object.assign({}, props || {}, { _bindings: { eo_visible_if: flag } });
@@ -57103,6 +57253,103 @@ const StyleDesigner = (function () {
             ])];
         }
         return [];
+    }
+
+    // pg_volunteer_account_part()
+    /* @pg-site-output */
+    function _sdAccountVolunteeringPart() {
+        var meta = 'small text-body-secondary';
+        var item = 'list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2';
+        var el = _sdPartEl;
+        var list = function (source, kids) { return createNode('loop_area', { source: source }, kids); };
+        var yes = function (token) { return _sdPartWhen(token, 'not_empty'); };
+        var no = function (token) { return _sdPartWhen(token, 'empty'); };
+        // Props bound to `token`, and drawn only when the condition `when` holds.
+        var bind = function (key, token, props, when) {
+            var p = Object.assign({}, props, { _bindings: {} });
+            p._bindings[key] = token;
+            return when ? Object.assign(p, { _bindings: Object.assign(p._bindings, when._bindings), _bindParams: when._bindParams }) : p;
+        };
+        var bound = function (tag, cls, name, token, when) { return el(tag, cls, name, bind('text', token, {}, when)); };
+        var words = function (tag, cls, text, when) { return el(tag, cls, text, Object.assign({ text: text }, when)); };
+        var link = function (cls, text, token, blank, when) {
+            return el('a', cls, text, bind('href', token, Object.assign({ text: text, href: '#' },
+                blank ? { target: '_blank', _attrs: [{ name: 'rel', value: 'noopener' }] } : {}), when));
+        };
+        // The badge's colour is a condition on the tone: a class takes no value.
+        var badges = ['success', 'warning', 'info'].map(function (tone) {
+            return bound('span', 'badge text-bg-' + tone, _sdT('Status'), '__volunteer_shift_state_label', _sdPartWhen('__volunteer_shift_tone', 'eq', tone));
+        });
+        var shift = el('div', item, _sdT('Shift'), {}, [
+            el('span', '', _sdT('Heading'), {}, [
+                bound('span', 'fw-semibold', _sdT('Date, time and place'), '__volunteer_shift_when'),
+                el('span', 'd-block ' + meta, _sdT('Details'), {}, [bound('span', '', _sdT('Role'), '__volunteer_shift_role'), el('span', '', _sdT('Separator'), { text: ' ' })].concat(badges)),
+                bound('span', 'd-block ' + meta, _sdT('Note'), '__volunteer_shift_note', yes('__volunteer_shift_note'))
+            ]),
+            bound('div', 'd-flex flex-wrap gap-2', _sdT('Buttons'), '__volunteer_shift_actions_html', yes('__volunteer_shift_has_actions'))
+        ]);
+        var offer = el('div', item, _sdT('Shift'), {}, [
+            el('span', '', _sdT('Heading'), {}, [
+                bound('span', 'fw-semibold', _sdT('Date, time and place'), '__volunteer_offer_when'),
+                bound('span', 'd-block ' + meta, _sdT('Note'), '__volunteer_offer_note', yes('__volunteer_offer_note'))
+            ]),
+            bound('div', 'd-flex flex-wrap gap-2', _sdT('Buttons'), '__volunteer_offer_actions_html')
+        ]);
+        var paper = el('div', item, _sdT('Document'), {}, [
+            el('span', '', _sdT('Heading'), {}, [
+                bound('span', '', _sdT('Document'), '__volunteer_document_kind'),
+                link('small ms-2', _sdT('Open it'), '__volunteer_document_url', true, yes('__volunteer_document_url'))
+            ]),
+            bound('span', meta, _sdT('Valid until'), '__volunteer_document_date', no('__volunteer_document_is_expired')),
+            bound('span', 'small text-danger', _sdT('Expired'), '__volunteer_document_date', yes('__volunteer_document_is_expired'))
+        ]);
+        var card = el('section', 'card mb-4 pg-sw-volunteering', _sdT('Programme'), {}, [el('div', 'card-body', _sdT('Card body'), {}, [
+            bound('h2', 'h5 mb-3', _sdT('Programme'), '__volunteer_programme'),
+            bound('p', meta, _sdT('Note'), '__volunteer_note', yes('__volunteer_note')),
+            words('h3', 'h6 mb-2', _sdT('My next shifts')),
+            el('div', 'list-group mb-3', _sdT('My next shifts'), yes('__volunteer_has_shifts'), [list('account.volunteer_shifts', [shift])]),
+            words('p', meta, _sdT('No shifts yet.'), no('__volunteer_has_shifts')),
+            el('div', '', _sdT('Shifts for you'), yes('__volunteer_takes_shifts'), [
+                words('h3', 'h6 mb-2', _sdT('Shifts for you')),
+                el('div', 'list-group mb-3', _sdT('Shifts for you'), yes('__volunteer_has_offers'), [list('account.volunteer_offers', [offer])]),
+                words('p', meta, _sdT('No shifts for you right now.'), no('__volunteer_has_offers'))
+            ]),
+            el('div', '', _sdT('Hours'), yes('__volunteer_is_active'), [
+                words('h3', 'h6 mb-2', _sdT('Hours')),
+                el('p', meta, _sdT('Scan the poster'), {}, [
+                    words('span', '', _sdT('At your shift, scan the QR poster of your place to check in and out.')),
+                    link('', _sdT('Scan the poster'), '__volunteer_poster_url', false)
+                ]),
+                el('p', meta, _sdT('Approved hours'), {}, [
+                    _sdPartSentence('span', '', _sdT('Approved hours'), _sdT('Approved hours this year: {var:1}.'), '__volunteer_hours'),
+                    link('', _sdT('Get my certificate'), '__volunteer_certificate_url', true)
+                ]),
+                bound('div', '', _sdT('Add hours outside a shift'), '__volunteer_hours_form_html')
+            ]),
+            el('div', '', _sdT('My documents'), yes('__volunteer_shows_documents'), [
+                words('h3', 'h6 mb-2', _sdT('My documents')),
+                el('div', 'list-group mb-3', _sdT('My documents'), yes('__volunteer_has_documents'), [list('account.volunteer_documents', [paper])]),
+                words('p', meta + ' mb-0', _sdT('No documents yet.'), no('__volunteer_has_documents')),
+                bound('div', '', _sdT('Upload a new one'), '__volunteer_document_form_html', yes('__volunteer_takes_documents'))
+            ]),
+            el('div', '', _sdT('Shift calls'), yes('__volunteer_has_calls'), [
+                words('h3', 'h6 mt-5 mb-2', _sdT('Shift calls')),
+                bound('div', '', _sdT('Shift calls'), '__volunteer_calls_form_html'),
+                words('p', meta + ' mt-2 mb-0', _sdT('The reminder the day before your shift comes either way.'))
+            ]),
+            bound('div', 'd-flex flex-wrap gap-2 mt-5', _sdT('Buttons'), '__volunteer_moves_html', yes('__volunteer_has_moves'))
+        ])]);
+        return [el('div', '', _sdT('My volunteering'), { _bindings: { eo_visible_if: 'has_volunteering' } }, [list('account.volunteer_programmes', [card])])];
+    }
+
+    // The box around the list `source` inside the part's tree `node`.
+    function _sdAccountVolunteerList(node, source) {
+        var found = null;
+        (node.children || []).some(function (c) {
+            found = (c.type === 'loop_area' && c.props.source === source) ? node : _sdAccountVolunteerList(c, source);
+            return found;
+        });
+        return found;
     }
 
     // Whether a my account section opens into elements.
@@ -57168,7 +57415,35 @@ const StyleDesigner = (function () {
         }).join('') + '</div>';
     }
 
-    // pg_volunteer_page_html() in the site's look (pg_volunteer_page_site_classes())
+    // The buttons and closed forms of the volunteering card, as
+    // pg_volunteer_programme_values() makes them, without the hidden fields:
+    // a shift's by its state (pg_volunteer_signup_state()), else the piece named.
+    /* @pg-site-output */
+    function _sdAccountVolunteerForm(piece) {
+        var danger = 'btn btn-sm btn-outline-danger', quiet = 'btn btn-sm btn-outline-secondary';
+        var button = function (cls, label, confirm) {
+            if (!confirm) return '<form method="post" action="#" class="d-inline"><button type="submit" class="' + cls + '">' + esc(label) + '</button></form>';
+            return '<details><summary class="' + cls + '">' + esc(label) + '</summary><form method="post" action="#" class="d-inline">'
+                + '<p class="small my-2">' + esc(confirm) + '</p><button type="submit" class="' + cls + '">' + esc(_sdT('Yes, cancel')) + '</button></form></details>';
+        };
+        var closed = function (cls, box, label) { return '<details class="' + box + '"><summary class="' + cls + '">' + esc(label) + '</summary></details>'; };
+        switch (piece) {
+            case 'signed': return button(danger, _sdT('Cancel'), _sdT('Cancel this shift? Your place goes to the next volunteer.'));
+            case 'offered': return button(quiet, _sdT('Keep my place'));
+            case 'waiting': return button(danger, _sdT('Leave the waitlist'));
+            case 'swap': return button(danger, _sdT('Withdraw my request'));
+            case 'offer': return button('btn btn-sm btn-primary', _sdT('Sign up') + ' · ' + _sdT('Packer')) + button(quiet, _sdT('Join the waitlist') + ' · ' + _sdT('Driver'));
+            case 'hours': return closed(quiet, 'mb-5', _sdT('Add hours outside a shift'));
+            case 'document': return closed(quiet, 'mt-3', _sdT('Upload a new one'));
+            case 'moves': return closed(quiet, '', _sdT('Pause my volunteering')) + closed(danger, '', _sdT('Leave the programme'));
+            case 'calls': return '<form method="post" action="#" class="d-flex flex-wrap align-items-center gap-3"><span class="form-check form-switch mb-0">'
+                + '<input class="form-check-input" type="checkbox" role="switch" checked><label class="form-check-label">' + esc(_sdT('Ask me when a shift still needs volunteers')) + '</label></span>'
+                + '<button type="submit" class="' + quiet + '">' + esc(_sdT('Save')) + '</button></form>';
+        }
+        return '';
+    }
+
+    // pg_volunteer_programme_html() in the site's look (pg_volunteer_page_site_classes())
     // for one programme: rows in account.volunteering's shape as its next
     // shifts, one shift to sign up for and one document.
     /* @pg-site-output */
@@ -57176,34 +57451,26 @@ const StyleDesigner = (function () {
         rows = rows || [];
         var item = 'list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2';
         var meta = 'small text-body-secondary';
-        var button = function (cls, label, confirm) {
-            if (!confirm) return '<form method="post" action="#" class="d-inline"><button type="submit" class="' + cls + '">' + esc(label) + '</button></form>';
-            return '<details><summary class="' + cls + '">' + esc(label) + '</summary><form method="post" action="#" class="d-inline">'
-                + '<p class="small my-2">' + esc(confirm) + '</p><button type="submit" class="' + cls + '">' + esc(_sdT('Yes, cancel')) + '</button></form></details>';
-        };
-        var danger = 'btn btn-sm btn-outline-danger', quiet = 'btn btn-sm btn-outline-secondary';
         var mine = rows.map(function (r) {
-            var buttons = '';
-            if (r.__volunteering_state === 'signed') buttons = button(danger, _sdT('Cancel'), _sdT('Cancel this shift? Your place goes to the next volunteer.'));
-            else if (r.__volunteering_state === 'offered') buttons = button(quiet, _sdT('Keep my place'));
-            else if (r.__volunteering_state === 'waiting') buttons = button(danger, _sdT('Leave the waitlist'));
-            else if (r.__volunteering_state === 'swap') buttons = button(danger, _sdT('Withdraw my request'));
+            var buttons = _sdAccountVolunteerForm(r.__volunteering_state);
             return '<div class="' + item + '"><span><span class="fw-semibold">' + esc(r.__volunteering_when) + '</span>'
                 + '<span class="d-block ' + meta + '">' + esc(r.__volunteering_role) + ' <span class="badge text-bg-' + esc(r.__volunteering_tone) + '">' + esc(r.__volunteering_state_label) + '</span></span></span>'
                 + (buttons ? '<span class="d-flex flex-wrap gap-2">' + buttons + '</span>' : '') + '</div>';
         }).join('');
-        var role = rows.length ? rows[0].__volunteering_role : _sdT('Packer');
         return '<section class="card mb-4 pg-sw-volunteering"><div class="card-body">'
             + '<h2 class="h5 mb-3">' + esc(rows.length ? rows[0].__volunteering_programme : _sdT('Food bank')) + '</h2>'
             + '<h3 class="h6 mb-2">' + esc(_sdT('My next shifts')) + '</h3>'
             + (mine ? '<div class="list-group mb-3">' + mine + '</div>' : '<p class="' + meta + '">' + esc(_sdT('No shifts yet.')) + '</p>')
             + '<h3 class="h6 mb-2">' + esc(_sdT('Shifts for you')) + '</h3><div class="list-group mb-3"><div class="' + item + '">'
             + '<span><span class="fw-semibold">' + esc('19.12.2026 09:00–13:00 · ' + _sdT('Warehouse')) + '</span></span><span class="d-flex flex-wrap gap-2">'
-            + button('btn btn-sm btn-primary', _sdT('Sign up') + ' · ' + role) + button(quiet, _sdT('Join the waitlist') + ' · ' + _sdT('Driver'))
-            + '</span></div></div>'
+            + _sdAccountVolunteerForm('offer') + '</span></div></div>'
+            + '<h3 class="h6 mb-2">' + esc(_sdT('Hours')) + '</h3><p class="' + meta + '">' + esc(_sdT('At your shift, scan the QR poster of your place to check in and out.')) + ' <a href="#">' + esc(_sdT('Scan the poster')) + '</a></p>'
+            + '<p class="' + meta + '">' + esc(_sdT('Approved hours this year: {var:1}.').replace('{var:1}', '12')) + ' <a href="#">' + esc(_sdT('Get my certificate')) + '</a></p>' + _sdAccountVolunteerForm('hours')
             + '<h3 class="h6 mb-2">' + esc(_sdT('My documents')) + '</h3><div class="list-group mb-3 mb-0"><div class="' + item + '"><span>' + esc(_sdT('Food hygiene certificate')) + '</span>'
-            + '<span class="' + meta + '">' + esc(_sdT('Valid until {var:1}').replace('{var:1}', '31.12.2027')) + '</span></div></div>'
-            + '</div></section>';
+            + '<span class="' + meta + '">' + esc(_sdT('Valid until {var:1}').replace('{var:1}', '31.12.2027')) + '</span></div></div>' + _sdAccountVolunteerForm('document')
+            + '<h3 class="h6 mt-5 mb-2">' + esc(_sdT('Shift calls')) + '</h3>' + _sdAccountVolunteerForm('calls')
+            + '<p class="' + meta + ' mt-2 mb-0">' + esc(_sdT('The reminder the day before your shift comes either way.')) + '</p>'
+            + '<div class="d-flex flex-wrap gap-2 mt-5">' + _sdAccountVolunteerForm('moves') + '</div></div></section>';
     }
 
     // A new list of the member's volunteer shifts, as the volunteering
@@ -57482,6 +57749,8 @@ const StyleDesigner = (function () {
             store_credit: _sdT('The site shows the signed-in member\'s balance, the reward points conversion form when they have points enough, and their cards.'),
             store_credit_convert: _sdT('The site shows this form when the member has points enough to convert; it posts with the form token.'),
             tickets: _sdT('The site lists the signed-in member\'s orders that hold event tickets, each linking to its tickets page.'),
+            volunteering: _sdT('The site shows a card for each programme the signed-in member volunteers in, with only the parts that programme has.'),
+            requests: _sdT('The site lists the signed-in member\'s support requests, latest first, each linking to its page.'),
             referral: _sdT('The site shows the member\'s referral link with Copy and share links, their referrals and the store credit earned; a member without a completed order, or an affiliate, is told why they cannot refer.'),
             referral_link: _sdT('The site shows the member\'s referral link here with its Copy button; nothing while they cannot refer.')
         };
@@ -58401,6 +58670,7 @@ const StyleDesigner = (function () {
                     _sdPartWhen('__return_delivery_several', 'not_empty')),
                 _sdPartSentence('p', 'small text-muted mb-2', _sdT('Last day'), _sdT('You can ask to return these items until {var:1}.'), '__return_delivery_deadline',
                     _sdPartWhen('__return_delivery_deadline', 'not_empty')),
+                _sdPartEl('p', 'small text-muted mb-2', _sdT('Return shipping'), _sdPartValue('__return_delivery_shipping', '', 'not_empty')),
                 _sdPartEl('div', 'table-responsive', _sdT('Products'), {}, [
                     _sdPartEl('table', 'table table-sm align-middle mb-3', _sdT('Table'), {}, [
                         _sdPartEl('thead', '', _sdT('Head'), {}, [
@@ -58559,7 +58829,7 @@ const StyleDesigner = (function () {
             };
             body.push(
                 line(_sdT('Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1}'), 'withdrawal_deadline_firm'),
-                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), 'withdrawal_deadline_estimated'),
+                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), 'withdrawal_deadline_estimated'),
                 line(_sdT('Ended Right of Withdrawal'), _sdT('The right of withdrawal ended on {var:1}.'), 'withdrawal_ended')
             );
         }
@@ -58740,6 +59010,7 @@ const StyleDesigner = (function () {
             ['has_installment_charges', _sdT('There is an instalment commission')],
             ['has_special_offer_code',  _sdT('An offer code was used')],
             ['has_discount',            _sdT('There is a discount')],
+            ['has_applied_offers',      _sdT('Offers were applied to the order')],
             ['has_tax',                 _sdT('There is tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
@@ -59842,7 +60113,7 @@ const StyleDesigner = (function () {
                 if (b.prop === 'text') {
                     var isLinkLabel = (current === '__link_label');
                     var lblD = (node.props._labelDetail != null) ? node.props._labelDetail : _sdT('View');
-                    var lblE = (node.props._labelExpand != null) ? node.props._labelExpand : _sdT('Expand');
+                    var lblE = (node.props._labelExpand != null) ? node.props._labelExpand : _sdT('View');
                     linkLabelInputs =
                         '<div class="sd-sw-linklabel-wrap"' + (isLinkLabel ? '' : ' style="display:none"') + '>' +
                           '<div style="font-size:.66rem;color:#888;margin:6px 0 3px">' +
@@ -61127,7 +61398,7 @@ const StyleDesigner = (function () {
                     llWrap.style.display = on ? '' : 'none';
                     if (on && selectedNode) {
                         if (selectedNode.props._labelDetail == null) selectedNode.props._labelDetail = _sdT('View');
-                        if (selectedNode.props._labelExpand == null) selectedNode.props._labelExpand = _sdT('Expand');
+                        if (selectedNode.props._labelExpand == null) selectedNode.props._labelExpand = _sdT('View');
                     }
                 }
                 if (this.value === '__custom') {
@@ -77643,6 +77914,7 @@ const StyleDesigner = (function () {
                 ['__item_summary',           _sdT('Description summary (one line, plain text)')],
                 ['__item_qty',               _sdT('Quantity')],
                 ['__item_price',             _sdT('Unit price')],
+                ['__item_original_price',    _sdT('Original unit price (when discounted, to be struck through)')],
                 ['__item_total',             _sdT('Row total')],
                 ['__item_image',             _sdT('Image URL')],
                 ['__item_image_alt',         _sdT('Image alt text')],
@@ -77674,6 +77946,15 @@ const StyleDesigner = (function () {
                 ['__step_kind',        _sdT('Kind of step (created, paid, shipped, delivered, cancelled)')],
                 ['__step_note',        _sdT('Note (the reason of a cancellation)')],
                 ['__step_is_estimate', _sdT('Estimated (1 or empty)')]
+            ]
+        },
+        'order.offers': {
+            label: _sdT('Offers applied to the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__offer_code', _sdT('Offer code')],
+                ['__offer_text', _sdT('Offer text')]
             ]
         },
         'order.item_forms': {
@@ -77758,6 +78039,7 @@ const StyleDesigner = (function () {
                 ['__return_delivery_label',      _sdT('Recipient')],
                 ['__return_delivery_several',    _sdT('The order has several deliveries (1 or empty)')],
                 ['__return_delivery_deadline',   _sdT('Return requests accepted until')],
+                ['__return_delivery_shipping',   _sdT('Who pays for sending the goods back')],
                 ['__return_reason_options_html', _sdT('Choices of the reason (HTML)')],
                 ['__return_delivery_note',       _sdT('Note entered')]
             ]
@@ -77942,6 +78224,69 @@ const StyleDesigner = (function () {
                 ['__volunteering_state',       _sdT('State (signed, offered, asked, waiting or swap)')],
                 ['__volunteering_state_label', _sdT('Status')],
                 ['__volunteering_tone',        _sdT('State colour (success, warning or info)')]
+            ]
+        },
+        // The member's volunteer programmes, and each card's shifts, offers and
+        // documents (pg_sw_list_account_volunteer_rows()).
+        'account.volunteer_programmes': {
+            label: _sdT('Volunteer programmes of the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__volunteer_id', _sdT('Volunteer ID')],
+                ['__volunteer_programme', _sdT('Programme')],
+                ['__volunteer_note', _sdT('Note')],
+                ['__volunteer_has_shifts', _sdT('Has next shifts (yes/no)')],
+                ['__volunteer_takes_shifts', _sdT('Takes sign-ups (yes/no)')],
+                ['__volunteer_has_offers', _sdT('Has shifts for the member (yes/no)')],
+                ['__volunteer_is_active', _sdT('Active volunteer (yes/no)')],
+                ['__volunteer_hours', _sdT('Approved hours this year')],
+                ['__volunteer_poster_url', _sdT('Poster scan page URL')],
+                ['__volunteer_certificate_url', _sdT('Certificate page URL')],
+                ['__volunteer_hours_form_html', _sdT('Form for hours outside a shift (HTML)')],
+                ['__volunteer_shows_documents', _sdT('Shows documents (yes/no)')],
+                ['__volunteer_has_documents', _sdT('Has documents (yes/no)')],
+                ['__volunteer_takes_documents', _sdT('Takes a new document (yes/no)')],
+                ['__volunteer_document_form_html', _sdT('Document upload form (HTML)')],
+                ['__volunteer_has_calls', _sdT('Has shift calls (yes/no)')],
+                ['__volunteer_calls_form_html', _sdT('Shift calls form (HTML)')],
+                ['__volunteer_has_moves', _sdT('Can pause or leave (yes/no)')],
+                ['__volunteer_moves_html', _sdT('Pause and leave buttons (HTML)')]
+            ]
+        },
+        'account.volunteer_shifts': {
+            label: _sdT('Next shifts of the programme'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__volunteer_shift_when', _sdT('Date, time and place')],
+                ['__volunteer_shift_role', _sdT('Role')],
+                ['__volunteer_shift_state_label', _sdT('Status')],
+                ['__volunteer_shift_tone', _sdT('State colour (success, warning or info)')],
+                ['__volunteer_shift_note', _sdT('Note')],
+                ['__volunteer_shift_has_actions', _sdT('Offers an action (yes/no)')],
+                ['__volunteer_shift_actions_html', _sdT('Cancel, offer and keep buttons (HTML)')]
+            ]
+        },
+        'account.volunteer_offers': {
+            label: _sdT('Shifts for the member'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__volunteer_offer_when', _sdT('Date, time and place')],
+                ['__volunteer_offer_note', _sdT('Note')],
+                ['__volunteer_offer_actions_html', _sdT('Sign-up buttons (HTML)')]
+            ]
+        },
+        'account.volunteer_documents': {
+            label: _sdT('Documents of the volunteer'),
+            arg: '', argRequired: false,
+            kinds: ['my_account'],
+            rows: [
+                ['__volunteer_document_kind', _sdT('Document')],
+                ['__volunteer_document_url', _sdT('Document URL')],
+                ['__volunteer_document_date', _sdT('Validity (words)')],
+                ['__volunteer_document_is_expired', _sdT('Expired (yes/no)')]
             ]
         },
         'cart.items': {
@@ -78438,6 +78783,31 @@ const StyleDesigner = (function () {
         __volunteering_state:       'signed',
         __volunteering_state_label: _sdT('Signed up'),
         __volunteering_tone:        'success',
+        __volunteer_id:               '1',
+        __volunteer_programme:        _sdT('Food bank'),
+        __volunteer_note:             '',
+        __volunteer_has_shifts:       '1',
+        __volunteer_takes_shifts:     '1',
+        __volunteer_has_offers:       '1',
+        __volunteer_is_active:        '1',
+        __volunteer_hours:            '12',
+        __volunteer_shows_documents:  '1',
+        __volunteer_has_documents:    '1',
+        __volunteer_takes_documents:  '1',
+        __volunteer_has_calls:        '1',
+        __volunteer_has_moves:        '1',
+        __volunteer_shift_when:       '05.12.2026 09:00–13:00 · ' + _sdT('Warehouse'),
+        __volunteer_shift_role:       _sdT('Driver'),
+        __volunteer_shift_state_label: _sdT('Signed up'),
+        __volunteer_shift_tone:       'success',
+        __volunteer_shift_note:       '',
+        __volunteer_shift_has_actions: '1',
+        __volunteer_offer_when:       '19.12.2026 09:00–13:00 · ' + _sdT('Warehouse'),
+        __volunteer_offer_note:       '',
+        __volunteer_document_kind:    _sdT('Food hygiene certificate'),
+        __volunteer_document_url:     '#',
+        __volunteer_document_date:    _sdT('Valid until {var:1}').replace('{var:1}', '31.12.2027'),
+        __volunteer_document_is_expired: '',
         __menu_item_name: _sdT('Menu item'),
         __record_title: _sdT('Getting started'),
         __record_url: '#',
@@ -78651,9 +79021,14 @@ const StyleDesigner = (function () {
         // The tickets and the support requests too.
         if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
+        // The volunteering card's lists as its part draws them.
+        if (source === 'account.volunteer_programmes') return _sdAccountPart('volunteering')[0];
+        if (source.indexOf('account.volunteer_') === 0) return _sdAccountVolunteerList(_sdAccountPart('volunteering')[0], source);
         // The referrals as the referral part draws its rows.
         if (source === 'account.referrals') return _sdAccountPart('referral')[0].children[6];
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
+        // The offers of a placed order as the checkout draws its own.
+        if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -78748,6 +79123,7 @@ const StyleDesigner = (function () {
                         sem('div', 'small text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
+                            text('del', 'me-1', _sdT('Original unit price'), '₺129,90', '__item_original_price', '__item_original_price'),
                             text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
                         ]),
                         text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
@@ -78852,7 +79228,7 @@ const StyleDesigner = (function () {
             return sem(tag, cls, name, { text: sample, _bindings: { text: token } });
         };
         var list = function (kids) { return createNode('loop_area', { source: source }, kids); };
-        if (source === 'checkout.offers') {
+        if (source === 'checkout.offers' || source === 'order.offers') {
             return sem('div', 'alert alert-success small', _sdT('Offers applied to the order'), {}, [
                 sem('div', 'fw-semibold mb-1', _sdT('Heading'), { text: _sdT('Applied Offers') }),
                 sem('ul', 'mb-0 ps-3', _sdT('Offers applied to the order'), {}, [list([
@@ -78926,7 +79302,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -81134,7 +81510,7 @@ const StyleDesigner = (function () {
                                         text: _sdT('View'), href: '#',
                                         cssClass: 'btn btn-sm btn-outline-primary me-auto',
                                         _labelDetail: _sdT('View'),
-                                        _labelExpand: _sdT('Expand'),
+                                        _labelExpand: _sdT('View'),
                                         _bindings: { href: '__detail_url', text: '__link_label' } }),
                                     _sdWishlistHeart('catalog_wishlist'),
                                     // Bindable Add to Cart button.
@@ -82319,6 +82695,18 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('1 item'), cssClass: 'text-muted small mb-1',
                                     _bindings: { text: '__item_qty' } }),
+                                // The unit price an offer lowered: only on
+                                // a line with one, the old price struck.
+                                createNode('semantic', { tag: 'div', cssClass: 'small mb-1', customName: _sdT('Original unit price'),
+                                    _bindings: { show_if: '__item_original_price' },
+                                    _bindParams: { show_if: { op: 'not_empty' } } }, [
+                                    createNode('semantic', { tag: 'del', cssClass: 'text-body-secondary me-1',
+                                        text: _sdMoney(0), customName: _sdT('Original unit price'),
+                                        _bindings: { text: '__item_original_price' } }),
+                                    createNode('semantic', { tag: 'span', cssClass: '',
+                                        text: _sdMoney(0), customName: _sdT('Unit price'),
+                                        _bindings: { text: '__item_price' } })
+                                ]),
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdMoney(0), cssClass: 'fw-semibold mb-0',
                                     _bindings: { text: '__item_total' } })
@@ -82488,7 +82876,7 @@ const StyleDesigner = (function () {
                                     ]),
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
-                                        totalRow(_sdT('Discount'),     '__order_discount',  'text-success'),
+                                        totalRow(_sdT('Discount'),     '__order_discount',  'text-success', 'has_discount'),
                                         totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
@@ -82501,6 +82889,26 @@ const StyleDesigner = (function () {
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5',
                                                 _bindings: { text: '__order_total' } })
+                                        ])
+                                    ])
+                                ]),
+
+                                // ── Applied offers card ──────────────────
+                                createNode('semantic', { tag: 'div',
+                                    cssClass: 'card mb-3', customName: _sdT('Applied Offers'),
+                                    _bindings: { eo_visible_if: 'has_applied_offers' } }, [
+                                    createNode('semantic', { tag: 'div', cssClass: 'card-header' }, [
+                                        createNode('content', { contentType: 'heading', tag: 'h6',
+                                            text: _sdT('Applied Offers'), cssClass: 'mb-0 fw-semibold' })
+                                    ]),
+                                    createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
+                                        createNode('semantic', { tag: 'ul', cssClass: 'mb-0 ps-3 small',
+                                            customName: _sdT('Offers applied to the order') }, [
+                                            createNode('loop_area', { source: 'order.offers' }, [
+                                                createNode('semantic', { tag: 'li', cssClass: '',
+                                                    text: _sdT('10% off your first order'), customName: _sdT('Offer text'),
+                                                    _bindings: { text: '__offer_text' } })
+                                            ])
                                         ])
                                     ])
                                 ]),
@@ -82674,7 +83082,7 @@ const StyleDesigner = (function () {
                                                 _attrs: [{ name: 'rel', value: 'noopener' }],
                                                 _bindings: { href: '__legal_kvkk_url' } })
                                         ]),
-                                        // Last day of the right of withdrawal: 14 days
+                                        // Last day of the right of withdrawal: the legal period
                                         // from the last delivery. One sentence per
                                         // state (firm, resting on planned dates, or
                                         // passed), the day a value of its own.
@@ -82685,7 +83093,7 @@ const StyleDesigner = (function () {
                                                 _sdT('Last day of the right of withdrawal: {var:1}'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_firm' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Estimated Last Day'),
-                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), '__withdrawal_deadline',
+                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_estimated' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Ended'),
                                                 _sdT('The right of withdrawal ended on {var:1}.'), '__withdrawal_deadline',
@@ -84583,7 +84991,7 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex flex-wrap justify-content-between align-items-start gap-3', customName: _sdT('Product') }, [
                         createNode('semantic', { tag: 'div', cssClass: 'flex-grow-1', customName: _sdT('Details') }, [
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Product name'), cssClass: 'mb-1',
-                                _bindings: { text: '__name' } }),
+                                _bindings: { text: '__short_description' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-muted', text: _sdT('Description (long)'), customName: _sdT('Description'),
                                 _bindings: { text: '__description' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-danger', text: _sdT('Out of stock message'), customName: _sdT('Out of Stock'),
@@ -107265,6 +107673,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each parcel sent for the order, with its tracking number.') },
             'l:order.steps': { v: 'l-steps', k: 'order steps status progress tracking list repeat loop',
                                     d: _sdT('Repeats its row for each step of the order, from placed to delivered.') },
+            'l:order.offers': { v: 'l-offers', k: 'applied offers discounts order receipt list repeat loop',
+                                    d: _sdT('Repeats its row for each applied offer of the order, in the words the offer shows.') },
             'l:account.orders': { v: 'l-account-orders', k: 'member orders history account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member.') },
             'l:account.upcoming_bookings': { v: 'l-steps', k: 'member bookings appointments upcoming account list repeat loop',
@@ -107285,6 +107695,14 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each referral of the signed-in member.') },
             'l:account.volunteering': { v: 'l-account-orders', k: 'member volunteer volunteering shifts programme account list repeat loop',
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
+            'l:account.volunteer_programmes': { v: 'l-account-orders', k: 'member volunteer programme card account list repeat loop',
+                                    d: _sdT('Repeats its row for each programme the signed-in member volunteers in.') },
+            'l:account.volunteer_shifts': { v: 'l-account-orders', k: 'volunteer next shifts programme cancel account list repeat loop',
+                                    d: _sdT('Repeats its row for each coming shift of the programme.') },
+            'l:account.volunteer_offers': { v: 'l-account-orders', k: 'volunteer shifts sign up waitlist programme account list repeat loop',
+                                    d: _sdT('Repeats its row for each shift the member can sign up for.') },
+            'l:account.volunteer_documents': { v: 'l-account-orders', k: 'volunteer documents certificate valid until programme account list repeat loop',
+                                    d: _sdT('Repeats its row for each document of the volunteer.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
                                     d: _sdT('Repeats its row for each product in the cart, with its quantity and price.') },
             'l:shipping.items': { v: 'l-cart-items', k: 'items products recipient shipping method restricted list repeat loop',

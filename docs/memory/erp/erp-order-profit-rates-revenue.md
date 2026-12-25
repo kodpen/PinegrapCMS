@@ -10,7 +10,8 @@ description: How the profit pass works out typed rates (payment, shipping, marke
 - Marketplace: per line the listing's `marketplace_product_map.commission` × the line's gross (price × quantity + `tax_total`), else the account's rate; source `estimate` when any line took the listing's rate.
 
 ## How is the revenue worked out?
-- `erp_order_profit_revenue()`: `total + gift_card_discount − tax`, `erp_profit_report()`'s order rule, less the refund without its tax.
+- `erp_order_profit_revenue()`: `total + gift_card_discount − tax − charge tax`, less the refund without its tax. An invoiced order's revenue is its invoice's sum without tax.
+- Charge tax: where shipping, surcharge and instalment charge hold tax (`erp_shipping_taxed()`, everywhere but the US unless set), the part the invoice takes out of them (`erp_order_profit_charge_tax()`). Before #20530 it counted as income: 14.53 on a shipping charge of 77.70. Such orders carry `has_charge_tax` in their `basis`, so the hourly pass works the older ones out again.
 - `refunded_amount` is money paid back, tax included: it comes off as `refunded_amount` × revenue / (total + gift card), with `round()`, capped at the gross. A full refund leaves 0.
 - Before #10792 the refund came off whole, so a fully refunded order showed its tax as a negative revenue and landed in "Sold at a loss".
 

@@ -24,7 +24,7 @@ module: order_reorder, pack, returns
 
 ## What was left?
 - A minimum quantity is no step: "in boxes of six" takes 6 or more, 8 too.
-- An order's delivery note lists what was ordered after a short pick; staff correct the form.
+- An order's delivery note takes the units sent; the rest go on the next one (`erp/erp-waybill-in-parts.md`).
 - The return invoice takes the cost of thrown away goods back out of Profit and loss; "Lost on unfit goods" on Returns names it apart. A typed invoice's return always puts the goods back into stock.
 - Packing slips print one by one, in no order of a drive. A replacement cannot be added to a placed order.
 - The reconciliation letter is sent account by account.

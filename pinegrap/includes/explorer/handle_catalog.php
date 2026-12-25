@@ -290,6 +290,8 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
         $bin_offers = pg_explorer_catalog_bin_offers();
     }
 
+    pg_catalog_items_pictures_shown($groups, $products, $current);
+
     respond(array(
         'status' => 'success',
         'request' => $type,

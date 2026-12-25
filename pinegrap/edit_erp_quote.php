@@ -322,8 +322,10 @@ if (((string) $quote['status'] === 'invoiced') && ((string) ($quote['invoice_sta
         . '<a class="ms-auto" href="edit_erp_invoice.php?id=' . (int) $quote['invoice_id'] . '">' . lang('Open the invoice') . '</a></div>';
 } elseif (((string) $quote['status'] === 'invoiced') && ((string) ($quote['invoice_status'] ?? '') !== '')) {
     $is_draft = ((string) $quote['invoice_status'] === 'draft');
+    $left_unbilled = erp_quote_left_unbilled($quote);
     $output_invoice = '<div class="alert theme-info d-flex flex-wrap gap-3 align-items-center"><i class="bi bi-receipt" aria-hidden="true"></i>'
-        . '<span>' . ($is_draft ? lang('This quote became an invoice draft.') : h(lang(array('string' => 'This quote became invoice {var:1}.', 'vars' => (string) $quote['invoice_number'])))) . '</span>'
+        . '<span>' . ($is_draft ? lang('This quote became an invoice draft.') : h(lang(array('string' => 'This quote became invoice {var:1}.', 'vars' => (string) $quote['invoice_number']))))
+        . (($left_unbilled > 0) ? ' ' . h(lang(array('string' => 'The quote comes to {var:1} more than the invoice. If that part is still to be billed, write it on a new invoice: this quote makes no second one.', 'vars' => erp_money_out_currency($left_unbilled, (string) $quote['currency'])))) : '') . '</span>'
         . '<a class="ms-auto" href="' . ($is_draft ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $quote['invoice_id'] . '">' . ($is_draft ? lang('Open the draft') : lang('Open the invoice')) . '</a></div>';
 } elseif (((string) $quote['status'] === 'invoiced')) {
     $output_invoice = '<div class="alert theme-warning">' . lang('The invoice draft made from this quote was deleted; the quote can be invoiced again.') . '</div>';
@@ -532,7 +534,7 @@ if ($signature !== null) {
                 </div>
             </div>';
 } elseif (!$readonly && erp_signatures_ready() && in_array($state, array('open', 'expired', 'accepted'), true)) {
-    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? (string) $quote['account_title'];
+    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? erp_quote_signer_default($quote);
     unset($_SESSION['software']['erp_quote_signer'][$quote_id]);
 
     $output_signature = '

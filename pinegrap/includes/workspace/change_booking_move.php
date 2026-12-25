@@ -368,34 +368,13 @@ function ws_booking_move_warning($type, $booking_id, $values)
         return '';
     }
 
-    $booking = db_item("SELECT email, phone FROM bookings WHERE id = '" . (int) $booking_id . "'");
+    $booking = db_item("SELECT name, email, phone, user_id FROM bookings WHERE id = '" . (int) $booking_id . "'");
 
     if (!is_array($booking)) {
         return '';
     }
 
-    return ws_booking_move_told_text(
-        (trim((string) $booking['email']) !== '') && ws_booking_move_mail_on(),
-        (trim((string) $booking['phone']) !== '') && !empty(pg_sms_message_settings()['booking_rescheduled']['on']) && pg_sms_ready());
-}
+    $ways = pg_booking_message_ways_now('rescheduled', $booking);
 
-/**
- * Whether the site mails a moved booking: a campaign profile sends it, or
- * a live flow does. Read once a request.
- *
- * @return bool
- */
-function ws_booking_move_mail_on()
-{
-    static $on = null;
-
-    if ($on === null) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
-        $profiles = db_items("SELECT p.enabled, p.action_item_id, p.format, page.page_name
-            FROM email_campaign_profiles p LEFT JOIN page ON p.page_id = page.page_id
-            WHERE p.action = 'booking_rescheduled'");
-        $on = pg_order_shipped_mail_status_of(is_array($profiles) ? $profiles : array(), pg_event_flow_mails('booking.rescheduled')) !== 'none';
-    }
-
-    return $on;
+    return ws_booking_move_told_text(in_array('mail', $ways, true) || in_array('flow', $ways, true), in_array('text', $ways, true));
 }

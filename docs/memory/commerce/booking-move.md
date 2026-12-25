@@ -18,10 +18,10 @@ module: booking_move
 ## How is it written?
 - `pg_booking_move()` is the one function for every caller: the refusal (`closed`, `staff`, `time`, `taken`), then `pg_booking_move_write()`: the locks of both members (lower id first), the overlap check without the own row, one UPDATE of staff, start, end and slot `WHERE` id, status, start and staff as read; 1062 is `taken`, 0 rows `changed`.
 - Then the audit line (type `booking`, the staff member and times that changed) and `pg_booking_changed($id, 'rescheduled', $tell, $booking)`, whose event says where the booking stood (`api/api-booking-move.md`). The Site Log line names who is signed in; the API passes its owner's name. With "Tell the customer" unticked the event `booking.rescheduled` is still announced; only the mail and text stay out. Calendars and reminders read the row.
-- With no such mail or text switched on, or no address for it, the step's help says before the move that the customer hears nothing; the cancel field on Edit Booking too (`pg_booking_message_ways_now()`, `pg_booking_untold_ahead_text()`, #20235). What was really made is said after the change (#20250).
+- "Tell the customer" is drawn ticked, and its help names what goes: e-mail, text message, both, or nothing, then with a link to Settings › Bookings › Messages; the cancel field on Edit Booking too (`pg_booking_message_ways_now()`, `pg_booking_message_ahead_text()`, #20235, #20197). The first move makes the site's moved-booking e-mail: [[booking-mail-profiles]].
 - The form carries `updated_at`: a stale one answers "changed meanwhile" and stays on the step, member, day, time and tick kept in the address (`pg_booking_move_url()`).
 
-- With the tick on and no message made, Edit Booking warns: [[booking-untold-customer]].
+- What was really made is said after the change: [[booking-untold-customer]].
 
 ## How is the step drawn?
 - `pg_booking_move_step_html()`: a GET form for member and day (a change reloads; without script a button "Show free times"), the times as radio buttons in a wrapping `pg-seg`. New booking draws its times as a select.

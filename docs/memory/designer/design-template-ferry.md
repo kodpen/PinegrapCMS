@@ -17,7 +17,7 @@ description: Ferry template (pinegrap-ferry): routes with a page each, ports wit
 ## How does it work without new product behaviour?
 - Routes and ports are fixed data drawn as cards and pages; timetables a card per port and season with each departure a `<time>`; fares a table per kind with the figure through `$money()`, never a price engine. A route link carries the route's title, an answer of the Route pick lists.
 - Travel notices are a collection ([[collection-fields]]) with a kind, the route as a pick list and an office field `featured`.
-- A booking request is a request, never a ticket: `_cf.url_param` prefill, dates with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Group enquiries alike.
+- A booking request is a request, never a ticket: `_cf.url_param` prefill, dates `min_date`, `not_before`, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Group enquiries alike.
 - Not built: availability, online tickets, payment, prices by vehicle length, ship tracking, weather.
 
 ## What is the pfy- look?

@@ -20,6 +20,139 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The names of the record columns a list's search can read, the one place
+ * they are listed. Pure.
+ *
+ * @param bool $payment whether forms has the fee columns
+ *                      (pg_form_payment_ready())
+ * @return string[]
+ */
+function pg_sw_list_search_names($payment)
+{
+    $names = array('reference_code', 'submitted_form_id', 'submitter_name', 'submitter');
+    if ($payment) $names[] = 'order_number';
+
+    return $names;
+}
+
+/**
+ * The record columns the designer's "Searchable fields" offers beside a
+ * form's own fields, each with its label. A column whose name a field of the
+ * form has is left out, as that field is what the search reads.
+ *
+ * @param array $form_field_names names of the form's fields
+ * @param bool  $payment          pg_form_payment_ready()
+ * @return array[] rows of name, label
+ */
+function pg_sw_list_search_choices($form_field_names, $payment)
+{
+    $standard = pg_sw_standard_fields();
+    $choices  = array();
+    foreach (pg_sw_list_search_columns(pg_sw_list_search_names($payment), $form_field_names, $payment) as $name) {
+        $label = isset($standard[$name]) ? $standard[$name]['label'] : '';
+        if ($name === 'order_number') $label = lang('Order Number');
+        $choices[] = array('name' => $name, 'label' => (string)$label);
+    }
+
+    return $choices;
+}
+
+/**
+ * What a list's search reads for this visitor. Whoever may edit the form's
+ * records searches all that is named. For anybody else a column of the
+ * record is searched when the rows show it (the reference code also when
+ * their links carry it), and a field of the form unless it is for office use
+ * only. What is left out counts as never named. Pure.
+ *
+ * @param string[] $columns     pg_sw_list_search_columns()'s answer
+ * @param array[]  $fields      the form's fields among the names: id,
+ *                              office_use_only
+ * @param array    $shown       the identifiers the rows show, as keys
+ * @param bool     $code_linked whether the link to a record holds its code
+ * @param bool     $edits       whether the visitor may edit the records
+ * @return array{columns:string[],field_ids:int[]}
+ */
+function pg_sw_list_search_reads($columns, $fields, $shown, $code_linked, $edits)
+{
+    $links = $code_linked && (isset($shown['form_item_view']) || isset($shown['__detail_url']));
+    $reads = array('columns' => array(), 'field_ids' => array());
+    foreach ($columns as $column) {
+        if ($edits || isset($shown[$column]) || ($column === 'reference_code' && $links)) $reads['columns'][] = $column;
+    }
+    foreach ($fields as $field) {
+        if ($edits || empty($field['office_use_only'])) $reads['field_ids'][] = (int)$field['id'];
+    }
+
+    return $reads;
+}
+
+/**
+ * The identifiers a list's rows show whoever sees the row, as keys: those of
+ * the row template outside parts that a condition may leave out, and those a
+ * drawn link to another page carries. Pure.
+ *
+ * @param string $template the row template, its conditions marked
+ * @param array  $links    pg_sw_page_link_bindings(), resolved
+ * @return array
+ */
+function pg_sw_list_search_row_tokens($template, $links)
+{
+    $template = preg_replace(array(
+        '/<!--pg-vis:(?!has_records:)[a-z0-9_]+:(\d+)-->.*?<!--\/pg-vis:\1-->/s',
+        '/<!--pg-if:([^:]+):(\d+):.*?-->.*?<!--\/pg-if:\1:\2-->/s',
+    ), '', (string)$template);
+    if (!is_string($template)) return array();
+
+    $tokens = pg_sw_template_tokens($template);
+    $drawn  = array();
+    foreach ((array)$links as $token => $link) {
+        if (isset($tokens[$token]) && !empty($link['base'])) $drawn[] = $link;
+    }
+
+    return $tokens + pg_sw_page_link_tokens($drawn);
+}
+
+/**
+ * Whether the visitor of this request may edit the form's records, for what a
+ * list lets them search by. The visitor a preview draws for may not.
+ *
+ * @param int $custom_form_page_id the list's form
+ * @return bool
+ */
+function pg_sw_list_visitor_edits($custom_form_page_id)
+{
+    $viewer = pg_preview_as_viewer();
+
+    return $viewer['signed_in'] && !$viewer['preview'] && pg_sw_can_edit_submitted_forms($custom_form_page_id);
+}
+
+/**
+ * pg_sw_list_search_reads() for the visitor of this request.
+ *
+ * @param string[] $columns             pg_sw_list_search_columns()'s answer
+ * @param array[]  $fields              the form's fields among the names
+ * @param string   $template            the list's row template
+ * @param array    $links               the template's links to other pages
+ * @param int      $detail_page_id      the list's detail page
+ * @param int      $custom_form_page_id the list's form
+ * @return array{columns:string[],field_ids:int[]}
+ */
+function pg_sw_list_search_visitor_reads($columns, $fields, $template, $links, $detail_page_id, $custom_form_page_id)
+{
+    $edits  = pg_sw_list_visitor_edits($custom_form_page_id);
+    $shown  = array();
+    $target = array('page_name' => '', 'pretty' => false);
+    if ($columns && !$edits) {
+        $shown = pg_sw_list_search_row_tokens($template, $links);
+        // A name the form's own field answers to shows that field, not the column.
+        foreach (pg_sw_form_yields($shown, $custom_form_page_id) as $name) unset($shown[$name]);
+        $target = pg_sw_list_detail_target($detail_page_id, $custom_form_page_id);
+    }
+
+    return pg_sw_list_search_reads($columns, $fields, $shown, $target['page_name'] !== '' && !$target['pretty'], $edits);
+}
+
+/**
  * The record columns among a list's search_fields. A field of the form with
  * the same name wins, as such a list already searches it. Pure.
  *
@@ -36,9 +169,7 @@ function pg_sw_list_search_columns($search_fields, $form_field_names, $payment)
         $taken[mb_strtolower(trim((string)$name), 'UTF-8')] = true;
     }
 
-    $known = array('reference_code', 'submitted_form_id', 'submitter_name', 'submitter');
-    if ($payment) $known[] = 'order_number';
-
+    $known   = pg_sw_list_search_names($payment);
     $columns = array();
     foreach ((array)$search_fields as $name) {
         if (!is_scalar($name)) continue;
@@ -162,6 +293,40 @@ function pg_sw_list_search_record_sql($columns, $query)
 }
 
 /**
+ * The condition of a list's search box: the whole typed text in one of the
+ * columns or, where several words are typed, every word in any of them, as
+ * the shop's search reads them (pg_product_search_words()): "Orwell George"
+ * finds the title whose author is "Orwell, George". A text in quotes, one
+ * word, a day (4. 3. 2027) and more than eight words are looked for whole
+ * alone. Pure but for $match.
+ *
+ * @param string   $query the typed text
+ * @param callable $match a text => the conditions that find it, joined with
+ *                        OR; none when no column can hold it
+ * @param string   $format the page's date format, by which a day is told
+ * @return array 'where' => the condition, 'whole' => the one of the whole
+ *               text, to list those records first; '' when it is the same
+ */
+function pg_sw_list_search_conditions($query, $match, $format = '')
+{
+    // A text that can be in none of the columns finds nothing, not every record.
+    $any = function ($text) use ($match) {
+        $sql = call_user_func($match, $text);
+
+        return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
+    };
+
+    $whole = $any((string) $query);
+    $words = (pg_sw_list_search_day($query, $format) === '') ? pg_product_search_words($query) : array();
+
+    if (!$words) {
+        return array('where' => $whole, 'whole' => '');
+    }
+
+    return array('where' => '(' . $whole . ' OR (' . implode(' AND ', array_map($any, $words)) . '))', 'whole' => $whole);
+}
+
+/**
  * A day typed the way the page prints its dates, as the answers store it:
  * 4/3/2027 is 2027-03-04 where the day comes first and 2027-04-03 where the
  * month does. A year typed first is always year, month, day. '' for text
@@ -201,36 +366,4 @@ function pg_sw_list_search_found($found, $column, $query, $format)
     $day = pg_sw_list_search_day($query, $format);
 
     return ($day === '') ? $found : "($found OR $column LIKE '$day%')";
-}
-
-/**
- * The condition of a list's search box: the whole typed text in one of the
- * columns or, where several words are typed, every word in any of them, as
- * the shop's search reads them (pg_product_search_words()): "Orwell George"
- * finds the title whose author is "Orwell, George". A text in quotes, one
- * word and more than eight are looked for whole alone. Pure but for $match.
- *
- * @param string   $query the typed text
- * @param callable $match a text => the conditions that find it, joined with
- *                        OR; none when no column can hold it
- * @return array 'where' => the condition, 'whole' => the one of the whole
- *               text, to list those records first; '' when it is the same
- */
-function pg_sw_list_search_conditions($query, $match)
-{
-    // A text that can be in none of the columns finds nothing, not every record.
-    $any = function ($text) use ($match) {
-        $sql = call_user_func($match, $text);
-
-        return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
-    };
-
-    $whole = $any((string) $query);
-    $words = pg_product_search_words($query);
-
-    if (!$words) {
-        return array('where' => $whole, 'whole' => '');
-    }
-
-    return array('where' => '(' . $whole . ' OR (' . implode(' AND ', array_map($any, $words)) . '))', 'whole' => $whole);
 }

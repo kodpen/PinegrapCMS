@@ -219,5 +219,10 @@ function erp_waybill_ship_date_line($waybill)
         return '';
     }
 
+    // The order's date is the day the address's first part left.
+    if (((int) ($waybill['ship_to_id'] ?? 0) > 0) && ((erp_waybill_parts(erp_waybills_for_order((int) $waybill['order_id']), (int) $waybill['ship_to_id'])[(int) $waybill['id']] ?? 0) > 1)) {
+        return '';
+    }
+
     return lang(array('string' => 'The order\'s ship date is now {var:1}. The delivery note keeps its own.', 'vars' => prepare_form_data_for_output($date, 'date', false)));
 }
