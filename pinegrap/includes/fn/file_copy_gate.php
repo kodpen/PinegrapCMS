@@ -58,6 +58,13 @@ function pg_folder_right_refused_message($name)
     return lang(array('string' => '{var:1} holds files you may not open, so its access was not changed.', 'vars' => array((string) $name)));
 }
 
+// Why an end date typed for a folder right is not taken
+// (pg_folder_right_end()). $name is the folder's, or the folders'.
+function pg_folder_right_end_message($name)
+{
+    return lang(array('string' => 'The access to {var:1} cannot end on the last day of the year 9999 or later. For an access without end, leave the end date empty.', 'vars' => array((string) $name)));
+}
+
 // $items (picker items with id) with each one whose id is in $refused marked
 // 'refused' with $text, so a picker lists it but it cannot be chosen. An item
 // already marked keeps its own reason. Pure.
