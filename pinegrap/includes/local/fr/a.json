@@ -5218,7 +5218,7 @@
     "Accounts": "Comptes",
     "Accounts (CSV)": "Comptes (CSV)",
     "Accounts and sign-in": "Comptes et connexion",
-    "Accounts and sign-in: values posted for rows only an administrator can change were left out ({var:1})": "Comptes et connexion : les valeurs envoyées pour des lignes que seul un administrateur peut modifier n'ont pas été enregistrées ({var:1})",
+    "Accounts and sign-in: values posted for rows only an administrator can change were left out ({var:1})": "Comptes et connexion : les valeurs envoyées pour des lignes que seul un administrateur peut modifier n’ont pas été enregistrées ({var:1})",
     "Accounts and sync": "Comptes et synchronisation",
     "Accounts are connected in the {var:1} panel of the Connections list.": "Les comptes se connectent dans le panneau {var:1} de la liste Connexions.",
     "Accounts are connected on the {var:1} page of Connections, where its application is set up.": "Les comptes se connectent sur la page {var:1} de Connexions, où son application est configurée.",
