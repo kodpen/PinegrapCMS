@@ -7,7 +7,7 @@ module: drawing_3d_loop
 ## How does a person make a 3D drawing move? (#20806)
 - The fold "Movement" of a drawing's panel, over "Scene": a select for each thing (None, Floating, Spin, Sway, Swing, Pulse, Hop), "Length" 2 to 8 seconds, "Make the loop". "Set by the assistant": a list, numbers or keys of an assistant's recipe.
 - `assets/js/pg_image_editor_drawing3dloop.js` (part `drawing3dloop`), `includes/fn/drawing_3d_loop.php`, both loaded only with the editor.
-- An assistant cannot order a loop yet (`plans/canvas-3d-drawings.md`, TH13b).
+- An assistant cannot order a loop yet: `seconds` of `draw_3d` and the background way `address` come after a talk's design can hold a drawing. They order through `pg_drawing_3d_loop_fields()` and read `pg_drawing_3d_loop_told()`; `M.drawing3dLoopTake()` lays a loop from `loop.want`.
 
 ## What does the drawing keep?
 - `drawing3d.loop` { `move` {thing: movement, '' for none}, `seconds`, `of` (the drawing it is made of), `want` (the loop awaited), `made` {id, clear, seconds, width, height, fileId, name, url} }.
