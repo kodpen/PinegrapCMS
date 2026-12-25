@@ -207,6 +207,8 @@ description: Generated from the module field of the memory files: each includes/
 - `connections_screen`: [[connections-accounting-page]], [[connections-accounting-provider-gate]], [[connections-accounts-signin-page]], [[connections-address-merchant-page]], [[connections-backup-accounts]], [[connections-chat-notify-page]], [[connections-claude-page]], [[connections-communication-page]], [[connections-google-reviews-page]], [[connections-google-translate-page]], [[connections-list-opens-card]], [[connections-mailboxes-accounts]], [[connections-marketplace-provider-gate]], [[connections-mcp-connector-page]], [[connections-one-place]], [[connections-page-finishes]], [[connections-payment-gateways-page]], [[connections-payment-services-page]], [[connections-registry-hunt]], [[connections-return-to-card]], [[connections-screen-drawers]], [[connections-screen-layout]], [[connections-screen-search]], [[connections-service-page]], [[connections-service-page-layout]], [[connections-shipping-services-page]], [[connections-sms-providers-page]], [[connections-stripe-page]], [[payment-provider-changed-hunt]], [[settings-crossings-rule]]
 - `consent`: [[cookie-consent-held-players]], [[cookie-consent-marked-players]], [[cookie-returning-visitor]], [[fn-module-errors-mail-backup-consent]], [[site-bottom-corner]], [[visitor-keyboard-reader-hunt]]
 - `consent_players`: [[cookie-consent-held-players]]
+- `consent_staff`: [[staff-answer-consent-rows]]
+- `consent_trail`: [[staff-answer-consent-rows]]
 - `contact_bookings`: [[contact-card-bookings]]
 - `contact_duplicates`: [[contact-duplicates-by-phone]]
 - `contact_group_joined_once`: [[contact-group-joined-once]], [[trade-fair-contacts-hunt]]
