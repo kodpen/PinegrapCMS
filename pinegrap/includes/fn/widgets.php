@@ -2601,14 +2601,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg) {
+        $search_day_format = pg_sw_default_date_format('date');
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_field_ids);
                 // A typed backslash, % or _ is a plain character, not a LIKE escape.
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
                 // Dates are stored as 2027-03-04 and typed as the page prints them.
-                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, pg_sw_default_date_format('date'));
+                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, $search_day_format);
                 $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
@@ -2640,7 +2641,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 $search_or = $record_or;
             }
             return $search_or;
-        });
+        }, $search_day_format);
         $search_where = ' AND ' . $search_found['where'];
         // What only the words find comes after what holds the text as typed.
         if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
