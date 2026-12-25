@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-390
-description: Decisions made, product part 390 (2026-12-26, owner, to the architect): what an assistant asks a person looks alike everywhere; before a job Pinegrap AI asks questions as a stack like a channel's agent questions
+description: Decisions made, product part 390 (2026-12-26, owner): what an assistant asks a person looks alike everywhere; before a job it asks questions as a stack, answered together by one Send
 ---
 
 ## Where are the rules and the earlier parts?
