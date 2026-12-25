@@ -636,6 +636,8 @@
     "Part service history": "Historique d’entretien partiel",
     "Part time": "Temps partiel",
     "Part to take (1 the first, -1 the last)": "Partie à prendre (1 la première, -1 la dernière)",
+    "Part {var:1} of the order": "Partie {var:1} de la commande",
+    "Part {var:1} of the order's goods for this address": "Partie {var:1} des articles de la commande pour cette adresse",
     "Part {var:1} of the payment was not recorded: {var:2}": "La partie {var:1} du paiement n’a pas été enregistrée : {var:2}",
     "Part {var:1}: amount": "Partie {var:1} : montant",
     "Part {var:1}: how it is paid": "Partie {var:1} : moyen de paiement",

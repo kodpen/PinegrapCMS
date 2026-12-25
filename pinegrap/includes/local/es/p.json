@@ -636,6 +636,8 @@
     "Part service history": "Historial de mantenimiento parcial",
     "Part time": "Tiempo parcial",
     "Part to take (1 the first, -1 the last)": "Parte que se toma (1 la primera, -1 la última)",
+    "Part {var:1} of the order": "Parte {var:1} del pedido",
+    "Part {var:1} of the order's goods for this address": "Parte {var:1} de los artículos del pedido para esta dirección",
     "Part {var:1} of the payment was not recorded: {var:2}": "La parte {var:1} del pago no se registró: {var:2}",
     "Part {var:1}: amount": "Parte {var:1}: importe",
     "Part {var:1}: how it is paid": "Parte {var:1}: cómo se paga",

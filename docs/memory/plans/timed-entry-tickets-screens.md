@@ -3,7 +3,7 @@ name: timed-entry-tickets-screens
 description: Plan timed-entry-tickets, how each screen is put together: Ticket kinds on Edit Event, the reserve form, moving a date, the door's day, Close this day, Day with times, Create Order, the report
 ---
 ## Edit Event (TT1)
-- Under "Product" a card "Ticket kinds": a table with a row a kind (product select, "Places per piece" number box, a handle to sort, "Remove"), and "Add kind". With one row the card reads as today's single product. A line under the table says how many places a date has and that all kinds share them.
+- Under "Product" a card "Ticket kinds": a table with a row a kind (product select, "Places per piece" and "Most per date" number boxes, a handle to sort, "Remove"), and "Add kind". With one row the card reads as today's single product. A line under the table says how many places a date has and that all kinds share them. Beside the reservation switches a row "Bookings close": a number box with minutes, hours or days "before the start", empty for as before.
 
 ## The reserve form on the site (TT2)
 - Where the form had one quantity box it lists the kinds: name, price, a stepper each, and under them the places left. A kind that no longer fits reads "Full" with the waiting list's link. One "Reserve" button for all.
