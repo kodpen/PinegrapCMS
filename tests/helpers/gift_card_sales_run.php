@@ -92,6 +92,8 @@ function waf_table_has_column($table, $column) { return pg_schema_has($table, $c
 function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function api_money($amount) { return (int) $amount; }
+// This shop's refunds name no lines, so no unit was given back before it was sent.
+function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 
 foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
     'api/resources/reports', 'dashboard/v2/cards/goals', 'dashboard/widgets/widget_3') as $file) {
