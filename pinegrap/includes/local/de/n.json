@@ -3768,6 +3768,7 @@
     "Not selling": "Verkauft sich nicht",
     "Not sent": "Nicht gesendet",
     "Not sent from {var:1}: {var:2}": "Nicht von {var:1} gesendet: {var:2}",
+    "Not sent yet": "Noch nicht versendet",
     "Not sent. It is switched on under {var:1}.": "Nicht gesendet. Es wird unter {var:1} eingeschaltet.",
     "Not sent. The e-mail is back in its form as a draft.": "Nicht gesendet. Die E-Mail liegt wieder als Entwurf in ihrem Formular.",
     "Not sent: the address bounced or complained.": "Nicht gesendet: Die Adresse ist unzustellbar oder hat sich beschwert.",

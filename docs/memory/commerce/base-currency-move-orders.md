@@ -23,7 +23,7 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 
 ## What happens to carts?
 - An open cart keeps no code: it is priced again when read (`market_cart.php`). A donation and an offer's line are converted by the catalogue's part.
-- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
+- A cart with a payment started (`transaction_id` but for a PayPal Express token, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
 - A market's cart gets today's rate, as the checkout seals it.
 
 ## What is read while the job runs?
