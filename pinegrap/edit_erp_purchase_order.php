@@ -403,7 +403,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break">' . h((string) $mail['to_address'])
+                <td class="text-break">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($mail_status[1]) . '">' . h($mail_status[0]) . '</span></td>

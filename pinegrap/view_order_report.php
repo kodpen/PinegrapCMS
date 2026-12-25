@@ -1837,6 +1837,9 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
             $summarize_by_name = get_month_name_from_number($summarize_by_name);
             break;
             
+        case 'billing_email_address':
+            return pg_privacy_shown_address($summarize_by_name, 'words');
+
         // Named with the API's sales groups.
         case 'order_status':
         case 'currency_code':

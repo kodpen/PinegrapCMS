@@ -1091,6 +1091,15 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
     $parts = $paid_known ? pg_order_part_payments($rows) : array();
     // A counter sale has no payment method: its receipts say what was paid.
     $received = pg_counter_sale_received($ids);
+    // A cancelled one's are asked for by themselves: they may be off its
+    // invoice. A page without such a sale asks nothing.
+    $cancelled = array();
+    foreach ($rows as $row) {
+        if (((string) $row['status'] === 'cancelled') && isset($received[(int) $row['id']]) && ((int) ($row['paid_at'] ?? 0) === 0)) {
+            $cancelled[] = (int) $row['id'];
+        }
+    }
+    $cancel_received = $paid_known ? pg_counter_sale_cancel_received($cancelled) : array();
     $states = array();
 
     foreach ($rows as $row) {
@@ -1103,6 +1112,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         }
 
         $row['part_payment'] = $parts[$id] ?? null;
+        $row['counter_received'] = $cancel_received[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
             ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)

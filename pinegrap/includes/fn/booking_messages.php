@@ -830,7 +830,7 @@ function pg_booking_event_payload($row, $before = array())
         'staff_id'   => (int) $row['staff_id'],
         'user_id'    => (int) $row['user_id'],
         'name'       => (string) $row['name'],
-        'email'      => (string) $row['email'],
+        'email'      => pg_privacy_shown_address($row['email'], 'api'),
         'start_at'   => $iso($row['start_at']),
         'end_at'     => $iso($row['end_at']),
         'status'     => (string) $row['status'],
@@ -885,7 +885,7 @@ function pg_booking_message_send($row, $event, $hours = 0)
         return;
     }
 
-    if (((string) $row['email'] !== '') && in_array($event, array('rescheduled', 'cancelled'), true)) {
+    if ((pg_privacy_shown_address($row['email']) !== '') && in_array($event, array('rescheduled', 'cancelled'), true)) {
         pg_booking_mail_profile_ensure($action);
     }
 
@@ -922,7 +922,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
     $values['service'] = pg_tr_data_text($values['service']);
     $person = pg_booking_message_person($row);
 
-    if ((string) $row['email'] !== '') {
+    if (pg_privacy_shown_address($row['email']) !== '') {
         // The name and the account tell apart people who share an address.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
         $contact_id = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
@@ -987,7 +987,7 @@ function pg_booking_message_ways($event, $row, $mail_actions, $sms_events, $flow
         return $ways;
     }
 
-    if ((trim((string) ($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
+    if ((trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
         $ways[] = 'mail';
     }
 
@@ -995,7 +995,7 @@ function pg_booking_message_ways($event, $row, $mail_actions, $sms_events, $flow
         $ways[] = 'text';
     }
 
-    if ($flow && (trim((string) ($row['email'] ?? '')) !== '') && !in_array('mail', $ways, true)) {
+    if ($flow && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && !in_array('mail', $ways, true)) {
         $ways[] = 'flow';
     }
 
@@ -1231,7 +1231,7 @@ function pg_booking_message_ways_made($row, $event, $since)
         $ways[] = 'text';
     }
 
-    if (!in_array('mail', $ways, true) && (trim((string) ($row['email'] ?? '')) !== '') && pg_booking_flow_mails(pg_booking_message_action($event))) {
+    if (!in_array('mail', $ways, true) && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && pg_booking_flow_mails(pg_booking_message_action($event))) {
         $ways[] = 'flow';
     }
 
