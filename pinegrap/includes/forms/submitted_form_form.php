@@ -272,14 +272,19 @@ function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
  * @param object $liveform
  * @param array  $fields     form_fields rows: id, type
  * @param bool   $whole_form
+ * @param array  $not_offered  ids of the fields left to their stored answers
  * @return array
  */
-function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_offered = array())
 {
     $given = array();
 
     foreach ($fields as $field) {
         $id = (string) $field['id'];
+
+        if (in_array($field['id'], $not_offered, true)) {
+            continue;
+        }
 
         if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
             if (!empty($_FILES[$id]['name'])) {

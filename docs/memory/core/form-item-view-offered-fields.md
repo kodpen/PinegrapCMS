@@ -7,6 +7,7 @@ description: A visitor's save from a form item view page writes the fields the p
 - The fields the page offers, worked out at the save from the page's layout texts (collections a and b) without drawing it: `pg_submitted_form_page_layouts()` and `pg_submitted_form_page_offers()` (`includes/forms/submitted_form_form.php`).
 - Offered: a layout text names the field (`^^name^^`, also inside a condition), or a form drawn in that text prints it by its id (`name="12"`, `12[]`, `rows_12`).
 - A value the page's hook code sets is saved; the panel's Edit Submitted Form is not asked.
+- The form's rules (shown when, required when) read the stored answer of any other field (`$not_offered`, `pg_submitted_form_posted_answers()`).
 
 Tests: `tests/submitted_form_page_offers_test.php`.
 

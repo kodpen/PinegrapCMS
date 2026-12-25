@@ -43,6 +43,35 @@ function test_page_offers_the_fields_a_form_in_its_layout_prints()
 	}
 }
 
+function test_page_offers_decides_the_answers_the_rules_read()
+{
+	$liveform = new class {
+		public function get_field_value($name)
+		{
+			return array('1' => 'Yes', '2' => 'No')[$name] ?? '';
+		}
+	};
+	$fields = array(
+		array('id' => '1', 'type' => 'radio button'),
+		array('id' => '2', 'type' => 'text box'),
+		array('id' => '3', 'type' => 'file upload'),
+		array('id' => '4', 'type' => 'file upload'),
+	);
+	$post = $_POST;
+	$files = $_FILES;
+	$_POST = array('1' => 'Yes', '2' => 'No');
+	$_FILES = array('3' => array('name' => 'a.pdf'), '4' => array('name' => 'b.pdf'));
+
+	$all = pg_submitted_form_posted_answers($liveform, $fields, false);
+	$held = pg_submitted_form_posted_answers($liveform, $fields, false, array('2', '4'));
+
+	$_POST = $post;
+	$_FILES = $files;
+
+	pg_assert_same(array('1' => 'Yes', '2' => 'No', '3' => 'a.pdf', '4' => 'b.pdf'), $all);
+	pg_assert_same(array('1' => 'Yes', '3' => 'a.pdf'), $held, 'the others are left to the stored answers, files too');
+}
+
 function test_page_offers_is_asked_by_the_save()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
@@ -52,6 +81,8 @@ function test_page_offers_is_asked_by_the_save()
 	$offers = strpos($source, 'pg_submitted_form_page_offers($field, $page_layouts)');
 	pg_assert_true(($offers !== false) && ($offers < strpos($source, 'eval(prepare_for_eval($hook_code))')), 'before the hook code, whose changes are written');
 	pg_assert_contains("(isset(\$_FILES[\$field['id']]) == true) && !in_array(\$field['id'], \$not_offered, true)", $source, 'files too');
+
+	pg_assert_contains('pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered)', $source, 'the rules too');
 
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php')", $module, 'loaded only where it is asked');
