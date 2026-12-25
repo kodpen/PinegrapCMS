@@ -3127,6 +3127,7 @@
     "Runs today": "Bugünkü çalışmalar",
     "Runs until": "Bitiş",
     "Runs until:": "Bitiş:",
+    "Runs when PayPal reports that the payments of a customer were cancelled, suspended or have expired.": "PayPal bir müşterinin ödemelerinin iptal edildiğini, askıya alındığını veya süresinin dolduğunu bildirdiğinde çalışır.",
     "Runs with the site's account, as you have not connected your own.": "Kendi hesabınızı bağlamadığınız için sitenin hesabıyla çalışır.",
     "Runs with the site's connection.": "Sitenin bağlantısıyla çalışır.",
     "Runs with your own account on @{var:1}.": "@{var:1} üzerinde kendi hesabınızla çalışır.",
