@@ -47,9 +47,6 @@ define('DB_DATABASE', 'shop');
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('GET_LOCK', function () { return 1; });
-$pdo->sqliteCreateFunction('RELEASE_LOCK', function () { return 1; });
-$pdo->sqliteCreateFunction('NOW', function () { return '2026-12-25 12:00:00'; });
 
 foreach (array(
 	'orders (id INTEGER, order_number INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, billing_email_address TEXT, order_date INTEGER)',
@@ -76,7 +73,9 @@ function e($text) { return str_replace("'", "''", (string) $text); }
 function pg_test_query($sql)
 {
 	global $pdo;
-	return $pdo->query(str_replace('<=>', 'IS', $sql));
+	// What SQLite has no word for: MySQL's locks, its clock and its null-safe comparison.
+	$sql = preg_replace("/\b(GET|RELEASE)_LOCK\('[^']*'(, \d+)?\)/", '1', $sql);
+	return $pdo->query(str_replace(array('<=>', 'NOW()'), array('IS', "'2026-12-25 12:00:00'"), $sql));
 }
 function db_items($sql) { return pg_test_query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
