@@ -444,7 +444,7 @@ function get_order_receipt_content($properties) {
                     if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
-                            $output_recurring_number_of_payments = '[no limit]';
+                            $output_recurring_number_of_payments = '[' . h(lang('no limit')) . ']';
                             
                         // else the number of payments is greater than 0, so show value
                         } else {
