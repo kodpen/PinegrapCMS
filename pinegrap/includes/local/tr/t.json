@@ -3435,6 +3435,7 @@
     "The built-in question needs no account. Turnstile and hCaptcha draw their own check and are verified with the provider when the form is sent; when the provider cannot be reached or refuses the keys, the form is not accepted and the visitor is asked to try again. Staff never see a CAPTCHA.": "Yerleşik soru hesap gerektirmez. Turnstile ve hCaptcha kendi denetimlerini çizer ve form gönderilirken sağlayıcıyla doğrulanır; sağlayıcıya ulaşılamazsa ya da anahtarları kabul etmezse form alınmaz ve ziyaretçiden yeniden denemesi istenir. Personel hiçbir zaman CAPTCHA görmez.",
     "The built-in rates ({var:1}) are for parcels sent from the United States, in US dollars.": "Yerleşik fiyatlar ({var:1}) Amerika Birleşik Devletleri'nden gönderilen paketler içindir ve ABD doları cinsindendir.",
     "The built-in template is back in use for: {var:1}.": "Yerleşik şablon yeniden kullanımda: {var:1}.",
+    "The built-in templates have a new field, ^^preorder_delivery^^. It names the products sold as a pre-order and the day each is delivered from.": "Hazır şablonlarda yeni bir alan var: ^^preorder_delivery^^. Ön satış olarak satılan ürünleri ve her birinin hangi günden itibaren teslim edildiğini yazar.",
     "The bundle cannot make that change now.": "Paket bu değişikliği şu anda yapamaz.",
     "The bundle contents could not be saved.": "Paket içeriği kaydedilemedi.",
     "The bundle costs less than its products bought one by one": "Paket, ürünleri tek tek alınmasından daha ucuz",

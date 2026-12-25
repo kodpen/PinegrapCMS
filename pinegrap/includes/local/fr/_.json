@@ -3392,6 +3392,7 @@
     "{var:1}, at {var:2}": "{var:1}, à {var:2}",
     "{var:1}, before": "{var:1}, avant",
     "{var:1}, by {var:2}": "{var:1}, par {var:2}",
+    "{var:1}, delivered from {var:2}": "{var:1}, livraison à partir du {var:2}",
     "{var:1}, descending": "{var:1}, décroissant",
     "{var:1}, else \"{var:2}\"": "{var:1}, sinon « {var:2} »",
     "{var:1}, ended on {var:2}": "{var:1}, terminé le {var:2}",

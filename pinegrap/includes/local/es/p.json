@@ -2703,6 +2703,7 @@
     "Pre-information form": "Formulario de información previa",
     "Pre-order": "Preventa",
     "Pre-order Note": "Nota de preventa",
+    "Pre-order in this order: {var:1}.": "Preventa en este pedido: {var:1}.",
     "Pre-order note": "Nota de preventa",
     "Pre-order ships from (date)": "La preventa se envía desde (fecha)",
     "Pre-order, ships from {var:1}": "Preventa, se envía desde el {var:1}",
