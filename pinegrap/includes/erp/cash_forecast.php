@@ -419,7 +419,7 @@ function erp_cash_forecast_items($today, $horizon)
     }
 
     if (erp_cheques_ready()) {
-        foreach ((array) db_items("SELECT c.id, c.direction, c.kind, c.account_id, c.due_date, c.amount_base, c.serial_no, a.title AS account_title
+        foreach ((array) db_items("SELECT c.id, c.direction, c.kind, c.account_id, c.due_date, c.amount_base, c.serial_no, " . erp_account_copy_select('erp_cheques', 'c', 'a') . "
             FROM erp_cheques c
             LEFT JOIN erp_accounts a ON a.id = c.account_id
             WHERE c.status IN ('portfolio', 'deposited', 'given') AND c.due_date <= '" . escape($last) . "'") as $row) {

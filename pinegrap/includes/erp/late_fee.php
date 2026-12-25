@@ -818,6 +818,40 @@ function erp_late_fee_draft($account_id, $from, $as_of, $user_id)
 }
 
 /**
+ * What the late fee invoice says to the customer: its line and its notes, in
+ * the language the account is written to in, dates in that language's form.
+ *
+ * @param array  $fee       erp_late_fee_account()
+ * @param string $language  erp_account_language()
+ * @return array ['line' => string, 'notes' => string[]]
+ */
+function erp_late_fee_invoice_texts($fee, $language)
+{
+    return erp_outsider_lang($language, function () use ($fee) {
+        $notes = array(lang(array('string' => 'Late payment fee at {var:1} a month on what was owed past the due date.', 'vars' => erp_percent_text($fee['rate']))));
+
+        foreach ($fee['lines'] as $line) {
+            $notes[] = lang(array('string' => '{var:1} (due {var:2}): {var:3} owed on average for {var:4} day(s), fee {var:5}', 'vars' => array(
+                $line['full_number'],
+                erp_document_date($line['due_date']),
+                erp_money_out($line['average']),
+                $line['days'],
+                erp_money_out($line['fee']),
+            )));
+        }
+
+        if ($fee['held_off'] > 0) {
+            $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
+        }
+
+        return array(
+            'line'  => lang(array('string' => 'Late payment fee {var:1}', 'vars' => erp_document_date($fee['from']) . ' - ' . erp_document_date($fee['to']))),
+            'notes' => $notes,
+        );
+    });
+}
+
+/**
  * erp_late_fee_draft() under the account's lock.
  *
  * @param array    $account
@@ -843,23 +877,7 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
         return $fail(lang('There is no late payment fee to charge for this period.'));
     }
 
-    $period = prepare_form_data_for_output($fee['from'], 'date', false) . ' - ' . prepare_form_data_for_output($fee['to'], 'date', false);
-    $notes = array(lang(array('string' => 'Late payment fee at {var:1} a month on what was owed past the due date.', 'vars' => erp_percent_text($fee['rate']))));
-
-    foreach ($fee['lines'] as $line) {
-        $notes[] = lang(array('string' => '{var:1} (due {var:2}): {var:3} owed on average for {var:4} day(s), fee {var:5}', 'vars' => array(
-            $line['full_number'],
-            prepare_form_data_for_output($line['due_date'], 'date', false),
-            erp_money_out($line['average']),
-            $line['days'],
-            erp_money_out($line['fee']),
-        )));
-    }
-
-    if ($fee['held_off'] > 0) {
-        $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
-    }
-
+    $texts = erp_late_fee_invoice_texts($fee, erp_account_language((int) $account['id']));
     $tax_rate = ($fee['tax_rate'] === null) ? (float) erp_account_zone_rate((int) $account['id']) : (float) $fee['tax_rate'];
 
     $saved = erp_invoice_draft_save(array(
@@ -869,10 +887,10 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
         'due_date' => '',
         'currency' => erp_base_currency(),
         'series' => erp_invoice_series('sales'),
-        'notes' => implode("\n", $notes),
+        'notes' => implode("\n", $texts['notes']),
         'created_by' => (int) $user_id,
         'lines' => array(array(
-            'description' => lang(array('string' => 'Late payment fee {var:1}', 'vars' => $period)),
+            'description' => $texts['line'],
             'quantity' => 1,
             'unit_code' => 'C62',
             'unit_price' => (int) $fee['total'],

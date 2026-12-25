@@ -20,7 +20,7 @@ description: Contacts, Users, Products, Submitted Forms and Campaign Profiles CS
 
 ## What do Import Products, Submitted Forms and Campaign Profiles name?
 - All three read the separator with `pg_csv_read_separator()`; Import Products only for a .csv upload (a converted spreadsheet is written with commas). Before, a `;` file gave products "No product have been imported or updated." with no reason.
-- Unknown headings are a warning on the result screen (View Products, View Campaign Profiles, the Import Submitted Forms screen); for submitted forms an unknown heading is one that names no field of the chosen form.
+- Unknown headings are a warning on the result screen (View Products, View Campaign Profiles, the Import Submitted Forms screen); for submitted forms one that is no name or label of a field, said before the import too (`ui/submitted-form-import-headings.md`).
 - Products: with Update Existing Products off, the row of a product already on file is named ('Line n', n counted among the rows read as in `commerce/product-import-prices.md`). Before, it was dropped uncounted.
 - Submitted forms: a file-upload cell naming no file, or a file in a folder the user cannot edit, is named with its field ('Line n' is the file line). An empty file cell is not mentioned.
 - Tests: `tests/import_unused_named_test.php` (source checks; the loops need a database), `tests/import_headings_test.php` (heading case, blank rows).

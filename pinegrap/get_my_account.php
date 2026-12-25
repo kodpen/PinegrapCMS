@@ -303,6 +303,7 @@ function get_my_account($properties) {
             WHERE
                 (user_id = '" . USER_ID . "')" . $no_till_sql . "
                 AND (status = 'incomplete')
+                AND " . pg_cart_started_sql() . "
             ORDER BY order_date DESC");
 
         // If there is at least one complete, canceled, or incomplete order, then continue to prepare them.

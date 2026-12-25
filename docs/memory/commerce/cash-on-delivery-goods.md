@@ -10,7 +10,7 @@ module: cash_on_delivery, returns
 - A new kind of product that hands nothing over is placed in `pg_return_counter_no_goods_columns()` (`includes/fn/returns.php`) alone; the pure rule and its SQL twin both read it.
 
 ## What does an order without goods read (a download, a ticket)?
-- "Awaiting bank transfer"; no texted code, no collection, the bank account is told, and the unpaid transfer sweep takes it. A standing booking's deposit stays out of the sweep.
+- "Awaiting bank transfer"; no texted code, no collection, the bank account is told, and the unpaid transfer sweep takes it. A booking's deposit reads "Payment on arrival" instead, and stays out of the sweep while the booking stands.
 - Before, it read "Payment on delivery" and was never cancelled. One placed before the change reads as a transfer now, and the sweep counts its days from the order date.
 
 ## What is open?
