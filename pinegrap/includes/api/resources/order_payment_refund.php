@@ -259,6 +259,25 @@ function api_order_payment_answer($changed, $recorded, $awaited, $notice, $curre
 
 }
 
+// Refuse the payment of an order whose gift cards are not made yet with 403
+// moves_money_closed when the caller is an app connected by sign-in over MCP
+// ('moves_money_path'): recording it makes cards that are money to spend. A
+// dry run included. The REST API, an application key and a team devices
+// session pass; includes/mcp/tools.php is loaded only over MCP.
+function api_orders_payment_cards_gate($id) {
+
+	if (!function_exists('pg_mcp_caller_money_closed') || !pg_mcp_caller_money_closed() || (pg_order_gift_cards_waiting($id) === array())) {
+
+		return;
+
+	}
+
+	list($status, $code, $message) = pg_mcp_money_closed_refusal();
+
+	api_fail($status, $code, $message, 'id');
+
+}
+
 // POST /orders/{id}/payment
 function api_orders_payment_record($params) {
 
@@ -275,6 +294,12 @@ function api_orders_payment_record($params) {
 	$decision = api_order_payment_decide($row, $params, $currency);
 
 	api_order_payment_refuse_if($decision);
+
+	if ($decision['do'] === 'record') {
+
+		api_orders_payment_cards_gate($id);
+
+	}
 
 	if (api_dry_run_requested()) {
 

@@ -36,9 +36,10 @@
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
 // (an ERP expense paid as it is recorded, or a paid one cancelled; an order
-// cancelled with its payment voided): it stays a tool, and its handler
+// cancelled with its payment voided; the payment of an order whose gift
+// cards wait for it): it stays a tool, and its handler
 // refuses that path to the same callers (erp_api_till_path_gate(),
-// api_orders_cancel_money_gate()).
+// api_orders_cancel_money_gate(), api_orders_payment_cards_gate()).
 //
 // 'makes_media' => true marks a route that makes a picture, a video or a
 // sound with an AI model (the voice message): the MCP server closes it to
@@ -1218,11 +1219,12 @@ function api_schema() {
 			'path'    => '/orders/{id}/payment',
 			'scope'   => 'orders:write',
 			'handler' => 'api_orders_payment_record',
+			'moves_money_path' => true,
 			'dry_run' => true,
 			'returns' => 'OrderPayment',
 			'summary' => 'Record a payment that arrived',
-			'description' => 'Records that the money an order waits for arrived, as Payment Received on the order screen does: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It moves no money. The customer gets the store\'s payment e-mail (customer_notice says so) and what waits for a paid order starts, such as its automatic invoice. A repeat answers changed false and does nothing. Send amount to have it checked: another amount than the awaited one is refused with 409 amount_mismatch and nothing is recorded.',
-			'details' => 'One call records one payment. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
+			'description' => 'Records, as Payment Received does, that the money an order waits for arrived: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It makes and mails gift cards that wait for it: a sign-in connection then gets 403 moves_money_closed. The customer gets the store\'s payment e-mail (see customer_notice) and what waits for a paid order starts. A repeat answers changed false. Send amount to have it checked: another than the awaited one is refused with 409 amount_mismatch.',
+			'details' => 'One call records one payment and moves no money itself. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),

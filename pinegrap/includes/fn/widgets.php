@@ -10131,7 +10131,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
                 // pre-order (its stored date, includes/fn/preorder.php), else ''.
-                'preorder_label'    => pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                'preorder_label'    => pg_order_gift_card_label_with(
+                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
+                    $r['item_id']),
                 'entity'            => $item_entity,
             );
         }

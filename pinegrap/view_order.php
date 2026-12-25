@@ -235,6 +235,12 @@ if (!$_POST) {
     $head_order = $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
+    // The gift cards made only once the payment arrives.
+    $gift_cards_waiting = pg_order_gift_cards_waiting((int) $row['id']);
+
+    // The lines whose folder or membership opens only then.
+    $access_waiting = array_column(pg_order_paid_access_waiting_lines((int) $row['id']), null, 'order_item_id');
+
     // A PayPal Checkout payment PayPal left pending (under review, an eCheck),
     // or a Stripe payment still processing (a bank debit), waits the same
     // way, but on the service rather than on a bank statement.
@@ -1665,8 +1671,8 @@ if (!$_POST) {
 
                         $output_delivery_date = '';
 
-                        if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                            $output_delivery_date = lang('Immediate');
+                        if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                            $output_delivery_date = $delivery_word;
 
                         } else {
                             $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
@@ -1727,6 +1733,7 @@ if (!$_POST) {
                         pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
+                        isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
                         $output_recurring_start_date,
@@ -1965,8 +1972,8 @@ if (!$_POST) {
 
                     $output_delivery_date = '';
 
-                    if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                        $output_delivery_date = lang('Immediate');
+                    if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                        $output_delivery_date = $delivery_word;
 
                     } else {
                         $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
@@ -2025,6 +2032,7 @@ if (!$_POST) {
                     pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
+                    isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,
                     $output_recurring_start_date,
@@ -2354,7 +2362,20 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                <button type="submit" name="submit_undo_paid" value="undo" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_payment_undo_question($undo_paid_invoice, $undo_paid_days)) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i>' . lang('Take Back Payment Received') . '</button>
+                <button type="submit" name="submit_undo_paid" value="undo" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_payment_undo_question($undo_paid_invoice, $undo_paid_days, pg_order_gift_cards_stay_text($head_order))) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i>' . lang('Take Back Payment Received') . '</button>
+            </form>';
+    }
+
+    // Gift cards that wait for the payment: the store may send them to a buyer
+    // it trusts.
+    $output_send_cards_menu_item = '';
+    if ($gift_cards_waiting) {
+        $output_send_cards_menu_item =
+            '<form method="post" class="d-contents disable_shortcut">
+                ' . get_token_field() . '
+                <input type="hidden" name="id" value="' . h($id) . '">
+                <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                <button type="submit" name="submit_send_gift_cards" value="send" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_gift_cards_send_question(pg_order_money($head_order, array_sum(array_column($gift_cards_waiting, 'amount'))))) . '"><i class="bi bi-gift me-3" aria-hidden="true"></i>' . lang('Send the Gift Cards Now') . '</button>
             </form>';
     }
 
@@ -2892,7 +2913,7 @@ if (!$_POST) {
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_undo_paid_menu_item, $output_gateway_menu_item),
+        array($output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -3494,6 +3515,20 @@ if (!$_POST) {
             $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
             $undo_refusal = $paid_row ? pg_order_payment_undo_refusal($paid_row, pg_order_has_return($order_id)) : lang('Order not found.');
             $liveform->mark_error('_error', ($undo_refusal !== '') ? $undo_refusal : lang('This order has no bank transfer recorded as received.'));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if the operator sends the gift cards of an order that is not paid yet
+    } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {
+
+        $order_id = $id;
+
+        // None waits any more: another tab, the payment, or a cancelled order.
+        if (pg_order_gift_cards_send($order_id, (int) (isset($user['id']) ? $user['id'] : 0), USER_USERNAME) > 0) {
+            $liveform->add_notice(lang('The gift cards were sent.'));
+        } else {
+            $liveform->mark_error('_error', lang('This order has no gift card that waits for its payment.'));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
