@@ -6760,6 +6760,7 @@
     "The message was deleted.": "Die Nachricht wurde gelöscht.",
     "The message was not found.": "Die Nachricht wurde nicht gefunden.",
     "The message was not sent: it was to go before an event that has begun.": "Die Nachricht wurde nicht gesendet: Sie sollte vor einer Veranstaltung hinausgehen, die begonnen hat.",
+    "The message was not sent: the customer has already reviewed everything it asks about.": "Die Nachricht wurde nicht gesendet: Der Kunde hat bereits alles bewertet, wonach sie fragt.",
     "The message was posted.": "Die Nachricht wurde gepostet.",
     "The message was sent.": "Die Nachricht wurde gesendet.",
     "The message will be deleted from the queue and not sent.": "Die Nachricht wird aus der Warteschlange gelöscht und nicht gesendet.",
