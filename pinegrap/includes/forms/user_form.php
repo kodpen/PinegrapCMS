@@ -648,18 +648,20 @@ function pg_user_form_sent_values($form)
 
 /**
  * The private folders whose posted expiration date is a problem: 'invalid'
- * (a checked folder whose date is not a date, which would save no access)
- * and 'past' (a date already gone, so the access ends as it is given). Only
+ * (a checked folder whose date is not a date, which would save no access),
+ * 'past' (a date already gone, so the access ends as it is given) and
+ * 'refused' (a date that is not taken as an end, pg_folder_right_end()). Only
  * folders given view rights are read. Pure.
  *
  * @param array $post  The posted form
  * @param array $folders  folder id => folder name
  * @param string $today  'Y-m-d'
- * @return array  'invalid' => names, 'past' => names
+ * @param array $ends  pg_user_form_marked_ends()
+ * @return array  'invalid' => names, 'past' => names, 'refused' => names
  */
-function pg_user_form_expiry_problems($post, $folders, $today)
+function pg_user_form_expiry_problems($post, $folders, $today, $ends = array())
 {
-    $problems = array('invalid' => array(), 'past' => array());
+    $problems = array('invalid' => array(), 'past' => array(), 'refused' => array());
 
     foreach ((array) $folders as $folder_id => $folder_name) {
         if ((($post['view_' . $folder_id] ?? '') != 1) || (($post['edit_' . $folder_id] ?? '') == 1)) {
@@ -670,9 +672,11 @@ function pg_user_form_expiry_problems($post, $folders, $today)
             continue;
         }
 
-        $rights = pg_user_form_folder_rights($post, $folder_id);
+        $rights = pg_user_form_folder_rights($post, $folder_id, $ends[(int) $folder_id] ?? '');
 
-        if ($rights['rights'] != 1) {
+        if ($rights['expiration_date'] === null) {
+            $problems['refused'][] = (string) $folder_name;
+        } elseif ($rights['rights'] != 1) {
             $problems['invalid'][] = (string) $folder_name;
         } elseif ($rights['expiration_date'] < $today) {
             $problems['past'][] = (string) $folder_name;
@@ -683,15 +687,31 @@ function pg_user_form_expiry_problems($post, $folders, $today)
 }
 
 /**
+ * The view rights of an account that end on the day no typed right may end on
+ * (PG_FILE_AUTHOR_KEPT): a save that leaves them unchanged keeps them.
+ *
+ * @param int|string $user_id  0 for an account not made yet
+ * @return array  folder id => that day
+ */
+function pg_user_form_marked_ends($user_id)
+{
+    $ids = ((int) $user_id > 0) ? (array) db_values("SELECT aclfolder_folder FROM aclfolder
+        WHERE aclfolder_user = '" . (int) $user_id . "' AND aclfolder_rights = 1 AND expiration_date = '" . PG_FILE_AUTHOR_KEPT . "'") : array();
+
+    return array_fill_keys(array_map('intval', $ids), PG_FILE_AUTHOR_KEPT);
+}
+
+/**
  * Stops the save with an error when a checked private folder has an
- * expiration date that is not a date: saving it would silently give no
- * access. Called before anything is written.
+ * expiration date that is not a date, which would silently give no access,
+ * or one that is not taken as an end. Called before anything is written.
  *
  * @param array $post  The posted form
+ * @param int|string $user_id  The account edited, 0 for a new one
  * @return array  The names of the folders whose date is already gone, for a
  *                warning after the save
  */
-function pg_user_form_check_expiry_dates($post)
+function pg_user_form_check_expiry_dates($post, $user_id = 0)
 {
     $folders = array();
 
@@ -699,7 +719,11 @@ function pg_user_form_check_expiry_dates($post)
         $folders[$folder['folder_id']] = $folder['folder_name'];
     }
 
-    $problems = pg_user_form_expiry_problems($post, $folders, date('Y-m-d'));
+    $problems = pg_user_form_expiry_problems($post, $folders, date('Y-m-d'), pg_user_form_marked_ends($user_id));
+
+    if ($problems['refused']) {
+        output_error(h(pg_folder_right_end_message(implode(', ', $problems['refused']))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
 
     if ($problems['invalid']) {
         output_error(h(lang(array('string' => 'The expiration date of these private folders is not a valid date: {var:1}', 'vars' => array(implode(', ', $problems['invalid']))))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
@@ -730,9 +754,11 @@ function pg_user_form_past_expiry_warning($folder_names)
  *
  * @param array $post  The posted form
  * @param int|string $folder_id
- * @return array  'rights' => 0, 1 or 2; 'expiration_date' => 'Y-m-d' or ''
+ * @param string $stored_end  The end date the account's row has now
+ * @return array  'rights' => 0, 1 or 2; 'expiration_date' => 'Y-m-d' or '',
+ *                null (rights 0) for a date that is not taken as an end
  */
-function pg_user_form_folder_rights($post, $folder_id)
+function pg_user_form_folder_rights($post, $folder_id, $stored_end = '')
 {
     $expiration = '';
 
@@ -747,24 +773,9 @@ function pg_user_form_folder_rights($post, $folder_id)
 
         // If an expiration date was entered, then validate it.
         if ($expiration_date != '') {
-            // Convert date to storage format.
-            $expiration_date = prepare_form_data_for_input($expiration_date, 'date');
-
-            // Split date into parts.
-            $expiration_date_parts = explode('-', $expiration_date);
-            $year = $expiration_date_parts[0];
-            $month = $expiration_date_parts[1] ?? '';
-            $day = $expiration_date_parts[2] ?? '';
-
-            // If the expiration date is valid, then give user access and keep the expiration date.
-            if ((is_numeric($month) == true) && (is_numeric($day) == true) && (is_numeric($year) == true) && (checkdate($month, $day, $year) == true)) {
-                $rights = 1;
-                $expiration = $expiration_date;
-
-            // Otherwise the expiration date is not valid, so do not give user access.
-            } else {
-                $rights = 0;
-            }
+            // In storage format; a date that is not valid or not taken gives no access.
+            $expiration = pg_folder_right_end(prepare_form_data_for_input($expiration_date, 'date'), $stored_end);
+            $rights = in_array($expiration, array('', null), true) ? 0 : 1;
 
         // Otherwise an expiration date was not entered, so just give user access.
         } else {
@@ -1040,8 +1051,10 @@ function pg_user_form_rights_left_out($user_id, $role, $post, $person = null)
         $stored[(int) $row['aclfolder_folder']] = (int) $row['aclfolder_rights'] . ' ' . str_replace('0000-00-00', '', (string) $row['expiration_date']);
     }
 
+    $ends = pg_user_form_marked_ends($user_id);
+
     foreach ($refused as $folder_id) {
-        $asked = pg_user_form_folder_rights($post, $folder_id);
+        $asked = pg_user_form_folder_rights($post, $folder_id, $ends[$folder_id] ?? '');
 
         if (($asked['rights'] . ' ' . $asked['expiration_date']) !== ($stored[$folder_id] ?? '0 ')) {
             return true;
@@ -1095,6 +1108,8 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
 
     $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person));
 
+    $ends = $replace ? pg_user_form_marked_ends($user_id) : array();
+
     if ($replace) {
         // Delete current access control records in order to add new ones.
         db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
@@ -1103,7 +1118,7 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
     }
 
     foreach (pg_user_form_written_folders($folder_ids, $kept_folder_ids) as $folder_id) {
-        $folder_rights = pg_user_form_folder_rights($post, $folder_id);
+        $folder_rights = pg_user_form_folder_rights($post, $folder_id, $ends[$folder_id] ?? '');
 
         db_q("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date) VALUES (?, ?, ?, ?)", array((string) $user_id, (string) $folder_id, (string) $folder_rights['rights'], (string) $folder_rights['expiration_date'])) or output_error('Query failed.');
     }

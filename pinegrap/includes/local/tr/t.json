@@ -2358,6 +2358,7 @@
     "The access key is removed from this site. Photos already placed from Unsplash stay. Unsplash leaves the image editor and the picker until a key is saved again.": "Erişim anahtarı bu siteden kaldırılır. Unsplash'tan önceden yerleştirilen fotoğraflar kalır. Yeniden bir anahtar kaydedilene kadar Unsplash görsel düzenleyiciden ve görsel seçiciden kalkar.",
     "The access to folders that hold files you may not open was left as it is.": "Açamayacağınız dosyaların bulunduğu klasörlerin erişimi olduğu gibi bırakıldı.",
     "The access to these private folders has already expired: {var:1}": "Şu özel klasörlere verilen erişimin süresi zaten dolmuş: {var:1}",
+    "The access to {var:1} cannot end on the last day of the year 9999 or later. For an access without end, leave the end date empty.": "{var:1} için erişim, 9999 yılının son gününde veya daha sonra bitemez. Süresiz erişim için bitiş tarihini boş bırakın.",
     "The access token has expired. Renew it with the refresh token.": "Erişim jetonunun süresi doldu. Yenileme jetonuyla yenileyin.",
     "The access token is 20 to 512 letters and digits without spaces.": "Erişim belirteci boşluksuz 20 ile 512 harf ve rakamdır.",
     "The access token is not valid. Renew it, or sign in again.": "Erişim jetonu geçerli değil. Yenileyin ya da yeniden oturum açın.",
