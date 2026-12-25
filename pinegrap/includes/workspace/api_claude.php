@@ -141,8 +141,8 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeDocument',
-            'summary'     => 'Write a document under the answer in a person\'s talk',
-            'description' => 'For a request asked in the person\'s talk with Claude, as Pinegrap AI\'s write_document: a document the person asked for (a report, a letter, a list, a plan) stands as its own card under the answer, where they read it, save it as a note or send it to a channel. Markdown is kept. It is kept with the request alone, never as a file or a record, until the person presses a button on its card; the work list under the answer gets the line "Wrote a document". Do not repeat its text in the answer: say in one short sentence what you wrote. An answer shows the newest four. 422 on text when it is empty or longer than 20,000 characters; 409 when the request is closed or not of a talk.',
+            'summary'     => 'Write a document under the answer in a talk or a channel',
+            'description' => 'For a request asked in the person\'s talk with Claude or in a channel, as Pinegrap AI\'s write_document: a document the person asked for (a report, a letter, a list, a plan) stands as its own card under the answer, where they read it, save it as a note or send it to a channel. Markdown is kept. It is kept with the request alone, never as a file or a record, until the person presses a button on its card; the work list under the answer gets the line "Wrote a document". Do not repeat its text in the answer: say in one short sentence what you wrote. An answer shows the newest four. 422 on text when it is empty or longer than 20,000 characters; 409 when the request is closed or of a task or a note.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'The document\'s title, short, in the language of the request; its first line when left out.'),
@@ -305,7 +305,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudePicture',
             'summary'     => 'Draw a picture for a request',
-            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; to give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or neither of a talk nor of the Studio. pending true: this server could not draw every part, and a browser of the person finishes it.',
+            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a task or a note. pending true: this server could not draw every part, and a browser of the person finishes it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Studio only: the page, the request\'s own when left out.'),
@@ -1874,10 +1874,9 @@ function ws_api_claude_picture($params)
     $row = ws_api_claude_request_for_caller($viewer, $row['id']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
-    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (!$asker || (!$studio && !ws_channel_is_assistant_talk($channel))) {
-        api_fail(409, 'not_talk', lang('A picture is drawn only for a request of a talk with an assistant or of the Page Design Studio.'));
+    if (!$asker || (!$studio && (ws_ai_made_window($row) === ''))) {
+        api_fail(409, 'not_talk', lang('A picture is drawn only for a request of a channel, of a talk with an assistant or of the Page Design Studio.'));
     }
 
     $args = array();
@@ -1938,9 +1937,10 @@ function ws_api_claude_picture_schema()
  * @param array  $viewer ws_api_claude_guard()
  * @param int    $id
  * @param string $refusal what a request outside a talk is told
+ * @param bool   $or_channel a channel's request is served too
  * @return array row, asker, channel
  */
-function ws_api_claude_talk_request($viewer, $id, $refusal)
+function ws_api_claude_talk_request($viewer, $id, $refusal, $or_channel = false)
 {
     $row = ws_api_claude_request_or_404($id);
     $device = ws_api_claude_session_device();
@@ -1959,7 +1959,9 @@ function ws_api_claude_talk_request($viewer, $id, $refusal)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (!$asker || !ws_channel_is_assistant_talk($channel) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)) {
+    $served = ws_channel_is_assistant_talk($channel) || ($or_channel && (ws_ai_made_window($row, $channel) === 'channel'));
+
+    if (!$asker || !$served || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)) {
         api_fail(409, 'not_talk', $refusal);
     }
 

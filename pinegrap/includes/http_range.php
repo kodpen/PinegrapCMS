@@ -267,8 +267,9 @@ function pg_http_content_disposition($name, $inline)
 {
     $name = preg_replace('/["\\\\\r\n]/', '', (string) $name);
 
-    // One underscore a letter; a name that is not UTF-8 is cut byte by byte.
-    $ascii = preg_replace('/[^\x20-\x7e]/u', '_', $name);
+    // One underscore a letter, a hyphen for a dash; a name that is not UTF-8
+    // is cut byte by byte.
+    $ascii = preg_replace('/[^\x20-\x7e]/u', '_', str_replace(array('–', '—'), '-', $name));
 
     if (!is_string($ascii)) {
         $ascii = preg_replace('/[^\x20-\x7e]/', '_', $name);

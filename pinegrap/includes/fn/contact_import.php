@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import_consent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -663,6 +664,30 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
 }
 
 /**
+ * A row's opt-in as the new contact takes it: a yes for an address that
+ * refused before, also through a contact that is gone, comes in as a no
+ * (pg_marketing_refused_before()). Nobody answered here, so no consent row is
+ * written for it. Asked before the contact is written.
+ *
+ * @param array  $row_opt_in pg_contact_import_row_opt_in()
+ * @param string $address
+ * @param bool   $has_column the file has an Opt In column
+ * @return array the same with 'held': whether the yes was not taken
+ */
+function pg_contact_import_hold_refusal(array $row_opt_in, $address, $has_column)
+{
+    $row_opt_in['held'] = ($row_opt_in['values']['opt_in'] === '1')
+        && ((string) $address !== '')
+        && pg_marketing_refused_before($address, 'email', $has_column);
+
+    if ($row_opt_in['held']) {
+        $row_opt_in['values']['opt_in'] = '0';
+    }
+
+    return $row_opt_in;
+}
+
+/**
  * The consent_log event of a contact added opted in by the screen's switch.
  * The person did not answer in this request, so its address and browser are
  * not recorded. Pure.
@@ -931,6 +956,7 @@ function pg_contact_import_update($contact_id, array $values, $refused, $user_id
     }
 
     pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+    pg_contact_left_behind(array($contact_id => $audit_before));
 
     $after = pg_contact_import_stored($contact_id);
     pg_email_move_waiting_mail($before['email_address'], $after['email_address']);

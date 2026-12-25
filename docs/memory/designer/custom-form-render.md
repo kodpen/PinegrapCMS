@@ -5,7 +5,7 @@ description: custom_form visitor-facing behaviour: hide-from-visitor (office_use
 
 ## How does "Hide from the visitor (staff only)" work?
 - Legacy meaning: `custom_form.php` reads the field from POST only if the form has the `office_use_only=true` hidden field **and** the submitter opened the page with edit authority; otherwise it writes the default value.
-- Render (`_render_system_widget_custom_form($…, $mode)`): with `$mode === 'edit'` + `check_edit_access()` the control is kept and the hidden field printed; for a visitor the control, its `for` label and the emptied wrapper are dropped.
+- Render (`_render_system_widget_custom_form($…, $mode)`): with `$mode === 'edit'` + `check_edit_access()` the control is kept and the hidden field printed; for a visitor the control, its `for` label, its help text (`pg_cf_drop_field_hints()`: named in `aria-describedby`, id `<control id>-help`, or a `form-text` left alone in the wrapper, #20442) and the emptied wrapper are dropped.
 
 ## What does `pg_cf_apply_field_bindings` do at render?
 - A control maps to its row by `name` (`pg_cf_field_map` has lowercase keys); `name` is written to the row id (`[]` for multiple); `id` is untouched (`<label for>` points at it; if missing one is made up).

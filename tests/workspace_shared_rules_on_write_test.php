@@ -109,6 +109,8 @@ function workspace_shared_rules_on_write_contact($holder)
 function db_value($sql) { return 0; }
 function ws_change_types() { return array('contact' => array('fields' => array())); }
 function pg_contact_delete_refusals(array $ids) { return $GLOBALS['holder'] ? array($ids[0] => $GLOBALS['holder']) : array(); }
+function pg_audit_fetch_many($table, $ids) { return array(); }
+function pg_contact_left_behind($before) {}
 PHP
 		, '$blocked = ws_change_delete_blocked("contact", array("id" => 5));
 $done = ws_change_write_contact(array("id" => 1), "delete", array("id" => 5), array());
@@ -156,6 +158,8 @@ function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) {}
 function pg_stock_notify_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}
+function pg_calendar_event_orders_reserved($id) { return array(); }
+function pg_calendar_event_orders_kept($name, array $numbers, $user) { return ''; }
 function pg_calendar_event_back_forget($id) { $GLOBALS['asked'][] = 'BACK ' . $id; }
 function pg_calendar_event_waits_saved($id, array $user) { $GLOBALS['asked'][] = 'WAITS ' . $id; $GLOBALS['saver'] = $user; }
 $saver = null;

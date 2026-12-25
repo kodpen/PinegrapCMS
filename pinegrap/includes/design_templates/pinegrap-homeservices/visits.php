@@ -555,7 +555,7 @@ $visit_widgets = array(
                             )),
                             $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
                                 $icon('bi-chat-left-text', 'text-primary mt-1'),
-                                $span(lang('Another day, a question about the price or a photo of the job? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
+                                $span(lang('Another day or a question about the price? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
                             )),
                         ), $show_when('record_found')),
                     ), '', '8'),
@@ -597,7 +597,7 @@ $visit_widgets = array(
     ),
 
     'my_visits_list' => $visit_list('my_visits', false,
-        lang('No visit bookings yet. Choose a service and a day, and we confirm your visit within a working day.')),
+        lang('No visit requests yet. Choose a service and a day, and we confirm your visit within a working day.')),
 
     'staff_visits_list' => $visit_list('staff_visits', true, lang('No visit bookings yet.')),
 

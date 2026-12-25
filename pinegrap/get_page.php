@@ -2243,7 +2243,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 inventory,
 
-                                inventory_quantity,
+                                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
 
                                 backorder
 

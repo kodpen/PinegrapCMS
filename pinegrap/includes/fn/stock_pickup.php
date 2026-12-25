@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How far ahead a pickup's next day is looked for: past a long holiday.
+define('PG_STOCK_PICKUP_DAYS_AHEAD', 60);
+
 /**
  * The location a pickup method names, or null. The checkout asks for one
  * that is on and open to sale; a placed order's documents name the place also after it was
@@ -436,6 +439,139 @@ function pg_stock_pickup_open_places()
     }
 
     return $places;
+}
+
+/**
+ * The next day a pickup is offered on, from now: its weekday is on, before
+ * its cut-off when that is today, the place is not closed that day and the
+ * method has not ended by then. Pure.
+ *
+ * @param array    $method shipping_methods row: available_on_<weekday>,
+ *                         available_on_<weekday>_cutoff_time, end_time
+ * @param string   $now    'Y-m-d H:i:s' in the site's time zone
+ * @param string[] $closed 'Y-m-d' days the place is closed (excluded_transit_dates)
+ * @return string 'Y-m-d', '' when the method is offered on no day to come
+ */
+function pg_stock_pickup_next_day(array $method, $now, array $closed = array())
+{
+    $names = array('sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday');
+    $start = new DateTime(substr((string) $now, 0, 10));
+    $end = (string) ($method['end_time'] ?? '');
+
+    for ($ahead = 0; $ahead <= PG_STOCK_PICKUP_DAYS_AHEAD; $ahead++) {
+        $day = $start->format('Y-m-d');
+        $column = 'available_on_' . $names[(int) $start->format('w')];
+        $cutoff = (string) ($method[$column . '_cutoff_time'] ?? '00:00:00');
+        $start->modify('+1 day');
+
+        if (($end !== '') && ($end < (($ahead === 0) ? (string) $now : $day . ' 00:00:00'))) {
+            return '';
+        }
+
+        if (((string) ($method[$column] ?? '0') !== '1') || in_array($day, $closed, true)) {
+            continue;
+        }
+
+        if (($ahead === 0) && ($cutoff !== '00:00:00') && ($cutoff <= substr((string) $now, 11, 8))) {
+            continue;
+        }
+
+        return $day;
+    }
+
+    return '';
+}
+
+/**
+ * Where and when a cart the checks are about to cut can be collected whole:
+ * at the place of a pickup this visitor may choose, on within its dates, that
+ * is only not offered at this hour or on this day. The earliest day of
+ * several. Asked before the first line is cut.
+ *
+ * @param int $order_id
+ * @return array empty when no such pickup covers the cart, else place (its
+ *               name) and day ('Y-m-d')
+ */
+function pg_stock_pickup_later($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (!pg_stock_has_locations() || !pg_stock_pickup_method_open($order_id)) {
+        return array();
+    }
+
+    $methods = db_items(
+        "SELECT shipping_methods.*, NOW() AS now_time
+        FROM shipping_methods
+        WHERE (shipping_methods.stock_location_id > 0)
+            AND (shipping_methods.status = 'enabled')
+            AND (shipping_methods.start_time <= NOW())
+            AND (shipping_methods.end_time >= NOW())
+            " . get_protected_shipping_method_filter() . "
+        ORDER BY shipping_methods.id");
+    $locations = $methods ? pg_stock_locations(true) : array();
+    $covers = pg_stock_pickup_cart_covers($order_id);
+    $best = array();
+
+    foreach ($methods as $method) {
+        $location = pg_stock_pickup_location_of($method['stock_location_id'], $locations);
+
+        if (($location === null) || !$covers($location['id'])) {
+            continue;
+        }
+
+        $day = pg_stock_pickup_next_day($method, $method['now_time'], (array) db_values(
+            "SELECT date FROM excluded_transit_dates WHERE (shipping_method_id = '" . (int) $method['id'] . "') AND (date >= CURDATE())"));
+
+        if (($day !== '') && (!$best || ($day < $best['day']))) {
+            $best = array('place' => (string) $location['name'], 'day' => $day, 'today' => substr($method['now_time'], 0, 10));
+        }
+    }
+
+    return $best;
+}
+
+/**
+ * The day as the notice names it: its weekday within the coming week, else
+ * the date as the site prints dates. Pure but for lang().
+ *
+ * @param string $day   'Y-m-d'
+ * @param string $today 'Y-m-d'
+ * @return string
+ */
+function pg_stock_pickup_day_text($day, $today)
+{
+    $ahead = (int) (new DateTime($today))->diff(new DateTime($day))->format('%r%a');
+
+    if (($ahead < 1) || ($ahead > 6)) {
+        return pg_preorder_date_text($day);
+    }
+
+    $names = array(lang('Sunday'), lang('Monday'), lang('Tuesday'), lang('Wednesday'), lang('Thursday'), lang('Friday'), lang('Saturday'));
+
+    return $names[(int) (new DateTime($day))->format('w')];
+}
+
+/**
+ * The notice of a cart line cut only because its pickup is not offered now:
+ * it names the place and the day instead of calling the product unavailable.
+ *
+ * @param array  $later       pg_stock_pickup_later()
+ * @param string $description the product, HTML
+ * @param bool   $removed     the line was taken out, not shortened
+ * @return string HTML, '' when the usual notice holds
+ */
+function pg_stock_pickup_later_notice(array $later, $description, $removed)
+{
+    if (!$later) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => $removed
+            ? 'We\'re sorry, {var:1} has been removed from your order. It can be collected at {var:2} from {var:3}.'
+            : 'We\'re sorry, the quantity you entered for {var:1} has been reduced. The whole quantity can be collected at {var:2} from {var:3}.',
+        'vars' => array($description, h($later['place']), h(pg_stock_pickup_day_text($later['day'], $later['today'])))));
 }
 
 /**

@@ -79,10 +79,12 @@ function pg_product_form_line_quantity_error(array $product, $reader = '')
  * Whether the product has a smaller limit of its own that is checked next,
  * so that limit speaks: in the cart, and in the cart a quote fills, its
  * maximum quantity or the stock it is sold from (check_quantity(),
- * check_inventory()), at the counter the stock alone, which has no maximum.
- * Pure.
+ * check_inventory()), at the counter, which has no maximum, the stock alone,
+ * counted as its next check counts it (local_sale_product_stock()): at the
+ * till's own location. Pure but for that reader.
  *
- * @param array  $product maximum_quantity, inventory, inventory_quantity, backorder
+ * @param array  $product maximum_quantity, inventory, inventory_quantity,
+ *                        backorder; for 'staff' id and the total quantity
  * @param string $reader  'cart', 'quote', 'staff', or '' where nothing
  *                        is checked next
  * @return bool
@@ -96,9 +98,21 @@ function pg_product_form_smaller_limit(array $product, $reader)
     $forms = pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
     $maximum = ($reader === 'staff') ? 0 : (int) ($product['maximum_quantity'] ?? 0);
 
-    return (($maximum > 0) && ($maximum < $forms))
-        || (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)
-            && ((int) ($product['inventory_quantity'] ?? 0) < $forms));
+    if (($maximum > 0) && ($maximum < $forms)) {
+        return true;
+    }
+
+    if (((int) ($product['inventory'] ?? 0) !== 1) || ((int) ($product['backorder'] ?? 0) === 1)) {
+        return false;
+    }
+
+    if ($reader === 'staff') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
+
+        return local_sale_product_stock($product) < $forms;
+    }
+
+    return (int) ($product['inventory_quantity'] ?? 0) < $forms;
 }
 
 /**
@@ -124,8 +138,11 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
         return array();
     }
 
+    // The counter counts its own location from the total
+    // (pg_product_form_smaller_limit()), not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $products = array_column((array) db_items(
-        "SELECT id, name, short_description, form, form_quantity_type, selection_type, maximum_quantity, inventory, inventory_quantity, backorder
+        "SELECT id, name, short_description, form, form_quantity_type, selection_type, maximum_quantity, inventory, " . $stock . " AS inventory_quantity, backorder
         FROM products
         WHERE (id IN (" . implode(',', array_unique($over)) . ")) AND (selection_type != 'donation')"), null, 'id');
     $refusals = array();

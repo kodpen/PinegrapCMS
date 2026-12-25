@@ -9,7 +9,7 @@ module: contact_import
 - An empty cell, or a word that is neither yes nor no, says nothing in every import mode: the new contact comes in opted out and marked (`opt_in_unasked`), contacts on file are not touched, and an unknown word is named in the result.
 - Architect (2026-12-24): nobody asked must not take a consent away; it corrects "an empty cell is no" of 22 December. Before, one empty cell opted out every contact of the address.
 - File without the column: the switch "These contacts agreed to receive commercial messages", off at first. Off, nobody was asked: the contact is marked (`opt_in_unasked`, `new-contact-keeps-opt-out.md`). The value is always written into the INSERT; before, the column was left out and the database default of 1 made every contact opted in (#17746).
-- Either way a new contact whose address has an opted-out contact comes in opted out, and a yes never turns that back.
+- Either way a new contact whose address refused comes in opted out, also when the refusal's contact is gone (`refusal-outlives-contact.md`).
 - Decision on the switch: `workflow/decisions-made-product-281.md`; the rule behind it: `opt-in-not-asked.md`.
 
 ## Which words are a yes, and which a no?

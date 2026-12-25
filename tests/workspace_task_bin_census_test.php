@@ -36,6 +36,7 @@ function workspace_task_bin_census_allowed()
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/ai_board_kinds.php::ws_ai_bk_choice_tasks'   => 'a binned task\'s field values count, as a restore brings them back',
+		'includes/workspace/guests.php::ws_guest_earlier_changed'        => 'a task put into the bin or taken out of it changes its card, so the guest\'s open page reads the card again',
 		'includes/workspace/guests.php::ws_guest_messages'               => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/notify.php::ws_inbox_reach_lost'             => 'a lost channel takes the inbox lines of its binned tasks too, so a restore never shows them to who lost it',
 		'includes/workspace/notify.php::ws_inbox_reach_regained'         => 'a regained channel gives back the inbox lines of its binned tasks too',

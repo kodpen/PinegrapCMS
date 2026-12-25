@@ -63,9 +63,9 @@ function erp_line_tax_label($kind, $both) { return 'VAT'; }
 function erp_edoc_installed() { return false; }
 function erp_can_record_receipt() { return false; }
 function erp_archive_keeps_rendering($direction) { return true; }
+function erp_address_lines($row, $country) { return array(''); }
 function erp_pdf_letters_of($type, $id) { return array(); }
 function erp_pdf_letters_notice($found, $name, $url, $class = '') { return ''; }
-function erp_address_locality($row, $country) { return ''; }
 function erp_connected_records($account_id, $contact_id) { return null; }
 function erp_connected_records_html($found) { return ''; }
 function erp_tax_id_label($country) { return 'Tax number'; }

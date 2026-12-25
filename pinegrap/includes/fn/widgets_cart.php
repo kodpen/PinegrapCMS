@@ -1435,7 +1435,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // A group target counts when the cart holds any
                         // product of that group, the same test the discount
                         // loop applies item by item.
-                        if (isset($_pg_act['discount_product_target']) && ($_pg_act['discount_product_target'] === 'cheapest')) {
+                        if (pg_offer_action_target($_pg_act) === 'cheapest') {
                             if (!empty($_pg_cart_pids)) {
                                 $_pg_has_applicable = true;
                                 break;
@@ -1542,7 +1542,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     p.form_name,
                     p.form_quantity_type,
                     p.selection_type,
-                    p.inventory, p.inventory_quantity, p.backorder,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder,
                     p.out_of_stock_message" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . ",
                     p.gift_card AS product_is_gift_card,
                     oi.ship_to_id, st.ship_to_name,
@@ -2180,15 +2180,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
             // ── Calendar event reservation ─────────────────────────────
             // Same gate as legacy: the CALENDARS module must be on AND the
-            // row must actually reference an event. get_calendar_event()
-            // resolves the recurrence, so a weekly class shows the specific
-            // occurrence the visitor booked rather than the series.
+            // row must actually reference an event. A weekly class with
+            // places of its own per date shows the date the visitor booked;
+            // one whose dates share their places shows the whole series.
             $_cal_name  = '';
             $_cal_range = '';
             if (defined('CALENDARS') && CALENDARS == true
                 && !empty($item['calendar_event_id'])
                 && function_exists('get_calendar_event')) {
-                $_cal = get_calendar_event((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
+                $_cal = pg_calendar_event_reserved((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
                 if (is_array($_cal)) {
                     $_cal_name  = (string)($_cal['name'] ?? '');
                     // date_and_time_range is pre-formatted markup from the
@@ -3669,7 +3669,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                     p.shippable, p.image_name, p.address_name, p.enabled AS product_enabled,
                     p.selection_type, p.gift_card,
                     p.form, p.form_name, p.form_quantity_type,
-                    p.inventory, p.inventory_quantity, p.backorder, p.out_of_stock_message,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder, p.out_of_stock_message,
                     oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                     p.recurring, p.payment_period, p.recurring_schedule_editable_by_customer,
                     p.number_of_payments AS product_number_of_payments,
@@ -3699,7 +3699,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $items[$_i]['image'] = (string)($_it['image_name'] ?? '');
         $items[$_i]['line_cents'] = (int)$_it['price'] * (int)$_it['quantity'];
         $_cal = (defined('CALENDARS') && CALENDARS == true && !empty($_it['calendar_event_id']) && function_exists('get_calendar_event'))
-            ? get_calendar_event((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
+            ? pg_calendar_event_reserved((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
         $items[$_i]['calendar_event'] = is_array($_cal) ? $_cal : array();
     }
 
@@ -4559,7 +4559,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             . '</form>'
             . $eo_modal_fallback
             . $widget_js
-            . _eo_state_list_scripts($form_id)
+            . _eo_state_list_scripts($form_id, $designed_body)
             . '</div>';
         // Whether the tree drew the terms box, for submit_order.php.
         pg_checkout_terms_note($_eo_page_id, $form_html);
@@ -4622,6 +4622,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // Terms modal — outside the form so Bootstrap backdrop works.
         . _eo_render_terms_modal_html($cfg)
         . $widget_js
+        . _eo_state_list_scripts($form_id, $shipping_html . $billing_html)
         . '</div>';
 
     pg_checkout_terms_note($_eo_page_id, $form_html);
@@ -5663,7 +5664,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
     $rows = db_items(
         "SELECT products.id, products.name, products.short_description, products.price,
                 products.shippable, products.selection_type, products.default_quantity,
-                products.inventory, products.inventory_quantity, products.backorder,
+                products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                 products.out_of_stock_message
          FROM products_groups_xref
          LEFT JOIN products ON products.id = products_groups_xref.product

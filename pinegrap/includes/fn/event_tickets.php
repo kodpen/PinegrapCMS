@@ -195,6 +195,64 @@ function pg_event_ticket_series($event_id)
 }
 
 /**
+ * The dates of a series in the words of get_calendar_event()'s
+ * date_and_time_range: the first and the last date, and the hours when each
+ * date begins and ends on one day; the first date's own words when no later
+ * date is left. Pure but for the site's date format.
+ *
+ * @param array       $first get_calendar_event() of the first date
+ * @param array|false $last  get_calendar_event() of the last date
+ * @return string
+ */
+function pg_event_ticket_series_range(array $first, $last)
+{
+    $start = strtotime((string) ($first['start_date_and_time'] ?? ''));
+    $end = is_array($last) ? strtotime((string) ($last['start_date_and_time'] ?? '')) : false;
+
+    if (($start === false) || ($end === false) || ($end <= $start)) {
+        return (string) ($first['date_and_time_range'] ?? '');
+    }
+
+    $dates = array();
+
+    foreach (array($start, $end) as $day) {
+        $dates[] = get_absolute_time(array('timestamp' => $day, 'format' => 'plain_text', 'type' => 'date', 'size' => 'long'));
+    }
+
+    $hours = ((string) ($first['start_date'] ?? '') === (string) ($first['end_date'] ?? '')) ? (string) ($first['time_range'] ?? '') : '';
+
+    return implode(' - ', $dates) . (($hours !== '') ? ', ' . $hours : '');
+}
+
+/**
+ * The event an order line reserved, for the cart, the checkout and the
+ * order. A line of a series whose dates share their places is kept on date
+ * 0 but holds a place on every date, so its date_and_time_range names the
+ * first and the last one.
+ *
+ * @param int $event_id
+ * @param int $recurrence_number the line's
+ * @return array|false get_calendar_event()
+ */
+function pg_calendar_event_reserved($event_id, $recurrence_number)
+{
+    $event = get_calendar_event($event_id, $recurrence_number);
+    $series = (is_array($event) && ((int) $recurrence_number === 0)) ? pg_event_ticket_series((int) $event_id) : null;
+
+    if (($series === null) || !$series['dates']) {
+        return $event;
+    }
+
+    $first = (int) reset($series['dates']);
+
+    $event['date_and_time_range'] = pg_event_ticket_series_range(
+        ($first === 0) ? $event : (array) get_calendar_event($event_id, $first),
+        get_calendar_event($event_id, (int) end($series['dates'])));
+
+    return $event;
+}
+
+/**
  * Whether a ticket row is a series ticket: an event's, on date 0, whose
  * event gives series tickets.
  *

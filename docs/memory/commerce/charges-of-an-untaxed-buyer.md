@@ -10,8 +10,8 @@ module: charges_untaxed
 - Before #20175 such a buyer paid the whole 8.40, which the shop invoiced at 0 %.
 
 ## Who counts?
-- One answer: `pg_recipient_pays_no_tax()`: the box, a reverse charge for that address, or an address in no zone and on no list. Each recipient for itself, by its own goods.
-- Not a zone of 0 %, goods of 0 % at home, or an address not known yet: charged as typed.
+- One answer: `pg_recipient_pays_no_tax()`: the box, a reverse charge for that address, an address in no zone and on no list, or a zone of 0 % that taxes none of its goods (`zero-rate-zone-pays-no-tax.md`). Each recipient for itself, by its own goods.
+- Not goods of 0 % at home, or an address not known yet: charged as typed.
 
 ## And the card surcharge and the instalment charge?
 - Nothing is taken out of them. They are a percentage of what is paid, and that is without tax already: 3 % of 107.06 is 3.21, the own buyer's 3.82 less its tax. Taking it out again would charge 2.70. A gift card lowers them as it lowers anybody's.
@@ -33,4 +33,4 @@ module: charges_untaxed
 
 Tests: `tests/charges_untaxed_test.php`.
 
-Related: docs/memory/commerce/shop-own-tax-rate.md, docs/memory/erp/erp-order-charges-vat.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md
+Related: docs/memory/commerce/zero-rate-zone-pays-no-tax.md, docs/memory/commerce/shop-own-tax-rate.md, docs/memory/erp/erp-order-charges-vat.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md

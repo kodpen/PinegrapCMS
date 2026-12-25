@@ -211,19 +211,6 @@ function pg_support_request_own_sources()
 }
 
 /**
- * Whether an account sees a conversation tied to it: one it sent itself
- * always, one tied by its address only while the address is proven. Pure.
- *
- * @param array $conversation ws_mail_conversations row (source)
- * @param bool  $proven       the account's address is proven
- * @return bool
- */
-function pg_support_request_account_sees($conversation, $proven)
-{
-    return $proven || in_array((string) ($conversation['source'] ?? ''), pg_support_request_own_sources(), true);
-}
-
-/**
  * Whether an account's e-mail address is proven (pg_proven_email_address()).
  *
  * @param int $user_id
@@ -238,9 +225,11 @@ function pg_support_request_account_proven($user_id)
 
 /**
  * The conversation a link opens: the token checked against the row, which
- * must be a request of a support box answered by e-mail; null otherwise. One
- * tied to an account follows the rule of the account's list
- * (pg_support_request_account_sees()); one of an account that is gone opens.
+ * must be a request of a support box answered by e-mail; null otherwise. The
+ * link opens that one conversation for whoever holds it: it was mailed to the
+ * conversation's address, so the account the conversation is tied to and who
+ * is signed in are not asked. The account's list has a rule of its own
+ * (pg_support_request_account_where()).
  *
  * @param mixed $conversation_id ?c=
  * @param mixed $token           ?t=
@@ -262,11 +251,6 @@ function pg_support_request_find($conversation_id, $token)
     $box = ws_mail_box((int) $conversation['box_id']);
 
     if (!pg_support_request_box_shown($box) || !filter_var((string) $conversation['customer_email'], FILTER_VALIDATE_EMAIL)) {
-        return null;
-    }
-
-    if (((int) $conversation['user_id'] > 0)
-        && !pg_support_request_account_sees($conversation, pg_support_request_account_proven((int) $conversation['user_id']) !== false)) {
         return null;
     }
 
@@ -385,7 +369,7 @@ function pg_support_request_number($conversation_id)
  * boxes, which a member may hold many of, are not among the rows read and
  * cannot push requests out of them. pg_support_request_box_shown() still
  * decides each row. While the account's address is not proven, only the
- * requests it sent itself (pg_support_request_account_sees()).
+ * requests it sent itself (pg_support_request_own_sources()).
  *
  * @param int   $user_id
  * @param int[] $plain_box_ids ws_mail_plain_box_ids()
@@ -433,7 +417,7 @@ function pg_support_request_account_rows($user_id)
         return array();
     }
 
-    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
+    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.customer_email, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
         WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven) . "
@@ -445,15 +429,17 @@ function pg_support_request_account_rows($user_id)
 
 /**
  * The My Account view of those requests (pure): number, subject, state,
- * the last answer's date and the signed link.
+ * the last answer's date and the signed link, which is '' while the
+ * account's address is not proven.
  *
  * @param array  $rows        pg_support_request_account_rows()
  * @param string $key
  * @param string $base        the page's address, '…/support_request.php'
  * @param string $date_format
+ * @param bool   $proven      the account's address is proven
  * @return array rows of id, number, subject, state, label, tone, last_answer, url
  */
-function pg_support_request_account_view(array $rows, $key, $base, $date_format)
+function pg_support_request_account_view(array $rows, $key, $base, $date_format, $proven = true)
 {
     $view = array();
 
@@ -475,7 +461,7 @@ function pg_support_request_account_view(array $rows, $key, $base, $date_format)
             'label'       => $state['label'],
             'tone'        => $state['site_tone'],
             'last_answer' => ((int) $row['last_out_at'] > 0) ? date($date_format, (int) $row['last_out_at']) : '',
-            'url'         => $base . '?c=' . (int) $row['id'] . '&t=' . $token,
+            'url'         => $proven ? $base . '?c=' . (int) $row['id'] . '&t=' . $token : '',
         );
     }
 
