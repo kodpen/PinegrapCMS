@@ -124,9 +124,16 @@
     // A layer with a drawing's new pixels, no file of the site yet, and
     // their field; its place, turn and looks stay.
     function drawing3dLaid(l, made) {
+        var loop = l.drawing3d && l.drawing3d.loop;
+
         l.src = made.src;
         l.drawing3d = M.clone(made.field);
         delete l.fileId;
+
+        // Its movements (pg_image_editor_drawing3dloop.js).
+        if (loop) {
+            l.drawing3d.loop = loop;
+        }
 
         if (made.name) {
             l.fileName = made.name;
@@ -154,6 +161,11 @@
                 // What is not drawn yet is still wanted of the full size.
                 if (d.change) {
                     l.drawing3d.change = d.change;
+                }
+
+                // A loop of the draft is one of its full size.
+                if (d.loop && (d.loop.of === d.id)) {
+                    l.drawing3d.loop.of = l.drawing3d.id;
                 }
 
                 n++;
