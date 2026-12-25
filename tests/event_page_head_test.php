@@ -97,3 +97,48 @@ function test_event_page_head_is_kept_per_date()
 	PgTestEventPageHead::$page_id = $page_id - 1;
 	pg_assert_same('calendar_event /event?id=7', event_page_head_address(array('id' => '7')), 'the same page, another event');
 }
+
+// The widget's own answer: what the response says when there is no event to
+// draw. The drawing itself is left out.
+function event_page_head_widget(array $get, $published = 1)
+{
+	if (!function_exists('PgTestEventPageWidgetRun\_render_system_widget_calendar_event_view')) {
+		eval('namespace PgTestEventPageWidgetRun; const OUTPUT_PATH = "/"; const OUTPUT_SOFTWARE_DIRECTORY = "pinegrap";'
+			. 'class Said { public static $all = array(); public static $published = 1; }'
+			. 'function pg_sw_item_missing($mark = null) { Said::$all[] = "missing"; }'
+			. 'function pg_sw_item_view_bare($mark = null) { Said::$all[] = "bare"; }'
+			. 'function _pg_inject_messages_node(&$tree, $form) {}'
+			. 'function get_calendar_event($id, $number) { return ($id === 6) ? array("published" => Said::$published, "recurrence" => 1, "name" => "Craft market", "start_date_and_time" => "") : false; }'
+			. 'function _pg_sw_calendar_event_calendar_ids($id) { return array(1); }'
+			. 'function _pg_sw_calendar_event_allowed($cfg, $id, $ids) { return true; }'
+			. 'function pg_calendar_event_occurrence_takes_place($event, $number) { return $number !== 2; }'
+			. 'function lang($text) { throw new \RuntimeException("not found drawn"); }'
+			. 'function strtotime($text) { throw new \RuntimeException("event drawn"); }'
+			. str_replace("lang('The requested calendar event could not be found.')", "'none'", pg_test_function_source('_render_system_widget_calendar_event_view')));
+		eval('namespace PgTestEventPageWidgetRun; function pg_sw_entity_values() { throw new \RuntimeException("not found drawn"); }');
+	}
+
+	\PgTestEventPageWidgetRun\Said::$all = array();
+	\PgTestEventPageWidgetRun\Said::$published = $published;
+	$kept = $_GET;
+	$_GET = $get;
+
+	try {
+		\PgTestEventPageWidgetRun\_render_system_widget_calendar_event_view('{"type":"root"}', 1);
+	} catch (\RuntimeException $drawn) {
+		return trim($drawn->getMessage() . ' ' . implode(' ', \PgTestEventPageWidgetRun\Said::$all));
+	} finally {
+		$_GET = $kept;
+	}
+
+	return 'drawn';
+}
+
+function test_event_page_answers_404_for_a_date_that_is_not_there()
+{
+	pg_assert_same('event drawn', event_page_head_widget(array('id' => '6', 'recurrence_number' => '3')), 'a date that takes place');
+	pg_assert_same('not found drawn missing', event_page_head_widget(array('id' => '6', 'recurrence_number' => '2')), 'a removed date');
+	pg_assert_same('not found drawn missing', event_page_head_widget(array('id' => '99')), 'no such event');
+	pg_assert_same('not found drawn missing', event_page_head_widget(array('id' => '6'), 0), 'taken off the site');
+	pg_assert_same('not found drawn bare', event_page_head_widget(array()), 'the bare page');
+}
