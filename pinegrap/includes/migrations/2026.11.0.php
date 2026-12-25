@@ -368,6 +368,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
+	upgrade_2026_11_0_market_price_history();   // 11.0.382
 
 }
 
@@ -13106,5 +13107,118 @@ function upgrade_2026_11_0_returns_choices() {
 	}
 
 	install_note(lang('Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.'));
+
+}
+
+// 11.0.382 - The fixed prices of the markets start their price history
+// (includes/fn/price_history.php): one 'initial' row on the channel
+// market:<market id> for each fixed price whose product has no row there yet,
+// stamped with the time of the upgrade, as 11.0.2 does for the base price.
+// The row is what pg_price_history_market_queue() writes: the market's
+// currency, the shop's own when it names none, and whole units in one without
+// decimals. A price left behind by a market or a product that is gone and a
+// price not above 0 (none, pg_market_prices_changes()) get no row; a product
+// in the Recycle Bin does.
+//
+// Written market by market in slices of the primary key (market_id,
+// product_id). It pauses once the time is spent and this pass has written
+// something, so every pass moves on; the place is kept for the passes of one
+// request, and a new request reads past the finished slices without writing.
+function upgrade_2026_11_0_market_price_history() {
+
+	static $market_id = 0;
+	static $after = 0;
+	static $started = 0;
+
+	foreach (array('product_price_history', 'markets', 'market_prices') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped('product_price_history: no ' . $table . ' table, no fixed price to record');
+
+			return;
+
+		}
+
+	}
+
+	$written = 0;
+
+	foreach ((array) db_items("SELECT id, currency_code FROM markets WHERE id >= '" . $market_id . "' ORDER BY id") as $market) {
+
+		if ((int) $market['id'] !== $market_id) {
+
+			$market_id = (int) $market['id'];
+			$after = 0;
+
+		}
+
+		$currency = pg_price_history_currency_code($market['currency_code']);
+
+		if ($currency === '') {
+
+			$currency = pg_price_history_currency();
+
+		}
+
+		// ROUND() of an exact decimal rounds a half away from zero, as
+		// pg_round_to_step() does.
+		$step = (int) pg_currency_minor_step($currency);
+		$price = ($step > 1) ? "ROUND(market_prices.price / " . $step . ".0) * " . $step : "market_prices.price";
+
+		$last = (int) db_value("SELECT MAX(product_id) FROM market_prices WHERE market_id = '" . $market_id . "'");
+
+		while ($after < $last) {
+
+			if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The fixed prices of the markets are starting their price history: market {var:1}, up to product {var:2}', 'vars' => array($market_id, $after))));
+
+			}
+
+			$to = (int) db_value("SELECT product_id FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id > '" . $after . "' ORDER BY product_id LIMIT 4999, 1");
+
+			if ($to === 0) {
+
+				$to = $last;
+
+			}
+
+			db("INSERT INTO product_price_history (product_id, channel, price, currency, changed_at, source)
+				SELECT market_prices.product_id, 'market:" . $market_id . "', " . $price . ", '" . $currency . "', '" . time() . "', 'initial'
+				FROM market_prices
+				INNER JOIN products ON products.id = market_prices.product_id
+				WHERE
+					(market_prices.market_id = '" . $market_id . "')
+					AND (market_prices.product_id > '" . $after . "')
+					AND (market_prices.product_id <= '" . $to . "')
+					AND (market_prices.price > 0)
+					AND NOT EXISTS (
+						SELECT 1
+						FROM product_price_history AS history
+						WHERE (history.product_id = market_prices.product_id) AND (history.channel = 'market:" . $market_id . "')
+					)");
+
+			$rows = max(0, (int) mysqli_affected_rows(db::$con));
+
+			$written += $rows;
+			$started += $rows;
+			$after = $to;
+
+		}
+
+	}
+
+	if ($started === 0) {
+
+		install_skipped('product_price_history: every fixed price of a market already has a price history');
+
+		return;
+
+	}
+
+	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
+
+	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
 
 }
