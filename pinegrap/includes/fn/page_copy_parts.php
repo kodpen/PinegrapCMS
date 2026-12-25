@@ -513,6 +513,17 @@ function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $use
     }
 
     if (!check_for_page_type_properties($page_type)) {
+        // A designed checkout page keeps its settings in a row of its own, which
+        // the copy would otherwise start anew: its Terms Page and whether it
+        // offers offline payment on every order.
+        if (pg_checkout_page_widget($to, 'express_order') !== null) {
+            $checkout = db_item("SELECT * FROM express_order_pages WHERE page_id = '" . $from . "'");
+
+            if ($checkout) {
+                pg_cf_insert_copied_row('express_order_pages', pg_cf_copy_row($checkout, array('page_id' => $to)));
+            }
+        }
+
         return;
     }
 

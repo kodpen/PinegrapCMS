@@ -96,6 +96,7 @@ function get_order_preview_content($properties) {
     // so there is no row: no offer code and no offline payment setting.
     $discount_offer_id = $row['discount_offer_id'] ?? '';
     $offline_payment_allowed = $row['offline_payment_allowed'] ?? '';
+    $offline_payment_offered = pg_offline_payment_offered($offline_payment_always_allowed, $offline_payment_allowed);
     
     $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
@@ -1393,14 +1394,7 @@ function get_order_preview_content($properties) {
                 || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
                 || ($payment_driver_methods !== array())
                 ||
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                    &&
-                    (
-                        ($offline_payment_allowed == '1')
-                        || ($offline_payment_always_allowed == 1)
-                    )
-                )
+                $offline_payment_offered
                 || ($on_account_option !== null)
                 || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
             )
@@ -1437,14 +1431,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $credit_debit_card_checked = 'checked';
                     
@@ -1518,14 +1505,7 @@ function get_order_preview_content($properties) {
                         || ($show_pay_with_iyzico_payment_method)
                         || ($payment_driver_methods !== array())
                         ||
-                        (
-                            (ECOMMERCE_OFFLINE_PAYMENT)
-                            &&
-                            (
-                                ($offline_payment_allowed == '1')
-                                || ($offline_payment_always_allowed == 1)
-                            )
-                        )
+                        $offline_payment_offered
                     ) {
                         // Output surcharge percentage with unnecessary zeros removed.
                         $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
@@ -1668,14 +1648,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $paypal_express_checkout_checked = 'checked';
 
@@ -1694,14 +1667,7 @@ function get_order_preview_content($properties) {
                     && ($show_paypal_express_checkout_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $pay_with_iyzico_checked = 'checked';
 
@@ -1722,28 +1688,14 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && (count($payment_driver_methods) == 1)
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) ? 'checked' : '';
 
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>$payment_driver_method_id, 'value'=>$payment_driver_method, 'checked'=>$payment_driver_method_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . h($payment_driver_method_id) . '"> ' . h($payment_driver_label) . '</label></div>';
             }
 
             // if allow offline orders is on, and if this order is allowed to be paid for offline, then output the offline payment method
-            if (
-                (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                &&
-                (
-                    ($offline_payment_allowed == '1')
-                    || ($offline_payment_always_allowed == 1)
-                )
-            ) {
+            if ($offline_payment_offered) {
                 // if the offline payment label is blank, then default it to the default label
                 if ($offline_payment_label == '') {
                     $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
@@ -1821,14 +1773,7 @@ function get_order_preview_content($properties) {
                     )
                 )
                 &&
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                    ||
-                    (
-                        ($offline_payment_allowed == '0')
-                        && ($offline_payment_always_allowed == 0)
-                    )
-                )
+                !$offline_payment_offered
             )
         ) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
@@ -2819,14 +2764,7 @@ function get_order_preview_content($properties) {
                     || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                        &&
-                        (
-                            ($order_offline_payment_allowed)
-                            || ($offline_payment_always_allowed)
-                        )
-                    )
+                    $offline_payment_offered
                     || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
@@ -2865,14 +2803,7 @@ function get_order_preview_content($properties) {
 
                 // If offline payment method should be available to this order,
                 // then remember that.
-                if (
-                    ECOMMERCE_OFFLINE_PAYMENT
-                    and
-                    (
-                        $order_offline_payment_allowed
-                        or $offline_payment_always_allowed
-                    )
-                ) {
+                if ($offline_payment_offered) {
                     $offline_payment = true;
                     $number_of_payment_methods++;
                 }
@@ -3181,14 +3112,7 @@ function get_order_preview_content($properties) {
                         )
                     )
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                        ||
-                        (
-                            ($order_offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 )
             ) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));

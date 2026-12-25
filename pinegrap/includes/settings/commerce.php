@@ -554,6 +554,14 @@ if ($ecommerce_offline_payment == 1) {
     $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
+// The checkout pages that offer offline payment on every order, named under
+// "Only on specific orders" while that box is on.
+$commerce_offline_pages = array();
+
+foreach (pg_offline_payment_always_pages() as $commerce_offline_page) {
+    $commerce_offline_pages[] = array('page_name' => $commerce_offline_page['page_name'], 'url' => pg_page_edit_url_by_id($commerce_offline_page['page_id']));
+}
+
 $commerce_parts['payments'] = array('html' => '
     <div id="pgset-payments" class="pg-set-card">
         <div class="card">
@@ -637,7 +645,9 @@ $commerce_parts['payments'] = array('html' => '
                     </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
-                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
+                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
+                        $commerce_offline_pages ? ' data-pg-commerce-shows="ecommerce_offline_payment_always_note"' : '',
+                        pg_offline_payment_always_note_html($commerce_offline_pages, $ecommerce_offline_payment_only_specific_orders_checked !== '')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
