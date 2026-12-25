@@ -509,7 +509,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     foreach ($forms as $form) {
         // The record with its files, signatures, views and comment thread.
-        if (pg_submitted_form_delete($form['id']) === false) {
+        if (pg_submitted_form_delete($form['id'], array('mail' => !empty($_GET['tell_customer']))) === false) {
             output_error(lang('Query failed.'));
         }
 
@@ -539,6 +539,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) from custom form(s) ({var:2}) were deleted','vars'=>array(pg_format_number($number_of_forms, 0),$custom_form_list ) )) , $_SESSION['sessionusername']);
 
         $liveform->add_notice( lang(array('string'=>'{var:1} form(s) were deleted','vars'=>pg_format_number($number_of_forms, 0))) );
+
+        // What became of their fee orders.
+        foreach (pg_form_fee_delete_notices(pg_form_fee_delete_results(), true, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
+            $liveform->{$fee_notice['warning'] ? 'add_warning' : 'add_notice'}($fee_notice['html']);
+        }
     } else {
         $liveform->add_notice(lang('No forms were deleted'));
     }
@@ -952,9 +957,24 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $mass_question = trim(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)
             . ' ' . pg_submitted_form_contacts_question((int) ($mass_contacts_row['contacts'] ?? 0), array(), false)['stay']);
 
+        // The fee orders that go with them, and the switch for their e-mails.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+        $mass_fee = array('text' => '', 'check' => null);
+
+        if (pg_form_payment_ready()) {
+            $mass_fee_result = db_q("SELECT forms.id " . $list_filter['from'] . " " . $list_filter['where'] . ((trim($list_filter['where']) === '') ? 'WHERE' : ' AND') . " (forms.order_id > 0)", $list_filter['params']);
+            $mass_fee_ids = array();
+
+            while ($mass_fee_result && ($mass_row = mysqli_fetch_assoc($mass_fee_result))) {
+                $mass_fee_ids[] = (int) $mass_row['id'];
+            }
+
+            $mass_fee = pg_form_fee_delete_question(pg_form_fee_delete_read($mass_fee_ids), true, false);
+        }
+
         $output_delete_forms_button = ' 
         <div class=" btn-group btn-group-sm flex-wrap">
-            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h($mass_question) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
+            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" ' . pg_form_fee_delete_confirm(trim($mass_question . ' ' . $mass_fee['text']), $mass_fee['check']) . '><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
 
