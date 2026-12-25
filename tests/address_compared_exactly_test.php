@@ -161,8 +161,12 @@ function test_address_exact_no_query_joins_two_columns_itself()
  */
 function address_exact_test_db(array $statements)
 {
-	$db = new PDO('sqlite::memory:');
-	$db->sqliteCreateCollation('FOLDED', function ($a, $b) {
+	// PDO::sqliteCreateCollation() is deprecated from PHP 8.5; its replacement
+	// is on the driver's own class, which PHP 8.4 brought.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateCollation' : 'createCollation';
+	$db = new $class('sqlite::memory:');
+	$db->$define('FOLDED', function ($a, $b) {
 		$fold = function ($text) {
 			return rtrim(strtolower(str_replace(array('é', 'ü'), array('e', 'u'), $text)), ' ');
 		};
