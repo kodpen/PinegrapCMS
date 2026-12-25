@@ -1086,6 +1086,7 @@
     "{var:1} being retried": "{var:1} yeniden deneniyor",
     "{var:1} belongs to a module that is switched off in Site Settings.": "{var:1} izni, Site Ayarları'nda kapalı olan bir modüle ait.",
     "{var:1} belongs to method service only.": "{var:1} yalnızca service yöntemiyle gönderilir.",
+    "{var:1} below the total: with Paraşüt's VAT no amount comes to it.": "Toplamdan {var:1} düşük: Paraşüt'ün KDV hesabıyla hiçbir tutar bu toplama ulaşmaz.",
     "{var:1} blocked": "{var:1} engellendi",
     "{var:1} blocked addresses also show signed-in activity or a completed order. See Possible False Positives below.": "Engellenen adreslerden {var:1} tanesi aynı zamanda oturum açmış etkinlik ya da tamamlanmış sipariş gösteriyor. Aşağıdaki Olası Yanlış Pozitifler bölümüne bakın.",
     "{var:1} blocked by you": "{var:1} sizin engelinizle",

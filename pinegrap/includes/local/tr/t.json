@@ -4711,6 +4711,7 @@
     "The doctors, nurses and staff of the practice, and how to reach them.": "Polikliniğin hekimleri, hemşireleri ve çalışanları; onlara nasıl ulaşılır.",
     "The document as a PDF (loop_area)": "Belgenin PDF'i (loop_area)",
     "The document as it was issued, and the lines it was built from.": "Belgenin kesildiği hâli ve dayandığı kalemler.",
+    "The document at Paraşüt comes to {var:1}, {var:2} below the total here: Paraşüt takes the VAT on the whole amount of a rate, and no amount comes to this total with it.": "Paraşüt'teki belge {var:1} tutarındadır, buradaki toplamdan {var:2} düşüktür: Paraşüt KDV'yi oranın toplam tutarı üzerinden alır ve hiçbir tutar bu toplama ulaşmaz.",
     "The document at {var:1}": "{var:1} belgesi",
     "The document carries a document type declaration, which an e-invoice never has.": "Belge bir belge türü bildirimi (DOCTYPE) taşıyor; e-faturada bu hiç bulunmaz.",
     "The document could not be found.": "Belge bulunamadı.",

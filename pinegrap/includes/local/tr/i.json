@@ -1397,6 +1397,7 @@
     "Invoice an Order": "Siparişi Faturalandır",
     "Invoice an order": "Siparişi faturala",
     "Invoice and delivery documents": "Fatura ve sevk belgeleri",
+    "Invoice at Paraşüt": "Paraşüt'teki fatura",
     "Invoice cancelled": "Fatura iptal edildi",
     "Invoice check": "Fatura kontrolü",
     "Invoice create failed: {var:1}": "Fatura oluşturulamadı: {var:1}",
