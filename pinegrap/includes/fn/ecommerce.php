@@ -14831,79 +14831,73 @@ function pg_key_code_export_line($key_code)
         '"' . csv_cell($key_code['last_modified_username']) . '"' . "\n";
 }
 
-// Gets flat array of product groups for menu on catalog and catalog detail pages.
+// Gets flat array of product groups for menu on catalog and catalog detail pages:
+// the group 'id' and what is below it, depth first, each with its level. The
+// groups are read a level at a time, so a menu of many groups costs as many
+// queries as it is deep. 'address' adds each group's address_name.
 function get_product_groups($properties)
 {
     $id = $properties['id'];
     $display_type = $properties['display_type'] ?? '';
-    if (isset($properties['level'])) {
-        $level = $properties['level'];
-    } else {
-        $level = 0;
-    }
     $status = $properties['status'] ?? '';
+    $columns = 'id, name' . (!empty($properties['address']) ? ', address_name' : '');
+    // Get info for this product group.
+    $product_group = db_item("SELECT $columns FROM product_groups WHERE id = '" . e($id) . "'");
+    $sql = '';
+    if ($status != '') {
+        $sql .= " AND (enabled = '" . (($status == 'enabled') ? 1 : 0) . "')";
+    }
+    if ($display_type) {
+        $sql .= " AND (display_type = '" . e($display_type) . "')";
+    }
     // 'live' leaves the groups in the Recycle Bin (and so everything under
     // them) out of the subtree.
-    $live = !empty($properties['live']);
-    // The groups above this one on the walk. A parent_id ring, which a
+    if (!empty($properties['live'])) {
+        $sql .= pg_catalog_bin_live_sql('product_groups');
+    }
+    // A group already read is not read again: a parent_id ring, which a
     // hand-edited database or an old save could leave behind, would otherwise
-    // recurse until the request dies.
-    $seen = $properties['seen'] ?? array();
-    $seen[(int) $id] = true;
-    // Get info for this product group.
-    $product_group = db_item("SELECT
-
-            id,
-
-            name
-
-        FROM product_groups
-
-        WHERE id = '" . e($id) . "'");
-    $product_group['level'] = $level;
-    $product_groups = array();
-    $product_groups[] = $product_group;
-    $sql_status = "";
-    if ($status != '') {
-        if ($status == 'enabled') {
-            $sql_status = "AND (enabled = '1')";
-        } else {
-            $sql_status = "AND (enabled = '0')";
+    // keep the walk going until the request dies.
+    $seen = array((int) $id => true);
+    $children = array();
+    $parents = array((int) $id);
+    while ($parents) {
+        $next = array();
+        foreach (array_chunk($parents, 1000) as $ids) {
+            foreach ((array) db_items("SELECT $columns, parent_id
+                FROM product_groups
+                WHERE (parent_id IN (" . implode(',', $ids) . "))$sql
+                ORDER BY sort_order, name, id") as $child) {
+                if (!isset($seen[(int) $child['id']])) {
+                    $seen[(int) $child['id']] = true;
+                    $next[] = (int) $child['id'];
+                    $parent_id = (int) $child['parent_id'];
+                    unset($child['parent_id']);
+                    $children[$parent_id][] = $child;
+                }
+            }
         }
+        $parents = $next;
     }
-    $sql_display_type = "";
-    if ($display_type) {
-        $sql_display_type = "AND (display_type = '" . e($display_type) . "')";
-    }
-    $child_product_groups = db_items("SELECT id
-
-        FROM product_groups
-
-        WHERE
-
-            (parent_id = '" . e($id) . "')
-
-            $sql_status
-
-            $sql_display_type
-
-            " . ($live ? pg_catalog_bin_live_sql('product_groups') : '') . "
-
-        ORDER BY sort_order, name");
-    foreach ((array) $child_product_groups as $product_group) {
-        if (isset($seen[(int) $product_group['id']])) {
-            continue;
+    $product_group['level'] = $properties['level'] ?? 0;
+    $product_groups = array($product_group);
+    // The groups still to be listed, the next one last.
+    $waiting = array();
+    $below = (int) $id;
+    $level = $product_group['level'];
+    while (true) {
+        foreach (array_reverse($children[$below] ?? array()) as $child) {
+            $child['level'] = $level + 1;
+            $waiting[] = $child;
         }
-        $product_groups = array_merge($product_groups, get_product_groups(array(
-            'id' => $product_group['id'],
-            'level' => $level + 1,
-            'display_type' => $display_type,
-            'status' => $status,
-            'live' => $live,
-            'seen' => $seen
-        )));
+        if (!$waiting) {
+            return $product_groups;
+        }
+        $product_group = array_pop($waiting);
+        $product_groups[] = $product_group;
+        $below = (int) $product_group['id'];
+        $level = $product_group['level'];
     }
-    return $product_groups;
 }
 // Returns an SQL filter to only get non-protected shipping methods for visitors that should not
 // have access to protected shipping methods.
