@@ -893,7 +893,9 @@ function ws_assist_second_card($card, $job)
             continue;
         }
 
-        $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        if (empty($row['closed'])) {
+            $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        }
 
         if (is_array($verdict) && empty($verdict['ok']) && in_array('diff', (array) $row['buttons'], true)) {
             $card['foot']['approve'] -= in_array('apply', (array) $row['buttons'], true) ? 1 : 0;
