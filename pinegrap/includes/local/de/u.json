@@ -181,6 +181,7 @@
     "Units in the box": "Stück im Karton",
     "Units missing": "Fehlende Stück",
     "Units of measure": "Maßeinheiten",
+    "Units on no note yet: {var:1}. The next note lists {var:2}.": "Stück noch ohne Lieferschein: {var:1}. Der nächste Lieferschein führt {var:2} auf.",
     "Units read from the headings: {var:1}": "Aus den Überschriften gelesene Einheiten: {var:1}",
     "Units sold": "Verkaufte Stück",
     "Units sold by day": "Verkaufte Stück nach Tag",

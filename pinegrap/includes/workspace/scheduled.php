@@ -5761,24 +5761,19 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
     $kind = $types[$type];
     $numbered = $kind['label'] . ' #' . (int) $record_id;
 
-    if ((string) $action === 'delete') {
-        $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-        $name = ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+    // A name the change gives is a value too.
+    $name = ws_change_said_name($kind, $type, $action, $named ? $values : array(), $record, $record_id, $label, $named, $own);
 
+    if ((string) $action === 'delete') {
         return array(
             'body' => lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array($name, $action_name))),
             'text' => lang(array('string' => '{var:1} deleted', 'vars' => $name)),
         );
     }
 
-    if ($named) {
-        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines'];
-    } else {
-        // A name the change gives is a value too.
-        $name = ws_change_decision_name($kind, $type, '', $record_id);
-        $lines = ws_change_decision_changed($kind, $type, $fields);
-    }
+    $lines = $named
+        ? ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines']
+        : ws_change_decision_changed($kind, $type, $fields);
 
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
     $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));

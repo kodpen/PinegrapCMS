@@ -182,7 +182,7 @@ function test_address_not_shipped_checkout_checks_every_finished_recipient()
 	$result = address_not_shipped_test_restore(true, false, 'success', 'pg_cart_checkout_shipping_check(3)');
 	pg_assert_contains('SET complete = 0', (string) ($result['wrote'][0] ?? ''), 'a product that cannot go there');
 
-	pg_assert_contains('pg_cart_checkout_shipping_check($oid);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php'));
+	pg_assert_contains('pg_cart_checkout_shipping_check($oid)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php'));
 }
 
 // The designer cart opened the address step naming no recipient, and that

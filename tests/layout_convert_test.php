@@ -1032,16 +1032,16 @@ function test_lc_view_order_template()
 {
 	$r = pg_layout_convert('view order', _test_lc_template('view order'), array('state' => pg_layout_convert_state('view order', array())));
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$applied_offers', '$recurring_items', '$billing_form', '$applied_gift_cards'),
+	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$recurring_items', '$billing_form', '$applied_gift_cards'),
 		array_column($r['dropped'], 'piece'));
 	$json = json_encode($r['tree'], JSON_UNESCAPED_SLASHES);
 	pg_assert_same(false, strpos($json, '<?'), 'no PHP');
 	pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form|source)|"_list"|%5E/i', $json), 'no marker left');
 	$sources = array_map(function ($n) { return $n['props']['source'] ?? ''; }, _test_lc_of_type($r['tree'], 'loop_area'));
-	pg_assert_same(array('order.parcels', 'order.items'), $sources, 'the lists, no main loop');
+	pg_assert_same(array('order.parcels', 'order.items', 'order.offers'), $sources, 'the lists, no main loop');
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('has_shipping', 'has_tracking_code', 'has_arrival_date', 'shows_shipped_quantity', 'item_shipped_qty', 'item_event_name',
-		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_gift_card_discount', 'has_installment_charges',
+		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_gift_card_discount', 'has_installment_charges',
 		'shows_custom_field_1', 'billing_has_company', 'billing_has_fax', 'has_po_number', 'is_tax_exempt', 'has_vat_note', 'has_payment_method', 'has_card_number') as $flag) {
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
