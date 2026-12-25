@@ -2505,14 +2505,15 @@ function ws_change_record($type, $id)
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, fd.data
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.office_use_only, fd.data
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
             WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
             ORDER BY ff.sort_order, ff.id") as $answer) {
             if (!isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
-                $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type']);
+                $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
+                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1));
             }
         }
     }
@@ -5065,7 +5066,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $board = ws_ai_bk_card($row);
 
         if ($sees) {
-            $items = array_merge($items, $design['rows'], $board['rows']);
+            $items = array_merge($items, $design['rows'], $board['rows'], ws_change_form_sender_rows($viewer, $row, $values));
         }
 
         // For a new record that is not made yet, or a deleted one, the name
@@ -5774,9 +5775,8 @@ function ws_change_told_job($change)
  * @param bool   $named     whether the name the record holds may be posted
  *                          (ws_change_decision_named())
  * @param bool   $own       whether the person who applied it is its one
- *                          reader (ws_ai_pk_own_talk()): to anybody else a
- *                          person's address is named without its value
- *                          (ws_change_decision_unsaid())
+ *                          reader (ws_ai_pk_own_talk()); what anybody else
+ *                          is told of a field: ws_change_decision_says()
  * @return array body (the translated sentence), lines (the value lines)
  */
 function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true, $own = false)
@@ -5784,7 +5784,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $record_id = (int) $record_id;
     // A name the change gives is a value too.
     $tag = $named
-        ? ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, true), $record_id, $label)
+        ? ws_change_decision_name($types[$type], $type, ws_change_decision_name_said($type, $named, $own) ? ws_change_name_after($types[$type], $type, $values, $record, true) : '', $record_id, $label)
         : ws_change_decision_name($types[$type], $type, '', $record_id);
 
     if ($type === 'setting') {
@@ -5795,10 +5795,11 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.
     $private = ws_change_decision_private($type);
-    $open = ws_change_decision_open($type);
 
     foreach ($named ? $fields : array() as $item) {
-        if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type, $named), true)) {
+        $says = ws_change_decision_says($type, (string) $item['name'], $action, $named, $own);
+
+        if ($says === '') {
             continue;
         }
 
@@ -5809,8 +5810,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
-        if (!$own && in_array((string) $item['name'], ws_change_decision_unsaid($type), true)) {
-            $lines[] = lang(array('string' => '{var:1}: changed', 'vars' => $field[2]));
+        if ($says === 'label') {
+            $lines[] = ws_change_decision_label_line($field, $item['to'], $record);
             continue;
         }
 
@@ -5853,7 +5854,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
                 break;
             }
 
-            $name = $named ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
+            $name = ws_change_decision_name_said($type, $named, $own) ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
             $tag = $types[$type]['label'] . ' #' . $record_id;
             $tag = ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 
@@ -6725,6 +6726,17 @@ function ws_change_write_order($viewer, $action, $record, $values)
         return function_exists('ws_order_ship_write') ? ws_order_ship_write($viewer, $record, $values) : array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
     }
 
+    // An unfinished order somebody is paying keeps its billing details.
+    $billing_asked = ((string) $record['status'] === 'incomplete') && array_intersect_key($values, array('po_number' => 1, 'custom_field_1' => 1, 'custom_field_2' => 1));
+
+    if ($billing_asked) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+        if (pg_order_under_payment((int) $record['id']) === 'open') {
+            return array('ok' => false, 'error' => lang('This order is being paid for right now, so its billing details cannot be changed. Please try again later.'), 'id' => 0);
+        }
+    }
+
     $status = $values['status'] ?? null;
     $notice = '';
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
@@ -6812,6 +6824,10 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     if (!empty($set)) {
         db("UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    }
+
+    if ($billing_asked) {
+        pg_payment_order_unlock((int) $record['id']);
     }
 
     // Through the order screen's own save: new numbers are announced to
@@ -7786,6 +7802,52 @@ function ws_change_form_address_changes($record, $values)
 }
 
 /**
+ * What goes with the account a proposed change takes off a submitted form,
+ * a row a part, as the card draws a field; none once it is decided.
+ *
+ * @param array $viewer
+ * @param array $row    ws_ai_changes
+ * @param array $values
+ * @return array rows
+ */
+function ws_change_form_sender_rows($viewer, $row, $values)
+{
+    if (((string) $row['record_type'] !== 'form') || ((string) $row['status'] !== 'pending') || empty($values['remove_sender'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+    $record = ws_change_record('form', (int) $row['record_id']);
+    $sender = $record ? pg_record_sender((int) $record['id']) : null;
+
+    if ($sender === null) {
+        return array();
+    }
+
+    $given = array();
+
+    foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
+        $given[(int) ($record['__answer_kinds'][$name]['id'] ?? 0)] = $answer;
+    }
+
+    $lines = pg_record_sender_lines(pg_record_sender_effects($sender), pg_record_sender_target($sender, $given),
+        (bool) (array_key_exists('complete', $values) ? $values['complete'] : $record['complete']), array(
+            'orders'   => !empty($viewer[ws_change_types()['order']['right']]),
+            'may_open' => function ($channel_id) use ($viewer) {
+                return ws_can_read_channel($viewer, ws_channel($channel_id));
+            },
+        ));
+    $rows = array();
+
+    foreach ($lines as $part => $line) {
+        $rows[] = array('name' => 'sender_' . $part, 'label' => pg_record_sender_part_words()[$part], 'from' => '', 'to' => $line['text'],
+            'html' => ($line['html'] !== h($line['text'])) ? $line['html'] : '');
+    }
+
+    return $rows;
+}
+
+/**
  * A submitted form, as the screen that edits one writes it: complete or not,
  * and the answers of its text fields; and the account that sent it taken off
  * it when the change says so.
@@ -7859,8 +7921,10 @@ function ws_change_write_form($viewer, $action, $record, $values)
     $sender = $sender_leaves ? pg_record_sender($id) : null;
 
     if ($sender !== null) {
-        $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
-        $notice = pg_record_sender_texts($left, lang('The account that sent it'))['warning'];
+        $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"), (int) $viewer['id']);
+        // The decision is read by the whole channel: no order is named.
+        $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']),
+            array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html')))));
     }
 
     return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice);

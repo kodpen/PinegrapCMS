@@ -2562,10 +2562,15 @@ function pg_express_order_tax_pass($order_id, $ship_tos, $fields, $same_as_shipp
     if ((int) $order_id > 0) {
         $addresses = pg_express_order_tax_addresses($ship_tos, $fields, $same_as_shipping);
         $map = $addresses['ship_tos'];
+        // Drawing the page is no form of the visit's: an order somebody else is
+        // paying keeps its billing address.
         if ($addresses['billing']['country'] !== '') {
-            db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
-             . " billing_state = '" . e($addresses['billing']['state']) . "'"
-             . " WHERE id = '" . (int) $order_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+            pg_order_under_payment_bill((int) $order_id, function () use ($addresses, $order_id) {
+                db("UPDATE orders SET billing_country = '" . e($addresses['billing']['country']) . "',"
+                 . " billing_state = '" . e($addresses['billing']['state']) . "'"
+                 . " WHERE id = '" . (int) $order_id . "'");
+            });
         }
     }
 

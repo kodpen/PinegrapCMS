@@ -782,6 +782,7 @@
     "Recorded": "Registrado",
     "Recorded and mixed by the band in their rehearsal room.": "Grabado y mezclado por la banda en su local de ensayo.",
     "Recorded as a movement rather than written straight onto the balance, so it can be traced later like any other entry.": "Se registra como un movimiento en lugar de escribirse directamente en el saldo, para poder rastrearlo después como cualquier otro asiento.",
+    "Recorded as sent: {var:1} of {var:2}. The note lists those.": "Registrado como enviado: {var:1} de {var:2}. La nota incluye esas unidades.",
     "Recorded by the staff: no money was taken": "Registrado por el personal: no se cobró dinero",
     "Recorded by the staff: the money arrived": "Registrado por el personal: el dinero llegó",
     "Recorded by {var:1} on {var:2}.": "Registrado por {var:1} el {var:2}.",

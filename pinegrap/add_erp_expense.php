@@ -496,7 +496,7 @@ if (!$_POST) {
         if (!/^-?\s*[0-9][0-9., ]*$/.test(text)) { return NaN; }
         var sign = text.charAt(0) === "-" ? -1 : 1;
         var raw = text.replace(/[^0-9.,]/g, "");
-        if (thousandths()) {
+        if (thousandths() || (/[.,][0-9]{3,}$/.test(raw) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(raw))) {
             return sign * Math.floor(Math.round((window.pgTypedAmount(raw, { decimal: form.getAttribute("data-decimal-mark") }) || 0) * 1000) / 10);
         }
         var position = Math.max(raw.lastIndexOf("."), raw.lastIndexOf(","));

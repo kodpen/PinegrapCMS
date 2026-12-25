@@ -62,6 +62,8 @@ function ws_change_decision_left_out($type, $named = true)
 {
     $left_out = array(
         'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
+        // The recipient an order was sent to; the parcels are the order's.
+        'order'          => array('address_id'),
         'task_note_edit' => array('text'),
         'task_time'      => array('note'),
     );
@@ -71,15 +73,231 @@ function ws_change_decision_left_out($type, $named = true)
 
 /**
  * The fields a decision names without their value, before or after: a
- * person's address is not told to a channel, that it was changed is. The
- * person's own talk with an assistant keeps the values. Pure.
+ * person's address or number is not told to a channel, that it was changed
+ * is, and so are the answers of a submitted form
+ * (ws_change_decision_label()). A campaign's sender is on the campaign for
+ * whoever reads it and is said. The person's own talk with an assistant keeps
+ * the values. Pure.
  *
  * @param string $type
  * @return string[]
  */
 function ws_change_decision_unsaid($type)
 {
-    return ((string) $type === 'user') ? array('email') : array();
+    $unsaid = array(
+        'user'             => array('email'),
+        'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
+        'form'             => array('answers'),
+        'form_new'         => array('notify_email'),
+        // A carrier may be a person, whose tax number is their identity number.
+        'shipping_method'  => array('carrier_tax_number'),
+        'verified_address' => array('company', 'address_1', 'address_2', 'city', 'state_id', 'zip_code'),
+    );
+
+    return $unsaid[(string) $type] ?? array();
+}
+
+/**
+ * The kinds a decision tells by the record alone when one is made or deleted:
+ * a submitted form is its sender's answers, a verified address an address
+ * whole. A deleted one goes by its kind and number, as does one without a
+ * tag at any time. Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_decision_record_alone($type)
+{
+    return in_array((string) $type, array('form', 'record_new', 'verified_address'), true);
+}
+
+/**
+ * Whether what is said of a change may hold the name its record goes by.
+ * Pure.
+ *
+ * @param string $type
+ * @param bool   $named ws_change_decision_named()
+ * @param bool   $own   the person's own talk (ws_ai_pk_own_talk())
+ * @return bool
+ */
+function ws_change_decision_name_said($type, $named, $own = false)
+{
+    return $named && ($own || !ws_change_decision_record_alone($type));
+}
+
+/**
+ * What a channel is told of one field of a change: its value, its label
+ * alone, or nothing. Every text a channel reads of a change asks here - the
+ * decision of a proposal, of a save in the record drawer and of a scheduled
+ * action, the summary of a bulk change and what a flow's change box asks for
+ * - so none of them holds more than each reader could open on the record
+ * itself. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @param string $action create, update, delete, add, remove, ship, ...
+ * @param bool   $named  ws_change_decision_named()
+ * @param bool   $own    the person's own talk (ws_ai_pk_own_talk())
+ * @return string value | label | ''
+ */
+function ws_change_decision_says($type, $name, $action, $named = true, $own = false)
+{
+    $name = (string) $name;
+    $action = (string) $action;
+
+    if ((ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))
+        || in_array($name, ws_change_decision_left_out($type, $named), true)) {
+        return '';
+    }
+
+    if (!$named) {
+        return ($action === 'update') ? 'label' : '';
+    }
+
+    if ($own) {
+        return 'value';
+    }
+
+    if (in_array($action, array('create', 'delete'), true) && ws_change_decision_record_alone($type)) {
+        return '';
+    }
+
+    if (in_array($name, ws_change_decision_unsaid($type), true)) {
+        // Nothing of a deleted record changed.
+        return ($action === 'delete') ? '' : 'label';
+    }
+
+    return 'value';
+}
+
+/**
+ * How a field said without its value is named: by its label; the answers of
+ * a submitted form by the fields whose answer changes, the ones not named
+ * counted (ws_change_answer_labels()).
+ *
+ * @param array      $field  ws_change_field()
+ * @param mixed      $to     the new value
+ * @param array|null $record ws_change_record() before the change
+ * @return array label, count (how many answers, where none is named; else 0)
+ */
+function ws_change_decision_label($field, $to, $record)
+{
+    if ((string) $field[0] !== 'answers') {
+        return array('label' => (string) $field[2], 'count' => 0);
+    }
+
+    $changed = ws_change_answer_labels($to, $record);
+
+    if (empty($changed['labels'])) {
+        return array('label' => (string) $field[2], 'count' => $changed['more']);
+    }
+
+    $label = implode(', ', $changed['labels']);
+
+    return array(
+        'label' => ($changed['more'] > 0) ? lang(array('string' => '{var:1}, and {var:2} more', 'vars' => array($label, $changed['more']))) : $label,
+        'count' => 0,
+    );
+}
+
+/**
+ * The line of a decision for a field said without its value.
+ *
+ * @param array      $field
+ * @param mixed      $to
+ * @param array|null $record
+ * @return string
+ */
+function ws_change_decision_label_line($field, $to, $record)
+{
+    $label = ws_change_decision_label($field, $to, $record);
+
+    return ($label['count'] > 0)
+        ? $label['label'] . ': ' . lang(array('string' => '{var:1} changed', 'vars' => $label['count']))
+        : lang(array('string' => '{var:1}: changed', 'vars' => $label['label']));
+}
+
+/**
+ * The fields of a submitted form a change gives another answer, by their
+ * label, else their name. A field staff keep to themselves, a signature, a
+ * file and one the form does not know are counted and not named, and so are
+ * the ones past the tenth. Pure.
+ *
+ * @param array      $to     field name => answer
+ * @param array|null $record ws_change_record(): __answers, __answer_kinds
+ * @return array labels, more
+ */
+function ws_change_answer_labels($to, $record)
+{
+    $labels = array();
+    $more = 0;
+
+    foreach ((array) $to as $name => $answer) {
+        if (is_scalar($answer) && isset($record['__answers'][$name]) && ((string) $record['__answers'][$name] === (string) $answer)) {
+            continue;
+        }
+
+        $kind = $record['__answer_kinds'][$name] ?? null;
+
+        if (!is_array($kind) || !empty($kind['staff']) || in_array((string) ($kind['type'] ?? ''), array('signature', 'file upload'), true) || (count($labels) >= 10)) {
+            $more++;
+            continue;
+        }
+
+        $label = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($kind['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $label = rtrim(($label !== '') ? $label : (string) $name, ': ');
+        $labels[] = (mb_strlen($label) > 60) ? rtrim(mb_substr($label, 0, 59)) . '…' : $label;
+    }
+
+    return array('labels' => $labels, 'more' => $more);
+}
+
+/**
+ * A change that is asked for, in the words of the decision that will follow
+ * it (ws_scheduled_change_said()): the record by the same name, a value where
+ * the decision gives it, the field alone where it names one without its value
+ * or leaves it out. Plain text: a tag goes by its number.
+ *
+ * @param array      $types     ws_change_types()
+ * @param string     $type
+ * @param string     $action    update | delete
+ * @param array      $values    field => new value
+ * @param array|null $record    the record as it is now
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @param bool       $own       the person's own talk (ws_ai_pk_own_talk())
+ * @return array name, text
+ */
+function ws_change_asked_said($types, $type, $action, $values, $record, $record_id, $label = '', $named = true, $own = false)
+{
+    $kind = $types[$type];
+    $name = ws_change_said_name($kind, $type, $action, array(), $record, $record_id, $label, $named, $own);
+    $name = (strpos($name, '<#') === 0) ? $kind['label'] . ' #' . (int) $record_id : $name;
+
+    if ((string) $action === 'delete') {
+        return array('name' => $name, 'text' => lang(array('string' => 'Delete {var:1}', 'vars' => $name)));
+    }
+
+    $parts = array();
+
+    foreach ((array) $values as $field_name => $value) {
+        $field = ws_change_field($kind, (string) $field_name);
+
+        if ($field === null) {
+            continue;
+        }
+
+        if (ws_change_decision_says($type, $field_name, $action, $named, $own) === 'value') {
+            $parts[] = $field[2] . ' → “' . ws_scheduled_value_label($type, $field_name, $value) . '”';
+            continue;
+        }
+
+        $told = ws_change_decision_label($field, $value, $record);
+        $parts[] = $told['label'] . (($told['count'] > 0) ? ' (' . $told['count'] . ')' : '');
+    }
+
+    return array('name' => $name, 'text' => lang(array('string' => 'Change {var:1}: {var:2}', 'vars' => array($name, implode(', ', $parts)))));
 }
 
 /**
@@ -100,8 +318,7 @@ function ws_change_decision_changed($kind, $type, $fields)
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($kind, $name);
 
-        if (($field === null) || in_array($name, ws_change_decision_left_out($type, false), true)
-            || (ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))) {
+        if (($field === null) || (ws_change_decision_says($type, $name, 'update', false) === '')) {
             continue;
         }
 
@@ -114,14 +331,25 @@ function ws_change_decision_changed($kind, $type, $fields)
 /**
  * Whether a bulk change's summary keeps its values and its search words: not
  * for a private kind, nor for one whose record a decision names by kind and
- * number only.
+ * number only, nor for a field a decision gives no value of.
  *
- * @param string $type
+ * @param string   $type
+ * @param string[] $names the fields it changes
  * @return bool
  */
-function ws_change_bulk_values_said($type)
+function ws_change_bulk_values_said($type, $names = array())
 {
-    return !ws_change_decision_private($type) && ws_change_decision_named(array('id' => 0), $type, null, null);
+    if (ws_change_decision_private($type) || !ws_change_decision_named(array('id' => 0), $type, null, null)) {
+        return false;
+    }
+
+    foreach ((array) $names as $name) {
+        if (((string) $name !== '') && (ws_change_decision_says($type, $name, 'update') !== 'value')) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -467,6 +695,38 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
 }
 
 /**
+ * How a scheduled action and a flow's change box name the record of a change,
+ * as a decision does: by its tag, else its name, else its kind and number; a
+ * deleted one, whose tag cannot stand in any more, by its name and number, or
+ * by its number alone where the name is not told. Pure.
+ *
+ * @param array      $kind      the kind (ws_change_types())
+ * @param string     $type
+ * @param string     $action    update | delete
+ * @param array      $values    field => new value, a name among them being one
+ *                              it is told by
+ * @param array|null $record    the record before the change
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @param bool       $own       the person's own talk (ws_ai_pk_own_talk())
+ * @return string
+ */
+function ws_change_said_name($kind, $type, $action, $values, $record, $record_id, $label, $named, $own = false)
+{
+    $told = ws_change_decision_name_said($type, $named, $own);
+
+    if ((string) $action === 'delete') {
+        $numbered = $kind['label'] . ' #' . (int) $record_id;
+        $name = ($told && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+
+        return ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+    }
+
+    return ws_change_decision_name($kind, $type, $told ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $named ? $label : '');
+}
+
+/**
  * How the message of an undo names its record, as the decision of the change
  * does: a record put back by ws_change_decision_name(), one taken away, whose
  * tag cannot stand in any more, by its name and number. Without $named, and
@@ -488,6 +748,8 @@ function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id
     if ((string) $type === 'setting') {
         return ws_change_setting_heading(array_keys((array) $values));
     }
+
+    $named = ws_change_decision_name_said($type, $named);
 
     if ((string) $action !== 'delete') {
         return ws_change_decision_name($kind, $type, $named ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $label);

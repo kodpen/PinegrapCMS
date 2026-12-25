@@ -79,8 +79,11 @@ function erp_amount_text_valid($text)
  *
  * A currency counted in thousandths writes three digits behind its decimal
  * mark (1.250), so there the site's own mark decides, as pg_parse_amount()
- * reads it. A third decimal other than 0 is dropped here: the caller asks
- * pg_money_fraction_refusal() with the typed text first.
+ * reads it. Any other figure with three or more digits behind a mark that
+ * cannot group thousands (0.085, 12.3456, 1234.567) has decimals too, never
+ * 85.00. A third decimal other than 0 is dropped here: the caller asks
+ * pg_money_fraction_refusal() or erp_price_decimals_refusal() with the typed
+ * text first.
  *
  * @param string|int|float $value
  * @param string|null      $currency  the amount's currency; null for the base
@@ -103,6 +106,10 @@ function erp_kurus($value, $currency = null)
     }
 
     $thousandths = pg_currency_thousandths(($currency === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $currency);
+
+    if (!$thousandths && erp_amount_long_fraction($digits)) {
+        $thousandths = true;
+    }
 
     if ($thousandths) {
         $digits = pg_amount_typed_figure($digits);
@@ -147,6 +154,54 @@ function erp_kurus($value, $currency = null)
     $kurus = ((int) $whole * 100) + (int) $fraction;
 
     return $negative ? -$kurus : $kurus;
+}
+
+/**
+ * Whether three or more digits stand behind the last mark of a figure and
+ * that mark is not the lone one of a figure such as 1.234, which groups
+ * thousands. pg_amount_typed_figure() tells such a figure's decimals from
+ * repeated groups (1,234,567). Pure.
+ *
+ * @param string $digits  Digits, dots and commas alone
+ * @return bool
+ */
+function erp_amount_long_fraction($digits)
+{
+    return (preg_match('/[.,][0-9]{3,}$/D', $digits) === 1) && (preg_match('/^[1-9][0-9]{0,2}[.,][0-9]{3}$/D', $digits) !== 1);
+}
+
+/**
+ * Why a typed price cannot be kept: prices are stored in hundredths, and a
+ * price such as 0.085 a word would lose its last digit. A lone mark that can
+ * group thousands (1.085) does, as erp_kurus() reads it, and is not refused.
+ * '' when nothing is lost. Plain text.
+ *
+ * @param string $label     The box's name, for the start of the sentence
+ * @param mixed  $typed     The text of the box
+ * @param string $currency  The price's currency
+ * @param bool   $per_line  Whether a quantity stands beside the price, which
+ *                          a price per 100 or 1,000 can be paired with
+ * @return string
+ */
+function erp_price_decimals_refusal($label, $typed, $currency, $per_line = false)
+{
+    if (pg_currency_thousandths($currency)) {
+        return pg_money_thousandth_refusal($label, $typed, $currency);
+    }
+
+    $digits = preg_replace('/[^0-9.,]/', '', is_scalar($typed) ? (string) $typed : '');
+    $parts = explode('.', pg_amount_typed_figure($digits));
+    $fraction = rtrim($parts[1] ?? '', '0');
+
+    if (!erp_amount_long_fraction($digits) || (strlen($fraction) <= 2)) {
+        return '';
+    }
+
+    $figure = $parts[0] . pg_number_separators()['decimal'] . $fraction;
+
+    return $per_line
+        ? lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($label, $figure)))
+        : lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array($label, $figure)));
 }
 
 /**

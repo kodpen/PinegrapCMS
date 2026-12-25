@@ -303,6 +303,29 @@ function erp_archive_replace_invoice($invoice_id)
 }
 
 /**
+ * Lets go of the PDF kept for a delivery note whose place among the notes of
+ * its address changed ("Part 1 of the order"), and asks for a new one at the
+ * end of the request, as erp_archive_replace_invoice() does.
+ *
+ * @param int $waybill_id
+ * @return void
+ */
+function erp_archive_replace_waybill($waybill_id)
+{
+    if (!erp_archive_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'waybill' AND erp_doc_id = '" . (int) $waybill_id . "'") as $row) {
+        db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = 'waybill'");
+        @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $row['name']));
+        pg_file_cache_forget((int) $row['id']);
+    }
+
+    erp_archive_defer('waybill', (int) $waybill_id);
+}
+
+/**
  * Keeps an issued delivery note's PDF. A cancelled note is not kept: its
  * rendering carries the cancelled mark, the kept copy would not.
  *
