@@ -754,7 +754,18 @@ if (!$_POST) {
         ? (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username))
         : ($order_is_local ? h(pg_user_picker_label($user_id)) : '');
 
-    $output_customer_rows = pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
+    // An erased person's links were closed: the staff copy a new one here.
+    $output_new_links = '';
+
+    if (pg_privacy_order_erased(array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+        foreach (pg_privacy_order_new_links($id, array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name)) as $new_link_label => $new_link) {
+            $output_new_links .= pg_order_view_kv($new_link_label, pg_copy_button($new_link, lang('Copy the link')));
+        }
+    }
+
+    $output_customer_rows = $output_new_links . pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')

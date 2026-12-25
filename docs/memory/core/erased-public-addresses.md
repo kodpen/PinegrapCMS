@@ -16,6 +16,10 @@ module: privacy_public_addresses
 - Closed by the entries of their own tables: booking, survey answer, queue number, juror, download of a privacy request.
 - No such address: waybill, reconciliation letter, order print. The accountant's link to a pack is the accountant's.
 
+- Architect (2026-12-25): what was paid for stays. A ticket's code still admits at the door, once, and the door shows no name of the person; the code hangs on the line and the ticket's salt, never on the link.
+- Before "Erase", on the result and on the Answer tab the card "Still to come, their links will stop opening" names each coming event with its date and tickets, an open cart quote, an approval waiting, a proof not answered (`pg_privacy_coming()`). Nothing is mailed; the staff decide.
+- New links for tickets and proofs: rows with a copy button on View Order, only on an erased person's order (`pg_privacy_order_new_links()`). A cart quote gets one on its own screen.
+
 ## What does a new address of this kind need?
 - A stored hash: a row in `pg_privacy_public_addresses()` and in its close function. A signature worked out from an order: `pg_privacy_order_erased()` in what is signed. Test: `tests/privacy_public_addresses_test.php`.
 

@@ -932,7 +932,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
         return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
-            'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'unsure_forms' => $dry['unsure_forms'],
+            'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'names_left' => !empty($dry['names_left']) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
     }
 
@@ -1171,6 +1171,17 @@ function _pg_privacy_request_gather_notes(array $gathered)
 
     foreach ((array) ($gathered['bookings'] ?? array()) as $booking) {
         $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff']), 'strlen')))));
+    }
+
+    if (!empty($gathered['coming'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+        $labels = pg_privacy_coming_labels();
+
+        foreach ($gathered['coming'] as $row) {
+            $lines[] = lang(array('string' => 'Still to come, its link will stop opening: {var:1}', 'vars' => array($labels[$row['kind']] . ' · ' . $row['text'] . ' · ' . pg_format_number((int) $row['count'], 0))));
+        }
+
+        $lines[] = pg_privacy_coming_words();
     }
 
     return $lines ? '<p class="pg-text-meta mt-3 mb-0">' . implode('<br>', array_map('h', $lines)) . '</p>' : '';

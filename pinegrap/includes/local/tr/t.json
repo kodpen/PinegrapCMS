@@ -8042,6 +8042,7 @@
     "The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.": "Kişi kendisine gönderilen veri kopyasını henüz indirmedi. Silme, kopya indirilene, bağlantının süresi bitene ya da bağlantı geri çekilene kadar bekler.",
     "The person has not turned on \"Watch my screen\" in the Assistant column of the panel. Only they turn it on.": "Kişi, paneldeki Asistan sütununda \"Ekranımı izle\" düğmesini açmadı. Bunu yalnızca kendisi açar.",
     "The person is in the staff directory.": "Kişi personel rehberine eklendi.",
+    "The person keeps the right to enter with the ticket code they already hold. The erasure sends them nothing: decide yourself whether to write to them. The staff can make a new link on the order or the cart quote; the old ones stay closed.": "Kişi elindeki bilet koduyla giriş hakkını korur. Silme işlemi kendisine bir şey göndermez: yazıp yazmayacağınıza siz karar verin. Ekip siparişte ya da sepet teklifinde yeni bir bağlantı oluşturabilir; eskileri kapalı kalır.",
     "The person must be a panel user who may edit this item.": "Kişi, bu öğeyi düzenleyebilen bir panel kullanıcısı olmalıdır.",
     "The person of the record the run is about": "Çalıştırmanın ilgili olduğu kaydın kişisi",
     "The person of the record the run is about has no e-mail address either.": "Çalışmanın ilgili olduğu kaydın kişisinin e-posta adresi de yok.",

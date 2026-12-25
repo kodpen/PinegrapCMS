@@ -20,6 +20,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
 function test_privacy_order_erased()
 {
@@ -73,4 +74,72 @@ function test_privacy_public_addresses_closed()
 
 	$page = pg_test_function_source('pg_event_tickets_page_find');
 	pg_assert_contains('pg_privacy_order_erased($order)', $page, 'the page of the tickets asks');
+}
+
+// What was paid for stays: the ticket's code still opens the door, once,
+// and the door shows the ticket without the person's name.
+function test_privacy_erased_ticket_still_admits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+
+	$tables = pg_privacy_erase_tables();
+
+	foreach ($tables as $key => $spec) {
+		pg_assert_false(in_array($spec['table'] ?? $key, array('event_tickets', 'event_ticket_checkins', 'order_items'), true), $key . ': a ticket and its line are not touched');
+	}
+
+	pg_assert_same(array(), array_intersect(array('status', 'order_number', 'currency_code'), array_keys($tables['orders']['fields'])), 'nor is the order\'s state');
+
+	// The code comes from the line, the unit and the ticket's own salt.
+	$code = pg_event_ticket_code(41, 1, 'salt', 'key');
+	$ticket = array('id' => 5, 'order_id' => 9, 'order_item_id' => 41, 'unit' => 1, 'product_id' => 3, 'calendar_event_id' => 0, 'recurrence_number' => 0, 'state' => 'valid', 'used_at' => 0, 'used_by' => 0,
+		'code_hash' => pg_event_ticket_code_hash($code), 'order_status' => 'complete', 'order_number' => 1009, 'billing_first_name' => 'Defne', 'billing_last_name' => 'Örnek', 'billing_country' => 'TR');
+
+	foreach ($tables['orders']['fields'] as $column => $value) {
+		$ticket[$column] = ($value === '{name}') ? 'Deleted customer' : $value;
+	}
+
+	$find = function () use (&$ticket, $code) {
+		return ($ticket['code_hash'] === pg_event_ticket_code_hash(strtolower($code))) ? $ticket : null;
+	};
+	$write = function () use (&$ticket) {
+		$changed = ($ticket['state'] === 'valid') ? 1 : 0;
+		$ticket['state'] = 'used';
+
+		return $changed;
+	};
+	$scan = function () use ($find, $write) {
+		return pg_check_in_run($find, array('kind' => 'product', 'product_id' => 3, 'event_id' => 0, 'recurrence_number' => 0), array('id' => 7, 'role' => 1), function () {
+			return true;
+		}, $write);
+	};
+
+	$first = $scan();
+	pg_assert_same('valid', $first['answer'], 'admitted');
+	pg_assert_same('Deleted customer', pg_check_in_guest_name(array(), $first['ticket']), 'without the person\'s name');
+	pg_assert_same('used', $scan()['answer'], 'once');
+
+	// A new link does not open the door for the old one.
+	$old = pg_event_tickets_link_token(9, 'key');
+	$new = pg_event_tickets_link_token(9, 'key', true);
+	pg_assert_true(pg_event_tickets_link_token_valid(9, $new, 'key', true), 'the new link opens');
+	pg_assert_false(pg_event_tickets_link_token_valid(9, $old, 'key', true), 'the old one stays closed');
+}
+
+// Before "Erase" the screen names what stops opening and is still to come.
+function test_privacy_coming_card()
+{
+	$rows = array(
+		array('text' => 'Spring concert, 4 May', 'count' => 2, 'url' => 'edit_calendar_event.php?id=3', 'kind' => 'tickets'),
+		array('text' => '#12', 'count' => 1, 'url' => '', 'kind' => 'cart_quotes'),
+	);
+	$html = pg_privacy_coming_card($rows, false);
+
+	pg_assert_contains('Spring concert, 4 May', $html);
+	pg_assert_contains('edit_calendar_event.php?id=3', $html);
+	pg_assert_contains(h(pg_privacy_coming_words()), $html, 'the right to enter stays, nothing is mailed');
+	pg_assert_same('', pg_privacy_coming_card(array(), false), 'nothing to come, no card');
+	pg_assert_contains("\$result['coming'] = pg_privacy_coming(", pg_test_function_source('pg_privacy_erase'), 'read with the dry run');
+	pg_assert_contains('pg_privacy_coming_card(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_erase.php'), 'the erasure screen');
+	pg_assert_contains("\$gathered['coming']", pg_test_function_source('_pg_privacy_request_gather_notes'), 'and before "Erase and send"');
 }
