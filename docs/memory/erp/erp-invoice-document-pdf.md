@@ -22,6 +22,7 @@ description: ERP invoice document layer (includes/erp/document.php): template sy
 
 ## What rules apply to the built-in template?
 - It has no vocabulary of its own (issue #109): every label is `{{label.*}}` from `tr.json`; `<html lang="{{language}}">` prints `SOFTWARE_LANGUAGE`; the file contains no Turkish literal or comment.
+- `invoice.po_number` (`label.po_no`): the order's PO Number, under the order number when it has one (#20209).
 - A saved custom template stays as the operator wrote it; it must add placeholders, plain text also works.
 - Turkish-specific term keys: `VKN / TCKN` (seller/buyer), `Tax ID` → "VKN" (carrier), `VAT` → "KDV", `Discount` → "İndirim" (not the old template's "İskonto"; same as the product-wide translation).
 - Its totals box adds up to the grand total: subtotal − discount + VAT (+ second tax) = grand total, or the tax-inclusive total less withholding. Shipping and surcharge are invoice lines inside the subtotal (erp-order-invoice-header), so the box prints no row for them; `totals.shipping_total` / `has_shipping` / `surcharge_total` / `has_surcharge` stay as placeholders for custom templates. Until #4105 the box added them again (#3998: 158.64 printed against a 150.32 grand total); PDFs kept before stay as issued. Test: `tests/erp_invoice_totals_box_test.php`.
