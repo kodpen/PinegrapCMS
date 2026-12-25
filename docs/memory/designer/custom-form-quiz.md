@@ -22,6 +22,7 @@ module: custom_form
 ## When is the score written?
 - When the form is sent (`custom_form.php`), and by `pg_cf_quiz_rescore()` from the stored answers when a record is completed elsewhere: at the start of `pg_send_custom_form_notifications()` (Edit Submitted Form, its item page and the list's Status, all through `pg_submitted_form_completed_actions()`), before the e-mails; when the Site API completes one; and when one is added in the panel or imported as complete: `custom-form-quiz-panel-import.md`.
 - "Save for Later" writes no score and says nothing about passing; `__quiz_score` is empty for a draft. Before #17870 the draft's score stayed for good and its course lesson could not be done.
+- A draft its sender completes on its record page answers with the score when it did not pass, as the form does (`pg_form_finish_message()`); a quiz not passed reaches staff's bell like any form. Both since #20416.
 - An answer changed on a record that is complete already keeps its score.
 - The Site API answers 0 for a score of 0, null for a draft and for a form that is no quiz.
 

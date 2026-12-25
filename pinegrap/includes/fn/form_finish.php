@@ -511,6 +511,23 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
 }
 
 /**
+ * The notice a sender reads after the finish: that the quiz was not passed,
+ * with its score, else the one given. Pure.
+ *
+ * @param string     $message
+ * @param array|null $record  quiz, quiz_pass_percentage, quiz_score
+ * @return string
+ */
+function pg_form_finish_message($message, $record)
+{
+    if (empty($record['quiz']) || pg_cf_quiz_passed($record['quiz_score'], (int) $record['quiz_pass_percentage'])) {
+        return $message;
+    }
+
+    return lang(array('string' => 'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.', 'vars' => (int) $record['quiz_score']));
+}
+
+/**
  * The fee of a record staff complete, as one they type in: an unpaid order
  * to be paid offline, nothing charged. None for a record that has an order
  * or was sent before, or whose answers owe nothing.
