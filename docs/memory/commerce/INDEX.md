@@ -126,6 +126,7 @@
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-product-19.md, decisions-made-schema-105.md]
 - bought-access-shown.md: Where a buyer reads about bought access: a file names the day it ended and the order, the Account widget lists it, the Membership widget links one by member number
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
+- bulk-price-change-points-to-offers.md: The two bulk price change dialogs say that the change is immediate and stays, and that a sale for some days is better made as an offer; when the line about the missing old price is shown
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - buyer-on-a-train-hunt.md: Bug hunt of a buyer whose connection comes and goes (PR #19458): passkey sign-in, survey score, wishlist heart and cookie answer on a lost line, what was driven clean, what is left
 - buyer-pays-no-tax-hunt.md: Bug hunt of a buyer who pays no tax (2026-12-24, PR #19854): express orders with a VAT id were never placed, an old VIES answer is asked again, the reason on receipts, invoice and credit note [decision: decisions-made-product-333.md, decisions-made-schema-102.md]
@@ -229,6 +230,7 @@
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
 - catalogue-reorganised-hunt.md: Bug hunt along one path: a shop renames, moves, merges and takes off product groups before the season (2026-12-24, #19326); featured marks, Undo, marketplace prices, webhooks, the save notice
+- caterer-feeds-firms-hunt.md: Bug hunt of a caterer who feeds firms (2026-12-25, PR #20383): the day's number of meals by a form, the kitchen's and drivers' lists, one invoice a month over many deliveries; fixed, clean, left
 - central-eastern-europe-shop-hunt.md: Bug hunt (2026-12-24, #20083) of a small shop in Poland, Czechia, Romania, Greece and Ukraine: A-Z order in the site's alphabet, filter boxes without marks, letters a search keeps apart, what waits
 - charges-of-an-untaxed-buyer.md: The shipping, the surcharge and the instalment charge of a buyer who pays no tax are charged without the tax they hold: who, at which rate, and which places ask for the amount (#19881)
 - checkout-account-name.md: The name a signed-in buyer's shipping address starts with when their address book is empty: First Name and Last Name of the account's contact, pg_checkout_account_name(), and what goes before it
@@ -478,7 +480,7 @@
 - market-payment-gateways.md: How PayPal Checkout, PayTR and iyzico charge and refund a market's order in its own currency (MK8): the order settings, the webhook amount, iyzico's protected currency left out of such an order
 - market-payment-methods.md: A market's order at the checkout (MK7, MK8): Stripe, PayPal, PayTR, iyzico in its own currency; the methods it is offered (order_currency, each driver's list)
 - market-price-designed-pages.md: How the designed Catalog List and Catalog Item View print, sort and filter by the price the cart charges in the visitor's market, a product's fixed price first
-- market-price-history.md: What a changed fixed price in a market leaves: one audit line in the market's currency, and rows on the history channel market:<id>, which the reference price line reads
+- market-price-history.md: What a changed fixed price in a market leaves: one audit line in the market's currency, and rows on the history channel market:<id>, which the reference price line reads; its first row
 - market-price-on-pages.md: Which price a list, the search, a product page and a widget show for a product in a market: the cart's own, the fixed price first, the offer taken off it
 - market-prices.md: A product's fixed price in a market (MK9, 11.0.292): the market_prices table, the "Prices by market" card, the cart charging it, the price:<market> columns of the product export and import [decision: decisions-made-product-125.md]
 - market-product-feed.md: The product feeds priced in a market (PR #12291): the "Prices in" field, market_id, the fixed or converted price, the cart's own sale price and its last day, the no_market build error
@@ -894,6 +896,7 @@
 - product-import-prices.md: Product import price cells (price, extra shipping, compare-at): one reader for spreadsheet numbers and typed figures; a row that is not an amount is named (#749, PR #1262)
 - product-import-row-refusals.md: Product import rows left out and why each list says so (too large, not whole, not a number, in the Recycle Bin); an update finds its product by id (PR #4917)
 - product-import-saved-numbers.md: Import Products and a GTIN, MPN or code a spreadsheet shortened (issue #18001): a product on file keeps its number, a new one is left empty (8,69053E+12); the result names both
+- product-insights-bundle-pieces.md: Edit Product's Performance card says how many pieces of the product went out inside bundles ("Also sold in bundles: N"), beside its own sales; what N counts, when the line stands
 - product-insights-card.md: Edit Product's head and Performance card (#11138): the stored row behind the head, View on site's page, the card's period control, the body the product_insights action draws, the Figure grid recipe
 - product-insights-hunt.md: Bug hunt of Edit Product's Performance card and Carts and interest (2026-12-17): revenue in charged currencies, conversion over 100%, the till's open sale as a cart; what read clean, what is left
 - product-insights-module.md: Readers of Edit Product's Performance card (includes/fn/product_insights.php): periods, the grouped sales read, views, margin, carts, the product_insights action, ten-minute keep
@@ -1244,4 +1247,5 @@
 - wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
+- zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398)
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

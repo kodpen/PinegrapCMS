@@ -1942,7 +1942,7 @@ function api_schema() {
 			'handler' => 'api_store_zones_list',
 			'returns' => array('list' => 'StoreZone'),
 			'summary' => 'Shipping zones',
-			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. One page.',
+			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no shipping method that is enabled, has not ended and is not protected (staff alone can choose those) ships to the zone: the checkout then refuses a shopper\'s address that only this zone covers. One page.',
 			'params'  => array()
 		),
 
@@ -2239,6 +2239,22 @@ function api_schema() {
 			'summary' => 'Markets with their currency and countries',
 			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
 			'params'  => array()
+		),
+
+		array(
+			'id'      => 'store.countries.add_states',
+			'method'  => 'POST',
+			'path'    => '/store/countries/{id}/states',
+			'scope'   => 'store:write',
+			'handler' => 'api_store_countries_add_states',
+			'dry_run' => true,
+			'returns' => array('country_id' => 'integer', 'country_code' => 'string', 'added' => 'integer', 'states' => array(array('code' => 'string', 'name' => 'string')), 'zones' => array('shipping' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')), 'tax' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')))),
+			'summary' => 'Add the states of a country from the ready list',
+			'description' => 'Adds the states, provinces or prefectures the site lacks of the country, from the list that comes with the software. added is 0 when there is no such list or nothing is missing. The state then becomes required at the checkout for that country. Send a dry run first: it answers the same without writing.',
+			'details' => 'zones says what each shipping and tax zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
 		),
 
 		array(
@@ -3018,8 +3034,8 @@ function api_schema() {
 			'handler' => 'api_campaigns_sms_list',
 			'returns' => array('list' => 'SmsCampaign'),
 			'summary' => 'SMS campaigns',
-			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (more than 24 hours late, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
-			'details' => 'queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. unreadable, the contacts of the groups whose mobile number cannot be read, is counted in the answer of a create, a change or a release, and null in this list. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
+			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (on hold, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
+			'details' => 'A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. held_reason is null for one paused because it was more than 24 hours late. Neither is sent until somebody with the right releases it. queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. unreadable, the contacts of the groups whose mobile number cannot be read, is counted in the answer of a create, a change or a release, and null in this list. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
 			'params'  => array(
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'paused', 'queued', 'cancelled')),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),

@@ -409,6 +409,7 @@ function get_form_item_view($properties) {
             // The fields drawn below post what they opened with, for the save
             // (pg_submitted_form_keeps_stored()).
             $was_names = array();
+            $field_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -495,6 +496,17 @@ function get_form_item_view($properties) {
                             ) {
                                 $options[] = $row;
                             }
+                        }
+
+                        // A reference's choices are records: the ones the site
+                        // shows this person, and what the answer holds.
+                        $field_kind = $field_kinds[(int) $field['id']] ?? array('kind' => '', 'reference_page_id' => 0);
+
+                        if (($field_kind['kind'] === 'reference') && ($field_kind['reference_page_id'] > 0)) {
+                            $options = pg_reference_option_rows($field['id'], pg_reference_visitor_options(
+                                $field_kind['reference_page_id'],
+                                (array) ($submitted_form['field_' . $field['id']] ?? ''),
+                                $liveform->get_field_value($field['id'])));
                         }
 
                         // A stored choice the list has lost (renamed or taken

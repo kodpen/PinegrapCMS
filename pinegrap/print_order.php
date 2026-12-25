@@ -167,6 +167,7 @@ $contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 // coming. paid_at exists from 2026.4.4 on; without it the unpaid state is off.
 $order_on_account = !empty($row['erp_on_account']);
 $order_awaiting_payment = isset($row['paid_at']) && pg_order_awaiting_payment($row);
+$order_paid_at_till = ((int) ($row['paid_at'] ?? 0) > 0);
 $order_payment_pending = $order_awaiting_payment && pg_order_payment_pending($row);
 $order_cancelled_at = isset($row['cancelled_at']) ? (int) $row['cancelled_at'] : 0;
 $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) $row['cancellation_reason']) : '';
@@ -1634,6 +1635,7 @@ if (((string) $order_type === 'local') && ($status != 'incomplete')) {
         'receipts' => $counter_receipts,
         'total' => $total_cents,
         'cancelled' => ($status == 'cancelled'),
+        'paid_now' => $order_paid_at_till,
     ));
     $output_print_payment = pg_order_print_counter_payment(
         $counter_payment,

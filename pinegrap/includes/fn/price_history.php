@@ -1693,6 +1693,46 @@ function pg_price_reference_rule()
 }
 
 /**
+ * What the bulk price change dialogs (Modify Products, the Catalog Manager's
+ * Bulk Edit Products) say under the price: the change is made at once and
+ * stays, so a sale for some days is better made as an offer. Under a
+ * lowest-price rule the storefront puts a reference price only beside a price
+ * an offer reduced (pg_price_reference_page()), so a price lowered by hand
+ * stands alone; under "manual" the compare-at price may stand beside it.
+ *
+ * @param string $rule       pg_price_reference_rule()
+ * @param string $offers_url the offers screen, or '' for a user who may not open it
+ * @return string HTML
+ */
+function pg_bulk_price_change_hint($rule, $offers_url)
+{
+    $html = h(lang('Prices change at once and stay changed. For a sale of a few days, make an offer on a product group instead: it starts and ends by itself and shows the old price.'));
+
+    if ($offers_url !== '') {
+        $html .= ' <a href="' . h($offers_url) . '" target="_blank">' . h(lang('All Offers')) . '</a>';
+    }
+
+    if (pg_price_history_window_start($rule, 0) !== null) {
+        $html .= '<div class="mt-3">' . h(lang('A price lowered here shows no old price beside it; only an offer does.')) . '</div>';
+    }
+
+    return $html;
+}
+
+/**
+ * pg_bulk_price_change_hint() for the signed-in user: the link stands only
+ * for a user the offers screen opens to (validate_ecommerce_access()).
+ *
+ * @return string HTML
+ */
+function pg_bulk_price_change_hint_html()
+{
+    $opens = defined('USER_ROLE') && ((USER_ROLE < 3) || (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE));
+
+    return pg_bulk_price_change_hint(pg_price_reference_rule(), $opens ? 'view_offers.php' : '');
+}
+
+/**
  * The moment a rule's window begins, or null for a rule that reads no
  * history (manual) or is not one.
  *

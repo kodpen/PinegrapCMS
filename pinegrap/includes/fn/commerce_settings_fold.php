@@ -179,17 +179,60 @@ function pg_tax_zone_covers_sql()
 }
 
 /**
- * The query that finds one enabled shipping method whose zone lists a
- * country; with none the checkout refuses every order that ships.
+ * The condition of a shipping method that serves its zones: switched on, not
+ * past its end time and not Protected, as the checkout asks for a shopper. A
+ * start time ahead, business addresses only or some weekdays still serve: the
+ * checkout opens those by itself, and the shop has set the zone up.
  *
+ * @param string $now       SQL of the present time
+ * @param bool   $protected the Protected methods instead, which the checkout
+ *                          offers to staff alone
+ *                          (get_protected_shipping_method_filter())
+ * @return string SQL condition on shipping_methods
+ */
+function pg_shipping_method_serves_where($now = 'NOW()', $protected = false)
+{
+    return "shipping_methods.status = 'enabled' AND shipping_methods.end_time >= " . $now
+        . ' AND shipping_methods.protected ' . ($protected ? '<>' : '=') . " '0'";
+}
+
+/**
+ * The query that finds one shipping method that serves
+ * (pg_shipping_method_serves_where()) a zone with a country; with none the
+ * checkout refuses every shopper's order that ships.
+ *
+ * @param string $now       SQL of the present time
+ * @param bool   $protected pg_shipping_method_serves_where()
  * @return string
  */
-function pg_shipping_method_reaches_sql()
+function pg_shipping_method_reaches_sql($now = 'NOW()', $protected = false)
 {
     return "SELECT 1 FROM shipping_methods
         INNER JOIN shipping_methods_zones_xref ON shipping_methods_zones_xref.shipping_method_id = shipping_methods.id
         INNER JOIN zones_countries_xref ON zones_countries_xref.zone_id = shipping_methods_zones_xref.zone_id
-        WHERE shipping_methods.status = 'enabled' LIMIT 1";
+        WHERE " . pg_shipping_method_serves_where($now, $protected) . ' LIMIT 1';
+}
+
+/**
+ * Whether a Protected method is why no method reaches a country: one would,
+ * were it not Protected. Asked once pg_shipping_method_reaches_sql() finds
+ * none.
+ *
+ * @return bool
+ */
+function pg_shipping_method_protected_reaches()
+{
+    return (bool) db_value(pg_shipping_method_reaches_sql('NOW()', true));
+}
+
+/**
+ * Why a shop with a Protected method reads that it has none.
+ *
+ * @return string not escaped
+ */
+function pg_shipping_method_protected_text()
+{
+    return lang('A Protected method counts as none: only staff can choose it.');
 }
 
 /**
@@ -205,9 +248,11 @@ function pg_shipping_method_reaches_sql()
  *                              (pg_commerce_fold_unconnected()), '' for none
  * @param bool     $method_set  a shipping method on reaches a country
  *                              (pg_shipping_method_reaches_sql())
+ * @param bool     $method_protected with none, a Protected method is why
+ *                              (pg_shipping_method_protected_reaches())
  * @return array line, pill, attention
  */
-function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '', $method_set = true)
+function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '', $method_set = true, $method_protected = false)
 {
     if (!$shipping_on) {
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
@@ -220,7 +265,7 @@ function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $
     }
 
     if ($store_on && !$method_set) {
-        return pg_commerce_fold_state($store_on, lang('No shipping method reaches a country yet'), array(lang('None'), 'pg-tone-amber'), true);
+        return pg_commerce_fold_state($store_on, lang('No shipping method reaches a country yet') . ($method_protected ? '. ' . pg_shipping_method_protected_text() : ''), array(lang('None'), 'pg-tone-amber'), true);
     }
 
     $line = $multi ? lang('Several recipients an order') : lang('One recipient an order');

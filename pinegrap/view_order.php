@@ -661,6 +661,7 @@ if (!$_POST) {
             'receipts' => $counter_receipts,
             'total' => $total_cents,
             'cancelled' => ($status == 'cancelled'),
+            'paid_now' => ((int) $order_paid_at > 0),
         ));
 
         $counter_opens_receipt = ((int) $user['role'] < 3) || (!empty($user['manage_erp']) && !empty($user['manage_erp_cash']));

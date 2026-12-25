@@ -463,13 +463,13 @@ function pg_import_report_add($report, $result, $item, $reason)
  * answer): too many rows can say it for a line each. Pure.
  *
  * @param array  $report
- * @param string $what   '' for nothing
+ * @param string $what   '' for nothing, a space between two
  * @return array
  */
 function pg_import_report_count($report, $what)
 {
-    if ((string) $what !== '') {
-        $report['counted'][$what] = (int) ($report['counted'][$what] ?? 0) + 1;
+    foreach (array_filter(explode(' ', (string) $what), 'strlen') as $one) {
+        $report['counted'][$one] = (int) ($report['counted'][$one] ?? 0) + 1;
     }
 
     return $report;
@@ -485,15 +485,28 @@ function pg_import_report_counted($report)
 {
     $yes = (int) ($report['counted']['sms_yes_lost'] ?? 0);
     $no = (int) ($report['counted']['sms_no_lost'] ?? 0);
+    $held = (int) ($report['counted']['email_held'] ?? 0);
+    $sms_held = (int) ($report['counted']['sms_held'] ?? 0);
+    $sentences = array();
 
-    if ($yes + $no === 0) {
-        return array();
+    if ($held > 0) {
+        $sentences[] = lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($held, 0))));
     }
 
-    return array(lang(array(
+    if ($sms_held > 0) {
+        $sentences[] = lang(array('string' => 'Contacts whose yes to marketing SMS was not taken, because they refused marketing SMS earlier: {var:1}', 'vars' => array(pg_format_number($sms_held, 0))));
+    }
+
+    if ($yes + $no === 0) {
+        return $sentences;
+    }
+
+    $sentences[] = lang(array(
         'string' => 'Answers to marketing SMS not kept, because the row has no mobile number a message can go to: {var:1} (yes: {var:2}, no: {var:3})',
         'vars'   => array(pg_format_number($yes + $no, 0), pg_format_number($yes, 0), pg_format_number($no, 0)),
-    )));
+    ));
+
+    return $sentences;
 }
 
 /**

@@ -128,8 +128,10 @@ function erp_fiscal_year_start($set = null)
 }
 
 /**
- * A start in words, in the reader's language and the site's date order:
- * "1 April", "April 1", "1. April", "1 de abril".
+ * A start in words, as the reader's language writes it: "1. April",
+ * "1 de abril", "1 Nisan". The month comes first only on a site with that
+ * date order and in a language that writes it so ("April 1"): "abril 1" is
+ * no date in Spanish.
  *
  * @param int         $start
  * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
@@ -140,6 +142,15 @@ function erp_fiscal_year_start_text($start, $date_format = null, $language = nul
 {
     $start = erp_fiscal_year_start_read($start);
     $time = gmmktime(0, 0, 0, intdiv($start, 100), $start % 100, 2001);
+
+    if ($language === null) {
+        $language = lang(array('info' => true));
+    }
+
+    if ((pg_software_language_catalog()[(string) $language]['date_format'] ?? 'month_day') === 'day_month') {
+        $date_format = 'day_month';
+    }
+
     $pattern = preg_replace('/^l,? /', '', pg_date_pattern('long', $date_format, false, $language));
 
     return strtr(gmdate($pattern, $time), array(gmdate('F', $time) => get_month_name_from_number(gmdate('m', $time))));
