@@ -175,6 +175,9 @@ function test_workspace_app_record_names_reader()
 		pg_assert_contains($call, pg_test_function_source($function), $function);
 	}
 
+	// A task's file opened by its address is named by the same rule.
+	pg_assert_contains('ws_change_scoped_refs($resolved, $viewer[\'record_scopes\'])', pg_test_function_source('ws_task_files_resolve'));
+
 	// A mark in a message stays where the team made it, whoever edits it.
 	pg_assert_contains('ws_viewer_scoped($viewer, null)', pg_test_function_source('ws_highlights_remap'));
 }
