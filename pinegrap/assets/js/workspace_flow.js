@@ -1735,11 +1735,14 @@
             return;
         }
 
+        // Kept here: it reports once more after an embedded drawing is gone.
+        var strip = ui.strip;
+
         new window.IntersectionObserver(function (entries) {
             var last = entries[entries.length - 1];
 
-            ui.strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
-        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(ui.strip);
+            strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
+        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(strip);
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
