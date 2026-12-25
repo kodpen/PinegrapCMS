@@ -311,6 +311,12 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Edit the account'), 'url' => $account_url);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
+
+            if (pg_order_tax_edit_refusal((string) $order['status'], pg_order_tax_edit_document($order)) === '') {
+                $step['links'][] = array('label' => lang('Correct the tax number'), 'url' => pg_order_tax_edit_url((int) $order['id']));
+            }
+
             if (!empty($difference['own']) && empty($difference['on_order']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }

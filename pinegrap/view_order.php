@@ -3084,8 +3084,8 @@ if (!$_POST) {
     // hairline the rows that hold a value.
     $billing_address = pg_order_view_billing_address($head_order);
     $billing_address_lines = pg_order_view_address_lines($billing_address);
-    $output_billing_rows = pg_order_view_kv((pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number'), h($contact_tax_number))
-        . pg_order_view_kv(lang('Tax Office'), h($contact_tax_office))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
+    $output_billing_rows = pg_order_tax_view_rows($head_order, array('tax_number' => $contact_tax_number, 'tax_office' => $contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
         . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
         . pg_order_view_kv(lang('Tax'), h($order_outside_note))

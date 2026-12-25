@@ -90,6 +90,7 @@ function db_items($sql) { return (strpos($sql, 'FROM address_book') !== false) ?
 function db_values($sql) { return array(3); }
 function db_value($sql) { return $GLOBALS['order']['lock'] ?? '1'; }
 function db_item($sql) { return (strpos($sql, 'FROM orders') !== false) ? $GLOBALS['order'] : array('id' => 9, 'contact_id' => 4, 'email' => $GLOBALS['account']); }
+function pg_schema_has($table, $column) { return true; }
 function pg_vat_order_ready() { return true; }
 function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -138,7 +139,7 @@ function test_guest_order_of_another_is_emptied_at_the_sign_in()
 		pg_assert_same(null, $run['note'], 'the saved address is used');
 		pg_assert_same(array('notes'), $run['form']);
 		$written = implode("\n", $run['written']);
-		foreach (array('billing_first_name = ?', 'billing_email_address = ?', 'tax_exempt = ?', 'vat_id = ?', 'po_number = ?') as $column) {
+		foreach (array('billing_first_name = ?', 'billing_email_address = ?', 'tax_exempt = ?', 'vat_id = ?', 'tax_number = ?', 'tax_office = ?', 'po_number = ?') as $column) {
 			pg_assert_contains($column, $written);
 		}
 		pg_assert_contains('ship_to_id = 0', $written, 'the custom billing form');

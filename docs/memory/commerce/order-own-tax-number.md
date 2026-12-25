@@ -22,7 +22,8 @@ module: order_tax_number
 
 ## Who reads it, and who does not yet?
 - The checkout's boxes (order, then the signed-in customer's card) and the ERP: `erp_sale_tax_number()`, the account an order opens (`erp_account_data_with_order()`; where the card names another number, the name and address come from the order's billing block too), the held invoice (`erp/erp-order-tax-number-difference.md`).
-- Still the card: View Order, the printed order, the orders export and Paraşüt, the API, webhooks.
+- View Order's billing block, where staff correct it (`order-tax-number-correction.md`).
+- Still the card: the printed order, the orders export and Paraşüt, the API, webhooks.
 - The erasure empties both columns (`pg_privacy_erase_tables()`), the export of a person's data prints them with the order's row.
 
 ## Which test covers it?
