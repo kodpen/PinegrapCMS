@@ -11,12 +11,12 @@ description: What customer returns cover and leave out (no exchanges; any quanti
 - Any other return sends back goods of one delivery, any quantity of each line up to what is left on it, variants included (order-returns.md, "How much of a line can still be asked for?").
 - A gift card line is never returnable, even when its product is shippable and the line has a recipient: the card it issued stays spendable, so a refund paid its value out twice. `pg_return_order_lines()` reads `products.gift_card` and the cards the line issued, gives the line `gift_card` and `returnable` 0, and `pg_return_check_lines()` refuses it with "<name> is a gift card and cannot be returned." (customer, panel, API alike).
 - An unwanted gift card goes through cancellation, which ends the issued cards. Tests: `tests/returns_gift_card_test.php`.
-- An exchange (another size or product instead) is not part of it: the customer returns the goods and orders again.
+- An exchange (another size or product instead) is not part of it yet: the customer returns the goods and orders again. Owner (2026-12-25): exchanges come with the plan `plans/order-exchanges.md`.
 - A full return of a delivery that has not left is a cancellation (`process_order_cancellation()`), not a return. A return never changes the order's totals or status; the order screen's full refund still cancels (order-returns-refund.md).
 - The money goes back through the order's payment driver, or is recorded when it went back another way; the ERP return invoice is offered to someone with ERP rights and never issued on its own (order-returns-refund.md).
 
 ## Who decided what?
-- Owner, 2026-10-19: customers ask for returns only where `ECOMMERCE_ORDER_RETURNS_ALLOWED` is on, off by default as order cancellation is, so a running shop does not start taking requests on upgrade (order-returns-customer.md). Staff and the API record requests either way (order-returns-staff-request.md, order-returns-api.md).
+- Owner, 2026-10-19: customers ask for returns only where the shop switched it on, off by default as order cancellation is, so a running shop does not start taking requests on upgrade (order-returns-customer.md). Since 2026-12-23 the switch is on Site Settings (`workflow/decisions-made-schema-110.md`). Staff and the API record requests either way (order-returns-staff-request.md, order-returns-api.md).
 - 2026-10-24, chosen in the session the owner left the two questions to: the refund is kept on the return (order-returns-refund-columns.md); the API records a request as staff do, and `customer_rules: true` holds it to the customer's timing (order-returns-api-timing.md).
 - Statuses are strings checked in code, not an ENUM, so a status added later never turns into `''` on a server that has not run its step (order-returns.md).
 

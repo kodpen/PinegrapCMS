@@ -46,6 +46,7 @@ function pg_email_campaign_claim_query($ids, $token)
             (id IN (" . implode(',', $ids) . "))
             AND (complete = '0')
             AND (claimed_at = 0)
+            AND (claim_token = '')
             AND (next_attempt_at <= UNIX_TIMESTAMP())";
 }
 

@@ -347,6 +347,7 @@ $config = array(
     // The currency's smallest unit in hundredths: 100 where it has no
     // decimals, and an amount typed with a fraction is then a whole one.
     'step' => pg_local_order_step(),
+    'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
@@ -359,6 +360,7 @@ $config = array(
     'methods' => $methods,
     'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'thousandths' => pg_currency_thousandths_note(),
         'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
@@ -632,6 +634,7 @@ echo
 
     ' . output_footer() . '
 
+    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/add_order.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/add_order.js') . '"></script>
 ';
 

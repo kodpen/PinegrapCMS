@@ -205,13 +205,14 @@
 - contact-call-number.md: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in lists, on orders, returns, ERP accounts, volunteers; what pg_phone_call_address() dials
 - contact-campaign-hunt.md: Bug hunt of Create/Edit Contact, the user rights rows on a phone and Create/Edit Campaign (PR #15301): what was fixed, what read clean, what was left
 - contact-delete-notice-groups.md: The contact list's Delete All Contacts notice names the groups through pg_contact_list_deleted_groups_label(): escaped, only the user's groups.
+- contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them [decision: here]
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
 - contact-filter-keyboards.md: Contacts Advanced Filters: no address autofill, phone and web address keyboards, an unmasked e-mail box; the panel's permissive Inputmask email alias; Submitted Forms Referring URL keyboard
 - contact-form-checks.md: Create/Edit Contact save checks: date and rate refused, role 3 keeps a group, picture posted as file_id or image_url and drawn by pg_contact_image_address(), notes box, wording
 - contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
-- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses found and ordered without case, the user's copy first, and the view refused to the user role by the screen and the list source alike
+- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses compared without case, the groups' order, the user's copy first, and the view refused to the user role by the screen and the list source alike
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-list-phone-heading.md: Contacts on a phone: the card's heading beside the picture (name, company, e-mail address, phone number, "No name") and the letters of the picture of a contact without a name
@@ -469,7 +470,7 @@
 - first-day-sign-in.md: A new installation's last screen: "Set up your site" signs the created administrator in through a one-time session grant; that administrator has no home page and starts on the new dashboard
 - first-day.md: A new site's first day as built (FD1, FD2): the installer's "Site name", the last screen's signing-in "Set up your site", the created administrator on the new dashboard [decision: decisions-made-product-122.md]
 - flex-overflow-hidden-pitfall.md: CSS pitfall - any overflow value other than visible zeroes a flex item's automatic minimum size (min-height: auto), collapsing panels on narrow screens.
-- focus-after-removal.md: Where focus goes when a panel control removes, hides or replaces the focused element (ERP lines, bundle rows, contact photo, API sheet, Modify Selected, marketplace bulk bar, product group Load More)
+- focus-after-removal.md: Where focus goes when a panel control removes, hides or replaces the focused element (ERP lines, bundle rows, photo, New application, Modify Selected, marketplace bulk bar, product group Load More)
 - form-adorn-invalid-field.md: A liveform error on a form-ghost input in a form-adorn wrapper, or on a panel switch in a .switch, draws one red frame (the wrapper's), not a second inline border inside it
 - form-adorn-settings-cards.md: Form-adorn on the Site Settings cards (B9f part 6, #2501): which fields, the row rules that name the wrapper, the unit in the field's own type, what stays an input-group
 - form-adorn.md: Bootstrap 6 form-adorn in the panel (step B9f): which input-groups become a label wrapper with the add-on inside the border, the markup, the panel focus rules, the pilot places
@@ -538,6 +539,7 @@
 - image-editor-artboard.md: The Artifact Canvas's board (E12): New image dialog, Canvas tool on a board or a photo (grow or trim with a fill), outward frames, Image tool, the ARTBOARD model section
 - image-editor-assistant-line-scene.md: An assistant's answer on the Artifact Canvas runs with the scope, the chosen layers and the scene of the line it answers (#17729): closed scenes, deleted scenes and layers, reused ids
 - image-editor-assistant-looks.md: How the open canvas runs change_canvas's looks (assistLooks()), the ground's gradient and texture, a device, a layout and a ready look, and the rows they leave
+- image-editor-assistant-notes-seen.md: The canvas notes' numbers drawn on the picture an assistant gets, and a sent note's faded mark: placing, colours, which canvas a sent line is known to belong to, when it goes
 - image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage
 - image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
@@ -718,7 +720,7 @@
 - launch-journey-mail-line.md: The set-up card's mail line "SPF record found, DKIM record missing, DMARC record needs a look": its four keys of its own and why it does not use "{var:1} found" (#13080)
 - launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, how long "Later" keeps it away, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key [decision: here]
 - launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field [decision: here]
-- launch-journey-taxes-shipping.md: "Set up your site" and the go-live check: the step "Taxes and shipping" of a shop with no tax zone or shipping method, when it is listed, how it is finished; the sample methods' sentence
+- launch-journey-taxes-shipping.md: The set-up step "Taxes and shipping" of a shop with no tax zone, shipping zone or method, or goods in no zone: when it is listed, how it is finished; the sample methods' sentence
 - launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part [decision: decisions-made-product-122.md, decisions-made-product-93.md, decisions-made-schema-46.md]
 - launch-summary-agency.md: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw [decision: here]
 - launch-summary-file-lines.md: An agency summary line asking for files (LS2): the drawer's "Answer" select, the customer's file field, upload checks, the private "From the customer" folder, remove, the bell's count
@@ -834,7 +836,7 @@
 - look-commerce-settings-screens.md: Site Settings categories Commerce, Accounting and Bookings in look A (S5a, #10426): buttons by rank, group headings, the stock and staff hours tables, what stayed
 - look-content-screens.md: Comments, short links, the 404 log, the accessibility report and page tests in look A (S1, #9773): titles, field spans per field, inline sizes to classes, what stayed
 - look-design-examples-flows.md: The Flows editor's later parts on Design examples (#16033): the layout control, a return arrow and its count row, top to bottom in a run with the pass pill, the Variables group
-- look-design-examples-patterns.md: The Patterns group of the Design examples screen: settings pane, connect row, empty list, starting-point sheet, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
+- look-design-examples-patterns.md: Patterns of the Design examples screen: settings pane, connect row, empty list, starting-point window, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
 - look-design-examples-talk.md: The pattern "Assistant talk" on Design examples (#16022): two sample talks mounted by pgAssistantTalk.mount() on data from the talk's own server shapers; opts.send keeps every request on the page
 - look-design-examples.md: The Design examples screen (design_examples.php, DL2 #8907): every look A recipe live in a light and a dark pane, the classes under each, what is not a recipe yet; where a step copies markup from [decision: decisions-made-workspace-26.md]
 - look-edit-field.md: Add and edit screens in look A: .form-label and .form-control in the screen's cards take the field label (13 / 550) and input (36 px) through one shared rule; what keeps its own [decision: decisions-made-panel-9.md]
@@ -964,6 +966,7 @@
 - no-side-stripe-count.md: How tools/check_look.php counts coloured bars on a left edge (pg_look_bar_count(), the sheets, what is not a bar) and the baseline left: one, the list tables' shown row [decision: decisions-made-product-197.md]
 - no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar (cards of a kind, chosen items, states, PHP screens' own bars) with their classes and aria
 - no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]
+- no-zone-said-early.md: Products that ship nowhere are said by the dashboard's greeting line, the set-up step "Taxes and shipping" and the without_zone filter of GET /products: who reads it, which comes first
 - notice-button-names.md: A notice, hint or dialog names the control it means by its label, never "OK", "the button", a colour or a direction
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
@@ -1133,7 +1136,7 @@
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
-- product-list-no-zone.md: Products list: the No zone pill on a shippable product with no allowed zone, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone at all [decision: here]
+- product-list-no-zone.md: Products list: the No zone pill on a shippable product whose allowed zones match no address, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone that has a country [decision: here]
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1)
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
@@ -1441,7 +1444,7 @@
 - update-screens-steps.md: Software Updater, Repair Software and Backup Manager: the step loop with an error path, the status line, Return in Backup Name, labels kept while they work, a failed file copy removes the backup
 - upload-design-files-hunt.md: Bug hunt of Upload Design Files (add_design_file.php, 2026-12-19): what was fixed, what read clean, what was left
 - upload-file-retired.md: Upload File (add_file.php) is retired; files are uploaded in the File Manager's Upload window (view_folders.php?view=files&upload=1), which has the cloud buttons; the ways in that moved [decision: here]
-- upload-folder-kept.md: Edit Field keeps a deleted or unlisted upload folder selected and marked; the File Manager's folder delete names the upload fields using the folder [decision: decisions-made-files.md, decisions-made-workspace-6.md]
+- upload-folder-kept.md: A stored upload folder of a field stays when a save does not change it (Edit Field, the designer's save); a deleted or unlisted one is marked; the folder delete names the upload fields using it [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - upload-keyboard.md: The Design Files upload screen from the keyboard: the Choose files button beside the Dropzone area, why outside it, the remove link shown on focus
 - uppercase-heading-brand-names.md: English brand and product names inside text-uppercase titles carry lang="en", or the Turkish panel prints WİNDOWS, MAİLCHİMP, MİCROSOFT (#3613) [decision: decisions-made-product-8.md]
 - user-fields-autofill.md: Password managers writing "admin" into Username (Create User, Edit User, Users quick edit): opt-out attributes, data-pg-own-value, quick edit saves typed text only (#9005)

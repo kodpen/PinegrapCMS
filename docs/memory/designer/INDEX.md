@@ -247,6 +247,7 @@
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
+- custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out [decision: decisions-made-product-344.md]
 - custom-form-group-rule.md: "Show this group if" / "Show this step if" (board C2): kept on the node, saved into each field as shown_with, the whole box hidden on the site, a hidden step skipped
 - custom-form-kind.md: A designed form field's kind (form_fields.rules `kind`) and the "Star rating" field: the kind's shape, pg_cf_field_kind(), the markup, the panel rows, the site's draw and where "4 / 5" is shown
 - custom-form-logic.md: The designed forms' Shown-when rules, steps with progress and payment step as one feature: what binds all three, which questions were decided (#5035), where each part is described [decision: decisions-made-product-19.md, decisions-made-schema-9.md]
@@ -260,7 +261,7 @@
 - custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
-- custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
+- custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry [decision: here]
 - custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
 - custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
@@ -1365,6 +1366,7 @@
 - options-panel-census.md: Start file of the Options panel census (DO1, 2026-11-24) and what was built from it (DO2 to DO26, done 2026-11-26): which file holds each row or component now [decision: decisions-made-product-105.md, decisions-made-product-110.md]
 - options-panel-states-hunt.md: Bug hunt of the Options panel states model and the census's other pure parts (2026-12-08): one fault fixed, one issue opened, what read clean
 - options-panel-style-labels.md: Labels of the options panel selects built from utility classes (selStyleGroup) and of the colour pickers: how options and placeholders are translated, the Text/Background Color row keys (#2046)
+- order-form-schedule-open.md: Order Form's recurring_schedule opened into elements: heading, labels, hint and the three controls named by the server per product; what it does with a control taken away
 - order-form-widget.md: The Order Form widget (classic "order form" page type): handler and page row, list and drop-down layouts, row controls by name, flags, schedule section, what is left out.
 - order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out. [decision: here]
 - order-view-forms-hunt.md: Bug hunt of the order view's cancel and return request forms (2026-12-18): a deleted quantity box, the stale cancel notice, a failed cancel left silent; what read clean, what was left
@@ -1544,6 +1546,7 @@
 - record-write-publish.md: "Publish" in the Preview's record foot bar (RW4 of record-write-on-page, #13730): who sees it, the save before it, the record's own Complete rule it runs, the "Draft" pills
 - record-write-site-link.md: The site's link into the designer on a record (RW6 of writing a record on its page): the designer address, ?record= opening the record with "Edit content here" on, who gets the link [decision: here]
 - record-write-warnings.md: The Preview side panel's "Warnings for this post" (RW5 of record-write-on-page): what is checked, on which values, the words, when it rechecks, what a click marks
+- reference-choices-for-visitors.md: A form's reference field offers a visitor the records the site shows them: which record views count, which screens ask, what a stored choice does, where a record's title is printed
 - reference-label-by-id.md: How the name of a stored product or page answer is read (Submitted Forms, a form's Summary, feed categories, articleSection): by its id, so also beyond the newest 500; what stays an id
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
 - release-bundle-carried-over.md: "I have carried the changes over" on a "Changed since" page of a release bundle: who changed what since the copy, the state the answer is for, its history line, a planned time held back

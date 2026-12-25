@@ -12,7 +12,7 @@ module: ecommerce, order_completion
 
 ## What is said when the card is needed again?
 - A subscription nothing will renew: `order-receipt-membership-and-renewal.md`.
-- Sage could not make its recurring profile: the log line and the mail to the shop end with "The order keeps only the last four digits of the card, so please ask the customer for the card." The other legacy gateways' refusals are not told at all.
+- An older gateway made no recurring profile: the log line and the mail to the shop end with "The order keeps only the last four digits of the card, so please ask the customer for the card." (`subscriptions-no-renewal-after-charge.md`).
 
 ## Which orders charge nothing at the checkout?
 - A subscription that starts later, or one whose first amount a gift card, store credit or an offer took to 0. The card is asked for, as the order has a recurring line.

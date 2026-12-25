@@ -461,7 +461,7 @@ function test_order_completion_product_form_fields()
 	pg_assert_same(
 		array(
 			1 => array(
-				array('name' => 'colour', 'data' => 'Red, Blue', 'type' => 'check box'),
+				array('name' => 'colour', 'data' => 'Red, Blue', 'type' => 'check box', 'values' => array('Red', 'Blue')),
 				array('name' => 'name', 'data' => 'Ada', 'type' => 'text box'),
 			),
 			2 => array(
@@ -469,9 +469,26 @@ function test_order_completion_product_form_fields()
 			),
 		),
 		pg_order_product_form_fields($items),
-		'one list per unit, the values of a field joined by commas'
+		'one list per unit, the values of a field joined by commas and kept one by one'
 	);
 	pg_assert_same(array(), pg_order_product_form_fields(array()), 'no product form');
+}
+
+function test_order_completion_form_field_keeps_each_choice()
+{
+	$form = array(
+		array('name' => 'diet', 'data' => 'Vegan, Nuts, sesame', 'type' => 'standard', 'values' => array('Vegan', 'Nuts, sesame')),
+		array('name' => 'size', 'data' => 'M', 'type' => 'standard'),
+	);
+	$check_box = array('type' => 'check box', 'multiple' => '0', 'wysiwyg' => '0');
+
+	pg_assert_same(array('Vegan', 'Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, $check_box), 'a check box group: a row a choice');
+	pg_assert_same(array('Vegan', 'Nuts, sesame'), pg_order_line_fill_field_values(' ^^Diet^^ ', array(), $form, array('type' => 'pick list', 'multiple' => '1') + $check_box), 'a multiple pick list, the name in other capitals');
+	pg_assert_same(array('Vegan, Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, array('type' => 'text box') + $check_box), 'a text field keeps them in one text');
+	pg_assert_same(array('Vegan, Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, array('type' => 'pick list') + $check_box), 'a pick list of one choice');
+	pg_assert_same(array('M'), pg_order_line_fill_field_values('^^size^^', array(), $form, $check_box), 'one answer');
+	pg_assert_same(array('Registered'), pg_order_line_fill_field_values('Registered', array(), $form, $check_box), 'a fixed text');
+	pg_assert_same(array('Registered'), pg_order_line_fill_field_values('Registered', array(), null, $check_box), 'no product form');
 }
 
 function test_order_completion_product_form_number()

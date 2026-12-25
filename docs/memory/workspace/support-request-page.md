@@ -8,7 +8,7 @@ module: support_requests, widgets_support_requests
 - My Account: section `requests` and flag `has_requests` in `_pg_my_account_extras()` (signed in, any site, not only shops).
 - Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, 50 at most; WhatsApp and SMS boxes and plain boxes (`ws_mail_plain_box_ids()`) are left out in SQL (`pg_support_request_account_where()`) so they cannot crowd the 100 rows read (`support-requests-hunt.md`).
 - Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state, linking to the signed page. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". Opened: [[account-tickets-requests-open-blocks]].
-- `user_id` is set only when the intake vouched for the sender or a form tied it (`support-form-request.md`); a request typed for someone else's address reaches no account.
+- `user_id` is set only when the intake vouched for the sender and the account's address is proven, or a form or chat tied it (`support-form-request.md`); an account not proven: `core/account-speaks-for-proven-address.md`.
 
 ## What is the signed link?
 - `support_request.php?c=<conversation id>&t=<token>`: HMAC-SHA256 of `support-request:<id>:<created_at>` under `ENCRYPTION_KEY` (`pg_support_request_token()`), nothing stored, never expires. The creation time keeps a link off a later row that reused an id.
@@ -26,7 +26,7 @@ module: support_requests, widgets_support_requests
 - POST with the form token, at most `PG_SUPPORT_REQUEST_REPLY_MAX` (10,000) characters; Unicode spaces alone are an empty answer.
 - `pg_support_request_reply()` builds a plain-text mail (From the customer, To the box, `ws_mail_reply_subject()` with `[#T<id>]`, other tags cut) and hands it to `ws_mail_ingest()`: it threads back by the tag, opens a waiting or closed request again, and notices and rules follow. Then a 303 back with "Your answer was sent.".
 - Message-ID: a hash of request, words and ten-minute window (`pg_support_request_reply_message_id()`); a double click is a `duplicate`, counted as sent.
-- A refusal of the intake writes an activity-log line and the page says the answer could not be sent.
+- A refusal of the intake is logged and the page says so.
 
 ## Tests?
 - `tests/support_requests_test.php` and `support_requests_hunt_test.php`.

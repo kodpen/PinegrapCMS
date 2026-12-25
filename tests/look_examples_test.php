@@ -117,31 +117,32 @@ function test_look_examples_connect_row_and_empty_list()
 	pg_assert_contains('class="ws-empty', $patterns['pattern-empty'], 'the settings list\'s empty state');
 }
 
-function test_look_examples_starting_point_sheet()
+function test_look_examples_starting_point_window()
 {
 	$patterns = array_column(pg_look_examples_patterns('dark'), 'html', 'id');
 
-	pg_assert_true(isset($patterns['pattern-start']), 'the starting-point sheet');
+	pg_assert_true(isset($patterns['pattern-start']), 'the starting-point window');
 	$html = $patterns['pattern-start'];
 
-	pg_assert_same(3, substr_count($html, 'class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px"'), 'three steps, each in the standing frame at the sheet\'s width');
-	pg_assert_same(3, substr_count($html, 'stepper stepper-horizontal'), 'each with the step line');
+	pg_assert_same(3, substr_count($html, 'class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px"'), 'three steps, each in the standing frame at the window\'s width');
+	pg_assert_same(3, substr_count($html, 'class="stepper pg-steps"'), 'each with the look\'s Step line');
 	pg_assert_same(3, substr_count($html, 'aria-current="step"'), 'one current step a frame');
-	pg_assert_same(3, substr_count($html, 'stepper-item active theme-success'), 'step 2 has one finished step, step 3 two');
+	pg_assert_same(3, substr_count($html, 'stepper-item is-done'), 'step 2 has one finished step, step 3 two');
 	pg_assert_same(count(api_app_templates(array(), array(), array())), substr_count($html, 'form-field form-field-card'), 'a card a starting point of Application Access');
 	pg_assert_same(1, substr_count($html, '<div class="pg-start">'), 'the cards in the recipe\'s grid');
 	pg_assert_contains('<span class="pg-pill pg-tone-teal">' . h(lang('Set up already')) . '</span>', $html, 'a card that opens what is there says so');
 	pg_assert_contains('<details class="pg-start-advanced">', $html, 'what few people change is folded');
 	pg_assert_true(strpos($html, '<details class="pg-start-advanced" open') === false, 'and closed');
-	pg_assert_same(3, substr_count($html, 'class="pg-start-copy"'), 'the done step: address, key, secret');
-	pg_assert_same(3, substr_count($html, 'pg-button pg-button-fill'), 'one filled button a step');
+	pg_assert_same(4, substr_count($html, 'pg-button pg-button-fill'), 'one filled button a step, and Copy of the token in the last');
+	pg_assert_true(strpos($html, 'PINEGRAP_TOKEN</code>') < strpos($html, h(lang('If you need the key and the secret apart'))), 'the token before the pair');
+	pg_assert_same(0, substr_count($html, 'class="drawer-'), 'nothing of the sheet it was');
 	pg_assert_contains('id="dark_look_start_signin"', $html, 'the pane\'s theme keeps the ids apart');
 	pg_assert_contains('name="dark_look_start"', $html, 'and the radio group');
 
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('Look A: starting-point cards.', $css, 'the recipe in its own block');
-	pg_assert_same(3, substr_count($html, 'class="drawer-header p-5 pb-1 d-block"'), 'the head\'s padding as #api_new measures: 16 16 4 16');
-	pg_assert_same(3, substr_count($html, 'class="drawer-body p-5"'), 'the body\'s 16 px');
+	pg_assert_same(3, substr_count($html, 'class="dialog-header p-5 d-block"'), 'the window\'s head');
+	pg_assert_same(3, substr_count($html, 'class="dialog-body p-5"'), 'the body\'s 16 px');
 }
 
 function test_look_examples_form_drawer()

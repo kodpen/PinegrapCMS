@@ -183,9 +183,12 @@ function pg_cf_form_mails_settings($page_id)
  *
  * @param array $record forms row: id, page_id, user_id, contact_id,
  *                      reference_code; legal_acceptance of the fee's order
+ * @param array $own    pg_cf_form_mails_send() values that stand before the
+ *                      ones read back: a form its sender finishes now has no
+ *                      order that paid it
  * @return void
  */
-function pg_cf_form_mails_send_for_record(array $record)
+function pg_cf_form_mails_send_for_record(array $record, array $own = array())
 {
     $form_id = (int) ($record['id'] ?? 0);
     $page_id = (int) ($record['page_id'] ?? 0);
@@ -239,7 +242,7 @@ function pg_cf_form_mails_send_for_record(array $record)
     // (pg_fs_pending_url()); this mail goes in the payment's.
     pg_cf_form_mails_confirm_link($form_id, $page_id, (int) ($record['contact_id'] ?? 0));
 
-    pg_cf_form_mails_send($page_id, $form_id, $settings, array(
+    pg_cf_form_mails_send($page_id, $form_id, $settings, $own + array(
         'submitter_email_address'       => pg_cf_record_submitter_address($contact_field_value, $user_email_address, $email_field_values),
         'watcher_email_address'         => '',
         'administrator_email_addresses' => pg_cf_option_admin_addresses((array) $option_addresses),

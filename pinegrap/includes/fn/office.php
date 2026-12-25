@@ -2928,9 +2928,49 @@ function pg_office_csv_encoding($bytes)
 }
 
 /**
+ * The character sets beside UTF-8 a .csv can be read in, by what each is
+ * for: the pages of pg_text_code_page() and pg_csv_country_encoding() that
+ * this server reads (some need iconv).
+ *
+ * @return array[] encoding, label
+ */
+function pg_office_csv_sets()
+{
+    $known = array_map('strtolower', mb_list_encodings());
+    $sets = array();
+
+    $names = array(
+        'windows-1250' => lang('Central European languages'),
+        'windows-1251' => lang('Cyrillic'),
+        'windows-1252' => lang('Western European languages'),
+        'windows-1253' => lang('Greek'),
+        'windows-1254' => lang('Turkish'),
+        'windows-1255' => lang('Hebrew'),
+        'windows-1256' => lang('Arabic'),
+        'windows-1257' => lang('Baltic languages'),
+        'windows-1258' => lang('Vietnamese'),
+        'sjis-win'     => lang('Japanese'),
+        'uhc'          => lang('Korean'),
+        'gb18030'      => lang('Chinese (Simplified)'),
+        'cp950'        => lang('Chinese (Traditional)'),
+        'cp874'        => lang('Thai'),
+    );
+
+    foreach ($names as $encoding => $name) {
+        $one_byte = ($encoding === 'cp874') || (strpos($encoding, 'windows-') === 0);
+
+        if ($one_byte ? (pg_text_page_letters($encoding) !== array()) : in_array($encoding, $known, true)) {
+            $sets[] = array('encoding' => $encoding, 'label' => $name . ' · ' . pg_text_encoding_label($encoding));
+        }
+    }
+
+    return $sets;
+}
+
+/**
  * The character set offered beside UTF-8 above a .csv's sheet: the one its
  * bytes were guessed to be in, and for a file that is UTF-8 the code page of
- * the site's own language.
+ * the site's own language, or Windows-1254 where the server cannot read that.
  *
  * @param string $guessed pg_office_csv_encoding()
  * @return array encoding, label
@@ -2938,11 +2978,16 @@ function pg_office_csv_encoding($bytes)
 function pg_office_csv_other_set($guessed)
 {
     $encoding = ($guessed === 'utf-8') ? strtolower(pg_text_code_page(pg_text_site_language())) : $guessed;
+    $labels = array_column(pg_office_csv_sets(), 'label', 'encoding');
+    $encoding = isset($labels[$encoding]) ? $encoding : 'windows-1254';
+
     // Windows-1254 is the page of Turkish; a site in another language that
     // is read in it is not told of Turkish.
-    $turkish = ($encoding === 'windows-1254') && (strncmp(strtolower(pg_text_site_language()), 'tr', 2) === 0);
+    if (($encoding === 'windows-1254') && (strncmp(strtolower(pg_text_site_language()), 'tr', 2) !== 0)) {
+        return array('encoding' => $encoding, 'label' => pg_text_encoding_label($encoding));
+    }
 
-    return array('encoding' => $encoding, 'label' => $turkish ? lang('Windows-1254 (Turkish)') : pg_text_encoding_label($encoding));
+    return array('encoding' => $encoding, 'label' => $labels[$encoding]);
 }
 
 /**
@@ -3155,9 +3200,10 @@ function pg_office_csv_delimiter($text, $name)
  *
  * @param string $path
  * @param string $name   the file's name
- * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8 or the other set offered); others guessed
+ * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8 or one of pg_office_csv_sets()); others guessed
  * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with),
- *               csv_other (the set offered beside UTF-8, pg_office_csv_other_set())
+ *               csv_other (the set offered beside UTF-8, pg_office_csv_other_set()),
+ *               csv_sets (every set beside UTF-8, pg_office_csv_sets(); none for a UTF-16 file, whose mark is followed)
  */
 function pg_office_csv_read($path, $name, $choice = array())
 {
@@ -3204,9 +3250,9 @@ function pg_office_csv_read($path, $name, $choice = array())
     $encoding = isset($choice['encoding']) ? (string) $choice['encoding'] : '';
 
     $guessed = ($utf16 !== '') ? 'utf-8' : pg_office_csv_encoding($bytes);
-    $other = pg_office_csv_other_set($guessed);
+    $sets = ($utf16 !== '') ? array() : pg_office_csv_sets();
 
-    if (($utf16 !== '') || !in_array($encoding, array('utf-8', $other['encoding']), true)) {
+    if (($utf16 !== '') || !in_array($encoding, array_merge(array('utf-8'), array_column($sets, 'encoding')), true)) {
         $encoding = $guessed;
     }
 
@@ -3237,7 +3283,8 @@ function pg_office_csv_read($path, $name, $choice = array())
         'sheets'    => array(array('name' => pg_file_name_stem($name), 'hidden' => false, 'rows' => $rows, 'truncated' => $cut)),
         'truncated' => $cut,
         'csv'       => array('delimiter' => $delimiter, 'encoding' => $encoding),
-        'csv_other' => $other,
+        'csv_other' => pg_office_csv_other_set($guessed),
+        'csv_sets'  => $sets,
     );
 }
 
@@ -4371,6 +4418,8 @@ function pg_office_view_strings()
         'csv_tab'           => lang('Tab'),
         'csv_encoding'      => lang('Character set'),
         'csv_utf8'          => lang('UTF-8'),
+        'csv_sets'          => lang('Other character sets'),
+        'csv_sets_rest'     => lang('Other'),
         'slides'            => lang('Slides'),
         'slide'             => lang('Slide {1}'),
         'slide_hidden'      => lang('Hidden slide'),

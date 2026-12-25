@@ -6,7 +6,7 @@
  * client connects (key and secret, one token, Claude Console, MCP with
  * sign-in, team devices, an agent in a channel), each opening with who the connection acts
  * as, then numbered steps built from the site's own addresses. Drawn on the
- * edit drawer's Connect tab and in step 3 of New application's sheet
+ * edit window's Connect tab and in step 3 of New application's window
  * (includes/api/app_drawer_view.php). Pure: the addresses come in.
  *
  * @author      Erdal Güral (Kodpen)
@@ -47,14 +47,17 @@ function api_app_guides($at) {
 		'icon'  => 'bi-key',
 		'tone'  => 'pg-tone-blue',
 		'title' => lang('Key and secret'),
-		'line'  => lang('For a server or a script: the site address, HTTP Basic, one line to try it, the API document.'),
+		'line'  => lang('For a server or a script: the site address, the token or the key and the secret, one line to try it, the API document.'),
 		'acts'  => 'application',
 		'kinds' => array('server'),
 		'secret' => true,
 		'steps' => array(
 			api_app_guide_step(lang('Give the client the site address'),
 				lang('The client finds the API from this address (/.well-known/pinegrap.json).'), $at['site'], 'site'),
-			api_app_guide_step(lang('Sign in with HTTP Basic'),
+			api_app_guide_step(lang('Send the token in this header'),
+				lang('The token is the key and the secret in one. This line tries it: only the token is left to fill in.'),
+				'curl -H "Authorization: Bearer TOKEN" "' . $at['api'] . '/meta"', 'token_try'),
+			api_app_guide_step(lang('Or sign in with HTTP Basic'),
 				lang('The user name is the key, the password is the secret. This line tries it: only the secret is left to fill in.'),
 				'curl -u APPLICATION_KEY:SECRET_KEY "' . $at['api'] . '/meta"', 'curl'),
 			api_app_guide_step(lang('Read the API document'),
@@ -176,6 +179,34 @@ function api_app_guides($at) {
 	}
 
 	return $guides;
+
+}
+
+// A guide as it reads for a client that takes the key and the secret and no
+// token (an automation platform's connect window): without the token's step,
+// and without the site address, which stands beside the pair. Pure but for
+// lang().
+function api_app_guide_pair_only($guide) {
+
+	$steps = array();
+
+	foreach ($guide['steps'] as $step) {
+
+		if (in_array($step['value_id'], array('site', 'token_try'), true)) {
+			continue;
+		}
+
+		if ($step['value_id'] === 'curl') {
+			$step['title'] = lang('Sign in with HTTP Basic');
+		}
+
+		$steps[] = $step;
+
+	}
+
+	$guide['steps'] = $steps;
+
+	return $guide;
 
 }
 

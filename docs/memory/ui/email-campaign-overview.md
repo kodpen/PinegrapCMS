@@ -15,6 +15,7 @@ description: Start file of the e-mail campaign screen notes: campaigns (create, 
 - A profile that would follow itself: `email-campaign-profile-follow-ring.md`; a profile whose trigger item is gone: `email-campaign-profile-gone-trigger.md`.
 - Import Campaign Profiles: `email-campaign-profile-import-rows.md`.
 - What the bug hunt of Edit Campaign Profile and Duplicate fixed and read clean: `email-campaign-profile-edit-hunt.md`.
+- A group filled by rules is picked at the send; the texts and the estimate: `core/email-campaign-pick-at-send.md`.
 
 ## How is a new part added?
 - A screen rule goes into the note of its screen above; a new screen gets its own note and joins this list.

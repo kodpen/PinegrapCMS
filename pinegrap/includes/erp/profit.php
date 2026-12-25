@@ -633,7 +633,7 @@ function erp_profit_line_net($line)
  * without a product, which alone are a cost. A product still open in the
  * documents' own currency has none: that is not rounding. Pure.
  *
- * @param array $document  The completing return (currency and rate, those of all the documents)
+ * @param array $document  The completing return (currency and rate, those of all the documents, and return_rest with their totals)
  * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns
  * @param array $lines     document id => lines: id, product_id, parent_line_id, line_total, discount_amount
  * @return array  product id (0: no product) => base kurus, zeros left out
@@ -648,7 +648,7 @@ function erp_profit_return_rest($document, $ids, $lines)
         $sign = ($index === 0) ? 1 : -1;
         $document_lines = array_values($lines[(int) $id] ?? array());
 
-        foreach (erp_vat_line_bases($document, $document_lines, 'erp_profit_line_net') as $key => $amount) {
+        foreach (erp_vat_line_bases(($document['return_rest']['totals'][(int) $id] ?? array()) + $document, $document_lines, 'erp_profit_line_net') as $key => $amount) {
             $line = $document_lines[$key];
             $product_id = (int) $line['product_id'];
 
@@ -693,7 +693,7 @@ function erp_profit_return_rests($documents)
     $lines = array();
 
     foreach (array_chunk(array_values($ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[(int) $line['invoice_id']][] = $line;
@@ -767,7 +767,7 @@ function erp_profit_report($from, $to, $options = array())
     $purchase_cost_lines = 0;
 
     $documents = erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.parent_invoice_id,
-            i.issue_date, i.currency, i.exchange_rate, i.account_id,
+            i.issue_date, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.withholding_total, i.account_id,
             COALESCE(NULLIF(i.account_title, ''), a.title) AS account_title
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
@@ -786,7 +786,7 @@ function erp_profit_report($from, $to, $options = array())
     $parent_ids = array();
 
     foreach (array_chunk(array_keys($by_id), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[] = $line;

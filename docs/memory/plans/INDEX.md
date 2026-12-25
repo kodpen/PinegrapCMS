@@ -125,6 +125,10 @@
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
+- order-exchanges-rules.md: Plan order-exchanges, the rules every step keeps: the wish on a return line, the exchange order's price, shipping and payment, an order sent again, what counts these orders, what is stored
+- order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
+- order-line-proofs-rules.md: Plan order-line-proofs, the rules every step keeps: versions and states, who answers and how, when a line and an order wait, shipping, reminders, the file, what is stored
+- order-line-proofs.md: Plan (owner 2026-12-25, polls 493 and 497): a proof per order line with versions, approval by a signed link, an order that waits, a reminder; steps PF1-PF5
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode
@@ -184,3 +188,5 @@
 - visitor-ai-assistant.md: Plan (approved 2026-10-19; after the launch, a release of its own): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
+- withdrawal-online-rules.md: Plan withdrawal-online, the rules every step keeps: the doors, the two steps and their labels, the period, the receipt, what a statement holds, what staff do with it, what is stored
+- withdrawal-online.md: Plan (owner 2026-12-25, polls 489 and 492): the online withdrawal function EU law asks of a shop since 19 June 2026, behind a switch that starts off; steps WD1-WD6

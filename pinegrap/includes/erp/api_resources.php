@@ -162,9 +162,33 @@ function erp_api_log($what)
    Accounts
    --------------------------------------------------------------------------- */
 
-function erp_api_account_select()
+/**
+ * @param array $owner  whose contacts may be read: the calling application's
+ *                      owner, or the person who asked the assistant
+ * @return string
+ */
+function erp_api_account_select($owner)
 {
-    return "SELECT a.*, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+}
+
+/**
+ * The linked contact's e-mail address, for a key that could read it as a
+ * customer: customers:read, and a contact the owner may open
+ * (api_customer_owner_filter()). NULL otherwise and without a contact. Pure.
+ *
+ * @param array $scopes  api_current_scopes()
+ * @param array $owner   id, role
+ * @return string  SQL over erp_accounts a
+ */
+function erp_api_account_contact_email_sql(array $scopes, array $owner)
+{
+    if (!api_has_scope($scopes, 'customers:read')) {
+        return 'NULL';
+    }
+
+    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id"
+        . (((int) ($owner['role'] ?? 9) < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) ($owner['id'] ?? 0), 'c.id')) . ")";
 }
 
 /**
@@ -219,6 +243,8 @@ function erp_api_account_present($row)
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'contact_id' => (int) $row['contact_id'],
+        // An erased person's column holds a token in place of the address.
+        'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
@@ -276,6 +302,7 @@ function erp_api_account_schema()
         'balance' => 'integer',
         'balance_fc' => 'integer',
         'contact_id' => 'integer',
+        'contact_email' => 'string?',
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
         'invoice_email' => 'string',
@@ -290,6 +317,12 @@ function erp_api_account_schema()
 }
 
 function erp_api_accounts_list($params)
+{
+    erp_api_accounts_list_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// The list for $owner; the assistant passes the person who asked.
+function erp_api_accounts_list_for($owner, $params)
 {
     $where = array();
 
@@ -324,7 +357,7 @@ function erp_api_accounts_list($params)
         $where[] = "a.updated_at >= '" . (int) $params['updated_since'] . "'";
     }
 
-    $page = erp_api_page(erp_api_account_select(), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
+    $page = erp_api_page(erp_api_account_select($owner), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
 
     $out = array();
 
@@ -337,7 +370,13 @@ function erp_api_accounts_list($params)
 
 function erp_api_accounts_get($params)
 {
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
+    erp_api_accounts_get_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// One account for $owner; the assistant passes the person who asked.
+function erp_api_accounts_get_for($owner, $params)
+{
+    $row = db_item(erp_api_account_select($owner) . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
 
     if (!is_array($row)) {
         api_fail_not_found(lang('Account'));
@@ -593,7 +632,7 @@ function erp_api_accounts_create($params)
         'vars' => array($account_id, $data['title']),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row), 201);
 }
@@ -846,7 +885,7 @@ function erp_api_accounts_update($params)
         'vars' => array($account_id, $data['title'], implode(', ', $changed)),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row));
 }
@@ -870,6 +909,8 @@ function erp_api_accounts_reconciliation($params)
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
+
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
 
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
@@ -1311,6 +1352,8 @@ function erp_api_invoices_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'invoice_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('invoice', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }
@@ -1965,6 +2008,8 @@ function erp_api_waybills_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'waybill_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('waybill', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }

@@ -371,6 +371,7 @@ function erp_invoice_document_labels()
         'due_date' => lang('Due Date'),
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
+        'po_no' => lang('PO Number'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
         'exchange_rate' => lang(array('string' => 'Exchange Rate ({var:1})', 'vars' => array($base_currency))),
@@ -534,7 +535,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
                 a.city AS live_city, a.country_code AS live_country_code,
                 " . (waf_table_has_column('erp_accounts', 'state') ? 'a.state AS live_state,' : '') . "
                 a.postcode AS live_postcode, a.email AS live_email, a.phone AS live_phone,
-                o.order_number
+                o.order_number, o.po_number
             FROM erp_invoices i
             LEFT JOIN erp_accounts a ON i.account_id = a.id
             LEFT JOIN orders o ON i.order_id = o.id
@@ -678,6 +679,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'status_label' => erp_invoice_status_label((string) $invoice['status']),
         'is_cancelled' => ((string) $invoice['status'] === 'cancelled'),
         'order_number' => $order_number,
+        // The buyer's own number for the purchase, by which its books find the invoice.
+        'po_number' => trim((string) ($invoice['po_number'] ?? '')),
         'against_number' => $against_number,
         'currency' => $currency,
         'is_foreign' => $is_foreign,

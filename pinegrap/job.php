@@ -1273,6 +1273,19 @@ pg_problem_report_daily();
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('drawing_3d');
+try {
+// The 3D drawings (includes/fn/drawing_3d.php): once a day the site asks the
+// Kodpen API whether its licence includes them, and kept drawings past two
+// days are deleted. Never on a demo site or without a licence key. A tick
+// with nothing due reads one small file.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+pg_drawing_3d_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('not_found_log');
 try {
 // The 404 log (includes/fn/not_found_log.php): once a day the addresses not

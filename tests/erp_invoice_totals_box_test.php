@@ -123,3 +123,20 @@ function test_erp_invoice_pdf_preview_uses_the_sample_query()
 	pg_assert_contains('db_value(erp_invoice_template_sample_query())', $source, 'the preview sample');
 	pg_assert_true(strpos($source, 'SELECT id FROM erp_invoices ORDER BY id DESC LIMIT 1') === false, 'not simply the newest row');
 }
+
+// A school or a company finds the invoice by the number of its own purchase
+// order: it stood on the order and its receipt, never on the invoice.
+function test_erp_invoice_prints_the_buyers_purchase_order_number()
+{
+	$html = function ($number) {
+		return erp_template_render(erp_invoice_default_template(), array(
+			'invoice' => array('is_foreign' => false, 'order_number' => '1002', 'po_number' => $number),
+			'lines' => array(), 'totals' => array(), 'label' => array('order_no' => 'L_order', 'po_no' => 'L_po'),
+		));
+	};
+
+	pg_assert_contains('<td class="k">L_po</td><td class="v">PO &lt;118&gt;</td>', $html('PO <118>'));
+	pg_assert_false(strpos($html(''), 'L_po') !== false, 'an order without one');
+	pg_assert_contains('o.order_number, o.po_number', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'read from the order');
+	pg_assert_contains("'po_number' => trim((string) (\$invoice['po_number'] ?? ''))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'a quote has none');
+}

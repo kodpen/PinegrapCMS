@@ -1253,7 +1253,6 @@
     "Only a text or number column can be the key.": "Solo una columna de texto o de números puede ser la clave.",
     "Only a timed link can be given a new time.": "Solo se puede dar una hora nueva a un enlace con plazo.",
     "Only a value that matches one of the options is used (upper and lower case alike).": "Solo se usa un valor que coincide con una de las opciones (sin distinguir mayúsculas y minúsculas).",
-    "Only a verification hash is stored. If it is lost, issue a new one.": "Solo se guarda un hash de verificación. Si se pierde, emita uno nuevo.",
     "Only a video layer with a sound track has a sound to detach.": "Solo una capa de video con pista de sonido tiene un sonido que separar.",
     "Only a waiting request of a push door can be knocked, by the person who asked or an administrator.": "Solo puede llamar a una solicitud pendiente de una puerta push la persona que la hizo o un administrador.",
     "Only active accounts of the company's chart of accounts that fit each role are offered.": "Solo se ofrecen las cuentas activas del plan de cuentas de la empresa que encajan con cada función.",

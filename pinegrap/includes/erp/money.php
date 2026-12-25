@@ -77,11 +77,17 @@ function erp_amount_text_valid($text)
  * one. Anything that is not a digit or a separator is dropped, so a pasted
  * currency symbol does not turn the figure into zero.
  *
+ * A currency counted in thousandths writes three digits behind its decimal
+ * mark (1.250), so there the site's own mark decides, as pg_parse_amount()
+ * reads it. A third decimal other than 0 is dropped here: the caller asks
+ * pg_money_fraction_refusal() with the typed text first.
+ *
  * @param string|int|float $value
+ * @param string|null      $currency  the amount's currency; null for the base
  * @return int|float  Kurus, negative when the input carried a minus sign; a
  *                    float only for a figure of more than 16 whole digits
  */
-function erp_kurus($value)
+function erp_kurus($value, $currency = null)
 {
     $raw = trim((string) $value);
 
@@ -96,6 +102,12 @@ function erp_kurus($value)
         return 0;
     }
 
+    $thousandths = pg_currency_thousandths(($currency === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $currency);
+
+    if ($thousandths) {
+        $digits = pg_amount_typed_figure($digits);
+    }
+
     $last_dot = strrpos($digits, '.');
     $last_comma = strrpos($digits, ',');
     $separator = '';
@@ -105,7 +117,7 @@ function erp_kurus($value)
         // Two digits behind the last separator makes it the decimal point.
         // Three makes it a thousands separator, which is why 1.234 is one
         // thousand two hundred and thirty four and not one and a bit.
-        if ((strlen($digits) - $position - 1) <= 2) {
+        if ($thousandths || ((strlen($digits) - $position - 1) <= 2)) {
             $separator = substr($digits, $position, 1);
         }
     }
@@ -642,6 +654,25 @@ function erp_to_base($kurus, $exchange_rate)
 }
 
 /**
+ * erp_to_base() into a currency counted in the step given: whole units where
+ * it has no decimals. Rounded once, on the product, so 1512.4996 yen is 1512
+ * and not 1512.50 first; the six places take a float's last digits off a half.
+ *
+ * @param int|float $kurus
+ * @param float     $exchange_rate  units of the wanted currency per unit of the amount's
+ * @param int       $step           pg_currency_minor_step() of the wanted currency
+ * @return int  hundredths
+ */
+function erp_to_step($kurus, $exchange_rate, $step)
+{
+    if ((int) $step <= 1) {
+        return erp_to_base($kurus, $exchange_rate);
+    }
+
+    return ((int) round(round(((float) $kurus) * ((float) $exchange_rate) / (int) $step, 6))) * (int) $step;
+}
+
+/**
  * An exchange rate as the text a rate column stores: ERP_RATE_DECIMALS
  * decimals and a dot, never the scientific form a float cast gives a small
  * rate (6.13E-5).
@@ -1087,7 +1118,8 @@ function erp_money_out($kurus, $show_sign = true)
  *
  * @param string $currency_code
  * @return array  array('symbol' => string, 'suffix' => string,
- *                'decimals' => int), decimals as pg_currency_decimals() gives
+ *                'decimals' => int), decimals as it is written with
+ *                (pg_currency_written_decimals())
  */
 function erp_currency_marks($currency_code)
 {
@@ -1121,7 +1153,7 @@ function erp_currency_marks($currency_code)
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
-    return array('symbol' => $symbol, 'suffix' => $suffix, 'decimals' => pg_currency_decimals($currency_code));
+    return array('symbol' => $symbol, 'suffix' => $suffix, 'decimals' => pg_currency_written_decimals($currency_code));
 }
 
 /**

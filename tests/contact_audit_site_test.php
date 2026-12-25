@@ -69,7 +69,7 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 		// An address that stays opted out, and the unsubscribe of a mail.
 		'includes/fn/email_address_moved.php' => 2,
 		'affiliate_sign_up_form.php' => 2,
-		'custom_form.php'           => 2,
+		'includes/fn/form_gives.php' => 2,
 	);
 
 	foreach ($writers as $file => $count) {
