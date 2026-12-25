@@ -243,7 +243,7 @@ if ($_POST) {
         go($back);
     }
 
-    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => $email, 'phone' => $phone, 'notes' => $notes));
+    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => pg_privacy_kept_address($email, $booking['email']), 'phone' => $phone, 'notes' => $notes));
     $cancel = ($status === 'cancelled') && ($booking['status'] !== 'cancelled');
 
     if ($cancel) {
@@ -623,7 +623,7 @@ if ($move_step) {
 if (!$liveform->field_in_session('name')) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
-    $liveform->assign_field_value('email', $booking['email']);
+    $liveform->assign_field_value('email', pg_privacy_shown_address($booking['email']));
     $liveform->assign_field_value('phone', $booking['phone']);
     $liveform->assign_field_value('notes', (string) $booking['notes']);
 }

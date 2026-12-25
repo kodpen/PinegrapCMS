@@ -229,7 +229,7 @@ function erp_api_account_present($row)
         'is_person' => ((int) $row['is_person'] === 1),
         'tax_number' => (string) $row['tax_number'],
         'tax_office' => (string) $row['tax_office'],
-        'email' => (string) $row['email'],
+        'email' => pg_privacy_shown_address($row['email'], 'api'),
         'phone' => (string) $row['phone'],
         'address' => array(
             'line_1' => (string) $row['address'],
@@ -288,7 +288,7 @@ function erp_api_account_schema()
         'is_person' => 'boolean',
         'tax_number' => 'string',
         'tax_office' => 'string',
-        'email' => 'string',
+        'email' => 'string?',
         'phone' => 'string',
         'address' => array(
             'line_1' => 'string',
@@ -811,7 +811,7 @@ function erp_api_accounts_update($params)
         }
     }
 
-    if (($data['email'] !== '') && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
+    if (($data['email'] !== '') && ($data['email'] !== (string) $account['email']) && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
         api_fail_validation(lang('That is not an e-mail address.'), 'email');
     }
 

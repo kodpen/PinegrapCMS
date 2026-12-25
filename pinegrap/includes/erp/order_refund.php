@@ -732,6 +732,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <div class="small fg-secondary mt-1">' . lang('max') . ': ' . h($money_out($remaining_cents)) . '</div>
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
                             <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
+                            <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
                                 : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
@@ -775,6 +776,18 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 // the server\'s answer: the share that comes back with
                                 // the goods.
                                 var refused = document.getElementById("payment_refund_refused");
+                                // What the lines take back from the buyer besides
+                                // the money: a quiet line each, none for nothing.
+                                var back = document.getElementById("payment_refund_back");
+                                var takes = function (texts) {
+                                    back.textContent = "";
+                                    texts.forEach(function (text) {
+                                        var item = back.appendChild(document.createElement("li"));
+                                        item.className = "mb-1";
+                                        item.textContent = text;
+                                    });
+                                    back.classList.toggle("d-none", !texts.length);
+                                };
                                 var show = function (total, amounts, counts) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
@@ -793,6 +806,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     Object.keys(counts).forEach(function (id) {
                                         if (counts[id] > 0) { quantities[id] = counts[id]; }
                                     });
+                                    if (!Object.keys(quantities).length) { takes([]); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
                                     window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
@@ -803,11 +817,13 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.textContent = answer.message;
                                             refused.classList.remove("d-none");
                                             document.getElementById("payment_refund_capped").classList.add("d-none");
+                                            takes([]);
                                             hold(true);
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
                                         show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
+                                        takes(answer.data.back || []);
                                     }).catch(function () {});
                                 };
                                 var refresh = function () {
