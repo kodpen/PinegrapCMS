@@ -38,6 +38,7 @@ $may_make_groups = pg_customer_value_may_make_groups($user);
 $rhythm_ready = pg_customer_rhythm_ready();
 $part = ($rhythm_ready && (($_GET['part'] ?? '') === 'rhythm')) ? 'rhythm' : 'value';
 $rhythm_stage = pg_customer_rhythm_stage_pick($_GET['stage'] ?? '');
+$rhythm_refused = null;
 
 include_once('liveform.class.php');
 $liveform_customer_report = new liveform('view_customer_report');
@@ -50,20 +51,34 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && isset($_POST['rhythm_settings']))
         output_error(lang('Access denied.'), 403);
     }
 
-    if (!pg_config_text_save('customer_rhythm_settings', pg_customer_rhythm_settings_encode(pg_customer_rhythm_settings_from_post($_POST)))) {
-        output_error(lang('Query failed.'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_closed_periods.php');
+    $rhythm_settings = pg_customer_rhythm_settings_from_post($_POST);
+    // A form opened before it had the list posts none and leaves it as it is.
+    $closed_before = pg_shop_closed_periods();
+    $closed_posted = isset($_POST['closed_periods']) ? pg_shop_closed_periods_from_post($_POST['closed'] ?? array()) : array('periods' => $closed_before, 'rows' => array());
+
+    if ($closed_posted['rows']) {
+        // Nothing is saved; the form is drawn again as it was typed.
+        $rhythm_refused = array('settings' => $rhythm_settings, 'rows' => $closed_posted['rows']);
+        $part = 'rhythm';
+    } else {
+        if (!pg_config_text_save('shop_closed_periods', pg_shop_closed_periods_encode($closed_posted['periods']))
+            || !pg_config_text_save('customer_rhythm_settings', pg_customer_rhythm_settings_encode($rhythm_settings))) {
+            output_error(lang('Query failed.'));
+        }
+
+        log_activity(lang('order rhythm settings were changed'), $_SESSION['sessionusername']);
+        $liveform_customer_report->add_notice(lang('The rhythm settings have been saved.')
+            . (pg_shop_closed_differs($closed_before, $closed_posted['periods'], time()) ? ' ' . lang('The stages are counted anew with the changed closed periods in the next nightly run; flows and webhooks are not told.') : ''));
+
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_customer_report.php?part=rhythm');
+        exit();
     }
-
-    log_activity(lang('order rhythm settings were changed'), $_SESSION['sessionusername']);
-    $liveform_customer_report->add_notice(lang('The rhythm settings have been saved.'));
-
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_customer_report.php?part=rhythm');
-    exit();
 }
 
 // "Make a contact group" on a cell: a group filled by the rules that stand
 // for the cell, then the group editor opened on it.
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && ($rhythm_refused === null)) {
     validate_token_field();
 
     $cell = pg_customer_value_cell_from($_POST['make_group'] ?? null);
@@ -136,6 +151,10 @@ foreach (pg_customer_value_periods() as $key => $label) {
 
 $output_notices = $liveform_customer_report->output_notices();
 
+if ($rhythm_refused !== null) {
+    $output_notices .= '<div class="alert theme-danger" role="alert">' . h(lang('The rhythm settings were not saved: a closed period needs a correction.')) . ' <a href="#pg_closed_periods">' . h(lang('Closed periods')) . '</a></div>';
+}
+
 // Until the first rebuild has finished the screen says how far it is.
 if (($summary === null) && ($part === 'value')) {
     list(, $pass) = pg_customer_value_pass_read();
@@ -158,7 +177,7 @@ if ($part === 'rhythm') {
         $output_as_of = h(lang(array('string' => 'As of {var:1}', 'vars' => strip_tags(get_absolute_time(array('timestamp' => (int) $rhythm_summary['at']))))));
     }
 
-    $output_sections = pg_customer_rhythm_report_html($user, $rhythm_stage, $may_see_names);
+    $output_sections = pg_customer_rhythm_report_html($user, $rhythm_stage, $may_see_names, $rhythm_refused);
 } elseif ($summary !== null) {
     $output_as_of = h(lang(array('string' => 'As of {var:1}', 'vars' => strip_tags(get_absolute_time(array('timestamp' => (int) $summary['at']))))));
 

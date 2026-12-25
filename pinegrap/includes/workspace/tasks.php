@@ -635,6 +635,47 @@ function ws_date_or_null($value)
 }
 
 /**
+ * The channel a write asks for a task, checked: a task is taken out of its
+ * channel by somebody who can read that channel, and put into one they may
+ * post in. A write that names the channel the task is in is no change, and
+ * asks for neither.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id 0 for no channel
+ * @param array|null $current    the task as it is, for an update
+ * @param bool       $archived   an archived channel may take it too
+ * @return array error, channel_id
+ */
+function ws_task_channel_change($viewer, $channel_id, $current = null, $archived = false)
+{
+    $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+    $from = is_array($current) ? (int) ($current['channel_id'] ?? 0) : 0;
+    $to = max(0, (int) $channel_id);
+
+    // Opened in a discussion, a task is a task of its channel
+    // (threads.php): it stays when the discussion is gone.
+    if ($channel && function_exists('ws_thread_parent_id') && (ws_thread_parent_id($channel) > 0)) {
+        $to = ws_thread_parent_id($channel);
+    }
+
+    if (is_array($current) && ($to === $from)) {
+        return array('error' => '', 'channel_id' => $to);
+    }
+
+    if (($from > 0) && !ws_can_read_channel($viewer, ws_channel($from))) {
+        return array('error' => lang('Only somebody who can read the channel a task is in can change its channel.'), 'channel_id' => $from);
+    }
+
+    // A repeating task's copy stays in its channel through the archive
+    // (ws_recurrence_spawn()); nothing else is made there.
+    if (($to > 0) && !ws_can_post_channel($viewer, $archived ? ws_channel_unarchived($channel) : $channel)) {
+        return array('error' => lang('You cannot post in that channel.'), 'channel_id' => $from);
+    }
+
+    return array('error' => '', 'channel_id' => $to);
+}
+
+/**
  * Checks and cleans the fields of a task being written. What is not in $data
  * is not touched - the same function serves a create and a partial update.
  *
@@ -714,27 +755,13 @@ function ws_task_validate($viewer, $data, $current = null)
     }
 
     if (array_key_exists('channel_id', $data)) {
-        $channel_id = (int) $data['channel_id'];
+        $moved = ws_task_channel_change($viewer, (int) $data['channel_id'], $current, !empty($data['channel_archived']));
 
-        if ($channel_id > 0) {
-            $channel = ws_channel($channel_id);
-
-            // A repeating task's copy stays in its channel through the
-            // archive (ws_recurrence_spawn()); nothing else is made there.
-            $asked = empty($data['channel_archived']) ? $channel : ws_channel_unarchived($channel);
-
-            if (!ws_can_post_channel($viewer, $asked)) {
-                return $fail(lang('You cannot post in that channel.'), 'channel_id');
-            }
-
-            // Opened in a discussion, a task is a task of its channel
-            // (threads.php): it stays when the discussion is gone.
-            if (function_exists('ws_thread_parent_id') && (ws_thread_parent_id($channel) > 0)) {
-                $channel_id = ws_thread_parent_id($channel);
-            }
+        if ($moved['error'] !== '') {
+            return $fail($moved['error'], 'channel_id');
         }
 
-        $clean['channel_id'] = $channel_id;
+        $clean['channel_id'] = $moved['channel_id'];
     }
 
     if (array_key_exists('assignees', $data)) {
@@ -1110,6 +1137,13 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         db("UPDATE ws_tasks SET " . implode(', ', $set) . ", updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
     } elseif (!empty($added) || array_key_exists('assignees', $clean)) {
         db("UPDATE ws_tasks SET updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
+    }
+
+    // The channel it left says where it went.
+    if (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+        ws_task_channel_left_say($viewer, (int) $task['id'], (int) $task['channel_id'], (int) $clean['channel_id']);
     }
 
     // A new date, time or reminder: the reminder goes when they say.

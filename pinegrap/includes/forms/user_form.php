@@ -905,6 +905,52 @@ function pg_user_form_stored_rights_digest($user_id)
 }
 
 /**
+ * The account fields of Edit User compared with what the form was drawn with.
+ *
+ * @return array field => kind (includes/fn/form_opened_values.php)
+ */
+function pg_user_form_opened_kinds()
+{
+    return array('username' => 'text', 'email' => 'text', 'password_hint' => 'text', 'home_page' => 'number', 'badge' => 'number', 'badge_label' => 'text');
+}
+
+/**
+ * Those fields as they are stored now.
+ *
+ * @param int $user_id
+ * @return array field => value
+ */
+function pg_user_form_opened_row($user_id)
+{
+    return (array) db_item(
+        "SELECT user_username AS username, user_email AS email, user_password_hint AS password_hint,
+            user_home AS home_page, user_badge AS badge, user_badge_label AS badge_label
+        FROM user WHERE user_id = '" . (int) $user_id . "'");
+}
+
+/**
+ * The posted account with every field nobody changed on the form holding
+ * what is stored now. A form without opened_values stays as posted.
+ *
+ * @param array $post
+ * @param array $stored pg_user_form_opened_row()
+ * @return array
+ */
+function pg_user_form_keep_unchanged($post, $stored)
+{
+    $kinds = pg_user_form_opened_kinds();
+    $values = array();
+
+    foreach (array_keys($kinds) as $field) {
+        $values[$field] = is_scalar($post[$field] ?? '') ? (string) ($post[$field] ?? '') : '';
+    }
+
+    $untouched = pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds);
+
+    return array_intersect_key($stored, array_flip($untouched)) + $post;
+}
+
+/**
  * The fields Edit User keeps as typed when its save is refused because the
  * account's rights changed meanwhile: none that gives a right, so the rights
  * drawn are the stored ones.

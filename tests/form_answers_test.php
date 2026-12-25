@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_summary.php');
 
 // The real writer over a form with an answered field (1), one nobody
 // answered (2) and an information row (3), none of them drawn any more.
@@ -135,6 +137,107 @@ function form_answers_test_control($name, $ids)
 		array('name' => 'type', 'value' => 'text'), array('name' => 'name', 'value' => $name)), '_cf' => array('ids' => $ids)), 'children' => array());
 }
 
+// The writer over the answered field "heard" (1), with its stored rules.
+function form_answers_test_keep($rules, $keep, $word = null, $fields = array())
+{
+	$input = array('rows' => array(array('id' => 1, 'name' => 'heard', 'label' => 'Heard', 'type' => 'text box', 'wysiwyg' => 0, 'rss_field' => '', 'rules' => $rules)),
+		'answers' => array('1' => 800), 'fields' => $fields, 'keep' => $keep) + (($word === null) ? array() : array('word' => $word));
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_answers_run.php') . ' ' . escapeshellarg(json_encode($input)));
+	$ran = json_decode($out, true);
+	pg_assert_true(is_array($ran), 'the writer ran: ' . substr($out, 0, 300));
+
+	return array(is_array($ran) ? $ran['result'] : array(), is_array($ran) ? stripslashes(implode("\n", $ran['writes'])) : '');
+}
+
+// "Take it off the page, keep the answers" is remembered with the row, so a
+// later save neither asks nor says anything about it.
+function test_form_sync_remembers_a_question_taken_off_with_its_answers()
+{
+	list($result, $writes) = form_answers_test_keep('{"required_when":{"field":"age","answers":["Yes"]}}', array(1));
+	pg_assert_contains('SET required = 0, rules = \'{"retired":true}\' WHERE id = \'1\'', $writes, 'remembered, without its visitor rules');
+	pg_assert_same(false, strpos($writes, 'DELETE FROM form_data'), 'the answers stay');
+	pg_assert_same(array(), $result['kept'] ?? null, 'a choice made is no warning');
+
+	list($result, $writes) = form_answers_test_keep('{"retired":true}', null);
+	pg_assert_same(false, strpos($writes, 'form_data'), 'the next save leaves it');
+	pg_assert_same(array(), $result['kept'] ?? null, 'and says nothing');
+
+	list($result, $writes) = form_answers_test_keep(null, array(1), array(1));
+	pg_assert_same(false, strpos($writes, 'DELETE FROM form_data'), 'named by both words: nothing is deleted');
+
+	list($result, $writes) = form_answers_test_keep('{"retired":true}', null, null, array(array('id' => 1, 'name' => 'heard', 'type' => 'text box', 'rules' => array('retired' => true))));
+	pg_assert_same(false, strpos($writes, 'retired'), 'drawn again: asked again, whatever the design says');
+
+	list($result, $writes) = form_answers_test_keep('{"retired":true}', null, null, array(array('id' => 1, 'name' => 'heard', 'type' => 'text box', 'retired' => true)));
+	pg_assert_contains('"retired":true', $writes, 'a draft written onto the page hands the row back as it was');
+}
+
+// The mark counts only while no control draws the question: the form widget
+// may be put back on another page's save, or with an older version.
+function test_form_answers_retired_only_while_undrawn()
+{
+	$rows = array(array('id' => 1, 'name' => 'heard', 'rules' => '{"retired":true}'), array('id' => 2, 'name' => 'age', 'rules' => '{"earlier":{"\\"retired\\":true":"x"}}'), array('id' => 3, 'name' => 'city', 'rules' => null));
+	$widgets = function ($controls) {
+		return array(array('tree' => array('type' => 'root', 'props' => array(), 'children' => $controls)));
+	};
+
+	pg_assert_same(array(1 => true), pg_form_answers_retired($rows, 7, $widgets(array(form_answers_test_control('age', array())))), 'undrawn');
+	pg_assert_same(array(), pg_form_answers_retired($rows, 7, $widgets(array(form_answers_test_control('Heard', array())))), 'drawn under its name');
+	pg_assert_same(array(), pg_form_answers_retired($rows, 7, $widgets(array(form_answers_test_control('found_us', array('7' => 1))))), 'drawn under a new name');
+	pg_assert_same(array(2, 3), array_column(pg_form_answers_asked($rows, 7, $widgets(array())), 'id'), 'the fields a visitor is asked');
+}
+
+// A copy or a rule must not carry the mark: only the row says it.
+function test_form_answers_mark_is_no_visitor_rule()
+{
+	pg_assert_same(array('retired' => true), pg_cf_rules_clean('{"retired":true}', 'date'), 'read');
+	pg_assert_same(array(), pg_cf_rules_clean('{"retired":"yes"}', ''), 'only as it is written');
+	pg_assert_same(array(), pg_cf_visitor_rules('{"retired":true}', 'date'), 'no visitor rule');
+	pg_assert_same(array(), pg_cf_other_keep_earlier(array('retired' => true), 'text box', array('type' => 'text box', 'rules' => '{"retired":true}')), 'not from the design, not from the row');
+}
+
+function test_form_answers_refusal_takes_either_word()
+{
+	$losses = array(form_answers_test_loss(1, 7, 'Heard', 800), form_answers_test_loss(2, 7, 'City', 1));
+	$refusal = pg_form_answers_refusal($losses, array(1), array(), true);
+	pg_assert_same(true, $refusal['keep'], 'the answers can stay');
+	pg_assert_same(array(2), array_column($refusal['questions'], 'id'), 'a line for each question still open');
+	pg_assert_contains('City', $refusal['questions'][0]['text']);
+	pg_assert_same(null, pg_form_answers_refusal($losses, array(1), '[2]', true), 'one deleted, one kept');
+	pg_assert_same(false, pg_form_answers_refusal($losses, null)['keep'], 'without the column they cannot be kept');
+}
+
+// Every place a visitor is asked reads the form without such a question, or a
+// condition on it would hide other questions for good.
+function test_form_question_taken_off_is_asked_nowhere()
+{
+	foreach (array('custom_form.php' => 1, 'includes/fn/custom_form.php' => 4, 'includes/fn/content.php' => 1, 'get_custom_form_screen_content.php' => 1, 'includes/forms/submitted_form_form.php' => 1) as $file => $times) {
+		pg_assert_true(substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_cf_asked_fields(') >= $times, $file);
+	}
+}
+
+// Filters, columns and the summary say which question is no longer asked; a
+// form name's other page may still ask it.
+function test_form_question_taken_off_is_marked_in_lists()
+{
+	$row = function ($id, $page, $retired) {
+		return array('id' => (string) $id, 'page_id' => (string) $page, 'name' => 'heard', 'label' => 'Heard', 'type' => 'text box', 'rules' => '', 'form_name' => 'Survey') + ($retired ? array('retired' => true) : array());
+	};
+
+	foreach (array(array(true, true, true), array(true, false, false), array(false, true, false)) as $case) {
+		$rows = array($row(1, 7, $case[0]), $row(2, 8, $case[1]));
+		$name = json_encode($case);
+		pg_assert_same($case[2], !empty(pg_submitted_form_list_field_boxes(array('7', '8'), $rows)[0]['retired']), 'filter ' . $name);
+		pg_assert_same($case[2], !empty(pg_submitted_form_export_merge(array('7', '8'), $rows)[0]['retired']), 'column ' . $name);
+		pg_assert_same($case[2], !empty(pg_form_summary_merge(array(7, 8), $rows)[0]['retired']), 'summary ' . $name);
+	}
+
+	$fields = array('answer_1' => array('id' => '1', 'name' => 'heard', 'label' => 'Heard', 'type' => 'text box', 'retired' => true));
+	$columns = pg_submitted_form_answer_columns(array('action' => array('heading' => 'Action')), $fields);
+	pg_assert_same(pg_form_answers_label('Heard', true), $columns['answer_1']['heading'], 'the column\'s heading');
+	pg_assert_true(pg_form_answers_label('Heard', true) !== 'Heard');
+}
+
 // Renamed is not deleted, and a new question under the renamed one's old
 // name must not take its row: the answers would stand under another question.
 function test_form_fields_matched_by_row_before_name()
@@ -203,6 +306,7 @@ function test_form_answers_are_asked_before_the_write()
 	$asked = strpos($screen, 'pg_form_answers_refusal(');
 	pg_assert_true(($asked !== false) && ($asked < strpos($screen, 'save_system_style($style_data)')), 'the page');
 	pg_assert_same(substr_count($screen, 'pg_cf_reconcile_page_form($cf_page_id'), substr_count($screen, "\$cf_set['__delete_answers'] = \$form_answers;"), 'the word is the checked one, never the posted settings\'');
+	pg_assert_same(2, substr_count($screen, "\$cf_set['__keep_answers'] = \$form_answers_keep;"), 'and so is the one that keeps them');
 }
 
 // The editor's half: a refused widget is asked about, sent again with the
@@ -222,25 +326,30 @@ function test_designer_asks_before_it_sends_the_word()
 	$flush = (int) strpos($source, "\n    function _flushDirtyShared() {");
 	$code_js = substr($source, $from, (int) strpos($source, "\n    }\n", $flush) + 7 - $from);
 	$script = tempnam(sys_get_temp_dir(), 'pgfa');
-	file_put_contents($script, 'const sent = [], asked = []; let answer;
+	file_put_contents($script, 'const sent = [], asked = [], offered = []; let answer;
 		const esc = String, _sdT = String, sdToast = () => {}, _sdCoVarFinish = () => {}, _sdIsContentLevel = () => false, _sdEditableInvalidate = () => {}, render = () => {};
 		const _sdSharedTreeJSON = JSON.stringify, _sharedSnapshots = {}, _pgActivePage = () => ({ page_id: 8 });
-		let _sharedDirty, _sharedCache = { 5: { tree: { type: "root" } } };
-		const sdChoose = o => { asked.push(o.html); return Promise.resolve(answer); };
-		const fetch = (u, r) => { const b = JSON.parse(r.body); sent.push(b.form_answers);
-			return Promise.resolve({ json: () => Promise.resolve(b.form_answers.includes(31) ? { status: "success" } : { status: "error", code: "form_answers", message: "501", form_answers: [31], page_ids: [7] }) }); };
+		let _sharedDirty, _sharedCache = { 5: { tree: { type: "root" } } }, questions = [{ id: 31, text: "Age (501)" }];
+		const document = { querySelectorAll: () => [{ value: "keep", dataset: { field: "31" } }, { value: "delete", dataset: { field: "32" } }] };
+		const sdChoose = o => { asked.push(o.html); offered.push(o.choices.map(c => c.value).join()); return Promise.resolve(answer); };
+		const fetch = (u, r) => { const b = JSON.parse(r.body); sent.push(b.form_answers.concat(b.form_answers_keep.map(id => -id)));
+			return Promise.resolve({ json: () => Promise.resolve(questions.every(q => b.form_answers.concat(b.form_answers_keep).includes(q.id)) ? { status: "success" } : { status: "error", code: "form_answers", message: "501", form_answers: questions.map(q => q.id), page_ids: [7], keep: true, questions }) }); };
 		' . $code_js . '
 		(async () => {
 			const out = {};
-			for (const a of ["cancel", null, "delete"]) {
-				answer = a; sent.length = 0; asked.length = 0; _sdFormAnswersWord = []; _sharedDirty = { 5: true };
+			for (const a of ["cancel", null, "delete", "keep", "save"]) {
+				if (a === "save") questions.push({ id: 32, text: "City (1)" });
+				answer = a; sent.length = 0; asked.length = 0; _sdFormAnswersWord = []; _sdFormAnswersKeep = []; delete _sharedSnapshots[5]; _sharedDirty = { 5: true };
 				let stopped = false;
 				await _flushDirtyShared().catch(e => { stopped = e === _sdFormAnswersStop; });
 				out[a] = { sent: sent.slice(), asked: asked.length, stopped, dirty: !!_sharedDirty[5], tip: asked[0].includes("Make a copy") };
 			}
+			out.offered = [...new Set(offered)];
 			console.log(JSON.stringify(out));
 		})();');
-	$ran = json_decode((string) shell_exec('node ' . escapeshellarg($script) . ' 2>&1'), true);
+	$said = (string) shell_exec('node ' . escapeshellarg($script) . ' 2>&1');
+	$ran = json_decode($said, true);
+	pg_assert_true(is_array($ran), 'the script ran: ' . substr($said, 0, 600));
 	unlink($script);
 
 	foreach (array('cancel', 'null') as $no) {
@@ -248,6 +357,9 @@ function test_designer_asks_before_it_sends_the_word()
 	}
 
 	pg_assert_same(array('sent' => array(array(), array(31)), 'asked' => 1, 'stopped' => false, 'dirty' => false, 'tip' => true), $ran['delete'] ?? null, 'yes: sent again with the ids');
+	pg_assert_same(array(array(), array(-31)), $ran['keep']['sent'] ?? null, 'keep: sent again with the other word');
+	pg_assert_same(array(array(), array(32, -31)), $ran['save']['sent'] ?? null, 'two questions, an answer for each');
+	pg_assert_same(array('cancel,keep,delete', 'cancel,save'), $ran['offered'] ?? null, 'what the dialog offers');
 }
 
 // A new caller of the writer has to decide what it does about answers.

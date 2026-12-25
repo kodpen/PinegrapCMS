@@ -71,19 +71,21 @@ if (pg_user_id_is_disabled($login_as_user_id)) {
 $login_as_operators = (array) ($_SESSION['software']['login_as_operators'] ?? array());
 $login_as_operators[] = (int) USER_ID;
 
-// Remove session data so that user will have a fresh new session
-// as different user.
-session_unset();
-session_destroy();
+// The browser goes on as the different user in a fresh session. The editor's
+// own stays as it is for a request of another tab already on its way, and
+// ends with its sign-in token; one bound to no token is emptied, as no
+// sign-out would reach it.
+if (empty($_SESSION['software']['auth_selector'])) {
+    $_SESSION = array();
+}
+
+pg_session_install_open_fresh();
 pg_session_end_clear_cache();
 
 // Remove tracking code and affiliate code cookies so that
 // they don't show up under different user session.
 setcookie('software[tracking_code]', '', time() - 1000, '/');
 setcookie('software[affiliate_code]', '', time() - 1000, '/');
-
-// Start a new session for the different user.
-pg_session_install_open();
 
 // Update session so that editor will be logged in as different user.
 pg_session_sign_in($login_as_user_id, $user['username']);

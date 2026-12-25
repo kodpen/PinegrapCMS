@@ -769,7 +769,13 @@ function pg_session_sign_in($user_id, $username)
     // custom_form.php sets that after this call.
     unset($_SESSION['software']['form_account_user']);
 
-    pg_session_sign_in_stamp($user_id);
+    // A request already signed in as someone else (login_as_user.php) is not
+    // that person's act.
+    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
+
+    if (!$signed_in_as_other) {
+        pg_session_sign_in_stamp($user_id);
+    }
 
     // The form token is renewed with the identity: a token that was handed
     // out while the visitor was anonymous must not keep authorising the
@@ -782,11 +788,8 @@ function pg_session_sign_in($user_id, $username)
     }
 
     // The visitor journey: a person's own sign-in ties the browser that
-    // allowed marketing cookies to their contact. A request already signed
-    // in as someone else (login_as_user.php) is not that person's act.
+    // allowed marketing cookies to their contact.
     // functions.php is not loaded by get_file.php.
-    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
-
     if (!$signed_in_as_other && function_exists('pg_lead_sign_in')) {
         pg_lead_sign_in((int) $user_id);
     }
@@ -1554,29 +1557,39 @@ function pg_ssl_keys_open($key_base64, $iv_base64, $key = null)
 }
 
 /**
- * Whether a panel user may open a file a team chat message carries: a side
- * (initiator or target) of a conversation carrying it, or a role-0
- * administrator. A conversation between two staff members may carry
- * personal data, so the folder's own permission does not decide.
+ * Whether a person may open a file a chat message carries: a side (initiator
+ * or target) of a conversation carrying it, or a role-0 administrator. In a
+ * site chat the initiator is the visitor: the member's account, or, while no
+ * account has it, the session it was started in. A chat may carry personal
+ * data, so the folder's own permission does not decide.
  *
- * @param int   $user_id       0 when nobody is signed in
- * @param int   $role          the user's role
- * @param array $conversations rows with initiator_user_id and target_user_id
+ * @param int   $user_id         0 when nobody is signed in
+ * @param int   $role            the user's role
+ * @param array $conversations   rows with id, channel, initiator_user_id and target_user_id
+ * @param int   $session_chat_id the site chat this session started, 0 for none
  * @return bool
  */
-function pg_chat_attachment_access_verdict($user_id, $role, $conversations)
+function pg_chat_attachment_access_verdict($user_id, $role, $conversations, $session_chat_id = 0)
 {
     $user_id = (int) $user_id;
+    $session_chat_id = (int) $session_chat_id;
 
-    if ($user_id <= 0) {
-        return false;
-    }
-
-    if ((int) $role === 0) {
+    if (($user_id > 0) && ((int) $role === 0)) {
         return true;
     }
 
     foreach ((array) $conversations as $conversation) {
+        if (($session_chat_id > 0)
+            && ((int) ($conversation['id'] ?? 0) === $session_chat_id)
+            && (($conversation['channel'] ?? '') === 'site')
+            && ((int) $conversation['initiator_user_id'] === 0)) {
+            return true;
+        }
+
+        if ($user_id <= 0) {
+            continue;
+        }
+
         if (((int) $conversation['initiator_user_id'] === $user_id) || ((int) $conversation['target_user_id'] === $user_id)) {
             return true;
         }

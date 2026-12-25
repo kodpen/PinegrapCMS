@@ -1949,7 +1949,7 @@ function pg_payment_return_to_receipt($type_value, $order_id)
     $liveform->remove_form();
 
     $page_id = (isset($_GET['page_id']) && is_string($_GET['page_id'])) ? $_GET['page_id'] : '';
-    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array($page_id)));
+    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array(pg_checkout_page_serves($type_value, $page_id) ? $page_id : '')));
 
     header('Location: ' . pg_order_next_page_url($page_id, is_array($page) ? $page['next_page_id'] : 0, $order_id));
     exit();

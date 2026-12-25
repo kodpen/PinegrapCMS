@@ -1997,7 +1997,7 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
 
 /**
  * Charges the subscriptions that are due, in batches, for at most $limit
- * rows (the job comes back the next day for the rest). A row that waits for
+ * rows (left: the job comes back in a minute for the rest). A row that waits for
  * a key stays due and is the oldest at every run: it is passed over without
  * counting towards the limit, and the walk goes on past the limit so that
  * every one of them is counted. A service that refused the site's keys once,
@@ -2008,7 +2008,8 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
  * @param int   $now
  * @param int   $limit
  * @param array $io pg_subscription_renewal_io()
- * @return array outcome => count, done: the rows tried, waits: driver =>
+ * @return array outcome => count, done: the rows tried, left: the due rows
+ *               past the limit, waits: driver =>
  *               reason => count of the waiting rows ('' for the card reason),
  *               again: driver => reason => true when one of them waited on an
  *               earlier day too, unanswered: driver => ids of the held rows
@@ -2016,7 +2017,7 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
  */
 function pg_subscription_renewals_charge_due($now, $limit, array $io)
 {
-    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'waits' => array(), 'again' => array(), 'unanswered' => array());
+    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'left' => 0, 'waits' => array(), 'again' => array(), 'unanswered' => array());
     $after_at = 0;
     $after_id = 0;
     $refused = array();
@@ -2072,6 +2073,7 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
             }
 
             if ($counts['done'] >= $limit) {
+                $counts['left']++;
                 continue;
             }
 
@@ -2100,6 +2102,11 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
             $counts[($outcome === 'waiting') ? 'skipped' : $outcome]++;
             $counts['done']++;
         }
+    }
+
+    // A run that moved no row would find the same ones a minute later.
+    if ($counts['done'] === $counts['skipped']) {
+        $counts['left'] = 0;
     }
 
     return $counts;
@@ -2451,8 +2458,12 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
             $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
 
+            // The amount a new one follows is the one charged until its date.
+            $shown = ($action === 'subscription_price_changed')
+                ? array('amount' => pg_subscription_price_before($row, pg_subscription_price_notices((int) $row['id']))) + $row : $row;
+
             return array_merge(
-                pg_subscription_mail_fields($row, $context),
+                pg_subscription_mail_fields($shown, $context),
                 ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
             );
         };
@@ -2668,8 +2679,8 @@ function pg_subscription_price_comparable($row, $base = null)
 }
 
 /**
- * What the store charges today for a subscription's product: its price, and
- * the tax rate the cart takes for the address it goes to (the one chosen for
+ * What the store charges today for a subscription's product: its price for
+ * this customer (pg_subscription_customer_price()), and the tax rate the cart takes for the address it goes to (the one chosen for
  * it, else the first order's recipient, else the billing one). For a
  * subscription kept in another currency than the store's base its own net
  * price stands for the product's (pg_subscription_own_today()). Null when
@@ -2732,6 +2743,9 @@ function pg_subscription_price_today($row)
             'include_tax' => $today['include_tax'] ?? 0,
         ), pg_subscription_renewal_last_line(array('id' => $row['id'], 'product_id' => $sale['product_id'])), pg_subscription_price_notices((int) $row['id']));
     }
+
+    // What the cart takes from this customer, not the shop's own price.
+    $today['price'] = (string) pg_subscription_customer_price($sale['order_id'], pg_subscription_contact_id($row['id']), $sale['product_id'], $sale['price']);
 
     return $today;
 }
@@ -2962,7 +2976,9 @@ function pg_subscription_price_reached($row, $item, $at)
  * @param array           $row           the subscriptions row, with
  *                                       renewed_count
  * @param array           $item          the first order's line, with today
- * @param int|string      $product_price products.price
+ * @param int|string      $product_price what the product costs this customer:
+ *                                       today's price while it is known, else
+ *                                       products.price
  * @param int|string|null $notice_amount the latest price_notice's amount,
  *                                       null when there is none
  * @param int             $now
@@ -3327,10 +3343,11 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
         return 'nothing';
     }
 
-    // The tax rate of today, which the scan's query cannot say.
+    // The customer's price and the tax rate of today, which the scan's query
+    // cannot say.
     $found['today'] = isset($io['today']) ? call_user_func($io['today'], $found) : null;
 
-    if (pg_subscription_price_notice_plan($found, $found, $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null) {
+    if (pg_subscription_price_notice_plan($found, $found, $found['today']['price'] ?? $found['product_price'] ?? 0, $found['notice_amount'] ?? null, $now) === null) {
         return 'nothing';
     }
 
@@ -3349,7 +3366,7 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
     }
 
     $notices = (is_array($row) && isset($io['price_notice'])) ? (array) call_user_func($io['price_notice'], $id) : array();
-    $plan = is_array($row) ? pg_subscription_price_notice_plan($row, $row, $row['product_price'] ?? 0, $row['notice_amount'] ?? null, $now, null, $notices) : null;
+    $plan = is_array($row) ? pg_subscription_price_notice_plan($row, $row, $row['today']['price'] ?? $row['product_price'] ?? 0, $row['notice_amount'] ?? null, $now, null, $notices) : null;
 
     if ($plan === null) {
         call_user_func($io['unlock'], $id);
@@ -3393,10 +3410,7 @@ function pg_subscription_price_notices_run($now, array $io)
     } while ($rows === 200);
 
     if ($noticed > 0) {
-        log_activity(pg_log_lang(array(
-            'string' => 'Subscription price changes: {var:1} customers were told of a new amount.',
-            'vars'   => array($noticed),
-        )), 'UNKNOWN');
+        log_activity(pg_log_lang(pg_subscription_price_notices_log($noticed, pg_subscription_price_mail_on())), 'UNKNOWN');
     }
 
     return $noticed;

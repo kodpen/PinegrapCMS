@@ -141,6 +141,7 @@ $pw_left = array(
     'cancelled' => lang('Cancelled, taken out'),
     'sent' => lang('Sent, taken out'),
     'refunded' => lang('Refunded, taken out'),
+    'proof' => lang('Waits for its proof, taken out'),
     '' => lang('Taken out'),
 );
 

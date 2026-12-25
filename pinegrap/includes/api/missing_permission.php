@@ -179,7 +179,7 @@ function api_missing_facts() {
 
 	foreach (api_scopes_all() as $scope) {
 
-		if (api_scope_module_off($scope, defined('ECOMMERCE') && (ECOMMERCE === true), !defined('CALENDARS') || (CALENDARS === true)) !== '') {
+		if (api_scope_module_off($scope, api_scope_shop_open($scope), !defined('CALENDARS') || (CALENDARS === true)) !== '') {
 
 			$off[] = $scope;
 

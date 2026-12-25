@@ -131,7 +131,7 @@ function test_workspace_change_readers_one_gate()
 {
 	pg_assert_contains('ws_change_reader_record($viewer, $type, ', pg_test_function_source('ws_change_sees'));
 	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ($right === \'\'))) {', pg_test_function_source('ws_changes_map'));
+	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ws_change_in_folder($type) || ($right === \'\'))) {', pg_test_function_source('ws_changes_map'));
 }
 
 // A change on a task, in another channel, on an e-mail conversation or on a
@@ -151,7 +151,7 @@ function test_workspace_change_readers_place_of_the_record()
 
 	$source = pg_test_function_source('ws_change_place_reached');
 
-	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'pg_folder_edit_access(') as $gate) {
+	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'ws_change_folder_reached($viewer, $type, $row)', 'ws_ai_content_menu_access($viewer, ') as $gate) {
 		pg_assert_contains($gate, $source, $gate);
 	}
 }
