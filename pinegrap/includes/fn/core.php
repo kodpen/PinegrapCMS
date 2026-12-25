@@ -1618,7 +1618,8 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 
 // What a CSV file was read as: encoding ('windows-1252', as
 // pg_office_csv_sets() names it), source ('mark' a byte order mark, 'pick' a
-// person's, 'utf-8' its bytes, 'guess' the site's language), error (as
+// person's, 'utf-8' its bytes, 'answer' the server it was fetched from, 'guess'
+// the site's language), error (as
 // pg_csv_open()'s, '' when it was read) and line, the first line of the file
 // that is not in the picked set.
 function pg_csv_read_state($encoding = '', $source = '', $error = '', $line = 0)
@@ -1633,7 +1634,7 @@ function pg_csv_read_text($read)
 {
     $encoding = isset($read['encoding']) ? (string) $read['encoding'] : '';
 
-    if (($encoding === '') || ($encoding === 'utf-8') || !empty($read['error']) || !in_array($read['source'], array('pick', 'guess'), true)) {
+    if (($encoding === '') || ($encoding === 'utf-8') || !empty($read['error']) || !in_array($read['source'], array('pick', 'answer', 'guess'), true)) {
         return '';
     }
 
