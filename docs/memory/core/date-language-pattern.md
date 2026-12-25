@@ -12,7 +12,8 @@ module: core
 - No JavaScript twin: `pg_datetime.js` only reads the numeric input order.
 
 ## Which patterns does each language get?
-- English and Turkish, day first: 'l, j F, Y', 'D j M Y', 'j M Y'; month first: 'l, F j, Y', 'D M j Y', 'M j Y'.
+- English and Turkish, day first: 'l, j F Y', 'D j M Y', 'j M Y'; month first: 'l, F j, Y', 'D M j Y', 'M j Y'.
+- The comma before the year belongs to the month-first order alone ("December 25, 2026"), in every language. Before, a Turkish dashboard read "Cuma, 25 Aralık, 2026" and an English day-first one "Friday, 25 December, 2026".
 - German, day first: 'l, j. F Y', 'D., j. M Y', 'j. M Y' → "Dienstag, 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez. 2026".
 - Spanish, day first: "martes, 1 de diciembre de 2026", without the year "martes, 1 de diciembre"; the short month name takes no word: "mar 1 dic 2026", "31 oct – 1 dic 2026".
 - French, day first: "mardi 1 décembre 2026", no comma; short "mar. 1 déc. 2026".
@@ -23,10 +24,10 @@ module: core
 - Before #12772 the pattern came from the site's date order alone, so a German panel showed "Dienstag, 1 Dezember, 2026" and "Mo 17 Mai 2021".
 
 ## How does a language get the Spanish form?
-- Its catalogue line carries `'date_of' => 'de'`, the word written between the day, the month's full name and the year; `pg_date_of_word()` gives it for the day-before-month order only, '' for a language without the flag. A language that needs no flag gets the English pattern, comma before the year included.
+- Its catalogue line carries `'date_of' => 'de'`, the word written between the day, the month's full name and the year; `pg_date_of_word()` gives it for the day-before-month order only, '' for a language without the flag. A language that needs no flag gets the English pattern.
 
 ## How does a language get the French form?
-- Its catalogue line carries `'date_bare' => true`; `pg_date_bare()` reads it for the day-before-month order only and `pg_date_pattern()` leaves both commas out. The hand-built dates have no comma day first, so they need nothing.
+- Its catalogue line carries `'date_bare' => true`; `pg_date_bare()` reads it for the day-before-month order only and `pg_date_pattern()` leaves the comma after the weekday out as well. The hand-built dates have no comma day first, so they need nothing.
 - The first of a month is "1 décembre", not "1er décembre": a pattern is built without knowing the day, so the catalogue line cannot carry it.
 
 ## What pins it?
