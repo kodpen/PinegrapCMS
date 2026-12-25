@@ -1063,7 +1063,9 @@ function _pg_catalog_rating_values($rating_avg, $rating_count)
  *
  * @param bool   $is_bundle
  * @param array  $contents        the bundle's components (pg_bundle_contents_of())
- * @param int    $price_cents     the price the visitor pays, in minor units
+ * @param int    $price_cents     the price the visitor pays, in minor units;
+ *                                in a market its own (pg_product_price_shown()),
+ *                                as the components are then counted
  * @param string $currency_symbol
  * @param array  $visitor_prices  product_id => the price the visitor pays
  *                                (get_discounted_product_prices())
@@ -1071,11 +1073,18 @@ function _pg_catalog_rating_values($rating_avg, $rating_count)
  */
 function _pg_catalog_bundle_values($is_bundle, $contents, $price_cents, $currency_symbol, $visitor_prices = array())
 {
+    if ($is_bundle && $contents && pg_market_pricing()) {
+        $shown = pg_market_products_shown(array_column($contents, 'price', 'product_id'), $visitor_prices);
+        foreach ($contents as $i => $component) {
+            $contents[$i]['price'] = $shown[$component['product_id']]['list'];
+        }
+        $visitor_prices = array_column($shown, 'price', 'id');
+    }
     $saving = $is_bundle ? pg_bundle_saving($contents, $price_cents, $visitor_prices) : 0;
 
     return array(
         '__is_bundle'               => $is_bundle ? '1' : '0',
-        '__bundle_saving_formatted' => ($saving > 0) ? pg_visitor_money_text($saving / 100, $currency_symbol) : '',
+        '__bundle_saving_formatted' => ($saving > 0) ? pg_shown_money_text($saving, $currency_symbol) : '',
     );
 }
 
@@ -1629,6 +1638,119 @@ function _pg_catalog_listing_offer_prices()
 }
 
 /**
+ * pg_product_price_shown() for several products, their fixed prices read in
+ * one query.
+ *
+ * @param array $prices product id => products.price
+ * @param array $offers product id => minor units (get_discounted_product_prices())
+ * @return array  product id => id, list, price, market
+ */
+function pg_market_products_shown($prices, $offers = array())
+{
+    $shown = array();
+
+    pg_market_prices_read(array_keys((array) $prices));
+
+    foreach ((array) $prices as $id => $price) {
+        $shown[$id] = array('id' => (int) $id) + pg_product_price_shown($id, $price, $offers[$id] ?? null);
+    }
+
+    return $shown;
+}
+
+/**
+ * The price a product costs in a market as SQL, for a query on `products`
+ * that sorts or filters by it: what pg_market_product_price_for() works out,
+ * in the market's minor units. An offer's and a member's price are in no
+ * column, so those products are named; any other has its fixed price there,
+ * else its base price at the rate, rounded by the market's rule and to the
+ * currency's smallest unit. Pure.
+ *
+ * @param array $state pg_market_cart_state_for()
+ * @param array $named product id => minor units in the market's currency
+ * @return string
+ */
+function pg_market_price_sql($state, $named)
+{
+    $step = (int) ($state['step'] ?? 1);
+    $whole = function ($sql) use ($step) {
+        return ($step > 1) ? 'ROUND(' . $sql . ' / ' . $step . ') * ' . $step : $sql;
+    };
+    $rate = rtrim(rtrim(sprintf('%.8F', $state['rate']), '0'), '.');
+    $minor = ($rate === '1') ? 'products.price' : 'ROUND(products.price * ' . $rate . ')';
+
+    switch ($state['rounding']) {
+        case 'whole':
+            $minor = 'SIGN(' . $minor . ') * CEIL(ABS(' . $minor . ') / 100) * 100';
+            break;
+        case 'end99':
+            $minor = 'SIGN(' . $minor . ') * (CEIL((ABS(' . $minor . ') + 1) / 100) * 100 - 1)';
+            break;
+    }
+
+    if (($step > 1) && ($state['rounding'] !== 'none')) {
+        $minor = '(' . $minor . ')';
+    }
+
+    $list = pg_market_prices_ready()
+        ? 'COALESCE((SELECT ' . $whole('market_prices.price') . ' FROM market_prices WHERE market_prices.market_id = ' . (int) $state['market_id']
+            . ' AND market_prices.product_id = products.id), ' . $whole($minor) . ')'
+        : '(' . $whole($minor) . ')';
+    $whens = '';
+
+    foreach ((array) $named as $id => $price) {
+        if (((int) $id > 0) && is_numeric($price)) {
+            $whens .= ' WHEN ' . (int) $id . ' THEN ' . (int) round((float) $price);
+        }
+    }
+
+    return ($whens === '') ? $list : '(CASE products.id' . $whens . ' ELSE ' . $list . ' END)';
+}
+
+/**
+ * The price a page's listings sort and filter by, as SQL: the one their
+ * cards show and the cart charges. In a market it is the market's, in its
+ * minor units (pg_market_price_sql()), with the products an offer or the
+ * member's agreed price reaches named; worked out once a request. The page
+ * is then kept per country, though it may print no price.
+ *
+ * @return string
+ */
+function _pg_catalog_visitor_price_sql()
+{
+    static $sql = null;
+
+    if ($sql !== null) {
+        return $sql;
+    }
+
+    pg_market_cache_note();
+    $state = pg_market_visitor_state();
+
+    if ($state === null) {
+        return $sql = pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices());
+    }
+
+    $offers = _pg_catalog_listing_offer_prices();
+    $ids = array_filter(array_map('intval', array_keys($offers + pg_market_visitor_offers() + pg_erp_member_prices())));
+    $prices = $ids ? array_column((array) db_items("SELECT id, price FROM products WHERE id IN (" . implode(',', $ids) . ")"), 'price', 'id') : array();
+
+    return $sql = pg_market_price_sql($state, array_column(pg_market_products_shown($prices, $offers), 'price', 'id'));
+}
+
+/**
+ * The rate the price filter's typed amount is divided by before it is
+ * compared with that price: none in a market, whose prices are in the
+ * currency the visitor types.
+ *
+ * @return int|float
+ */
+function _pg_catalog_visitor_price_rate()
+{
+    return (pg_market_visitor_state() !== null) ? 1 : pg_visitor_amount(1);
+}
+
+/**
  * What a group's card says of its products' prices: the lowest and highest
  * they sell at, whether an offer reduces any, and the price before the
  * discount, given only when all of them cost the same before and cost the
@@ -2120,7 +2242,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                              || $stock_filter_active);
     $order_join_xref = false;
     $_resolve_order = function ($field, $dir) use (&$order_join_xref, $active_group_id, $_pg_spans_subtree) {
-        $price_sql = ($field === 'price') ? pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices()) : 'products.price';
+        $price_sql = ($field === 'price') ? _pg_catalog_visitor_price_sql() : 'products.price';
         $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql,
             pg_language_collation(pg_tr_source_language(), pg_list_search_connection_charset()));
         if ($sort === null) return null;
@@ -2192,9 +2314,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $_pg_best_first = $search_active && in_array($sort_url_key, array('', 'sort_order'), true);
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
-        // in; the stored prices are in the base currency.
-        $_pf_rate = pg_visitor_amount(1);
-        $_pf_price = pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices());
+        // in; the stored prices are in the base currency, a market's in its own.
+        $_pf_rate = _pg_catalog_visitor_price_rate();
+        $_pf_price = _pg_catalog_visitor_price_sql();
         if ($pmin_param !== null) {
             $extra_conditions .= " AND $_pf_price >= '" . pg_catalog_price_filter_minor($pmin_param, $_pf_rate, false) . "' ";
         }
@@ -2562,14 +2684,21 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // discount visual.
     $_pg_disc_prices = _pg_catalog_listing_offer_prices();
 
+    // The fixed prices of the visitor's market for every card and every
+    // component of a bundle among them, in one query.
+    $_pg_priced = array_column($products, 'id');
+    foreach ($_pg_bundles as $_pg_components) $_pg_priced = array_merge($_pg_priced, array_column($_pg_components, 'product_id'));
+    pg_market_prices_read($_pg_priced);
+
     // The price before the discount of every card, read for the whole page
-    // at once (pg_price_reference_page()): the price each card shows and
-    // whether an offer reduces it.
+    // at once (pg_price_reference_page()): the base price each card shows,
+    // whether an offer reduces it, and the price before the offer, from
+    // which a market's price is worked out.
     $_pg_ref_items = array();
     foreach ($products as $p) {
         $_ref_pid = (int)$p['id'];
         $_ref_cents = isset($_pg_disc_prices[$_ref_pid]) ? (int)round($_pg_disc_prices[$_ref_pid]) : (int)$p['price'];
-        $_pg_ref_items[$_ref_pid] = array('price' => $_ref_cents, 'reduced' => $_ref_cents < (int)$p['price']);
+        $_pg_ref_items[$_ref_pid] = array('price' => $_ref_cents, 'reduced' => $_ref_cents < (int)$p['price'], 'list' => (int)$p['price']);
     }
     $_pg_references = pg_price_reference_page($_pg_ref_items);
 
@@ -2618,23 +2747,23 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
 
         // Price formatting: Pinegrap stores cents (int); display as "{symbol}{N.NN}".
-        // Effective price honors active offers via $_pg_disc_prices map.
+        // Effective price honors active offers via $_pg_disc_prices map; in
+        // a market both are its own, in its currency (pg_product_price_shown()).
         // `__price` / `__price_formatted` reflect the EFFECTIVE price; the
         // `__original_*` tokens keep the sticker for strike-through display.
-        $original_price_cents = (int)$p['price'];
-        // round(), not (int) — a percentage offer produces fractional cents
-        // (29995 * 0.9 = 26995.5) and truncating renders ₺269.95 where the
-        // legacy catalog renders ₺269.96, since prepare_price_for_output()
-        // hands the raw value to number_format() which rounds.
-        $price_cents          = isset($_pg_disc_prices[$pid]) ? (int)round($_pg_disc_prices[$pid]) : $original_price_cents;
+        // A percentage offer produces fractional cents (29995 * 0.9 =
+        // 26995.5): they are rounded, as the cart does.
+        $shown                = pg_product_price_shown($pid, $p['price'], $_pg_disc_prices[$pid] ?? null);
+        $original_price_cents = $shown['list'];
+        $price_cents          = $shown['price'];
         $price_decimal        = $price_cents / 100;
         $original_price_dec   = $original_price_cents / 100;
-        $price_formatted      = pg_visitor_money($price_decimal, $currency_symbol);
+        $price_formatted      = pg_shown_money($price_cents, $currency_symbol);
         $has_discount         = ($price_cents < $original_price_cents) ? 1 : 0;
         $disc_save_cents      = $original_price_cents - $price_cents;
         $disc_save_pct        = ($original_price_cents > 0 && $disc_save_cents > 0)
                                 ? (int)round(($disc_save_cents / $original_price_cents) * 100) : 0;
-        $price_block_html     = _pg_format_price_with_discount($original_price_cents, $price_cents, $currency_symbol);
+        $price_block_html     = pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol);
 
         $ref_tokens = pg_price_reference_tokens(isset($_pg_references[$pid]) ? $_pg_references[$pid] : null, $currency_symbol);
 
@@ -2694,10 +2823,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             // discounted price both render. The two amounts are text,
             // escaped with the rest of the map below.
             '__original_price'           => $has_discount ? number_format($original_price_dec, 2, '.', '') : '',
-            '__original_price_formatted' => $has_discount ? pg_visitor_money_text($original_price_dec, $currency_symbol) : '',
+            '__original_price_formatted' => $has_discount ? pg_shown_money_text($original_price_cents, $currency_symbol) : '',
             '__has_discount'             => (string)$has_discount,
             '__discount_amount'          => $disc_save_cents > 0 ? number_format($disc_save_cents / 100, 2, '.', '') : '',
-            '__discount_amount_formatted'=> $disc_save_cents > 0 ? pg_visitor_money_text($disc_save_cents / 100, $currency_symbol) : '',
+            '__discount_amount_formatted'=> $disc_save_cents > 0 ? pg_shown_money_text($disc_save_cents, $currency_symbol) : '',
             '__discount_percent'         => $disc_save_pct > 0 ? (string)$disc_save_pct : '',
             // The price before the discount the shop's rule names
             // (Settings › Ecommerce › Reference Price); both empty when
@@ -3247,14 +3376,23 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
                 // Fold each subtree into one range, applying offer discounts.
                 // Keyed by product id so a product xref'd to several groups in
-                // the same subtree is only counted once.
+                // the same subtree is only counted once. In a market the
+                // products' own prices there are folded.
+                $_pg_grp_now = $_pg_disc_prices;
+                if (pg_market_pricing()) {
+                    $_pg_grp_shown = $_pg_prod_by_group ? pg_market_products_shown(array_replace(...array_values($_pg_prod_by_group)), $_pg_disc_prices) : array();
+                    $_pg_grp_now   = array_column($_pg_grp_shown, 'price', 'id');
+                    foreach ($_pg_prod_by_group as $_i => $_pg_grp_products) {
+                        foreach ($_pg_grp_products as $_pid => $_price) $_pg_prod_by_group[$_i][$_pid] = $_pg_grp_shown[$_pid]['list'];
+                    }
+                }
                 foreach ($_pg_subtree as $_root => $_ids) {
                     $_seen = array();
                     foreach ($_ids as $_i) {
                         if (!isset($_pg_prod_by_group[$_i])) continue;
                         foreach ($_pg_prod_by_group[$_i] as $_pid => $_price) $_seen[$_pid] = $_price;
                     }
-                    $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_disc_prices);
+                    $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_grp_now);
                     if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded;
                 }
             }
@@ -3282,8 +3420,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 $_pg_gp         = isset($_pg_grp_price[(int)$cg['id']]) ? $_pg_grp_price[(int)$cg['id']] : null;
                 $_pg_min_cents  = $_pg_gp ? (int)$_pg_gp['min'] : 0;
                 $_pg_max_cents  = $_pg_gp ? (int)$_pg_gp['max'] : 0;
-                $_pg_min_str    = pg_visitor_money($_pg_min_cents / 100, $currency_symbol);
-                $_pg_max_str    = pg_visitor_money($_pg_max_cents / 100, $currency_symbol);
+                $_pg_min_str    = pg_shown_money($_pg_min_cents, $currency_symbol);
+                $_pg_max_str    = pg_shown_money($_pg_max_cents, $currency_symbol);
                 $_pg_grp_disc   = $_pg_gp ? !empty($_pg_gp['discounted']) : false;
                 $_pg_grp_orig   = $_pg_gp ? (int)$_pg_gp['original'] : 0;
                 $_pg_range_str  = $_pg_gp
@@ -3294,7 +3432,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // "from X", and pairing it with one product's sticker price
                 // would be misleading.
                 $_pg_grp_block  = ($_pg_gp && $_pg_grp_disc && (int)$_pg_gp['count'] === 1 && $_pg_grp_orig > 0)
-                    ? _pg_format_price_with_discount($_pg_grp_orig, $_pg_min_cents, $currency_symbol)
+                    ? pg_shown_price_block($_pg_grp_orig, $_pg_min_cents, $currency_symbol)
                     : '';
                 $g_values = array(
                     '__row_type'          => 'group',
@@ -3327,7 +3465,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     // designer's "indirim" markup works on group cards too.
                     '__has_discount'             => $_pg_grp_disc ? '1' : '0',
                     '__original_price'           => ($_pg_grp_disc && $_pg_grp_orig > 0) ? number_format($_pg_grp_orig / 100, 2, '.', '') : '',
-                    '__original_price_formatted' => ($_pg_grp_disc && $_pg_grp_orig > 0) ? pg_visitor_money_text($_pg_grp_orig / 100, $currency_symbol) : '',
+                    '__original_price_formatted' => ($_pg_grp_disc && $_pg_grp_orig > 0) ? pg_shown_money_text($_pg_grp_orig, $currency_symbol) : '',
                     '__has_variants'      => '1',
                     // Real product count in the subtree (was hard-coded 1/0).
                     '__variant_count'     => $_pg_gp ? (string)(int)$_pg_gp['count'] : '0',
@@ -4447,7 +4585,8 @@ function _pg_format_price_with_discount($original_cents, $effective_cents, $curr
  * ^^__price_range^^: the strike-through block while an offer lowers it
  * (_pg_format_price_with_discount()), else the amount. The variant
  * chooser's payload carries the same per variant, so a picked variant
- * shows what its own page shows.
+ * shows what its own page shows. The figures are the ones to print
+ * (pg_product_price_shown()): a market's are in its currency.
  *
  * @param int    $original_cents  Sticker price in cents.
  * @param int    $effective_cents Price after offers in cents.
@@ -4457,9 +4596,9 @@ function _pg_format_price_with_discount($original_cents, $effective_cents, $curr
 function _civ_price_shown($original_cents, $effective_cents, $currency_symbol)
 {
     if ((int)$effective_cents < (int)$original_cents) {
-        return _pg_format_price_with_discount($original_cents, $effective_cents, $currency_symbol);
+        return pg_shown_price_block($original_cents, $effective_cents, $currency_symbol);
     }
-    return pg_visitor_money(((int)$effective_cents) / 100, $currency_symbol);
+    return pg_shown_money((int)$effective_cents, $currency_symbol);
 }
 
 /**
@@ -4803,6 +4942,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
     if (empty($items)) {
         $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
+            pg_market_prices_read($rows);
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
                     'id'                => (int)$row['id'],
@@ -5050,7 +5190,9 @@ function _civ_cross_sell_part_html($sid, $product_id, $detail_page_id)
 
 /**
  * Normalize a cross-sell item from either tier into a stable shape.
- * Resolves URL, image URL, and adds discount fields from $disc_prices.
+ * Resolves URL, image URL, and adds discount fields from $disc_prices. In a
+ * market the prices are its own, in its currency; the base ones stay beside
+ * them for the price before the discount (_civ_xsell_reference_items()).
  */
 function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
 {
@@ -5068,10 +5210,13 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     $is_group = isset($it['type']) && $it['type'] === 'product group';
     if ($is_group) {
         $range      = isset($it['price_range']) && is_array($it['price_range']) ? $it['price_range'] : array();
-        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * 100);
+        // A market's own range is in minor units already.
+        $range_unit = isset($range['market']) ? 1 : 100;
+        $range      = isset($range['market']) ? pg_price_range_shown($range) : $range;
+        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * $range_unit);
         $orig_cents = $eff_cents;
         if (!empty($range['discounted_products_exist']) && isset($range['number_of_products']) && (int)$range['number_of_products'] === 1) {
-            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * 100));
+            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * $range_unit));
         }
     } elseif (isset($it['price_cents'])) {
         $orig_cents = (int)$it['price_cents'];
@@ -5080,10 +5225,16 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     } else {
         $orig_cents = 0;
     }
-    // round(), not (int): a percentage offer leaves half a minor unit, and
-    // the product page and the listing round it.
+    // A percentage offer leaves half a minor unit: it is rounded, as on the
+    // product page and the listing.
+    $base = array();
     if (!$is_group) {
-        $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+        $shown = pg_product_price_shown($pid, $orig_cents, $disc_prices[$pid] ?? null);
+        if ($shown['market']) {
+            $base = array('base_price_cents' => isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents, 'base_list_cents' => $orig_cents);
+        }
+        $orig_cents = $shown['list'];
+        $eff_cents  = $shown['price'];
     }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
@@ -5104,27 +5255,28 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
         'url'                      => $url,
         'price'                    => number_format($eff_cents / 100, 2, '.', ''),
         'price_cents'              => $eff_cents,
-        'price_formatted'          => pg_visitor_money($eff_cents / 100, $currency),
+        'price_formatted'          => pg_shown_money($eff_cents, $currency),
         'original_price'           => number_format($orig_cents / 100, 2, '.', ''),
         'original_price_cents'     => $orig_cents,
-        'original_price_formatted' => pg_visitor_money($orig_cents / 100, $currency),
+        'original_price_formatted' => pg_shown_money($orig_cents, $currency),
         'has_discount'             => (string)$has_d,
-        'discount_amount_formatted'=> $has_d ? pg_visitor_money(($orig_cents - $eff_cents) / 100, $currency) : '',
+        'discount_amount_formatted'=> $has_d ? pg_shown_money($orig_cents - $eff_cents, $currency) : '',
         'discount_percent'         => ($has_d && $orig_cents > 0) ? (string)((int)round((($orig_cents - $eff_cents) / $orig_cents) * 100)) : '',
-        'price_block_html'         => _pg_format_price_with_discount($orig_cents, $eff_cents, $currency),
+        'price_block_html'         => pg_shown_price_block($orig_cents, $eff_cents, $currency),
         // Set by _civ_xsell_with_references(): the price before the
         // discount as text, and its words; '' when there is none.
         'reference_price'          => '',
         'reference_label'          => '',
         'is_group'                 => $is_group ? '1' : '0',
-    );
+    ) + $base;
 }
 
 /**
  * The pg_price_reference_page() items of normalized cross-sell items
  * (_civ_normalize_xsell_item()): product id => the price shown and whether
- * an offer lowers it. A product group's card has none: its id is a
- * group's.
+ * an offer lowers it, both in the base currency, with the price before the
+ * offer in a market, whose own is worked out from it. A product group's card
+ * has none: its id is a group's.
  *
  * @param array $items normalized cross-sell items
  * @return array
@@ -5134,7 +5286,11 @@ function _civ_xsell_reference_items($items)
     $out = array();
     foreach (is_array($items) ? $items : array() as $it) {
         if (!is_array($it) || empty($it['id']) || !empty($it['is_group'])) continue;
-        $out[(int)$it['id']] = array(
+        $out[(int)$it['id']] = isset($it['base_list_cents']) ? array(
+            'price'   => (int)$it['base_price_cents'],
+            'reduced' => (int)$it['base_price_cents'] < (int)$it['base_list_cents'],
+            'list'    => (int)$it['base_list_cents'],
+        ) : array(
             'price'   => (int)$it['price_cents'],
             'reduced' => !empty($it['has_discount']),
         );
@@ -5335,15 +5491,15 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
     foreach ($products as $vp) {
         $out = ($vp['out_of_stock'] === '1') ? (string)$vp['out_of_stock_message'] : '';
         $lines[] = pg_civ_product_line($vp['short_description'], $vp['price_formatted'], $out, $vp['preorder_label'] ?? '');
-        $text = pg_civ_product_line($vp['short_description'], pg_visitor_money_text((int)$vp['price_cents'] / 100, $currency_symbol), $out, $vp['preorder_label'] ?? '');
+        $text = pg_civ_product_line($vp['short_description'], pg_shown_money_text((int)$vp['price_cents'], $currency_symbol), $out, $vp['preorder_label'] ?? '');
         $choices[(int)$vp['id']] = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
     }
     $own = $lines ? $lines[0] : '';
     if (!$products) {
         $disc = function_exists('get_discounted_product_prices') ? (array)get_discounted_product_prices() : array();
-        $cents = isset($disc[(int)$p['id']]) ? (int)$disc[(int)$p['id']] : (int)$p['price'];
+        $shown = pg_product_price_shown((int)$p['id'], $p['price'], $disc[(int)$p['id']] ?? null);
         $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
-        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out, pg_preorder_label($p, pg_preorder_today()));
+        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown($shown['list'], $shown['price'], $currency_symbol), $out, pg_preorder_label($p, pg_preorder_today()));
         $lines = array($own);
     }
     $label = function ($key, $default) use ($cfg) {
@@ -6708,14 +6864,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $vattrs    = array();
         $_civ_option_sort = array();
         if (is_array($_civ_var_rows)) {
+            pg_market_prices_read(array_unique(array_column($_civ_var_rows, 'product_id')));
             foreach ($_civ_var_rows as $_vr) {
                 $_pid = (int)$_vr['product_id'];
                 if (!isset($vproducts[$_pid])) {
-                    $_p_orig_cents  = (int)$_vr['product_price_cents'];
                     // Apply offer-driven discount when this product has an
                     // active order-scope offer. $_civ_disc_prices is keyed
-                    // by product id; presence means a discount applies.
-                    $_p_disc_cents  = isset($_civ_disc_prices[$_pid]) ? (int)$_civ_disc_prices[$_pid] : $_p_orig_cents;
+                    // by product id; presence means a discount applies. In a
+                    // market both figures are its own, in its currency.
+                    $_p_shown       = pg_product_price_shown($_pid, $_vr['product_price_cents'], $_civ_disc_prices[$_pid] ?? null);
+                    $_p_orig_cents  = $_p_shown['list'];
+                    $_p_disc_cents  = $_p_shown['price'];
                     $_p_has_disc    = ($_p_disc_cents < $_p_orig_cents) ? 1 : 0;
                     $_p_save_cents  = $_p_orig_cents - $_p_disc_cents;
                     $_p_save_pct    = ($_p_orig_cents > 0 && $_p_save_cents > 0)
@@ -6761,16 +6920,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'price_cents'     => $_p_disc_cents,
                         'price_formatted' => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         'price_range'     => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
-                        'price_block_html' => _pg_format_price_with_discount($_p_orig_cents, $_p_disc_cents, $currency_symbol),
+                        'price_block_html' => pg_shown_price_block($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         // The price to pay as plain text, for the words said
                         // when the variant is picked.
-                        'price_text'      => pg_visitor_money_text($_p_disc_cents / 100, $currency_symbol),
+                        'price_text'      => pg_shown_money_text($_p_disc_cents, $currency_symbol),
                         'original_price'           => number_format($_p_orig_cents / 100, 2, '.', ''),
                         'original_price_cents'     => $_p_orig_cents,
-                        'original_price_formatted' => pg_visitor_money($_p_orig_cents / 100, $currency_symbol),
+                        'original_price_formatted' => pg_shown_money($_p_orig_cents, $currency_symbol),
                         'has_discount'             => (string)$_p_has_disc,
                         'discount_amount'          => $_p_save_cents > 0 ? number_format($_p_save_cents / 100, 2, '.', '') : '',
-                        'discount_amount_formatted' => $_p_save_cents > 0 ? pg_visitor_money($_p_save_cents / 100, $currency_symbol) : '',
+                        'discount_amount_formatted' => $_p_save_cents > 0 ? pg_shown_money($_p_save_cents, $currency_symbol) : '',
                         'discount_percent'         => $_p_save_pct > 0 ? (string)$_p_save_pct : '',
                         'image_url'       => $_p_image_url,
                         'image_alt'       => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
@@ -6958,9 +7117,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // reference_price / reference_label with the rest. It writes the
         // payload's prices as HTML (innerHTML), so the token's text is
         // escaped for it; the label is written as text.
+        // The items are base figures, a market's price is worked out from
+        // the price before the offer.
         $_civ_ref_items = array();
-        foreach ($vproducts as $_pid => $_vp) {
-            $_civ_ref_items[$_pid] = array('price' => (int)$_vp['price_cents'], 'reduced' => (int)$_vp['price_cents'] < (int)$_vp['original_price_cents']);
+        foreach (array_column((array)$_civ_var_rows, 'product_price_cents', 'product_id') as $_pid => $_p_base) {
+            $_p_base_now = isset($_civ_disc_prices[$_pid]) ? (int)round($_civ_disc_prices[$_pid]) : (int)$_p_base;
+            $_civ_ref_items[$_pid] = array('price' => $_p_base_now, 'reduced' => $_p_base_now < (int)$_p_base, 'list' => (int)$_p_base);
         }
         $_civ_references = pg_price_reference_page($_civ_ref_items);
         foreach ($vproducts as $_pid => &$_vp_ref3) {
@@ -6994,6 +7156,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),
             ),
         );
+        // The amounts are a market's: the server's answer for a variant
+        // picked (get_product) keeps its bare numbers in the base currency,
+        // so the script leaves the ones here.
+        if (pg_market_pricing()) $variant_data['market_prices'] = 1;
     }
 
     // ── Rating: its tokens and "Show only when" ──────────────────────────
@@ -7014,7 +7180,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_bundle = _pg_catalog_bundle_values(
         isset($_civ_bundle_set[$_civ_pid]),
         isset($_civ_bundles[$_civ_pid]) ? $_civ_bundles[$_civ_pid] : array(),
-        $p ? (isset($_civ_disc_prices[$_civ_pid]) ? (int)round($_civ_disc_prices[$_civ_pid]) : (int)$p['price']) : 0,
+        $p ? pg_product_price_shown($_civ_pid, $p['price'], $_civ_disc_prices[$_civ_pid] ?? null)['price'] : 0,
         $currency_symbol,
         is_array($_civ_disc_prices) ? $_civ_disc_prices : array()
     );
@@ -7317,9 +7483,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // order-scope offers); $original_* keep the sticker price for the
         // strike-through. `__has_discount` (1/0) toggles the designer's
         // "indirim" badge / strike-through visibility via hide-when-empty
-        // markup.
-        $original_price_cents     = (int)$p['price'];
-        $price_cents              = isset($_civ_disc_prices[$p_id]) ? (int)$_civ_disc_prices[$p_id] : $original_price_cents;
+        // markup. In a market both are its own, in its currency.
+        $_civ_shown               = pg_product_price_shown($p_id, $p['price'], $_civ_disc_prices[$p_id] ?? null);
+        $original_price_cents     = $_civ_shown['list'];
+        $price_cents              = $_civ_shown['price'];
         $price_decimal            = $price_cents / 100;
         $original_price_decimal   = $original_price_cents / 100;
         $has_discount             = ($price_cents < $original_price_cents) ? 1 : 0;
@@ -7327,7 +7494,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // The variant read above already holds the product shown; a plain
         // product is read alone.
         if (!isset($_civ_ref_items[$p_id])) {
-            $_civ_references = pg_price_reference_page(array($p_id => array('price' => $price_cents, 'reduced' => (bool)$has_discount)));
+            $_civ_base_now   = isset($_civ_disc_prices[$p_id]) ? (int)round($_civ_disc_prices[$p_id]) : (int)$p['price'];
+            $_civ_references = pg_price_reference_page(array($p_id => array('price' => $_civ_base_now, 'reduced' => $_civ_base_now < (int)$p['price'], 'list' => (int)$p['price'])));
         }
         $_civ_ref_tokens = pg_price_reference_tokens(isset($_civ_references[$p_id]) ? $_civ_references[$p_id] : null, $currency_symbol);
         $discount_save_pct        = ($original_price_cents > 0 && $discount_save_cents > 0)
@@ -7394,10 +7562,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // carry the original price for visible strike-through. The
             // amounts are text, escaped with the rest of the map.
             '__original_price'           => $has_discount ? number_format($original_price_decimal, 2, '.', '') : '',
-            '__original_price_formatted' => $has_discount ? pg_visitor_money_text($original_price_decimal, $currency_symbol) : '',
+            '__original_price_formatted' => $has_discount ? pg_shown_money_text($original_price_cents, $currency_symbol) : '',
             '__has_discount'             => (string)$has_discount,
             '__discount_amount'          => $discount_save_cents > 0 ? number_format($discount_save_cents / 100, 2, '.', '') : '',
-            '__discount_amount_formatted'=> $discount_save_cents > 0 ? pg_visitor_money_text($discount_save_cents / 100, $currency_symbol) : '',
+            '__discount_amount_formatted'=> $discount_save_cents > 0 ? pg_shown_money_text($discount_save_cents, $currency_symbol) : '',
             '__discount_percent'         => $discount_save_pct > 0 ? (string)$discount_save_pct : '',
             // The price before the discount the shop's rule names; the
             // variant payload carries the same per variant.
@@ -7407,7 +7575,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // across catalog/cart/cross-sell/upsell. Drop this single
             // token in place of __price_formatted to get the discount
             // strike-through "for free" (red strike + green discounted).
-            '__price_block_html'         => _pg_format_price_with_discount($original_price_cents, $price_cents, $currency_symbol),
+            '__price_block_html'         => pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol),
             '__has_variants'         => '0',
             '__variant_count'        => '0',
 
@@ -7785,7 +7953,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '21';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '22';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
