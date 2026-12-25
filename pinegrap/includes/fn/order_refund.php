@@ -25,29 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
-
-/** Seconds a refund that got no clear answer holds back the next one. */
-if (!defined('PG_ORDER_REFUND_UNCLEAR_WAIT')) {
-    define('PG_ORDER_REFUND_UNCLEAR_WAIT', 3600);
-}
-
-/**
- * The Site Log line of a refund the payment service gave no clear answer to.
- * It is the only trace of that refund, as nothing is booked, and what the
- * next one is held back by: with % for the amount and the service it is the
- * pattern the line is found by (pg_payment_earlier_log_has()).
- *
- * @param string $order_number pg_order_log_number()
- * @param string $amount       with its currency
- * @param string $service      the service's name for the log
- * @return string
- */
-function pg_order_refund_unclear_line($order_number, $amount, $service)
-{
-    return pg_log_lang(array(
-        'string' => 'The refund of {var:2} of order #{var:1} got no clear answer from {var:3}: the money may have been sent. Nothing was recorded; look for the refund on the service\'s own screen before sending it again.',
-        'vars'   => array((string) $order_number, (string) $amount, (string) $service)));
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
 
 /**
  * Whether a person refunds by line and quantity instead of by amount: with
@@ -125,17 +103,20 @@ function pg_order_refund_closed(array $order)
  *                   (pg_refund_elsewhere_asks()'s $confirmed), unclear_looked
  *                   (false refuses a refund of an order whose last one got no
  *                   clear answer within the hour; the screen, which showed
- *                   that answer, leaves it out)
+ *                   that answer, leaves it out), record (id: the refund
+ *                   without a clear answer that is only recorded, for
+ *                   pg_order_refund_record())
  * @return array ok, code, field ('amount', 'lines' or ''), error (plain
  *               text); then order (the row), cents, remaining (what is left
  *               before it), driver, elsewhere, by_lines
  *               (erp_order_refund_amount() or null), source, cards (the gift
- *               cards the lines take along, pg_order_refund_cards())
+ *               cards the lines take along, pg_order_refund_cards()), record
+ *               (the refund only recorded, null for one that is sent)
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
     $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
-        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array());
+        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'record' => null);
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
     };
@@ -166,11 +147,19 @@ function pg_order_refund_plan($order_id, array $ask)
 
     // A refund nobody knows the end of left refunded_amount as it was, so the
     // check above lets the same call through again.
-    if ((($ask['unclear_looked'] ?? true) === false)
-        && pg_payment_earlier_log_has(pg_order_refund_unclear_line(pg_order_log_number($order), '%', '%'), time() - PG_ORDER_REFUND_UNCLEAR_WAIT)) {
+    $recording = isset($ask['record']);
+    $unclear = ($recording || (($ask['unclear_looked'] ?? true) === false)) ? pg_order_refund_unclear($order) : null;
+
+    if ($recording) {
+        if (($unclear === null) || ($unclear['id'] !== (int) $ask['record']['id'])) {
+            return $refuse('no_unclear_refund', lang('No refund of this order waits for a clear answer any more, so nothing was recorded. Look at what the order shows as refunded.'));
+        }
+
+        $plan['record'] = $unclear;
+    } elseif (($unclear !== null) && ($unclear['at'] >= time() - PG_ORDER_REFUND_UNCLEAR_WAIT)) {
         return $refuse('refund_unclear', lang(array(
             'string' => 'A refund of this order got no clear answer a short time ago, so the money may have been sent already. Nothing was refunded now. Look for that refund on {var:1}\'s own screen first.',
-            'vars'   => array(pg_payment_provider_label(pg_payment_refund_driver($order))))));
+            'vars'   => array(pg_payment_provider_label(pg_payment_refund_driver($order))))) . ' ' . pg_order_refund_unclear_hint());
     }
 
     if (isset($ask['quantities'])) {
@@ -186,8 +175,9 @@ function pg_order_refund_plan($order_id, array $ask)
         }
 
         // The gift cards these lines sold stop with the refund; one that
-        // was used keeps its line from being refunded.
-        $cards = pg_order_refund_cards((int) $order_id, pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']));
+        // was used keeps its line from being refunded, unless the money is
+        // gone already.
+        $cards = pg_order_refund_cards((int) $order_id, pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']), $recording);
 
         if ($cards['used'] !== null) {
             return $refuse('gift_card_spent', pg_order_refund_card_used_text($cards['used']), 'lines');
@@ -300,7 +290,10 @@ function pg_order_refund_send_locked(array $plan, $log_user)
          . (waf_table_has_column('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : '') . "
          ORDER BY id ASC");
 
-    $answer = pg_payment_call($plan['driver'], 'refund', array($plan['order'], $plan['cents'], is_array($lines) ? $lines : array()));
+    // A refund that is only recorded went out before: nobody is asked.
+    $answer = is_array($plan['record'] ?? null)
+        ? array('success' => true, 'unclear' => false, 'error' => '', 'refund_reference' => '', 'log' => array())
+        : pg_payment_call($plan['driver'], 'refund', array($plan['order'], $plan['cents'], is_array($lines) ? $lines : array()));
 
     foreach ($answer['log'] as $log_line) {
         log_activity($log_line, $log_user);
@@ -330,14 +323,15 @@ function pg_order_refund_send_locked(array $plan, $log_user)
     // invoiced order the order lines are also noted for the points count
     // (pg_credit_points_lines_marker()), so a return of the same lines does
     // not take their points a second time.
-    $note = '';
+    $recorded = is_array($plan['record'] ?? null) ? pg_order_refund_unclear_marker($plan['record']['id']) : '';
+    $note = pg_schema_has('order_refunds', 'notes') ? $recorded : '';
     $points_lines = array();
 
     if (is_array($plan['by_lines']) && pg_schema_has('order_refunds', 'notes')) {
         $quantities = (array) $plan['by_lines']['quantities'];
         $points_lines = pg_credit_points_erp_quantities($order_id, $plan['source'], $quantities);
         $points = pg_credit_points_lines_refunded($order_id, $points_lines);
-        $note = trim(trim(pg_credit_points_marker($points['total']) . ' ' . pg_order_refund_cards_marker($plan['cards'] ?? array())) . ' '
+        $note = trim(trim(pg_credit_points_marker($points['total']) . ' ' . trim(pg_order_refund_cards_marker($plan['cards'] ?? array()) . ' ' . $recorded)) . ' '
             . ((($plan['source']['source'] ?? '') === 'order')
                 ? erp_order_refund_lines_note($quantities)
                 : trim(erp_order_refund_lines_note($quantities, (int) $plan['source']['invoice_id']) . ' ' . pg_credit_points_lines_marker($points_lines))));
@@ -404,7 +398,11 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
 
     $currency = pg_order_amount_currency($order, BASE_CURRENCY_CODE);
 
-    log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($done['cents'] / 100, pg_money_decimals($done['cents'] / 100, $currency)), $currency, pg_order_log_number($order)))), $log_user);
+    log_activity(lang(array(
+        'string' => is_array($done['record'] ?? null)
+            ? 'Recorded {var:1} {var:2} as refunded for order #{var:3}: that refund had got no clear answer and staff found that the money went out. Nothing was sent to the payment service.'
+            : 'Refunded {var:1} {var:2} for order #{var:3}.',
+        'vars' => array(pg_format_number($done['cents'] / 100, pg_money_decimals($done['cents'] / 100, $currency)), $currency, pg_order_log_number($order)))), $log_user);
     pg_refund_elsewhere_log(pg_order_log_number($order), $done['elsewhere'], $log_user);
 
     $cancelled = null;

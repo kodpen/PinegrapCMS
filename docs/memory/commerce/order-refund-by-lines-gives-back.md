@@ -14,7 +14,7 @@ module: order_refund_rights
 - As many cards stop as the line has cards beyond the units it keeps, at most the units refunded (`pg_order_refund_cards_pick()`). Cards still valid go first, the last unit first. A card not made yet needs nothing.
 - A card is used when its balance is below its amount. When the unused cards of the line do not cover the units, the refund is refused with the used card's name: code `gift_card_spent`, field `lines`, on the screen and in the API (409).
 - The chosen cards are locked with the checkout's own lock (`gift-card-use-at-submit.md`) and read again; they expire before the payment service is asked and get their date back when it refuses or gives no clear answer. A lock not had in time: `gift_card_busy`, nothing sent.
-- The card gets a note line and its waiting e-mail stops. The refund row's notes name the cards (`gift-cards:12,15`), before the `lines:` marker, whose SQL reader takes the rest of the note. A restore of the order leaves those cards expired.
+- The card gets a note line and its waiting e-mail stops. A refund that is only recorded is not refused for a used card (`order-refund-record-only.md`). The refund row's notes name the cards (`gift-cards:12,15`), before the `lines:` marker, whose SQL reader takes the rest of the note. A restore of the order leaves those cards expired.
 
 ## What does the refund box say?
 - One line for each folder, the membership and each card the chosen lines take back, from the preview (`erp_refund_preview`, `data.back`); no line when nothing goes. A used card holds the button with the refusal.

@@ -64,7 +64,13 @@ function lang($text)
 }
 
 function pg_log_lang($text) { return lang($text); }
-function log_activity($text, $user = '') { db::$log[] = $text; }
+function log_activity($text, $user = '')
+{
+	db::$log[] = $text;
+	db_q('INSERT INTO log (log_timestamp, log_description) VALUES (?, ?)', array(time(), $text));
+}
+
+function pg_order_log_money($cents) { return number_format($cents / 100, 2); }
 function mysqli_affected_rows($con) { return db::$changed; }
 function waf_table_has_column($table, $column) { return true; }
 function pg_schema_has($table, $column = '') { return $column !== 'email_campaign_id'; }
@@ -91,7 +97,7 @@ function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_order_refund_moved_error($was, $order) { return ''; }
 function pg_order_refunded_add_expr($cents) { return 'refunded_amount + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'id = id'; }
-function pg_order_amount_currency($order, $base) { return $base; }
+function pg_order_amount_currency($order, $base) { return ((string) ($order['charged_currency'] ?? '') !== '') ? $order['charged_currency'] : $base; }
 function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
 function pg_payment_log_name($driver) { return 'Bank'; }
 function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0); }
@@ -195,7 +201,7 @@ function pg_preorder_access_ready() { return false; }
 function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_unclear', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);
@@ -215,12 +221,14 @@ function shop(array $order = array())
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$con->$function('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
 	db::$con->$function('CONCAT', function () { return implode('', func_get_args()); });
+	db::$con->$function('UNIX_TIMESTAMP', function ($date) { return strtotime($date); }, 1);
 	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = array();
 	db::$busy = '';
 	db::$meanwhile = null;
 
 	foreach (array(
-		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT)",
+		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '')",
+		"CREATE TABLE log (log_id INTEGER PRIMARY KEY, log_timestamp INT, log_description TEXT)",
 		"CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT, preorder_date TEXT)",
 		"CREATE TABLE products (id INT, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, membership_renewal INT DEFAULT 0, reward_points INT DEFAULT 0,
 			recurring_profile_disabled_perform_actions INT DEFAULT 0, recurring_profile_disabled_revoke_private_access INT DEFAULT 0, recurring_profile_disabled_expire_membership INT DEFAULT 0)",
