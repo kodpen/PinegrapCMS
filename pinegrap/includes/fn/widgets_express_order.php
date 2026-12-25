@@ -606,7 +606,7 @@ function _eo_installment_sync_js()
         .   'var totalCents=Math.round(parseFloat(plan.total||"0")*100);'
         .   'var sym=data.currency_symbol||"";'
         .   'var mf=window.software_money_format||null;'
-        .   'var rate=(mf&&mf.rate>0)?mf.rate:1;'
+        .   'var rate=' . (pg_order_display() !== null ? '1' : '(mf&&mf.rate>0)?mf.rate:1') . ';'
         .   'var vsym=mf?mf.symbol:sym,vsuf=mf?(mf.suffix||""):"";'
         .   'var money=function(a,s,x){return window.software_format_money?software_format_money(a,s,x):(s||"")+(+a).toFixed(2)+(x||"");};'
         .   'if(totSpan&&totalCents>0){'
@@ -5324,6 +5324,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // in whole units of a currency without decimals, as submit_order() takes it.
     $_eo_money_step = function_exists('pg_market_cart_step') ? max(1, (int) pg_market_cart_step()) : 1;
 
+    // A market's cart is kept in the currency it is printed in, so the script
+    // writes its amounts as they are; the page's rate is for base amounts.
+    $_eo_as_kept = (pg_order_display() !== null) ? 'true' : 'false';
+
     // Inline script. Idempotent — multiple express_order widgets on the
     // same page register only one global init via window.__pgEoInit.
     return pg_ship_to_district_script() . <<<HTML
@@ -5342,6 +5346,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
+    var AS_KEPT = {$_eo_as_kept};
     // The discount and the tax of the drawn total.
     var OTHER_LINES = {$_eo_other_lines};
     // The recipients no shipping method serves at the address on the page.
@@ -6059,7 +6064,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     function moneyRate() {
         var f = moneyFormat();
-        return (f && f.rate > 0) ? f.rate : 1;
+        return (!AS_KEPT && f && f.rate > 0) ? f.rate : 1;
     }
     function formatCost(amount) {
         var f = moneyFormat();
