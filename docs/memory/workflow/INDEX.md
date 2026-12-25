@@ -442,6 +442,7 @@
 - decisions-made-schema-108.md: Decisions made, schema part 108 (2026-12-25, polls 492, 494 and 495), owner: the tables of a withdrawal statement, the order line that made a form record, a receipt marked as a deposit
 - decisions-made-schema-109.md: Decisions made, schema part 109 (2026-12-25, polls 496 and 497), owner: the columns of an exchange and of an order sent again, the table of an order line's proofs
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
+- decisions-made-schema-110.md: Decisions made, schema part 110 (2026-12-23 and 2026-12-24, polls 412 and 450), owner: a customer's return and cancel are switched on Site Settings, off at first; a return line keeps which pieces
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit

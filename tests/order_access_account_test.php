@@ -79,7 +79,7 @@ function test_order_access_both_completions()
 	$checkout = order_access_account_test_source('submit_order.php');
 	$completion = order_access_account_test_source('includes/fn/order_completion.php');
 
-	pg_assert_contains('if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {', $checkout, 'the checkout');
+	pg_assert_contains('if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer[\'user_id\'])) {', $checkout, 'the checkout');
 	pg_assert_contains("if ((\$user_id <= 0) && pg_order_access_opens_account(\$settings['auto_registration'], \$lines)) {", $completion, 'the payment message');
 }
 

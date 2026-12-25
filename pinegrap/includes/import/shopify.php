@@ -12,7 +12,8 @@
  *   set's attributes). Items go to the product writer (write_product.php),
  *   in the shape the WooCommerce reader gives it.
  * - customers: one contact per row, its default address as the business
- *   address, "Accepts Email Marketing" as opt_in, tags as contact groups
+ *   address, "Accepts Email Marketing" as opt_in, "Accepts SMS Marketing" as
+ *   sms_opt_in for the Phone column's number, tags as contact groups
  *   (write_contact.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -398,8 +399,9 @@ function pg_import_shopify_product($rows)
 }
 
 /**
- * The contact item of a customers row. Shopify writes the customer id with
- * a leading apostrophe so spreadsheets keep it as text. Pure.
+ * The contact item of a customers row. The customer id, and a phone number
+ * where a spreadsheet would read a sum, carries a leading apostrophe that
+ * keeps it as text. Pure.
  *
  * @param array $row
  * @param int   $line
@@ -435,14 +437,16 @@ function pg_import_shopify_customer($row, $line)
             'business_state'     => $cell('default address province code', 'province code'),
             'business_country'   => $cell('default address country code', 'country code'),
             'business_zip_code'  => $cell('default address zip', 'zip'),
-            'business_phone'     => $cell('default address phone', 'phone'),
-            'mobile_phone'       => (string) ($row['phone'] ?? ''),
+            'business_phone'     => ltrim($cell('default address phone', 'phone'), "'"),
+            'mobile_phone'       => ltrim((string) ($row['phone'] ?? ''), "'"),
             'description'        => (string) ($row['note'] ?? ''),
             // Both spellings: "Accepts Email Marketing" (2023 on) and the
             // older "Accepts Marketing"; null in a file with neither.
             'opt_in'             => (isset($row['accepts email marketing']) || isset($row['accepts marketing']))
                 ? pg_import_shopify_yes($cell('accepts email marketing', 'accepts marketing')) : null,
             'opt_out'            => pg_import_contact_unsubscribed($cell('accepts email marketing', 'accepts marketing')),
+            // Null for an empty cell, another word or a file without it.
+            'sms_opt_in'         => pg_opt_in_answer($row['accepts sms marketing'] ?? ''),
             'tags'               => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
         ),
     );
