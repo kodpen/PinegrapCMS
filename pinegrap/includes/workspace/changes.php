@@ -5174,6 +5174,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
         } elseif ($sees && $pending && ($type === 'variant_set') && ($action === 'update')) {
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
+        } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
+            $warning = $renamed;
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
