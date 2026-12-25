@@ -353,6 +353,9 @@ function get_view_order_screen_body($properties)
 
             // What each address's shipping method says about its parcels' carrier.
             $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods($ship_tos) : array();
+
+            // The product form answers, asked once for all lines.
+            $forms_answered = pg_product_form_order_answered($order_id);
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -696,7 +699,7 @@ function get_view_order_screen_body($properties)
                     $output_forms = '';
                     
                     // What the buyer answered, whatever became of the product's form since.
-                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $forms_answered);
 
                     if ($number_of_forms > 0) {
                         // create loop in order to output all forms
@@ -1735,6 +1738,9 @@ function get_view_order_screen_body($properties)
         // was deleted.
         $line_pictures = pg_shop_order_pictures($order_id);
 
+        // The product form answers, asked once for all lines.
+        $forms_answered = pg_product_form_order_answered($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1988,7 +1994,7 @@ function get_view_order_screen_body($properties)
                 }
 
                 // What the buyer answered, whatever became of the product's form since.
-                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity'], $forms_answered);
                 $item['form'] = ($item['number_of_forms'] > 0);
 
                 if ($item['form']) {
