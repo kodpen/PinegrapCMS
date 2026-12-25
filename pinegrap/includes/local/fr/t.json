@@ -6768,6 +6768,7 @@
     "The message was deleted.": "Le message a été supprimé.",
     "The message was not found.": "Le message est introuvable.",
     "The message was not sent: it was to go before an event that has begun.": "Le message n’a pas été envoyé : il devait précéder un événement qui a commencé.",
+    "The message was not sent: the customer has already reviewed everything it asks about.": "Le message n’a pas été envoyé : le client a déjà donné son avis sur tout ce qui y est demandé.",
     "The message was posted.": "Le message a été publié.",
     "The message was sent.": "Le message a été envoyé.",
     "The message will be deleted from the queue and not sent.": "Le message sera supprimé de la file et ne sera pas envoyé.",

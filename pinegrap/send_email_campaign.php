@@ -134,6 +134,12 @@ if (($status == 'ready') && pg_email_campaign_close_begun(array('id' => $id) + $
     output_error_in_popup(h(lang('The message was not sent: it was to go before an event that has begun.')));
 }
 
+// So is a review request whose customer has reviewed everything it asks about.
+if (($status == 'ready') && ($action == 'order_review_request') && ((int) $email_campaign['order_id'] > 0) && pg_reviews_ready()
+    && pg_review_request_close_reviewed($id, $email_campaign['order_id'])) {
+    output_error_in_popup(h(lang('The message was not sent: the customer has already reviewed everything it asks about.')));
+}
+
 // Only a ready campaign is sent: a paused or cancelled one stops here even
 // when the window was opened from an earlier link. A complete one skips
 // the send and shows its summary.

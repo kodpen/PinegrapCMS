@@ -6836,6 +6836,7 @@
     "The message was deleted.": "Mesaj silindi.",
     "The message was not found.": "Mesaj bulunamadı.",
     "The message was not sent: it was to go before an event that has begun.": "Mesaj gönderilmedi: başlamış bir etkinliğin öncesinde gitmesi gerekiyordu.",
+    "The message was not sent: the customer has already reviewed everything it asks about.": "Mesaj gönderilmedi: müşteri sorulan her şeyi zaten değerlendirmiş.",
     "The message was posted.": "Mesaj gönderildi.",
     "The message was sent.": "İleti gönderildi.",
     "The message will be deleted from the queue and not sent.": "İleti kuyruktan silinecek ve gönderilmeyecek.",
