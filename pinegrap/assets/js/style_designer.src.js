@@ -52918,9 +52918,11 @@ const StyleDesigner = (function () {
         var any = _sdCondJoin(node) === 'any';
         return rows.map(function (r, i) {
             var entry = _sdCondOp(r.op);
-            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label]; }))
+            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label, o.choices]; }))
                 .filter(function (f) { return f[0] === r.token; })[0];
-            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? r.value : ''];
+            // A value picked from the panel's list is named as the list does.
+            var choice = ((fact && fact[2]) || []).filter(function (c) { return c.value === r.value; })[0];
+            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
             if (!i) return _sdT('Only when: {var:1} {var:2} {var:3}', parts);
             return any ? _sdT('or {var:1} {var:2} {var:3}', parts) : _sdT('and {var:1} {var:2} {var:3}', parts);
         }).join(' ').replace(/\s+/g, ' ').trim();
