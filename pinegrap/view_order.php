@@ -42,8 +42,8 @@ $liveform = new liveform('view_order');
 // what was changed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opened_earlier.php');
 
-// The e-mail that tells the buyer of a refund.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
+// A refund through the payment service and the e-mail that tells the buyer.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 
 // Whether the event date of a line still takes place.
@@ -3319,7 +3319,6 @@ if (!$_POST) {
 
         $order_id = $id;
         $typed_refund_amount = pg_normalize_amount($liveform->get_field_value('refund_amount'));
-        $refund_amount = is_numeric($typed_refund_amount) ? (float) $typed_refund_amount : 0.0;
 
         // What the buyer is told, looked at before any money moves: a sentence
         // that is too long sends the dialog back with nothing refunded.
@@ -3330,226 +3329,61 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
-        // A second request for the same order (the dialog sent twice while the
-        // payment service was still answering) is turned away rather than
-        // checked against a refunded total the first one has not written yet.
-        // The lock goes with the connection when an exit below ends the request.
-        $refund_lock = pg_payment_refund_lock_name($order_id);
+        // The checks, the call to the payment service and what follows it are
+        // shared with the Site API (includes/fn/order_refund.php). With the
+        // ERP on the refund is chosen by line and quantity, and its amount is
+        // worked out there, never taken from the page.
+        $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
+        $refund_done = pg_order_refund_send($order_id, array(
+            'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
+            'quantities'      => $refund_by_lines ? ((isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array()) : null,
+            'user'            => $user,
+            'refunded_was'    => $_POST['refunded_was'] ?? null,
+            'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
+        ));
 
-        if ((int) db_value("SELECT GET_LOCK('" . e($refund_lock) . "', 0)") !== 1) {
-            $liveform->mark_error('_error', lang('A refund is already being sent for this order. Wait for its answer before sending another.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // Load order to validate against remaining refundable amount; the
-        // whole row, because it is what the payment driver is given.
-        $order_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
-
-        if (!$order_row) {
-            output_error(lang('Order not found.'));
-        }
-
-        if ($order_row['status'] == 'cancelled') {
-            $liveform->mark_error('_error',lang('Order is already cancelled.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // The amount asked for was worked out from the refunded total the
-        // screen showed: another refund made since may have given the same
-        // money back already, and what is left can still cover this one.
-        $refund_moved = pg_order_refund_moved_error($_POST['refunded_was'] ?? null, $order_row);
-
-        if ($refund_moved !== '') {
-            $liveform->mark_error('_error', h($refund_moved));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        $remaining_cents = (int)$order_row['total'] - (int)($order_row['refunded_amount'] ?? 0);
-        $refund_cents = (int)round($refund_amount * 100);
-
-        // Chosen by line and quantity (ERP on): the amount is worked out here,
-        // never taken from the page, by the function the return invoice uses.
-        $refund_by_lines = null;
-        if (
-            ($liveform->get_field_value('refund_mode') == 'lines')
-            && defined('ERP_ENABLED') && ERP_ENABLED
-            && (((int) $user['role'] < 3) || !empty($user['manage_erp']))
-        ) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
-
-            $refund_source = erp_order_refund_lines($order_id);
-            $refund_by_lines = ($refund_source !== null)
-                ? erp_order_refund_amount($refund_source, (isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array())
-                : array('error' => lang('Order not found.'));
-
-            if ($refund_by_lines['error'] !== '') {
-                $liveform->mark_error('refund_qty', h($refund_by_lines['error']));
-                go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        if (!$refund_done['ok']) {
+            if ($refund_done['code'] === 'not_found') {
+                output_error(lang('Order not found.'));
             }
 
-            // A part paid another way (a gift card) is not on the card to give
-            // back; the card refund stops at what is left on it.
-            $refund_cents = min((int) $refund_by_lines['amount'], $remaining_cents);
-            $refund_amount = round($refund_cents / 100, 2);
-        } elseif (!is_numeric($typed_refund_amount)) {
-            $liveform->mark_error('refund_amount', lang('Please enter a valid amount.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // A typed fraction in a currency without decimals, unless it is all
-        // that is left of an order that has one.
-        $refund_fraction = is_array($refund_by_lines) ? '' : pg_money_fraction_refusal(lang('Refund Amount'), $refund_cents, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), $remaining_cents);
-
-        if ($refund_fraction !== '') {
-            $liveform->mark_error('refund_amount', h($refund_fraction));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        if ($refund_cents <= 0) {
-            $liveform->mark_error(is_array($refund_by_lines) ? 'refund_qty' : 'refund_amount', lang('The refund amount must be greater than 0.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        if ($refund_cents > $remaining_cents) {
-            $liveform->mark_error('refund_amount', lang('The refund amount exceeds the remaining refundable amount.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // The driver that took the order's payment gives the money back, the
-        // same one the modal was offered for.
-        $refund_driver = pg_payment_refund_driver($order_row);
-
-        if ($refund_driver === '') {
-            $liveform->mark_error('_error', h(pg_payment_provider_refund_refusal($order_row)));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // Money a return freed can pay a later invoice by now: nothing is
-        // refunded until the screen has asked once more.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $refund_elsewhere = pg_refund_elsewhere($order_id, $refund_cents);
-
-        if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {
-            pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refund_elsewhere, array(
-                'title'  => lang('Refund it all the same?'),
-                'button' => lang('Confirm Refund'),
-            ));
-            $liveform->add_warning(h(pg_refund_elsewhere_text($refund_elsewhere)) . ' ' . h(lang('Nothing has been refunded yet.')));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // The order's lines, for a service that refunds per line; a line saved
-        // for later was not bought.
-        $refund_order_lines = db_items(
-            "SELECT * FROM order_items
-             WHERE order_id = '" . e($order_id) . "'"
-             . (waf_table_has_column('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : '') . "
-             ORDER BY id ASC");
-
-        $refund_result = pg_payment_call($refund_driver, 'refund', array($order_row, $refund_cents, is_array($refund_order_lines) ? $refund_order_lines : array()));
-
-        foreach ($refund_result['log'] as $refund_log_line) {
-            log_activity($refund_log_line);
-        }
-
-        if (!$refund_result['success']) {
-            $liveform->mark_error('_error',h($refund_result['error']));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // Record the refund. Added to the column, then read back: a return or
-        // store credit refund recorded during the payment service call has
-        // added its own amount, which the total read above does not hold.
-        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($refund_cents) . ", " . pg_order_touch_sql() . " WHERE id = '" . e($order_id) . "'");
-        $new_refunded_total = (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . e($order_id) . "'");
-
-        // A refund by lines takes those lines' reward points back. The points
-        // taken are noted on the refund row, which a later cancellation (a
-        // full refund) reads so it does not take them a second time; without
-        // the notes column nothing could be noted, so nothing is taken here.
-        // The lines given back are noted too (erp_order_refund_lines_note():
-        // the order's own, or the invoice's under its id), so the next refund
-        // by lines does not give the same line back again, even before the
-        // return invoice is saved; on an invoiced order the order lines are
-        // also noted for the points count (pg_credit_points_lines_marker()),
-        // so a return of the same lines does not take their points a second
-        // time.
-        $refund_points_marker = '';
-        $refund_points_lines = array();
-        if (is_array($refund_by_lines) && pg_schema_has('order_refunds', 'notes')) {
-            $refund_points_lines = pg_credit_points_erp_quantities($order_id, $refund_source, (array) $refund_by_lines['quantities']);
-            $refund_points = pg_credit_points_lines_refunded($order_id, $refund_points_lines);
-            $refund_points_marker = trim(pg_credit_points_marker($refund_points['total']) . ' '
-                . ((($refund_source['source'] ?? '') === 'order')
-                    ? erp_order_refund_lines_note((array) $refund_by_lines['quantities'])
-                    : trim(erp_order_refund_lines_note((array) $refund_by_lines['quantities'], (int) $refund_source['invoice_id']) . ' ' . pg_credit_points_lines_marker($refund_points_lines))));
-        }
-
-        db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id" . (($refund_points_marker !== '') ? ', notes' : '') . ", created_at)
-            VALUES ('" . e($order_id) . "', '" . e($refund_cents) . "', 'refund', '" . e($refund_result['refund_reference']) . "'" . (($refund_points_marker !== '') ? ", '" . e($refund_points_marker) . "'" : '') . ", NOW())");
-
-        // The refunded lines' event tickets become void and their places come
-        // back, as with a refunded return. After the refund row above, whose
-        // note makes the cancellation below free only the rest; an amount
-        // without lines names no line and frees nothing.
-        pg_event_tickets_return_refunded($order_id, $refund_points_lines);
-
-        // A referral's reward, when what is left of the order no longer
-        // counts; read after the refund row above, so it is counted.
-        pg_referral_order_refunded($order_id);
-
-        db_value("SELECT RELEASE_LOCK('" . e($refund_lock) . "')");
-
-        pg_order_auto_receipt_back($order_id);
-
-        log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($refund_cents / 100, pg_money_decimals($refund_cents / 100, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE))), pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), pg_order_log_number($order_row)))));
-        pg_refund_elsewhere_log(pg_order_log_number($order_row), $refund_elsewhere);
-
-        // The full amount back cancels the order through the store's one
-        // cancellation: the canceller, date and reason are recorded, a waiting
-        // review request is cancelled, the gift cards the order issued are
-        // expired, the customer is mailed and order.cancelled is announced.
-        // No void: the money is back already, and the cancellation reads
-        // refunded_amount, so it neither voids nor flags the payment (what
-        // gift cards paid is still flagged, as on every cancellation). An
-        // order another request cancelled meanwhile answers 'already'.
-        // The shop's sentence for the buyer goes with the reason, which that
-        // e-mail prints.
-        $refund_cancel_status = null;
-
-        if ($new_refunded_total >= (int)$order_row['total']) {
-            $response = process_order_cancellation(
-                $order_id,
-                function () use ($refund_mail) {
-                    return trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']);
-                },
-                true,                                           // admin context (page is admin-gated)
-                (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
-                false /* no void: the money is back already */,
-                null,
-                null,
-                null,
-                // "Also cancel the booking" of the refund window.
-                pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
-            );
-
-            // The return invoice opens next instead of this order, whose
-            // screen says where units went back to a closed location.
-            if (((int) ($response['stock_put_back'] ?? 0) > 0) && is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
-                $liveform_put_back = new liveform('add_erp_return');
-                foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
-                    $liveform_put_back->add_warning($put_back_notice);
-                }
+            // Money a return freed pays a later invoice by now: nothing is
+            // refunded until the screen has asked once more.
+            if ($refund_done['code'] === 'money_elsewhere') {
+                pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refund_done['elsewhere'], array(
+                    'title'  => lang('Refund it all the same?'),
+                    'button' => lang('Confirm Refund'),
+                ));
+                $liveform->add_warning(h($refund_done['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
+            } else {
+                $refund_fields = array('amount' => 'refund_amount', 'lines' => 'refund_qty');
+                $liveform->mark_error($refund_fields[$refund_done['field']] ?? '_error', h($refund_done['error']));
             }
 
-            // Another cancellation or a restore did not end in time.
-            if ($response['status'] == 'busy') {
-                $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
-            }
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
-            $refund_cancel_status = $response['status'];
+        $order_row = $refund_done['order'];
+        $refund_followed = pg_order_refund_follow($refund_done, $refund_mail, (int) (isset($user['id']) ? $user['id'] : 0), $audit_before, '',
+            // "Also cancel the booking" of the refund window.
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')));
+        $response = is_array($refund_followed['cancelled']) ? $refund_followed['cancelled'] : array();
+        $refund_told = $refund_followed['told'];
+        $refund_to_return = $refund_by_lines && ($refund_done['source']['source'] === 'invoice');
+
+        // The return invoice opens next instead of this order, whose screen
+        // says where units went back to a closed location.
+        if (((int) ($response['stock_put_back'] ?? 0) > 0) && $refund_to_return) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+            $liveform_put_back = new liveform('add_erp_return');
+            foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
+                $liveform_put_back->add_warning($put_back_notice);
+            }
+        }
+
+        // Another cancellation or a restore did not end in time.
+        if (($response['status'] ?? '') == 'busy') {
+            $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
         }
 
         // The subscriptions the order started went with that cancellation. A
@@ -3563,41 +3397,22 @@ if (!$_POST) {
             $liveform->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
         }
 
-        // One line for the refund, the cancellation it caused included.
-        pg_audit_record('refund', 'orders', $order_id, $audit_before);
-
-        // The money is back and booked: the buyer is told last, and an e-mail
-        // that does not go changes nothing above. One e-mail a refund: none
-        // when the cancellation wrote to them.
-        $refund_told = null;
-        if ((pg_order_refund_mail_refusal($order_row, pg_order_mail_address((int) $order_id)) === '')
-            && pg_order_refund_mail_due($refund_mail['send'], $refund_cancel_status, pg_order_refund_cancel_mails())) {
-            $refund_told = pg_order_refund_mail_send(
-                $order_row,
-                $refund_cents,
-                is_array($refund_by_lines) ? pg_order_refund_mail_lines($refund_source['lines'], (array) $refund_by_lines['quantities']) : array(),
-                $refund_mail['message']
-            );
-        }
-
-        $refund_told_warning = (($refund_told !== null) && !$refund_told['mailed'])
-            ? pg_return_mail_failure_text(lang('The refund was made, but the e-mail to the buyer could not be sent. Tell them another way; do not refund again.'), $refund_told['error'])
-            : '';
+        $refund_told_warning = (($refund_told !== null) && !$refund_told['mailed']) ? pg_order_refund_told_failure($refund_told) : '';
 
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
-        if (is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
+        if ($refund_to_return) {
             $liveform_return = new liveform('add_erp_return');
-            $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_cents)))));
+            $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
             if ($refund_told_warning !== '') {
                 $liveform_return->add_warning(h($refund_told_warning));
             } elseif ($refund_told !== null) {
                 $liveform_return->add_notice(lang('The buyer was told by e-mail.'));
             }
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
-                'invoice_id' => (int) $refund_source['invoice_id'],
+                'invoice_id' => (int) $refund_done['source']['invoice_id'],
                 'back_order' => $order_id,
-                'refund'     => erp_return_hand_off_keep((int) $refund_source['invoice_id'], $refund_by_lines['quantities']),
+                'refund'     => erp_return_hand_off_keep((int) $refund_done['source']['invoice_id'], $refund_done['by_lines']['quantities']),
             )));
         }
 

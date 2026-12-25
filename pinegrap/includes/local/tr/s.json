@@ -2418,6 +2418,7 @@
     "Send project": "Projeyi gönder",
     "Send publish_at, unpublish_at or both.": "publish_at, unpublish_at ya da ikisini birden gönderin.",
     "Send question": "Soruyu gönder",
+    "Send refunded_was: the refunded_amount of the order as you read it. It keeps a repeated call from refunding twice.": "refunded_was gönderin: siparişin okuduğunuz refunded_amount değeri. Tekrarlanan bir çağrının iki kez iade yapmasını önler.",
     "Send rejection": "Ret talebini gönder",
     "Send reply": "Yanıtı gönder",
     "Send request": "Talebi gönder",
