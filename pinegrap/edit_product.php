@@ -317,6 +317,14 @@ if ($picture_warning !== '') {
     $liveform->add_warning($picture_warning);
 }
 
+// Closed to a visitor who is not signed in: which page keeps it closed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+$reach_notice = $product_binned ? '' : pg_catalog_reach_notice('product', $product_id, $user);
+
+if ($reach_notice !== '') {
+    $liveform->add_warning($reach_notice);
+}
+
 pg_pb_render_product_screen($product, array(
     'mode'       => 'edit',
     'product_id' => $product_id,

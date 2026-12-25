@@ -697,7 +697,37 @@ function api_orders_get($params) {
 
 	}
 
-	api_ok($order);
+	// Only an order whose prices hold their tax is ever lower there.
+	api_ok($order + array('parasut_invoice_total' => empty($order['prices_include_tax']) ? null : api_order_parasut_invoice_total((int)$params['id'])));
+
+}
+
+// What the order's sales invoice at Paraşüt comes to where that is lower than
+// what was paid (parasut_order_document_lower()); null while none is there, and
+// for one that comes to the order's total.
+function api_order_parasut_invoice_total($id) {
+
+	$id = (int)$id;
+
+	$order = api_row("SELECT * FROM orders WHERE id = '" . $id . "' LIMIT 1");
+
+	if ($order === null) {
+
+		return null;
+
+	}
+
+	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
+
+	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
+
+		return null;
+
+	}
+
+	$lower = parasut_order_document_lower($order);
+
+	return ($lower === null) ? null : api_money($lower['total'] - $lower['left']);
 
 }
 
@@ -748,6 +778,10 @@ function api_order_full($id) {
 
 	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+	$proofs = pg_order_proofs_of_orders($id)[$id]['lines'] ?? array();
+
 	foreach ($item_rows as $item) {
 
 		$items[] = array(
@@ -772,7 +806,9 @@ function api_order_full($id) {
 			'answer_fields'  => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['fields'] : array(),
 			'answer_units'   => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['units'] : array(),
 			'components'     => api_order_item_components_present(
-				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
+				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity']),
+			// Where the line's proof stands (GET /orders/{id}/proofs).
+			'proof'          => api_order_proof_state_present($proofs[(int)$item['id']] ?? null)
 		);
 
 	}
@@ -1623,6 +1659,10 @@ function api_orders_ship($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
+	// Goods whose proof is not approved go only with a reason, as "Ship it
+	// all the same" on the order screen, and in this call alone.
+	pg_order_proof_ship_release((int)$recipient['id'], (string)($params['proof_reason'] ?? ''), (string)$app['owner']['username']);
+
 	$proof_refusal = pg_order_proof_ship_check($id, array($request))['refusal'];
 
 	if ($proof_refusal !== '') {
@@ -1694,6 +1734,8 @@ function api_orders_ship($params) {
 	}
 
 	pg_order_ship_mark_unlock($id);
+
+	pg_order_proof_ship_release((int)$recipient['id'], '');
 
 	// A version was sent while the lock was waited for.
 	if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
@@ -2689,7 +2731,8 @@ function api_order_shipment_schema() {
 }
 
 // What api_order_present() returns, declared for the OpenAPI document. items
-// and shipments are carried by the single-order endpoint only, and
+// and shipments are carried by the single-order endpoint only, as is
+// parasut_invoice_total by GET /orders/{id}, and
 // marketplace_notes by it only on a marketplace order; booking by it;
 // stock_put_back_notes by it and by the answer of a change.
 function api_order_schema() {
@@ -2721,6 +2764,7 @@ function api_order_schema() {
 		),
 		'currency' => 'string',
 		'prices_include_tax' => 'boolean?',
+		'parasut_invoice_total' => 'integer?',
 		'totals' => array(
 			'subtotal'  => 'integer',
 			'discount'  => 'integer',
@@ -2771,7 +2815,8 @@ function api_order_schema() {
 				'name'        => 'string?',
 				'description' => 'string?',
 				'quantity'    => 'integer'
-			))
+			)),
+			'proof'          => 'OrderProofState?'
 		)),
 		'shipments' => array(array(
 			'id'   => 'integer',
@@ -3035,6 +3080,15 @@ function api_orders_label_create($params) {
 	// left to send.
 	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
 
+	$app = api_current_app();
+
+	// As on the shipment: a reason lets goods whose proof is not approved go.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
+	pg_order_proof_ship_release($ship_to_id, $return ? '' : (string)($params['proof_reason'] ?? ''), (string)$app['owner']['username']);
+
+	$proof_lines = $return ? array() : pg_order_proof_ship_lines($id, $ship_to_id);
+
 	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$check['ok']) {
@@ -3052,9 +3106,15 @@ function api_orders_label_create($params) {
 		'is_return'  => $return
 	));
 
-	$app = api_current_app();
-
 	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
+
+	if ($result['ok']) {
+
+		pg_order_proof_ship_log($id, $proof_lines);
+
+	}
+
+	pg_order_proof_ship_release($ship_to_id, '');
 
 	if (!$result['ok']) {
 

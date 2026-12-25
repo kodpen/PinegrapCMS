@@ -1381,7 +1381,9 @@ function pg_connect_app_headers($provider, $app)
  * @param array $provider
  * @param array $app
  * @param array $params grant_type and the rest; client authentication is added
- * @return array ok, data, error_code, error
+ * @return array ok, data, error_code, error; from a provider's own
+ *               'token_request' also 'refused' => true when the provider
+ *               itself said no, as opposed to a service that is busy
  */
 function pg_connect_token_request($provider, $app, $params)
 {
@@ -1609,7 +1611,9 @@ function pg_connect_refresh($row, $provider, $secret, $scopes, $key)
         if (pg_connect_grant_lost($response)) {
             pg_connect_mark_reauth($row, $response['error']);
         } else {
-            db("UPDATE connect_accounts SET last_error = '" . e($response['error']) . "' WHERE id = '" . (int) $row['id'] . "'");
+            $kept = pg_connect_kept_error($response, pg_connect_cached_access($secret, $key, time(), 0) === '', (string) ($row['last_error'] ?? ''));
+
+            db("UPDATE connect_accounts SET last_error = '" . e($kept) . "' WHERE id = '" . (int) $row['id'] . "'");
         }
 
         return array('ok' => false, 'token' => '', 'error' => $response['error']);
@@ -1672,6 +1676,57 @@ function pg_connect_app_rejected($last_error)
     $code = strtok(trim((string) $last_error), ':');
 
     return in_array($code, array('invalid_client', 'unauthorized_client'), true);
+}
+
+/**
+ * What a failed renewal that leaves the row active writes to last_error.
+ * A provider's own refusal ('refused', pg_connect_token_request()) once the
+ * access token's time is over gets the mark pg_connect_renewal_refused()
+ * reads; a mark already there stays through a busy service or a timeout,
+ * which say nothing about the permission. Pure.
+ *
+ * @param array  $response   refused, error (pg_connect_token_request())
+ * @param bool   $token_over no access token is good any more
+ * @param string $last_error the row's error so far
+ *
+ * @return string
+ */
+function pg_connect_kept_error($response, $token_over, $last_error)
+{
+    $error = (string) $response['error'];
+
+    if (!empty($response['refused'])) {
+        return $token_over ? pg_connect_clip('renewal_refused: ' . $error) : $error;
+    }
+
+    return pg_connect_renewal_refused($last_error) ? $last_error : $error;
+}
+
+/**
+ * Whether a connection's stored error says the provider refused to renew it
+ * and no access token is left. The row stays active, so the next call tries
+ * again and a good renewal clears the error. Pure.
+ *
+ * @param string $last_error connect_accounts.last_error
+ *
+ * @return bool
+ */
+function pg_connect_renewal_refused($last_error)
+{
+    return strpos((string) $last_error, 'renewal_refused: ') === 0;
+}
+
+/**
+ * A connection's stored error as it is shown: the provider's own words,
+ * without the mark of pg_connect_kept_error(). Pure.
+ *
+ * @param string $last_error connect_accounts.last_error
+ *
+ * @return string
+ */
+function pg_connect_error_text($last_error)
+{
+    return pg_connect_renewal_refused($last_error) ? substr((string) $last_error, strlen('renewal_refused: ')) : (string) $last_error;
 }
 
 /**

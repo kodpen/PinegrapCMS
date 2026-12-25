@@ -51,6 +51,19 @@ function test_ws_question_line_cuts_the_question_and_the_answer()
 	pg_assert_same('a <#task:1> b <#task:2>', ws_agent_question_line_cut("a <#task:1>\nb <#task:2>"), 'one line, each tag in its place');
 }
 
+// Several lines on "Other": one line in the conversation, whole when opened.
+function test_ws_question_line_folds_the_lines_and_opens_them()
+{
+	$answer = ws_agent_question_answer_text(array('labels' => array(), 'other_text' => "Monday\n\nand Friday"));
+	pg_assert_contains('"Monday and Friday"', ws_agent_question_line_text(7, 'Which days?', $answer));
+
+	$viewer = array('id' => 1);
+	pg_assert_same("Monday\n\nand Friday", ws_agent_question_line_words($viewer, "Monday\n\nand Friday", array()));
+	pg_assert_same("see Launch\nthen", ws_agent_question_line_words($viewer, "see <#task:5>\nthen", array('task:5' => array('label' => 'Launch'))), 'a tag as the reader may see it');
+	pg_assert_same("a\n\nb", ws_agent_question_line_words($viewer, "a\n\n<#task:9>\nb", array()), 'a tag that shows nothing leaves one empty line');
+	pg_assert_same('', ws_agent_question_line_words($viewer, '', array()));
+}
+
 function test_ws_question_line_answer_lists_the_chosen_rows()
 {
 	$options = array(

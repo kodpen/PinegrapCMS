@@ -1195,6 +1195,14 @@ function pg_privacy_erase_tables()
             'to_address' => '{token}',
             'message'    => '',
         )),
+        // The proofs of the order's lines keep their versions, states and
+        // days; what was written and the files, which may show the person's
+        // own words, go (_pg_privacy_erase_apply_order_item_proofs()).
+        'order_item_proofs' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'note'        => '',
+            'answer_name' => '',
+            'answer_note' => '',
+        )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
             'created_user_id' => 0,
@@ -1616,6 +1624,7 @@ function pg_privacy_erase_labels()
         'erp_cash_transactions'        => lang('Receipts and payments'),
         'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
+        'order_item_proofs'            => lang('Proofs of order lines'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
@@ -3862,6 +3871,18 @@ function _pg_privacy_erase_apply_shipment_labels($where, array $fields, array $s
 {
     pg_shipment_label_remove_files($where);
     _pg_privacy_erase_write('shipment_labels', $where, $fields, $name);
+}
+
+/**
+ * The files of an order's proofs are made for them alone, so they go with
+ * what was written on them; the versions stay with the order.
+ */
+function _pg_privacy_erase_apply_order_item_proofs($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    pg_order_proof_files_delete($where);
+    _pg_privacy_erase_write('order_item_proofs', $where, $fields, $name);
 }
 
 /**
