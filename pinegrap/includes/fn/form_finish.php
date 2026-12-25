@@ -281,7 +281,7 @@ function pg_form_finish_fee($liveform, $page_id, array $values, array $named)
     $refusal = '';
 
     if (!$fee['ok']) {
-        $refusal = pg_form_payment_amount_message($fee['error']);
+        $refusal = pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null);
     } elseif (!pg_form_payment_methods($settings['offline'])) {
         $refusal = lang('The payment could not be started. Please try again later.');
     } else {

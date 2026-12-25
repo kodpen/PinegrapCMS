@@ -4761,44 +4761,37 @@ function ws_command_plan($viewer, $text)
 /**
  * An amount as a person types it after /price, in minor units: 149,90 and
  * 149.90 alike, thousands grouped either way (1.249,90 or 1,249.90), a
- * currency sign or code beside it ignored. The last separator is the decimal
- * point when one or two digits follow it; a separator followed by three
- * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen. In a shop whose currency is counted in
- * thousandths, three digits after the mark are read as the panel's boxes
- * read them (pg_amount_typed_figure()), and the third must be 0.
+ * currency sign or code beside it ignored. The marks are read as the panel's
+ * boxes read them (pg_amount_typed_figure()), so 1.085 is the site's to tell;
+ * a third decimal must be 0. The preview shows the amount back before
+ * anything is written, so a misread is seen.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
+ *                  (pg_money_decimals_refusal() names a third decimal)
  */
 function ws_command_parse_amount($text)
 {
-    // A space inside the number would join two numbers into one.
-    $text = trim(preg_replace('/(?:₺|\$|€|£|\b(?:tl|try|usd|eur|gbp)\b)/iu', '', (string) $text));
+    // A plain space inside the number would join two numbers into one; a
+    // no-break or a thin one is how a pasted figure groups its thousands.
+    $text = trim((string) preg_replace('/(?:₺|\$|€|£|\b(?:tl|try|usd|eur|gbp)\b)/iu', '', (string) $text));
+    $text = trim((string) preg_replace('/(?<=[0-9])[\x{00A0}\x{2009}\x{202F}](?=[0-9]{3})/u', '', $text));
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
     }
 
-    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
-        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
-        if (substr($text, -1) !== '0') {
-            return null;
-        }
+    $parts = explode('.', pg_amount_typed_figure($text));
+    $fraction = rtrim($parts[1] ?? '', '0');
 
-        $text = substr($text, 0, -1);
+    if (strlen($fraction) > 2) {
+        return null;
     }
 
-    $whole = $text;
-    $point = '';
-    $fraction = '';
-
-    if (preg_match('/^(.*)([.,])([0-9]{1,2})$/', $text, $match)) {
-        $whole = $match[1];
-        $point = $match[2];
-        $fraction = $match[3];
-    }
-
+    // What stands before the decimal mark, if the text has one.
+    $at = max((int) strrpos($text, '.'), (int) strrpos($text, ','));
+    $point = isset($parts[1]) ? $text[$at] : '';
+    $whole = isset($parts[1]) ? substr($text, 0, $at) : $text;
     $marks = preg_replace('/[0-9]/', '', $whole);
 
     // One thousands mark, used throughout, every group three digits wide.
@@ -4925,7 +4918,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+            $limit = pg_amount_typed_unreadable($value_text) ? '' : pg_money_decimals_refusal((string) $field[2], $value_text, pg_shop_currency_code());
 
             return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }

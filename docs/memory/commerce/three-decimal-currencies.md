@@ -11,8 +11,8 @@ module: order_currency
 ## Which function answers what?
 - `pg_currency_thousandths_codes()` is the only list; the setup's country table is held equal to it by a test.
 - `pg_currency_decimals()` is the storage answer (2 for the seven). `pg_currency_written_decimals()` and `pg_money_decimals()` say what is written (3).
-- `pg_money_fraction_refusal($label, $minor, $code, $stored, $typed)` refuses. `$minor` is already rounded, so a door passes **what was typed** as the last argument; without it the seven are not checked.
-- `pg_money_thousandth_refusal()` is the same for a text alone, `pg_money_cell_refusal()` for a file's cell (a point is the decimal mark there), `pg_money_fraction_sentence()` for a screen that keeps only an error code.
+- `pg_money_fraction_refusal($label, $minor, $code, $stored, $typed)` refuses. `$minor` is already rounded, so a door passes **what was typed** as the last argument; without it a third decimal is not seen.
+- `pg_money_decimals_refusal()` is the same for a text alone, in any currency; `pg_money_thousandth_refusal()` the part of the seven; `pg_money_cell_refusal()` for a file's cell (a point is the decimal mark there), `pg_money_fraction_sentence()` for a screen that keeps only an error code.
 
 ## Is "1.250" in a box 1¼ or 1250?
 - 1¼ where the site language writes a decimal point, 1250 where it writes a comma, and the other way round for "1,250" (`pg_amount_typed_figure()`, used by `pg_parse_amount()` and `erp_kurus()`). A box is filled with the site's mark, so it reads back what it shows. The refusal repeats the figure as it was read.
@@ -20,7 +20,7 @@ module: order_currency
 
 ## The scripts?
 - `software_format_money()` (frontend.src.js and the hand-kept frontend.min.js) prints three. The offer editor sends a third decimal to the server as part of a cent and `_pg_offer_thousandth_errors()` refuses it. The counter sale, the ERP invoice and the expense screen read through `pg_typed_amount.js`; the counter sale shows a message at once.
-- The Workspace record card (`typedNumber()` in workspace.js) and `/price` (`ws_command_parse_amount()`) group three digits in every other currency; for the seven they follow the site's mark. The card's field says so itself (`thousandths` of `ws_quick_edit_field_meta()`), an account's credit limit by the account's currency.
+- The Workspace record card (`typedNumber()` in workspace.js) and `/price` (`ws_command_parse_amount()`) follow the site's mark in every currency. The card's field has it (`decimal`, and the limit's sentence in `thousandths`, of `ws_quick_edit_field_meta()`), an account's credit limit by the account's currency.
 
 ## The API, payments, structured data and e-invoices?
 - The API's money stays integer hundredths; `GET /meta` says that 1255 is 12.550 dinars. Stripe is sent thousandths (`pg_payment_stripe_amount()`); PayPal, PayTR and iyzico take none of the seven. Structured data, feeds and e-invoice XML keep two decimals, which are valid there.

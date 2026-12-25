@@ -11725,7 +11725,7 @@ function pg_whole_number_in_range($raw, $min, $max)
  */
 function pg_normalize_amount($value)
 {
-    $raw = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
+    $raw = trim(str_replace(array("\u{00A0}", "\u{202F}", "\u{2009}", ' '), '', (string) $value));
     if (($raw === '') || !preg_match('/^-?[0-9.,]+$/', $raw) || !preg_match('/[0-9]/', $raw)) {
         return $raw;
     }
@@ -17581,7 +17581,9 @@ function pg_product_more_images($product_ids)
 // dot and as many decimals as it has (1499.99, 1799.988 for a formula's
 // =B2*1,2, 1799.9879999999998 when Excel writes all seventeen digits, 1E+3),
 // and a .xlsx or .ods cell comes through as exactly that: it is read as the
-// number it is and rounded to the minor unit. Anything else was typed: a
+// number it is; the import leaves a third decimal out by name
+// (pg_products_import_row_prices()), any other caller has it rounded to the
+// minor unit. Anything else was typed: a
 // currency symbol or code, a decimal comma, grouping (₺15,00, 12,50,
 // 1.234,56, 1 234,56, 1.234 TL), read by the product screen's own rule,
 // pg_pb_price_figure() (the figure behind pg_pb_price_to_cents()), so a
@@ -17606,8 +17608,8 @@ function pg_products_import_price_cents($value)
  *
  * With $comma, the file writes its decimals with a comma
  * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
- * 1234, not 1.23, and 1,250 is one and a quarter in a currency counted in
- * thousandths (pg_products_import_comma_cell()).
+ * 1234, not 1.23, and 1,250 is one and a quarter
+ * (pg_products_import_comma_cell()).
  *
  * @param mixed $value
  * @param bool  $comma
@@ -17620,12 +17622,12 @@ function pg_products_import_price_read($value, $comma = false)
     $value = trim((string) $value);
 
     if ($comma) {
-        $value = pg_products_import_comma_cell($value, pg_shop_currency_code());
+        $value = pg_products_import_comma_cell($value);
     }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
-        $amount = round(((float) $value) * 100);
+        $amount = pg_amount_figure_minor($value);
 
         if (!is_finite($amount) || pg_product_price_too_large($amount)) {
             return $too_large;
@@ -17644,7 +17646,7 @@ function pg_products_import_price_read($value, $comma = false)
     $figure = (string) preg_replace('/[^0-9.,]/', '', $matches[1]);
     $digits = strlen((string) preg_replace('/[^0-9]/', '', $figure));
 
-    if ($digits === 0) {
+    if (($digits === 0) || pg_amount_typed_unreadable($figure)) {
         return $refused;
     }
 
@@ -17654,7 +17656,7 @@ function pg_products_import_price_read($value, $comma = false)
 
     // Bounded as a float, before the int cast: on a 32-bit build the cast
     // would wrap an amount above the top into a wrong or negative price.
-    $amount = round(((float) pg_pb_price_figure($figure)) * 100);
+    $amount = pg_amount_figure_minor(pg_pb_price_figure($figure));
 
     if (!is_finite($amount) || pg_product_price_too_large($amount)) {
         return $too_large;
@@ -17665,22 +17667,19 @@ function pg_products_import_price_read($value, $comma = false)
 
 /**
  * A price cell of a file written with a decimal comma as a plain figure where
- * its three digits would be read the other way: 1.234 is 1234, and in a
- * currency counted in thousandths 1,250 is 1.250. Any other cell comes back as
- * it is. Pure.
+ * its three digits would be read the other way: 1.234 is 1234 and 1,250 is
+ * 1.250. Any other cell comes back as it is. Pure.
  *
  * @param string $value
- * @param string $currency the currency the cell is in
  * @return string
  */
-function pg_products_import_comma_cell($value, $currency)
+function pg_products_import_comma_cell($value)
 {
     if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
         return str_replace('.', '', $value);
     }
 
-    if (pg_currency_thousandths($currency)
-        && preg_match('/^[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*(\d+),(\d{3,})[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*$/Du', $value, $parts)) {
+    if (preg_match('/^[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*(\d+),(\d{3,})[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*$/Du', $value, $parts)) {
         return $parts[1] . '.' . $parts[2];
     }
 
@@ -17720,7 +17719,7 @@ function pg_products_import_comma_prices($cells)
 // array('prices' => array(column => minor units), 'refused' => bool,
 // 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
 // a fraction the shop's currency does not have and was rounded. A third
-// decimal in a currency counted in thousandths refuses the row too, with a
+// decimal other than 0 refuses the row too, with a
 // sentence for each such cell in 'fractions'. An empty cell
 // (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
@@ -17752,7 +17751,7 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
-        $fraction = pg_money_cell_refusal((string) $money_column, $comma ? pg_products_import_comma_cell($cell, $currency) : $cell, $currency);
+        $fraction = pg_money_cell_refusal((string) $money_column, $comma ? pg_products_import_comma_cell($cell) : $cell, $currency);
 
         if ($fraction !== '') {
             $fractions[] = $fraction;

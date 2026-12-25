@@ -15,7 +15,8 @@ description: Bulk price change (edit_products.php, pg_bulk_price_change(), and t
 - Its result and Site Log line say "price raised by 12.5%" (`pg_products_mass_price_note()`) and count the changed products with a fixed market price, which no bulk change moves. Modify Selected says both too, the count as a warning (#18639).
 
 ## How does the Catalog Manager read a typed amount?
-- The bulk increase/decrease by amount and the quick price box (`pg_explorer_catalog_quick_price()`, `includes/explorer/handle_catalog_edit.php`) read the text through `pg_normalize_amount()`, like the product screen (ui/money-field-input-mask.md): `1.250,00` and `1,250.00` are 1250, and a single separator with three digits after it is read by the panel language, so `1.250` on a Turkish panel is 1250. Both boxes post the text as typed; a percentage reads a comma as the decimal point.
+- The bulk increase/decrease by amount and the quick price box (`pg_explorer_catalog_quick_price()`, `includes/explorer/handle_catalog_edit.php`) read the text through `pg_normalize_amount()`, like the product screen (ui/money-field-input-mask.md): `1.250,00` and `1,250.00` are 1250, and a single separator with three digits after it is read by the panel language, so `1.250` on a Turkish panel is 1250.
+- A third decimal other than 0 is refused ([[typed-price-one-reading]]). A percentage reads a comma as the decimal point.
 - Products › Modify Selected reads its value with `pg_products_mass_price_value()` (`handle_products_bulk.php`): methods 1-2 by the amount path above, 3-4 by the percent path; its box is a money-masked text field (`pg_money_mask_attributes()`).
 
 ## Why must no writer store a negative price?
@@ -23,5 +24,5 @@ description: Bulk price change (edit_products.php, pg_bulk_price_change(), and t
 - The other writers refuse or strip a minus sign: the product form (`pg_pb_price_to_cents()`), the API ("price cannot be negative"), variant price rules (floor at 0), the CSV import (product-import-prices.md). Prices stored before stay as they are.
 
 ## Which tests cover it?
-- `tests/bulk_price_change_test.php` (the helper, and the screen's refusal of a value that is no amount).
+- `tests/bulk_price_change_test.php` (the helper, the refusal).
 - `tests/explorer_handle_products_bulk_test.php` (`pg_explorer_bulk_price_value()`), `tests/locale_amount_inputs_test.php` (Modify Selected) and `tests/explorer_handle_catalog_edit_test.php` (the quick price, grouped amounts).

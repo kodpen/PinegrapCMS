@@ -113,7 +113,7 @@ function mp_pricing_settings_parse($input, $category_ids)
 
         if (!mp_pricing_settings_is_figure($input[$key]) || ($value < $min) || ($value > $max)) {
             $errors[$key] = $message;
-        } elseif ($money && (($refusal = pg_money_thousandth_refusal(lang('Amount'), $input[$key], pg_shop_currency_code())) !== '')) {
+        } elseif ($money && (($refusal = pg_money_decimals_refusal(lang('Amount'), $input[$key], pg_shop_currency_code())) !== '')) {
             $errors[$key] = $refusal;
         }
 
@@ -190,7 +190,7 @@ function mp_pricing_settings_parse($input, $category_ids)
             $errors[$field] = $percent_message;
         } elseif (!mp_pricing_settings_is_figure($typed_fixed) || (abs($row['fixed']) > 100000000)) {
             $errors[$field] = $amount_message;
-        } elseif (($refusal = pg_money_thousandth_refusal(lang('Amount'), $typed_fixed, pg_shop_currency_code())) !== '') {
+        } elseif (($refusal = pg_money_decimals_refusal(lang('Amount'), $typed_fixed, pg_shop_currency_code())) !== '') {
             $errors[$field] = $refusal;
         }
 
@@ -505,7 +505,7 @@ function mp_pricing_listing_parse($own_price, $strategy, $provider)
         return $answer;
     }
 
-    $answer['error'] = pg_money_thousandth_refusal(lang('Own price'), $own_price, pg_shop_currency_code());
+    $answer['error'] = pg_money_decimals_refusal(lang('Own price'), $own_price, pg_shop_currency_code());
 
     if ($answer['error'] !== '') {
         return $answer;
