@@ -65,3 +65,26 @@ function test_salon_deposit_order_is_not_ordered_again()
 
 	pg_assert_true(($asked !== false) && ($asked < strpos($source, 'pg_order_reorder_lines($old_order_id)')), 'asked before any cart is made');
 }
+
+// A visitor who walked away from the deposit left no cart in the shop: the
+// deposit's order stood under the open carts of My Account, made its customer
+// one of "Left a cart" and counted under Left in carts of the deposit.
+function test_salon_unfinished_deposit_is_no_left_cart()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->exec("CREATE TABLE orders (id INTEGER, status TEXT, type TEXT, contact_id INTEGER, order_date INTEGER, last_modified_timestamp INTEGER);
+		CREATE TABLE order_items (order_id INTEGER, product_id INTEGER, saved_for_later INTEGER);
+		INSERT INTO orders VALUES (1, 'incomplete', 'online', 16, NULL, 500), (2, 'incomplete', 'online', 17, 400, 500);
+		INSERT INTO order_items VALUES (1, 3, 0), (2, 3, 0)");
+	$ids = function ($sql) use ($db) {
+		return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+	};
+
+	pg_assert_same(array(2), array_map('intval', $ids('SELECT id FROM orders WHERE ' . pg_cart_started_sql())), 'the cart alone');
+	pg_assert_same(array(2), array_map('intval', $ids('SELECT orders.id FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE ' . pg_product_insights_cart_where(3, true))), 'Left in carts');
+
+	foreach (array('get_my_account.php' => '$incomplete_orders = db_items(', 'includes/fn/audiences.php' => "case 'left_cart':\n            require_once", 'includes/fn/cart_recovery.php' => 'function pg_cart_recovery_left_cart(') as $file => $from) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_cart_started_sql()', substr($source, (int) strpos($source, $from), 1500), $file);
+	}
+}
