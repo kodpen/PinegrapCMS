@@ -805,7 +805,7 @@
     "Scheduled maintenance": "Planlı bakım",
     "Scheduled message": "Zamanlanmış mesaj",
     "Scheduled messages": "Zamanlanmış mesajlar",
-    "Scheduled messages and actions": "Zamanlanmış mesajlar ve eylemler",
+    "Scheduled messages and actions": "Zamanlanmış mesajlar ve işlemler",
     "Scheduled messages and actions cancelled: {var:1}.": "İptal edilen zamanlanmış mesaj ve işlem: {var:1}.",
     "Scheduled once {var:1}, who asked for it, opens it as a flow and publishes it": "İsteyen {var:1} akış olarak açıp yayımlayınca programlanır",
     "Scheduled once {var:1}, who asked for it, opens it in the form and saves it": "İsteyen {var:1} formda açıp kaydedince programlanır",

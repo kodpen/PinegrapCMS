@@ -94,8 +94,7 @@ pg_page_shell(array(
     <div class="row">
         <div class="col-12">
             ' . pg_screen_toolbar(array(
-                'secondary' => array(array('label' => lang('Edit User'), 'url' => 'edit_user.php?id=' . $held_id, 'icon' => 'bi-person')),
-                'search'    => array_filter(array(
+                'search' => array_filter(array(
                     (count($held_kinds) > 1) ? pg_filter_select('kind', $held_kinds, $held_kind, array('hidden' => array('id' => $held_id))) : '',
                     pg_list_table_search_box('user_held'),
                 )),
