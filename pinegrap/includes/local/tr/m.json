@@ -1875,6 +1875,7 @@
     "More than is in stock ({var:1}).": "Stoktan fazla ({var:1}).",
     "More than one <main> region": "Birden fazla <main> bölgesi",
     "More than one H1 heading": "Birden fazla H1 başlığı",
+    "More than one account is named “{var:1}”. Put the tax number, the e-mail address or the Account ID on the row to say which one it is.": "“{var:1}” adında birden fazla cari var. Hangisi olduğunu belirtmek için satıra vergi numarasını, e-posta adresini veya Cari Kayıt No’yu yazın.",
     "More than one ad is shown": "Birden fazla reklam gösteriliyor",
     "More than one address: separate them with commas.": "Birden fazla adres: virgülle ayırın.",
     "More than one attribute reads {var:1} (ids {var:2}): name it by its attribute_id.": "{var:1} birden çok özelliğin adı (kimlikler {var:2}): attribute_id ile belirtin.",

@@ -175,6 +175,18 @@ function test_workspace_digest_sheet_shipping_waits_from_the_payment()
 	pg_assert_same(array(array(5), 1), workspace_digest_sheet_hunt_test_read($db, $cod), 'paid at the door: not shipped, never "paid"');
 	pg_assert_contains('To be paid on delivery and not shipped', ws_digest_sheet_order_rows('cod', $db->query($cod['rows'])->fetchAll(PDO::FETCH_ASSOC), $now)[0]['facts'], 'in its own words');
 
+	// Put on the customer's account: sent unpaid too, in words of its own, and
+	// a payment to wait for only once it is sent.
+	$account = ws_digest_sheet_shipping_sql('account', $now, $known);
+	pg_assert_same(array(array(), 0), workspace_digest_sheet_hunt_test_read($db, $account), 'none is on the account');
+	$waited = workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_payments_sql($now, $known))[0];
+	$db->exec('UPDATE orders SET erp_on_account = 1 WHERE id = 5');
+	pg_assert_same(array(array(5), 1), workspace_digest_sheet_hunt_test_read($db, $account));
+	pg_assert_same(array(array(), 0), workspace_digest_sheet_hunt_test_read($db, $cod), 'and no cash on delivery');
+	pg_assert_same($waited, workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_payments_sql($now, $known))[0], 'its payment is not waited for while it is to ship');
+	pg_assert_contains('Put on the customer\'s account and not shipped', ws_digest_sheet_order_rows('account', array(array('id' => 5, 'since' => 0)), $now)[0]['facts']);
+	$db->exec('UPDATE orders SET erp_on_account = 0 WHERE id = 5');
+
 	// A parcel with a number left, whatever quantity was typed.
 	$db->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source, delivered_at) SELECT 2, id, 'T2', 'created', 'panel', 0 FROM ship_tos WHERE order_id = 2");
 	pg_assert_same(array(array(1), 1), workspace_digest_sheet_hunt_test_read($db, $sql), 'an order whose parcel left waits for nobody');

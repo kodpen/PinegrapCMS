@@ -85,7 +85,7 @@ function test_workspace_changes_money_stays_within_the_column()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 
-	pg_assert_contains("'price'                   => array('money', 2147483647, lang('Price'), 'price'),", $source, 'products.price carries the INT ceiling');
+	pg_assert_contains("'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),", $source, 'products.price carries the INT ceiling');
 	pg_assert_contains("'extra_shipping_cost'     => array('money', 2147483647, lang('Extra Shipping Cost'), 'extra_shipping_cost'),", $source, 'and so does the shipping cost');
 	pg_assert_contains("'credit_limit' => array('money', 0, lang('Credit limit'), 'credit_limit'),", $source, 'the BIGINT credit limit has none');
 }

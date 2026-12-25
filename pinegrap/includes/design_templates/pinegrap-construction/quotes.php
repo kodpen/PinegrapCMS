@@ -420,6 +420,7 @@ $mail_client = function () use ($mail_box, $mail_line, $span, $bind, $client_nam
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $mail_line(lang('Contact by'), array($span(lang('Phone'), '', lang('Contact by'), $bind('contact_method')))),
         $mail_line(lang('Your project'), array($span($sample_details, '', lang('Project Details'), $bind('details')))),
+        $mail_line(lang('Plans and Photos'), array($span('site-plan.pdf', '', lang('Value'), $bind('plans__file_name')))),
     ), lang('Client'));
 };
 // The form detail settings of an e-mail page's widget (any reader: the
@@ -594,6 +595,10 @@ $quote_widgets = array(
                                             $link('site-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'plans', 'text' => 'plans__file_name'))),
                                         ), true),
+                                        $detail(lang('Company'), '', lang('Company'), $bound(lang('Sample Holding Inc.'), 'company')),
+                                        $detail(lang('Contact by'), '', lang('Contact by'), $bound(lang('Phone'), 'contact_method')),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

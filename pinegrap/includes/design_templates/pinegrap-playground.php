@@ -2153,6 +2153,10 @@ $widgets = array(
                                     $icon('bi-person-circle', 'fs-4 text-primary'),
                                     $span(lang('Jane Cooper'), '', lang('Name'), $bind('name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Found me through'), array($span(lang('Found me through') . ': ', 'text-body-secondary', lang('Label')), $span(lang('A friend told me'), 'pg-field-value', lang('Found me through'), $bind('found_via')))),
+                                )),
                                 $el('div', 'fs-5 lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hi Jane! I run a small bakery and we would love a logo with a croissant that looks a little bit like a cat.')), $bind('message'))),
                             )),
@@ -2685,7 +2689,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.5',
+    'version'     => '1.2.6',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

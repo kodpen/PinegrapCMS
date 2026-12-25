@@ -272,3 +272,24 @@ function test_erp_order_flow_refund_link_names_its_currency()
 	pg_assert_false(strpos($flow, "erp_money_out(\$money['owed'])") !== false, 'the sentence is not in the home currency');
 	pg_assert_contains('$preset_currency = $preset_amount_currency;', $form, 'the form');
 }
+
+// An issued invoice keeps the seller it was issued with: what the store has
+// not entered yet is said before the number is spent.
+function test_erp_order_flow_says_what_the_seller_lacks()
+{
+	$empty = array('address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip_code' => '');
+	$typed = array('address_1' => 'Strada Fabricii 5', 'city' => 'Cluj-Napoca') + $empty;
+
+	pg_assert_same(array('address', 'number'), pg_invoice_seller_gaps($empty, ' ', 399));
+	pg_assert_same(array('address'), pg_invoice_seller_gaps($empty, 'RO12345674', 399));
+	pg_assert_same(array('number'), pg_invoice_seller_gaps($typed, '', 399));
+	pg_assert_same(array(), pg_invoice_seller_gaps($typed, '', 0), 'a store that charges no tax may have no number');
+	pg_assert_same(array(), pg_invoice_seller_gaps($typed, 'RO12345674', 399));
+	pg_assert_same(array(), pg_invoice_seller_gaps(null, 'RO12345674', 399), 'an address that could not be read is no gap');
+
+	pg_assert_same('', pg_invoice_seller_gaps_text(array()));
+	pg_assert_contains('neither', pg_invoice_seller_gaps_text(array('address', 'number')));
+	pg_assert_contains('address', pg_invoice_seller_gaps_text(array('address')));
+	pg_assert_contains('tax number', pg_invoice_seller_gaps_text(array('number')));
+	pg_assert_contains('pg_invoice_seller_gaps(', pg_test_function_source('erp_order_flow_state'));
+}

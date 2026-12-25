@@ -902,17 +902,14 @@ function pg_market_visitor_list_price($product_id, $base_minor)
 
 /**
  * Reads the fixed prices of a list's products together, before the list
- * asks for them one by one. Nothing for a visitor in no market.
+ * asks for them one by one, and which of them hold a tax the list says
+ * (pg_tax_note_read()). No fixed prices for a visitor in no market.
  *
  * @param array $products ids, or rows with an id (a product group's row is left out)
  * @return void
  */
 function pg_market_prices_read($products)
 {
-    if (!pg_market_pricing()) {
-        return;
-    }
-
     $ids = array();
 
     foreach ((array) $products as $product) {
@@ -923,7 +920,11 @@ function pg_market_prices_read($products)
         }
     }
 
-    pg_market_fixed_prices(VISITOR_MARKET_ID, $ids);
+    pg_tax_note_read($ids);
+
+    if (pg_market_pricing()) {
+        pg_market_fixed_prices(VISITOR_MARKET_ID, $ids);
+    }
 }
 
 /**
@@ -987,7 +988,8 @@ function pg_product_price_shown($product_id, $base_minor, $offer_minor = null, $
 /**
  * prepare_price_for_output() for a product: in a market it prints the
  * product's price there, worked out from its base price; otherwise what it
- * is given.
+ * is given. In HTML "Tax included" follows a price that holds its tax
+ * (pg_tax_note_html()).
  *
  * @param int              $product_id
  * @param int|float|string $original_price   products.price
@@ -1002,14 +1004,15 @@ function pg_product_price_output($product_id, $original_price, $discounted, $dis
 {
     pg_market_cache_note();
     $price = pg_market_visitor_price($product_id, $original_price);
+    $tax_note = ($format === 'html') ? pg_tax_note_html($product_id) : '';
 
     if ($price === null) {
-        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol);
+        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol) . $tax_note;
     }
 
     $pair = pg_market_price_pair($price);
 
-    return pg_shown_price_output($pair['list'], $pair['price'] < $pair['list'], $pair['price'], $format, $show_code, $show_html_entity_symbol);
+    return pg_shown_price_output($pair['list'], $pair['price'] < $pair['list'], $pair['price'], $format, $show_code, $show_html_entity_symbol) . $tax_note;
 }
 
 /**

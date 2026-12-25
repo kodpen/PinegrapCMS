@@ -44,6 +44,7 @@ function pg_mcp_skill_kinds() {
 		'blog-post'          => array('needs' => array('guide.read', 'forms.list', 'forms.get', 'forms.fields', 'forms.submission_create')),
 		'form-records'       => array('needs' => array('guide.read', 'forms.list', 'forms.submissions', 'forms.submission_get')),
 		'workspace-channels' => array('needs' => array('guide.read', 'workspace.channels.list', 'workspace.channels.context', 'workspace.messages.list')),
+		'workspace-tasks'    => array('needs' => array('guide.read', 'workspace.changes.propose', 'workspace.tasks.list')),
 		'workspace-mail'     => array('needs' => array('guide.read', 'workspace.mail_conversations.list', 'workspace.mail_conversations.get', 'workspace.mail_drafts.create')),
 		'my-day'             => array('needs' => array('guide.read', 'workspace.my_day.get'))
 	);

@@ -1607,6 +1607,19 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The orders that name the person: their contact, or their address on the
+ * bill. An order only their account placed is left out, as a counter sale
+ * they rang up carries it too.
+ *
+ * @param array $scope contact_ids, emails, meant (pg_privacy_erase_scope())
+ * @return string SQL condition over orders, '' when nothing can match
+ */
+function pg_privacy_erase_named_orders_where(array $scope)
+{
+    return pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+}
+
+/**
  * The person's orders. A counter sale keeps the cashier in user_id and its
  * buyer in contact_id, so the person's account finds only the orders it
  * placed itself.
@@ -1617,7 +1630,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  */
 function pg_privacy_erase_order_ids(array $scope)
 {
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+    $mine = pg_privacy_erase_named_orders_where($scope);
     $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
 
     if (($by_user !== '') && pg_schema_has('orders', 'type')) {
@@ -1763,6 +1776,7 @@ function pg_privacy_erase_scope(array $found)
     // the shared walk-in account of counter sales.
     if (pg_schema_has('erp_accounts', 'is_person')) {
         $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
+        $mine = pg_privacy_erase_named_orders_where($scope);
 
         if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
@@ -2556,7 +2570,9 @@ function pg_privacy_erase_audit_fields()
             'user_password_hint' => '',
             'user_google_id'     => '',
         ),
-        'order'        => $tables['orders']['fields'],
+        // With the order's own columns, the product form answers corrected on
+        // View Order (pg_order_line_answers_audit()).
+        'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
         'contact'      => array(
             'salutation'         => '',
@@ -2615,7 +2631,7 @@ function pg_privacy_erase_erp_audit_fields()
         'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
         'invoice' => $tables['erp_invoices']['fields'],
         'waybill' => $tables['erp_waybills']['fields'],
-        'quote'   => array('signer_name' => '{name}'),
+        'quote'   => array('signer_name' => '{name}', 'note' => ''),
     );
 }
 
@@ -3318,6 +3334,19 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
     }
 
     _pg_privacy_erase_write('comments', $where, $fields, $name);
+}
+
+/**
+ * An order keeps its row without its buyer; so does the bell row that told
+ * the staff of it, whose user column holds the buyer's name and address.
+ */
+function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM orders WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET user = '' WHERE (action = 'new_order') AND " . _pg_privacy_export_in('order_id', array_map('strval', $chunk)));
+    }
+
+    _pg_privacy_erase_write('orders', $where, $fields, $name);
 }
 
 /**

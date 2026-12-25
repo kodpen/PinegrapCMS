@@ -2925,12 +2925,45 @@ function erp_api_quote_signature_schema()
 }
 
 /**
+ * The customer's last answer through the guest link, or null. waiting turns
+ * false once anything else happened to the quote.
+ *
+ * @param array $answers  From erp_quote_answers_of(), newest first
+ * @return array|null
+ */
+function erp_api_quote_customer_answer_present(array $answers)
+{
+    if (empty($answers)) {
+        return null;
+    }
+
+    return array(
+        'kind' => $answers[0]['kind'],
+        'note' => $answers[0]['note'],
+        'answered_at' => api_time($answers[0]['at']),
+        'waiting' => $answers[0]['waiting'],
+    );
+}
+
+// What erp_api_quote_customer_answer_present() returns, declared for the OpenAPI document.
+function erp_api_quote_customer_answer_schema()
+{
+    return array(
+        'kind' => 'string',
+        'note' => 'string',
+        'answered_at' => 'datetime',
+        'waiting' => 'boolean',
+    );
+}
+
+/**
  * @param array      $row
  * @param array      $lines      From erp_api_quote_lines()
  * @param array|null $signature  erp_signatures row, null for an unsigned quote
+ * @param array      $answers    From erp_quote_answers(), of this quote
  * @return array
  */
-function erp_api_quote_present($row, $lines, $signature = null)
+function erp_api_quote_present($row, $lines, $signature = null, array $answers = array())
 {
     // An invoiced quote whose draft was deleted names no invoice any more;
     // erp_quote_state() reads it as accepted again.
@@ -2962,6 +2995,7 @@ function erp_api_quote_present($row, $lines, $signature = null)
         'notes' => (string) $row['notes'],
         'lines' => $lines,
         'signature' => erp_api_quote_signature_present($row, $signature),
+        'customer_answer' => erp_api_quote_customer_answer_present($answers),
         'decided_at' => api_time($row['decided_at']),
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
@@ -3018,6 +3052,7 @@ function erp_api_quote_schema()
         )),
         // A nested object cannot be nullable inline; a nullable reference can.
         'signature' => 'ErpQuoteSignature?',
+        'customer_answer' => 'ErpQuoteCustomerAnswer?',
         'decided_at' => 'datetime?',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
@@ -3088,11 +3123,12 @@ function erp_api_quotes_list($params)
 
     $lines = erp_api_quote_lines($page['rows']);
     $signatures = erp_api_quote_signatures(array_column($page['rows'], 'id'));
+    $answers = erp_quote_answers(array_column($page['rows'], 'id'));
 
     $out = array();
 
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null);
+        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null, $answers[(int) $row['id']] ?? array());
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -3109,8 +3145,9 @@ function erp_api_quotes_get($params)
     }
 
     $lines = erp_api_quote_lines(array($quote));
+    $answers = erp_quote_answers(array((int) $quote['id']));
 
-    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id'])));
+    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id']), $answers[(int) $quote['id']] ?? array()));
 }
 
 /* ---------------------------------------------------------------------------

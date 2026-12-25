@@ -6,13 +6,13 @@ module: order_completion, submitted_form_writes, events
 
 ## Which doors announce a submitted form, and with which source?
 - `site`: `custom_form.php`. `draft`: a record saved for later and finished, by its sender or by staff (`pg_submitted_form_completed_actions()`). `panel`: Add Submitted Form. `api`: POST /forms/{id}/submissions. `workspace`: the assistant's new record (`ai_agenda_kinds.php`). `order`: a product with Submit Form (`pg_order_complete_line_form_create()`), with `order_id` and `order_item_id`.
-- `contact_id` is null where there is no contact. A new door adds its value to `ws_flow_form_sources()` and to the field's text in `webhook_payloads.php`; `tests/order_form_submitted_event_test.php` holds both.
+- `contact_id` is null where there is no contact; `panel` names the customer staff confirmed (`ui/submission-for-the-customer.md`). A new door adds its value to `ws_flow_form_sources()` and to the field's text in `webhook_payloads.php`; `tests/order_form_submitted_event_test.php` holds both.
 
 ## When does a panel door announce?
 - Architect (2026-12-25): a door of the panel announces when it starts the form's "form submitted" campaign profiles. Where staff type in quietly, nothing starts and nothing is announced.
 - Add Submitted Form: "Send notification e-mails" on, the record complete, the form enabled (`pg_submitted_form_typed_announce()`). A form with a fee is announced at once, as on the site; its e-mails wait for the payment (`designer/typed-submission-fee.md`).
 - The Page Design Studio's new record and Import Submitted Forms start no profile and stay quiet. The API and the assistant always announce, by themselves: `pg_submitted_form_create()` announces nothing, or they would be heard twice.
-- The panel announces without the listeners: the record's user is the member of staff, who would get the sender's satisfaction survey.
+- The panel announces without the listeners: the record's user is the member of staff, who would get the sender's satisfaction survey, and a customer who called was not on the site.
 
 ## What does a record an order makes give?
 - One `form.submitted` for each record made (one per unit with "One Form per Quantity"), when the order completes. Before, only the profiles started, and a profile turned into a flow went silent for these records.

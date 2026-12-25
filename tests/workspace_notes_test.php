@@ -52,7 +52,7 @@ function test_workspace_notes_delivery_keeps_a_version_and_never_cuts()
 	pg_assert_contains('ws_note_version_keep($viewer, $note, $sets, 0, 0, true);', $body, 'a version before the write');
 	pg_assert_true(strpos($body, 'ws_note_version_keep(') < strpos($body, 'UPDATE ws_notes SET body'), 'kept before the body changes');
 	pg_assert_contains("ws_blocks_index('note', (int) \$note['id'], \$body, (int) \$note['user_id']);", $body, 'titled blocks indexed');
-	pg_assert_contains('$answer = ws_note_answer_fit($before, $heading, $answer);', $body, 'the answer is what is fitted');
+	pg_assert_contains('$answer = ws_note_answer_fit($before, $heading, $answer, ws_ai_note_line($row));', $body, 'the answer is what is fitted');
 	pg_assert_false(strpos($body, 'mb_substr(rtrim(implode("\n", $lines)), 0, WS_NOTE_MAX)') !== false, 'the note is not cut to the limit');
 	pg_assert_contains("SET status = 'failed', note_done = 0", $body, 'no room: set aside with a reason, not lost silently');
 }

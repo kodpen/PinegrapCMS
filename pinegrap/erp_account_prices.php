@@ -144,8 +144,11 @@ $output_price_account = '';
 if ($shared) {
     $options_html = '<option value="0">' . h(lang('Its own prices')) . '</option>';
 
-    foreach (erp_account_price_pointer_options(erp_accounts(array('kind' => 'customer')), $account_id, $price_account_id) as $option_id => $option_title) {
-        $options_html .= '<option value="' . (int) $option_id . '"' . (($option_id === $price_account_id) ? ' selected' : '') . '>' . h($option_title) . '</option>';
+    $listed_accounts = erp_accounts(array('kind' => 'customer'));
+    $account_labels = erp_account_list_labels($listed_accounts);
+
+    foreach (array_keys(erp_account_price_pointer_options($listed_accounts, $account_id, $price_account_id)) as $option_id) {
+        $options_html .= '<option value="' . (int) $option_id . '"' . (($option_id === $price_account_id) ? ' selected' : '') . '>' . h($account_labels[$option_id]) . '</option>';
     }
 
     // An account others follow cannot follow another (one hop): the list is

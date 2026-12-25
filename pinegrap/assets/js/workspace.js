@@ -2321,8 +2321,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2365,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2717,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 
@@ -10838,7 +10847,30 @@
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -23900,6 +23932,8 @@
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
                                 } else {
                                     toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
                                 }
@@ -23960,7 +23994,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);

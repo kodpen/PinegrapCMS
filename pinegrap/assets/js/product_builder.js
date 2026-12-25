@@ -3689,10 +3689,16 @@
         $('#pg_pb_access_quantity').text((days > 0) ? daysForTwo(days) : '').toggleClass('d-none', days < 1);
     }).trigger('input');
 
-    /* When access opens is asked of a product that sells some. */
-    $('#membership_renewal, #grant_private_access').on('input change', function () {
+    /* When access opens is asked of a product that sells some, or puts its
+       buyer into a contact group; with the switch off the group's own box
+       says that it does not wait. */
+    $('#membership_renewal, #grant_private_access, #contact_group_id, #access_when_paid').on('input change', function () {
+
+        var group = parseInt($('#contact_group_id').val(), 10) > 0;
+
         $('#access_when_paid').closest('.col-12').toggleClass('d-none',
-            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked'));
+            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked') && !group);
+        $('#pg_pb_group_before_payment').toggleClass('d-none', !group || $('#access_when_paid').is(':checked'));
     });
 
     /* The save button says where it goes. With a product form switched on the

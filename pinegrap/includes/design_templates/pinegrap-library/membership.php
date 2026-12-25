@@ -227,14 +227,23 @@ $membership_pages[] = array_merge($mail_settings, array(
 
 // ── Widgets ─────────────────────────────────────────────────────────────
 
-// The card request's details, for its e-mails. The proof of address stays
-// out of the e-mail: it is opened from the request's page.
-$mail_membership = function () use ($mail_box, $mail_line, $span, $bind, $sample_card_kind, $sample_home_branch, $sample_birth, $sample_address) {
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
+// The card request's details, for its e-mails. The proof of address is not
+// named there either: it is opened from the request's page.
+$mail_membership = function ($word) use ($mail_box, $mail_line, $span, $bind, $sample_card_kind, $sample_home_branch, $sample_address, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Card'), array($span($sample_card_kind, '', lang('Card'), $bind('card_kind')))),
         $mail_line(lang('Home Branch'), array($span($sample_home_branch, '', lang('Home Branch'), $bind('home_branch')))),
-        $mail_line(lang('Date of Birth'), array($span($sample_birth, '', lang('Date of Birth'), $bind('birth_date')))),
+        $mail_answered(lang('Date of Birth'), 'birth_date', $word),
         $mail_line(lang('Address'), array($span($sample_address, '', lang('Address'), $bind('address')))),
+        $mail_answered(lang('Proof of Address'), 'proof_of_address', $word),
     ), lang('Library Card Request'));
 };
 // The reservation's title and pick-up branch, for its e-mails.
@@ -316,9 +325,11 @@ $membership_widgets = array(
                     // file itself is the value the row is judged by.
                     $span('proof-of-address.pdf', 'pg-field-value d-none', lang('Value'), $bind('proof_of_address')),
                     $link('proof-of-address.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'proof_of_address', 'text' => 'proof_of_address'))),
+                        '_bindings' => array('href' => 'proof_of_address', 'text' => 'proof_of_address__file_name'))),
                 ), true),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_membership_notes,
@@ -378,6 +389,8 @@ $membership_widgets = array(
                 $detail(lang('Pick-up Branch'), '', lang('Pick-up Branch'), $bound($sample_pickup, 'pickup_branch')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_reservation_notes,
@@ -399,7 +412,7 @@ $membership_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new library card request')),
             $mail_para(lang('It came from the join form. Check the proof of address on the request\'s page, set the status and write to the reader there; what you write reaches them by e-mail.')),
-            $mail_membership(),
+            $mail_membership(lang('Answered, see the record')),
             $mail_sender($sample_membership_notes),
             $mail_button(lang('Open the request'), '{{page:membership_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -410,7 +423,7 @@ $membership_widgets = array(
             $mail_heading(lang('We received your library card request')),
             $mail_greeting(),
             $mail_para(lang('Thank you. We check your details within two working days and tell you on the request\'s page and by e-mail when your card is ready to collect.')),
-            $mail_membership(),
+            $mail_membership(lang('Your answer has reached us')),
             $mail_para(lang('Bring the same proof of address when you collect your card.')),
             $mail_button(lang('Open my request'), '{{page:membership_view}}?r=^^reference_code^^'),
             $mail_new_account(),

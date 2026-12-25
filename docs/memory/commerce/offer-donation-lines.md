@@ -21,6 +21,6 @@ description: Donation lines and offers: never the cheapest item, never discounte
 - A line already zeroed by the old code keeps its 0 until the visitor types the amount again; nothing restores it.
 
 ## What is still open?
-- The cheapest item can still be a gift card product or a subscription line (a free subscription line is free in every period). Whether that is wanted is an offer decision; not changed.
+- The cheapest item can still be a gift card product (#20540) or a subscription line (a free subscription line is free in every period). Whether that is wanted is an offer decision; not changed.
 
 Related: docs/memory/commerce/order-discount-donation.md, docs/memory/commerce/offer-discounted-units.md, docs/memory/commerce/offer-gift-lines.md, docs/memory/commerce/cart-widget-rows-and-groups.md

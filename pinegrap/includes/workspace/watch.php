@@ -328,6 +328,7 @@ function ws_events_catalog()
             'erp.edoc.received'        => array('label' => lang('An e-document is received'), 'when' => lang('When an incoming e-document is read from the provider'), 'record' => 'edoc', 'right' => 'erp', 'filter' => ''),
             'erp.quote.accepted'       => array('label' => lang('A sales quote is accepted'), 'when' => lang('When a sales quote is accepted'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
             'erp.quote.rejected'       => array('label' => lang('A sales quote is rejected'), 'when' => lang('When a sales quote is rejected'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
+            'erp.quote.change_requested' => array('label' => lang('A change of a sales quote is asked for'), 'when' => lang('When a customer asks for a change of a sales quote through its link'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
         );
     }
 
