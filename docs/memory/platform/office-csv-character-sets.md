@@ -17,6 +17,6 @@ module: office
 ## What does the control do after a pick?
 - It says what the sheet is read in: a button pressed, or the page shown in the list with neither button pressed. The focus stays on the control that was changed.
 - A choice made while an answer is awaited wins: the older answer is dropped (arrow keys walk the list faster than the server answers). A refused request leaves the sheet, and the list goes back to what it was read in.
-- A byte with no letter in the page read shows as U+FFFD, in the two-byte pages too (`pg_csv_country_utf8()`).
+- A byte with no letter in the page read shows as U+FFFD, in the two-byte pages too (`pg_csv_country_utf8()`, which marks FF itself: mbstring before PHP 8.1 gives a letter for it in GB18030 and CP950).
 - Only the preview follows it. Nothing is stored; "Save as data" in the same window and every import guess again (`core/csv-import-feedback.md`).
 - Tests: `tests/office_csv_test.php`.

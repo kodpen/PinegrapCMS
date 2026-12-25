@@ -306,10 +306,18 @@ function pg_csv_country_utf8($bytes, $encoding)
 
     $before = mb_substitute_character();
     mb_substitute_character(0xFFFD);
-    $text = (string) mb_convert_encoding((string) $bytes, 'UTF-8', $encoding);
+
+    // The byte FF is no part of a character in any of these sets, but an older
+    // mbstring gives a letter for it in GB18030 and CP950.
+    $parts = explode("\xFF", (string) $bytes);
+
+    foreach ($parts as $i => $part) {
+        $parts[$i] = (string) mb_convert_encoding($part, 'UTF-8', $encoding);
+    }
+
     mb_substitute_character($before);
 
-    return $text;
+    return implode("\xEF\xBF\xBD", $parts);
 }
 
 /**
