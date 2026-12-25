@@ -1041,6 +1041,11 @@ foreach ($order_items as $order_item) {
 // products.short_description is the name the shopper sees; order_items.product_name
 // carries the item code, which means nothing to them in a warning.
 foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
+    // goods that can be collected may be alone; the submit asks again with the
+    // chosen method
+    if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'], false)) {
+        continue;
+    }
     $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
     break;
 }
