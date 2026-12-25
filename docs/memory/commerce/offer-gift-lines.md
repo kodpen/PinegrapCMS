@@ -15,7 +15,8 @@ description: An offer's gift line ('add product' result): the price it is charge
 - Several recipients: an order-scope offer asks `get_ship_to_id_for_offer_gift()` (the one paying recipient, else the claim button asks); a recipient-scope offer walks the cart's recipients and skips group 0, the items that are not shipped, which is no recipient.
 
 ## When is a free gift not placed by itself?
-- The checkout refuses a free line (`price <= 0`) alone in a recipient (`pg_free_lines_alone()`; not a piece "cheapest" freed). So a free shippable gift is only placed where a paid line is: with one recipient `apply_offer_gift_to_cart()` returns `false` when the buyer's recipient (`pg_single_recipient_ship_to_id()`, looked up without opening it) has none (`pg_ship_to_has_paid_line()`), and `apply_offers_to_cart()` keeps the offer in `pending_offers` for the claim button, as the multi-recipient branch does. With several recipients `get_ship_to_id_for_offer_gift()` already answers 0.
+- The checkout refuses a free line (`price <= 0`) alone in a recipient (`pg_free_lines_alone()`; not a piece "cheapest" freed).
+- So a free shippable gift is only placed where a paid line is: with one recipient `apply_offer_gift_to_cart()` returns `false` when the buyer's recipient (`pg_single_recipient_ship_to_id()`, looked up without opening it) has none (`pg_ship_to_has_paid_line()`), and `apply_offers_to_cart()` keeps the offer in `pending_offers` for the claim button, as the multi-recipient branch does. With several recipients `get_ship_to_id_for_offer_gift()` already answers 0.
 - The gift-line pass at the top of `apply_offers_to_cart()` applies the same rule in both modes: when the last paid line leaves the recipient, the free gift there is removed (not refused) and the offer goes back to "request it". A gift the shopper claimed and a gift with a price above 0 are not touched.
 
 ## What was the symptom? (#983, PR #1137)

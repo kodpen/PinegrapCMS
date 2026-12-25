@@ -15,14 +15,16 @@ module: ecommerce
 - On a sandbox: every second bottle half price for 1 to 5 pieces, an amount off every third, a product offer, a gift, an order discount and a second offer of the same code beside it, one product on two lines, lines saved for later. A second pass changed nothing.
 - An order of five at 10.00 and one at 5.00: 40.00 plus 3.30 tax in the cart, at checkout, on the receipt, the order and its ERP invoice.
 - Edit Offer and All Offers at 1440 and 390 px, light and dark; quick edit and Duplicate keep both switches; the API's answer and a Workspace proposal take them as true, false, 1 or 0.
-- In the code: market currencies, prices that hold their tax, a member's agreed price, a repeated order (offers are weighed again), the refund estimate, Create Order (applies no offer).
+- A member's agreed prices (10% off all, one product at 3.00) and a bundle in the condition, which counts as one piece. Half price on a piece whose agreed price is already below half gives nothing: the two never stack.
+- The refund estimate of that order in two parts comes to its 43.30.
+- In the code: market currencies, prices that hold their tax, a repeated order (offers are weighed again), Create Order (applies no offer).
 
 ## What was left?
 - #20540: a gift card can be the cheapest item, and the card made is worth the lowered price. #20541: the result ignores the scope "Recipient". Both need a decision.
 - `pg_offer_covered_units()` works the count out of a rounded average: on a long line with a small discount (30 pieces of 1.00, every third 10% off) it reads 12 for 10. It matters only when a gift takes more pieces than stand at full price.
 
 ## What was not walked?
-- A bundle in such an offer, a return on its screen, the order's e-mail, the designer's cart widget, an ERP price list with a signed-in member.
+- A return on its screen, the order's e-mail, the designer's cart widget.
 
 Tests: `tests/offer_free_piece_alone_test.php`, `tests/offer_every_n_cheapest_test.php`.
 
