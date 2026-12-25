@@ -2759,6 +2759,7 @@
     "{var:1} product{suffix:1} will have no other zone and cannot be shipped, and {var:2} shipping method{suffix:2} will have no other zone and will never be offered.": "Başka bölgesi kalmayan {var:1} ürün gönderilemeyecek, başka bölgesi kalmayan {var:2} nakliye yöntemi de hiç sunulmayacak.",
     "{var:1} product{suffix:1} will have no other zone and cannot be shipped.": "Başka bölgesi kalmayan {var:1} ürün gönderilemeyecek.",
     "{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.": "{var:1} ürün son birkaç adede indi, ama henüz tükenmedi.",
+    "{var:1} product{suffix:1} {suffix:2} running low in stock.": "{var:1} ürünün stoku azalıyor.",
     "{var:1} product{suffix:1} {var:2}.": "{var:1} ürün {var:2}.",
     "{var:1} promoted result{suffix:1}": "{var:1} öne çıkan sonuç",
     "{var:1} proposal": "{var:1} öneri",

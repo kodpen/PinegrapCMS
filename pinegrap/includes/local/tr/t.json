@@ -6730,6 +6730,7 @@
     "The loop of {var:1} has no box in it.": "{var:1} döngüsünün içinde hiç kutu yok.",
     "The loop of {var:1} needs an arrow on each into the boxes it repeats.": "{var:1} döngüsü, yinelediği kutulara giden bir \"her biri\" okuna ihtiyaç duyar.",
     "The loop of {var:1} never reaches its End box {var:2}.": "{var:1} döngüsü {var:2} Son kutusuna hiç ulaşmıyor.",
+    "The low-stock number could not be saved.": "Stok azaldı sayılan adet kaydedilemedi.",
     "The lowest count each product should have before it is bought again; the ones at or below it are listed on the stock screen and the ERP dashboard.": "Her ürünün yeniden alınmadan önce inmemesi gereken en düşük sayı; minimumunda ya da altında olanlar stok ekranında ve ERP panosunda listelenir.",
     "The lowest rate a day, the number the list sorts on, without the currency.": "En düşük günlük fiyat; listenin sıraladığı sayı, para birimi olmadan.",
     "The lowest rate of each room for a night, room only. The reception confirms the price for your dates.": "Her odanın bir gecelik en düşük fiyatı, sadece oda. Resepsiyon tarihleriniz için fiyatı onaylar.",
