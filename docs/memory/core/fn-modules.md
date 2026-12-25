@@ -496,7 +496,7 @@ description: Generated from the module field of the memory files: each includes/
 - `list_table_edit`: [[list-table-quick-edit-hunt]], [[list-table-quick-edit-pages]], [[list-table-quick-edit-values]]
 - `list_view_export`: [[list-view-excel-export]], [[list-view-export-action]], [[list-view-export-core]], [[list-view-export-hunt]], [[list-view-export-printed]], [[list-view-export-values-commerce]], [[list-view-export-values-rest]]
 - `listen`: [[listen-script]]
-- `local_order`: [[api-sale-credit-hunt]], [[association-dues-hunt]], [[counter-sale-base-currency]], [[counter-sale-cash-rounding]], [[counter-sale-tax-exempt]], [[counter-sale-whole-units]], [[dealer-buys-hunt]], [[erp-counter-sale-completion]], [[tax-rate-changed-hunt]]
+- `local_order`: [[api-sale-credit-hunt]], [[association-dues-hunt]], [[counter-sale-base-currency]], [[counter-sale-cash-rounding]], [[counter-sale-contact-rule]], [[counter-sale-tax-exempt]], [[counter-sale-whole-units]], [[dealer-buys-hunt]], [[erp-counter-sale-completion]], [[tax-rate-changed-hunt]]
 - `log_clear`: [[log-screens-one-clear]]
 - `log_filters`: [[log-screens-shared-filters]]
 - `log_notices`: [[log-screens-one-notice]]
