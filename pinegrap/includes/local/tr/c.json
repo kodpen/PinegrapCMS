@@ -5681,6 +5681,7 @@
     "Customers outside the team": "Ekip dışından müşteriler",
     "Customers pick up their orders at {var:1}, so it cannot be closed to sale. Choose another pickup location in these shipping methods first: {var:2}.": "Müşteriler siparişlerini {var:1} konumundan teslim aldığı için burası satışa kapatılamaz. Önce şu gönderim yöntemlerinde başka bir teslim alma konumu seçin: {var:2}.",
     "Customers read it as you type it, on quotes, invoices and payment reminders. With the country code, customers abroad can call it too.": "Müşteriler yazdığınız gibi görür: tekliflerde, faturalarda ve ödeme hatırlatmalarında. Ülke koduyla yazarsanız yurt dışındaki müşteriler de arayabilir.",
+    "Customers the file marks tax exempt: {var:1}": "Dosyanın vergiden muaf dediği müşteriler: {var:1}",
     "Customers who bought the headphones often took these two as well.": "Kulaklığı alan müşteriler çoğu zaman bu ikisini de aldı.",
     "Customers who share a membership number are extended together.": "Aynı üyelik numarasını paylaşan müşteriler birlikte uzatılır.",
     "Customers' SMS could not be read from {var:1}: {var:2}": "Müşteri SMS'leri {var:1} üzerinden okunamadı: {var:2}",

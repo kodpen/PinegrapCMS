@@ -5632,6 +5632,7 @@
     "Customers outside the team": "Kunden außerhalb des Teams",
     "Customers pick up their orders at {var:1}, so it cannot be closed to sale. Choose another pickup location in these shipping methods first: {var:2}.": "Kunden holen ihre Bestellungen an {var:1} ab, daher kann er nicht für den Verkauf geschlossen werden. Wählen Sie zuerst in diesen Versandarten einen anderen Abholort: {var:2}.",
     "Customers read it as you type it, on quotes, invoices and payment reminders. With the country code, customers abroad can call it too.": "Kunden lesen sie so, wie Sie sie eingeben: auf Angeboten, Rechnungen und Zahlungserinnerungen. Mit der Landesvorwahl können auch Kunden im Ausland anrufen.",
+    "Customers the file marks tax exempt: {var:1}": "Kunden, die die Datei als steuerbefreit kennzeichnet: {var:1}",
     "Customers who bought the headphones often took these two as well.": "Kunden, die den Kopfhörer kauften, nahmen oft auch diese beiden.",
     "Customers who share a membership number are extended together.": "Kunden mit derselben Mitgliedsnummer werden gemeinsam verlängert.",
     "Customers' SMS could not be read from {var:1}: {var:2}": "SMS der Kunden konnten nicht von {var:1} gelesen werden: {var:2}",
