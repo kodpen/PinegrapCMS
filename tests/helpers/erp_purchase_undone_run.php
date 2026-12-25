@@ -42,6 +42,7 @@ foreach (array(
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'purchase\', doc_type DEFAULT \'invoice\', order_id INTEGER DEFAULT 0, issue_date, currency DEFAULT \'TRY\', exchange_rate REAL DEFAULT 1',
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
+    'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER DEFAULT 0, costed_quantity REAL DEFAULT 0, last_cost INTEGER DEFAULT 0, last_cost_date DEFAULT \'0000-00-00\', last_move_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, product_id INTEGER, invoice_id INTEGER, line_id INTEGER, kind, direction, quantity REAL, cost_total INTEGER, unit_cost INTEGER,'
         . ' stock_wanted INTEGER, stock_applied INTEGER DEFAULT 0, stock_after INTEGER DEFAULT 0, reverses_id INTEGER DEFAULT 0, doc_date, created_by INTEGER, created_at INTEGER, UNIQUE (kind, line_id, product_id)',
@@ -76,6 +77,13 @@ function db_items($sql)
 function db_item($sql)
 {
     return db_items($sql)[0] ?? '';
+}
+
+function db_values($sql)
+{
+    global $pdo;
+
+    return $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
 }
 
 function db_value($sql)
