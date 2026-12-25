@@ -22761,6 +22761,16 @@ const StyleDesigner = (function () {
         var c = regionData && regionData.country_words;
         return !c || c.tax_office !== false;
     }
+    // The tax number box of a starter as the site draws it: 10 or 11 digits
+    // for a Turkish store, elsewhere a VAT id or the country's own number,
+    // without the digits pattern (pg_vat_tax_number_attrs_fit()).
+    function _sdTaxNumberBox() {
+        var c = regionData && regionData.country_words;
+        var box = c && c.tax_number;
+        return (box && box.hint)
+            ? { width: String(box.width), hint: box.hint, digits: false }
+            : { width: '11', hint: _sdT('11 digits for a person, 10 for a company.'), digits: true };
+    }
     function _sdAddrKey(text) {
         return String(text).replace(/[*:]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
     }
@@ -80886,12 +80896,12 @@ const StyleDesigner = (function () {
                             sem('div', 'col-12 col-md-6 mb-3', [
                                 lbl('tax_number', _sdT('ID or Tax Number')),
                                 input('tax_number', 'text', '', false, false, [
-                                    { name: 'inputmode',    value: 'numeric' },
-                                    { name: 'maxlength',    value: '11' },
-                                    { name: 'pattern',      value: '[0-9]{10,11}' },
+                                    { name: 'inputmode',    value: _sdTaxNumberBox().digits ? 'numeric' : 'text' },
+                                    { name: 'maxlength',    value: _sdTaxNumberBox().width },
+                                    _sdTaxNumberBox().digits ? { name: 'pattern', value: '[0-9]{10,11}' } : null,
                                     { name: 'autocomplete', value: 'off' }
-                                ]),
-                                sem('div', 'form-text', _sdT('11 digits for a person, 10 for a company.'))
+                                ].filter(Boolean)),
+                                sem('div', 'form-text', _sdTaxNumberBox().hint)
                             ]),
                             _sdTaxOfficeAsked() ? fld('col-12 col-md-6 mb-3', _sdT('Tax Office'), 'tax_office', 'text') : null
                         ].filter(Boolean)),
@@ -83590,7 +83600,7 @@ const StyleDesigner = (function () {
                             _swAcctSelect(_sdT('Country'), apId + '_country', 'business_country', 'col-sm-6')
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Tax') }, [
-                            _swAcctField(_sdT('Tax Number'), apId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: '11' }] }),
+                            _swAcctField(_sdT('Tax Number'), apId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: _sdTaxNumberBox().width }] }),
                             _sdTaxOfficeAsked() ? _swAcctField(_sdT('Tax Office'), apId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: '100' }] }) : null
                         ].filter(Boolean)),
                         createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap gap-2 align-items-center mt-2', customName: _sdT('Buttons') }, [
@@ -84225,7 +84235,7 @@ const StyleDesigner = (function () {
                         _swAcctField(_sdT('Email'), biId + '_email', 'email', 'billing_email_address', { required: true, autocomplete: 'email', colCss: 'col-sm-6', attrs: biMax(100) })
                     ]),
                     createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Tax') }, [
-                        _swAcctField(_sdT('Tax Number'), biId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: biMax(11) }),
+                        _swAcctField(_sdT('Tax Number'), biId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: biMax(_sdTaxNumberBox().width) }),
                         _sdTaxOfficeAsked() ? _swAcctField(_sdT('Tax Office'), biId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: biMax(100) }) : null
                     ].filter(Boolean)),
                     biOptional('has_custom_field_1', _swAcctField(_sdT('Custom field 1 label'), biId + '_cf1', 'text', 'custom_field_1', { attrs: biMax(255) }), '__custom_field_1_label'),
