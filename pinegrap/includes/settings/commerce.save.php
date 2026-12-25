@@ -202,6 +202,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // Points to store credit: the smallest conversion is an amount of money.
+    $credit_points_refusal = array_key_exists('credit_points_per_unit', $_POST) ? pg_credit_points_smallest_refusal(post_value('credit_points_smallest')) : '';
+
+    if ($credit_points_refusal !== '') {
+        $liveform->mark_error('credit_points_smallest', h($credit_points_refusal));
+    }
+
     // Referral programme: every box checked before any write.
     $referral_decision = null;
 

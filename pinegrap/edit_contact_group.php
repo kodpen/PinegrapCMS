@@ -256,7 +256,7 @@ if (!$_POST) {
 
         $minimum_order_posted = $may_set_minimum_order ? pg_minimum_order_posted($_POST['minimum_order'] ?? '') : 0;
 
-        $minimum_order_refusal = $may_set_minimum_order ? pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id)) : '';
+        $minimum_order_refusal = $may_set_minimum_order ? pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id), $_POST['minimum_order'] ?? '') : '';
 
         if ($minimum_order_refusal !== '') {
             $liveform->mark_error('minimum_order', h($minimum_order_refusal));

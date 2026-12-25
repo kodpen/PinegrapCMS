@@ -1850,6 +1850,17 @@ function local_sale_number_separators()
 }
 
 /**
+ * The hint of an empty amount box: 0.00, with a third decimal in a currency
+ * counted in thousandths.
+ *
+ * @return string
+ */
+function local_sale_amount_hint()
+{
+    return '0' . local_sale_number_separators()['decimal'] . str_repeat('0', max(2, pg_currency_written_decimals(pg_shop_currency_code())));
+}
+
+/**
  * The same amount as plain text, for JSON a script puts in with
  * textContent: the currency symbol is stored as an HTML entity (&#8378;).
  *
@@ -2326,7 +2337,7 @@ function local_sale_render_pay($user)
         foreach (array(1, 2) as $part) {
             $parts .= '<div class="row g-1 mb-1" data-sale-part="' . $part . '">'
                 . '<div class="col-6"><select class="form-control form-control-sm" data-part-method aria-label="' . h(lang(array('string' => 'Part {var:1}: how it is paid', 'vars' => $part))) . '">' . $part_methods . '</select></div>'
-                . '<div class="col-6"><input type="text" class="form-control form-control-sm text-end fw-semibold" data-part-amount inputmode="decimal" autocomplete="off" placeholder="0' . h(local_sale_number_separators()['decimal']) . '00" aria-label="' . h(lang(array('string' => 'Part {var:1}: amount', 'vars' => $part))) . '"></div>'
+                . '<div class="col-6"><input type="text" class="form-control form-control-sm text-end fw-semibold" data-part-amount inputmode="decimal" autocomplete="off" placeholder="' . h(local_sale_amount_hint()) . '" aria-label="' . h(lang(array('string' => 'Part {var:1}: amount', 'vars' => $part))) . '"></div>'
                 . '<div class="col-12"><select class="form-control form-control-sm" data-part-till aria-label="' . h(lang(array('string' => 'Part {var:1}: till or bank account', 'vars' => $part))) . '">' . $part_tills . '</select></div>'
                 . '</div>';
         }
@@ -2351,7 +2362,7 @@ function local_sale_render_pay($user)
     // it is stored.
     $output .= '<div class="pg-kasa pg-sale-recv" data-sale-when="cash"><label class="form-label" for="pg_sale_received">' . lang('Received') . '</label>'
         . '<label class="form-control form-control-lg form-adorn"><span class="form-adorn-text" aria-hidden="true">' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '</span>'
-        . '<input type="text" class="form-ghost fw-semibold" id="pg_sale_received" inputmode="decimal" autocomplete="off" placeholder="0' . h(local_sale_number_separators()['decimal']) . '00"></label>'
+        . '<input type="text" class="form-ghost fw-semibold" id="pg_sale_received" inputmode="decimal" autocomplete="off" placeholder="' . h(local_sale_amount_hint()) . '"></label>'
         . '<div class="pg-sale-quick" id="pg_sale_quick"></div>'
         . '<div class="pg-sale-change" id="pg_sale_change" hidden><span></span><b></b></div>'
         . (!$erp ? '<div class="pg-sale-note mt-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('This amount is not stored; it only works out the change.') . '</span></div>' : '')

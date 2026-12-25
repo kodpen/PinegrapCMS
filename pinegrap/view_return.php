@@ -146,16 +146,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'refund') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 
-        $cents = pg_return_amount_cents(isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '');
+        $refund_asked = pg_return_refund_plan($return);
+        $refund_currency = ($refund_asked !== null) ? pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE) : '';
+        $refund_typed = isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '';
+        $cents = pg_return_amount_cents($refund_typed, $refund_currency);
 
         if ($cents < 0) {
             $refuse('refund_amount', lang('Enter the amount to refund, such as 120 or 120.50.'));
         }
 
-        $refund_asked = pg_return_refund_plan($return);
-
         if ($refund_asked !== null) {
-            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE), $refund_asked['suggested']);
+            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, $refund_currency, $refund_asked['suggested'], $refund_typed);
 
             if ($fraction !== '') {
                 $refuse('refund_amount', $fraction);

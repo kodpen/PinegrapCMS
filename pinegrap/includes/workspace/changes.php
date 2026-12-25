@@ -1805,7 +1805,7 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         $price = erp_money_out_currency($price, $currency);
     } else {
         $separators = function_exists('erp_number_separators') ? erp_number_separators() : array('decimal' => '.', 'thousands' => ',');
-        $price = number_format($price / 100, 2, $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
+        $price = number_format($price / 100, max(2, pg_money_decimals($price / 100, $currency)), $separators['decimal'], $separators['thousands']) . (($currency !== '') ? ' ' . $currency : '');
     }
 
     $parts = array(
