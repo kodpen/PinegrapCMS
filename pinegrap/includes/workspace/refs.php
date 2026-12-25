@@ -121,7 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
-                // The address, the phones and the parcels the order carries.
+                // The address, the phones, the parcels and the payment's
+                // number the order carries.
                 'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',

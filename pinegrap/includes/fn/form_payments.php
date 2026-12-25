@@ -311,6 +311,8 @@ function pg_form_payment_order_columns($fee, $contact, $product_name, $currency,
         'subtotal'                => $amount,
         'total'                   => $amount,
         'offline_payment_allowed' => ($offline_on && !empty($fee['offline'])) ? 1 : 0,
+        // No box asks about mailings on this path, and the column starts at 1.
+        'opt_in'                  => 0,
     );
 
     $item = array(

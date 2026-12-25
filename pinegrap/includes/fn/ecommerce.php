@@ -2619,16 +2619,13 @@ function pg_order_card_data_sweep_where(): string
  * The general job's card data sweep, at most once an hour (a tick between
  * passes reads one small file under data/temp). The export and Remove Card
  * Data clear at once; this catches every other path that processes an order
- * (status edits in the list, the external API, Workspace, ShipWorks).
+ * (status edits in the list, the external API, Workspace, ShipWorks). It runs
+ * with the shop switched off too: its last orders are processed after that.
  *
  * @return int orders cleared
  */
 function pg_order_card_data_sweep(): int
 {
-    if (!defined('ECOMMERCE') || !ECOMMERCE) {
-        return 0;
-    }
-
     $path = PG_FUNCTIONS_DIR . '/data/temp/card_data_swept.txt';
     $last = is_file($path) ? (int) @file_get_contents($path) : 0;
     $now = time();
@@ -13179,6 +13176,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . (((string) $row['access_when_paid'] === '1') ? 1 : 0) . "',";
     }
 
+    // A copy is made to order as its product is.
+    if (array_key_exists('proof_required', $row)) {
+        $columns .= 'proof_required,';
+        $values .= "'" . (((string) $row['proof_required'] === '1') ? 1 : 0) . "',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 
@@ -14758,6 +14761,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // context the code does not (a customer phoned, the courier returned the
     // parcel). A form record's own delete ends its unpaid fee whoever deletes
     // it. The refusal comes before the refund is tried or anything is written.
+    $refund_unread = false;
+
     if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $answer = pg_customer_order_cancel_answer($order_id);
@@ -14765,6 +14770,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         if (!$answer['can']) {
             return array('status' => ($answer['reason'] === 'shipped') ? 'shipped' : 'closed', 'message' => pg_customer_order_cancel_text($answer), 'refund_status' => '', 'order_id' => $order_id);
         }
+
+        $refund_unread = $answer['unread'];
     }
 
     // $attempt_refund overrides the config define when the caller is explicit
@@ -14790,6 +14797,14 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
         pg_order_card_uncharged($order)
     );
+
+    // A customer's cancel that rests on something deleted since never gives
+    // the money back by itself, whoever asked for it: staff look first.
+    $refund_unread = $refund_unread && ($payment_plan['action'] === 'void');
+
+    if ($refund_unread) {
+        $payment_plan['action'] = 'manual';
+    }
 
     // A void gives the whole payment back. Part of that money can pay another
     // invoice by now (freed from this order's after a return): a person is
@@ -14990,6 +15005,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // record the outcome on the order row so the operator can audit.
     $refund_status_outcome = '';
     $refund_reference      = '';
+    $refund_refusal        = '';
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
@@ -15031,6 +15047,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
+        $refund_refusal        = $cancel_outcome['refusal'];
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -15054,6 +15071,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 'vars'   => array($order_log_number, pg_staff_lang(function () use ($elsewhere) {
                     return pg_refund_elsewhere_text($elsewhere);
                 })))));
+        }
+        if ($refund_unread) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself. The customer cancelled it, and an event, product, booking or form it rests on could not be read, so check whether anything of it was used or begun.',
+                'vars'   => array($order_log_number))));
         }
     }
 
@@ -15122,6 +15144,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'status'        => 'success',
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
+        // The payment service's own words for a void it refused.
+        'refund_refusal' => $refund_refusal,
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
         'subscriptions'  => $subscriptions,
@@ -15255,6 +15279,34 @@ function pg_order_refund_instruction($payment_method, $provider = '')
     return ((string) $provider !== '')
         ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
+}
+
+// Why the payment service gave no money back on a cancellation, in its own
+// words ($refusal, process_order_cancellation()'s refund_refusal), HTML; ''
+// when it gave no reason. A payment the buyer's bank has taken back is refused
+// this way, and must not be refunded once more.
+function pg_order_refund_refusal_text($provider, $refusal)
+{
+    $refusal = trim((string) $refusal);
+
+    if ($refusal === '') {
+        return '';
+    }
+
+    return lang(array('string' => 'The answer of {var:1}: {var:2}', 'vars' => array(
+        h(((string) $provider !== '') ? $provider : lang('the payment service')), h($refusal))));
+}
+
+// What the panel says beside a refund still waiting on a cancelled order: a
+// payment the buyer took back at their bank has gone back already. '' for a
+// bank transfer, which no bank takes back that way. Plain text.
+function pg_order_refund_taken_back_text($payment_method)
+{
+    if (in_array((string) $payment_method, array('', 'Offline Payment'), true)) {
+        return '';
+    }
+
+    return lang('If the buyer\'s bank has already taken this payment back from you (a chargeback), do not refund it as well: only mark the refund as processed.');
 }
 
 // What a bulk cancel on the Orders list tells the operator about money, as
@@ -17679,6 +17731,7 @@ function pg_products_import_fixed_column($heading)
         'private_folder_id' => 'private_folder',
         'private_days' => 'private_days',
         'access_when_paid' => 'access_when_paid',
+        'proof_required' => 'proof_required',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',

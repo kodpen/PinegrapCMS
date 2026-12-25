@@ -14,7 +14,7 @@ module: payments
 
 ## How often is it told?
 - Once per order in 24 hours: the subject of `pg_ops_alert()` is `order_<id>`, `pg_payment_alert_subject()` (`platform/ops-alerts.md`), so another order's payment is told the same day and a repeated request is not. A second unanswered try on the same order writes only its Site Log line.
-- None when a `payment_notice` row of the last day already names the order (`pg_payment_notice_names_order()`): the service's own message can be read before the checkout's wait ends.
+- None when a `payment_notice` row of the last day already names the order (`pg_payment_notice_names_order()`): the service's own message can be read before the checkout's wait ends. It names a placed order by its order number, so the rule is not used where another order has this row id as its number.
 - None when that message completed the order with the payment the visitor went away with (`pg_payment_unclear_settled()`).
 
 ## What does the callback's alert do after it?
