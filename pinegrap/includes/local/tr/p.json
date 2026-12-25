@@ -364,6 +364,7 @@
     "Paid now": "Şimdi ödendi",
     "Paid on": "Ödeme tarihi",
     "Paid on delivery, on the road": "Kapıda ödemeli, yolda",
+    "Paid on the customer's behalf": "Müşteri adına ödenen",
     "Paid on {var:1} from {var:2}. The amount and the date are what left the till; to change them, cancel the expense and record it again.": "{var:1} tarihinde {var:2} hesabından ödendi. Tutar ve tarih kasadan çıkan paradır; değiştirmek için gideri iptal edip yeniden kaydedin.",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Teslimat başına ödenir ve siz Hesabım bölümünden durdurana kadar her seferinde yeniden tahsil edilir; adresi ve günü siparişten sonra sizinle kararlaştırırız.",
     "Paid tracking code mark": "Ücretli izleme kodu işareti",

@@ -29,6 +29,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * The pseudo-series a draft is filed under.
  *
@@ -124,6 +126,9 @@ function erp_invoice_series($direction = 'sales', $series = null)
  * out, so the lines still add up to the document; a unit price stays as it
  * was typed.
  *
+ * A line paid on the customer's behalf (includes/erp/on_behalf.php) carries
+ * no tax: whatever rate came with it is taken off here, for every writer.
+ *
  * A refused line says which field on which row is wrong ('field', in the
  * lines[n][name] shape the form posts), so the screen can mark it.
  *
@@ -131,7 +136,7 @@ function erp_invoice_series($direction = 'sales', $series = null)
  *                         tax_rate, and optionally product_id, unit_code,
  *                         discount_rate, offer_id, offer_discount_rate,
  *                         withholding_code, withholding_rate, tax2_rate,
- *                         source_line
+ *                         source_line, on_behalf
  * @param int   $step      pg_currency_minor_step() of the document's currency
  * @return array ['lines' => array, 'totals' => array, 'error' => string, 'field' => string]
  */
@@ -157,6 +162,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
 
     foreach ($lines_in as $index => $line) {
         $row_no++;
+        $line = erp_on_behalf_line($line);
 
         // The posted name of a field on this row, for the screen to mark.
         $field = function ($name) use ($index) {
@@ -265,6 +271,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
+            'on_behalf' => erp_on_behalf_marked($line) ? 1 : 0,
         );
 
         // The purchase order line this line stands for, or an order line's
@@ -637,8 +644,16 @@ function erp_invoice_draft_digest($invoice, $lines)
         'supplier_invoice_no', 'supplier_invoice_date', 'notes')));
 
     foreach ($lines as $line) {
-        $parts[] = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
+        $part = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
             'offer_discount_rate', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'source_line'));
+
+        // Only a marked line says so: a form opened before the update has the
+        // digest of the same draft without the mark.
+        if (erp_on_behalf_marked($line)) {
+            $part[] = 'on_behalf';
+        }
+
+        $parts[] = $part;
     }
 
     // serialize() rather than json_encode(): it takes a text that is not
@@ -702,7 +717,9 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), erp_on_behalf_invoice_lines($invoice_id));
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']));
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
     }
@@ -883,7 +900,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 . (erp_invoice_lines_have_withholding() ? "
                 withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "")
                 . (erp_invoice_lines_have_source() ? "
-                source_line = '" . escape((string) ($line['source_line'] ?? '')) . "'," : "") . "
+                source_line = '" . escape((string) ($line['source_line'] ?? '')) . "'," : "") . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
 
         if ($ok === false) {

@@ -245,6 +245,7 @@ function ws_change_types()
                 'selection_type'          => array('enum', array('checkbox', 'quantity', 'donation', 'autoselect'), lang('Selection Type'), 'selection_type'),
                 'default_quantity'        => array('int', array(1, 4294967295), lang('Default Quantity'), 'default_quantity'),
                 'tax_class'               => array('enum', array('standard', 'reduced', 'zero'), lang('Rate Class'), 'tax_class'),
+                'on_behalf'               => array('bool', 0, lang('Paid on the customer\'s behalf'), 'on_behalf'),
                 // The sale settings of product_sale_fields.php, by the names of
                 // PATCH /products/{id}/sale-settings.
                 'recurring'                               => array('bool', 0, lang('Recurring Payment'), '__sale_recurring'),
@@ -288,7 +289,7 @@ function ws_change_types()
             // pays, and who hears of it wait for a person.
             'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
                 'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
-                'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc'),
+                'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc', 'on_behalf'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -1532,7 +1533,7 @@ function ws_change_object_text($row)
  */
 function ws_change_erp_line_fields()
 {
-    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 }
 
 /**
@@ -1551,7 +1552,8 @@ function ws_change_erp_line_fields()
  * @param string $label the field as a refusal names it
  * @return array|string the lines (each with every field of
  *                      ws_change_erp_line_fields(); tax_rate null where the
- *                      product gives it), or why they are refused
+ *                      product gives it; on_behalf only when it was sent),
+ *                      or why they are refused
  */
 function ws_change_erp_lines($value, $limit, $label = 'lines')
 {
@@ -1686,11 +1688,25 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             }
         }
 
+        // A line paid on the customer's behalf carries no tax, so it needs
+        // no rate.
+        $on_behalf = $given('on_behalf') ? $line['on_behalf'] : null;
+
+        if (($on_behalf !== null) && !is_bool($on_behalf)) {
+            return lang(array('string' => '{var:1} must be true or false.', 'vars' => $where . '.on_behalf'));
+        }
+
+        if ($on_behalf) {
+            $line['tax_rate'] = $figures['tax_rate'] = 0.0;
+            $figures['tax2_rate'] = $figures['withholding_rate'] = 0.0;
+            $words['withholding_code'] = '';
+        }
+
         // The product names the line and gives its rate when they are left
         // out; a line without one names both itself.
         if ($product_id === 0) {
             foreach (array('description', 'tax_rate') as $name) {
-                if (!$given($name)) {
+                if (!$given($name) && !($on_behalf && ($name === 'tax_rate'))) {
                     return lang(array('string' => '{var:1} is required.', 'vars' => $where . '.' . $name));
                 }
             }
@@ -1707,7 +1723,7 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             'tax2_rate'        => (float) $figures['tax2_rate'],
             'withholding_code' => strtoupper($words['withholding_code']),
             'withholding_rate' => (float) $figures['withholding_rate'],
-        );
+        ) + (($on_behalf === null) ? array() : array('on_behalf' => $on_behalf));
     }
 
     return $out;
@@ -1740,7 +1756,7 @@ function ws_change_erp_lines_from_built($built)
             'tax2_rate'        => (float) ($line['tax2_rate'] ?? 0),
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
-        );
+        ) + (empty($line['on_behalf']) ? array() : array('on_behalf' => true));
     }
 
     return $out;
@@ -1813,7 +1829,9 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         lang('Unit price') . ' ' . $price,
     );
 
-    if (($line['tax_rate'] ?? null) !== null) {
+    if (!empty($line['on_behalf'])) {
+        $parts[] = lang('Paid on the customer\'s behalf');
+    } elseif (($line['tax_rate'] ?? null) !== null) {
         $parts[] = (($tax_name !== '') ? $tax_name : lang('VAT')) . ' ' . $percent($line['tax_rate']);
     }
 
@@ -7214,6 +7232,14 @@ function ws_change_erp_quote_fill($list)
             }
         }
 
+        // The product's mark is taken now, so the card shows the line as it
+        // will be written.
+        foreach (erp_on_behalf_fill_lines($lines) as $index => $line) {
+            if (!array_key_exists('on_behalf', $lines[$index]) && erp_on_behalf_marked($line)) {
+                $lines[$index] = erp_on_behalf_line(array('on_behalf' => true) + $line);
+            }
+        }
+
         foreach ($lines as $index => $line) {
             $product = $products[(int) $line['product_id']] ?? null;
 
@@ -7284,7 +7310,7 @@ function ws_change_erp_quote_data($values, $user_id)
             'withholding_code'    => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate'    => (float) ($line['withholding_rate'] ?? 0),
             'source_line'         => '',
-        );
+        ) + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
     }
 
     return array(
@@ -7375,6 +7401,10 @@ function ws_change_erp_quote_refusal($values)
         if (((float) ($line['tax2_rate'] ?? 0) > 0) && !erp_tax2_enabled()) {
             return $where . '.tax2_rate: ' . lang('The store names no second tax, so a line cannot carry one.');
         }
+
+        if (!empty($line['on_behalf']) && !erp_on_behalf_ready()) {
+            return $where . '.on_behalf: ' . lang('The database has to be updated first.');
+        }
     }
 
     $header = erp_manual_header_build($data);
@@ -7383,7 +7413,7 @@ function ws_change_erp_quote_refusal($values)
         return $header['error'];
     }
 
-    $built = erp_manual_lines_build($data['lines']);
+    $built = erp_manual_lines_build(erp_on_behalf_fill_lines($data['lines']));
 
     if ($built['error'] !== '') {
         return $built['error'];

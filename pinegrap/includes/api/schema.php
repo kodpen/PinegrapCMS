@@ -210,6 +210,7 @@ function api_schema() {
 				'custom_field_3' => '',
 				'custom_field_4' => '',
 				'tax_class' => '',
+				'on_behalf' => 'Passed on for the customer.',
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'access_when_paid' => '',
@@ -279,6 +280,7 @@ function api_schema() {
 				array('name' => 'custom_field_3',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
+				array('name' => 'on_behalf',         'in' => 'body', 'type' => 'bool',   'description' => 'A fee or duty the store pays for its customer and passes on without earning on it: a new ERP line of it is marked and carries no tax.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
@@ -329,6 +331,7 @@ function api_schema() {
 				'custom_field_3' => '',
 				'custom_field_4' => '',
 				'tax_class' => '',
+				'on_behalf' => 'Passed on for the customer.',
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units; null removes.',
 				'access_when_paid' => '',
@@ -400,6 +403,7 @@ function api_schema() {
 				array('name' => 'custom_field_3',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
+				array('name' => 'on_behalf',         'in' => 'body', 'type' => 'bool',   'description' => 'A fee or duty the store pays for its customer and passes on without earning on it: a new ERP line of it is marked and carries no tax.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')

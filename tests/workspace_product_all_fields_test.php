@@ -31,7 +31,7 @@ function workspace_product_all_fields_names()
 	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
 		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
-		'selection_type', 'default_quantity', 'tax_class');
+		'selection_type', 'default_quantity', 'tax_class', 'on_behalf');
 }
 
 function test_workspace_product_all_fields_are_in_the_catalogue()
@@ -64,7 +64,7 @@ function test_workspace_product_all_fields_tiers()
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 	}
 
-	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items') as $name) {
+	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'on_behalf') as $name) {
 		pg_assert_same(3, ws_change_tier('product', 'update', array($name), $types), $name . ' waits for a person');
 	}
 }

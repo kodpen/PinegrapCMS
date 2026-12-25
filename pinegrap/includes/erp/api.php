@@ -291,7 +291,8 @@ function erp_api_routes()
         'tax2_rate' => 'number',
         'withholding_code' => 'string',
         'withholding_rate' => 'number',
-    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. Totals cannot be sent: the answer carries them.');
+        'on_behalf' => 'boolean',
+    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it; such a line carries no tax, and any rate sent with it is taken off. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
 
     // The same lines, tied to a purchase order's lines: an invoice draft made
     // from an order names the order line each of its lines delivers, and an
@@ -1235,6 +1236,7 @@ function erp_api_routes()
                 array('name' => 'tax_amount', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The VAT as printed on the receipt, in minor units. Worked out from the rate when left out.'),
                 array('name' => 'tax_only', 'in' => 'body', 'type' => 'bool', 'description' => 'The whole amount is VAT paid at customs, on a paper with no goods: net 0, tax_rate above 0, includes_tax not read. Not for customs duty, nor for VAT declared on the return (postponed accounting, reverse charge). Off by default.'),
                 array('name' => 'tax_deductible', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the store takes the VAT back. When left out, the category decides (on unless the category is marked otherwise); off makes the VAT part of the cost and keeps it out of the deductible VAT the accountant gets.'),
+                array('name' => 'on_behalf', 'in' => 'body', 'type' => 'bool', 'description' => 'Paid on the customer\'s behalf: a fee, a duty or a charge the store passes on without earning on it. When left out, the category decides. The amounts and the VAT stay as the receipt prints them. 503 service_unavailable before the database update that adds it.'),
                 array('name' => 'supplier', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Who the receipt is from.'),
                 array('name' => 'supplier_tax_number', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'The supplier\'s tax or identity number, checked like an account\'s.'),
                 array('name' => 'document_no', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The receipt or document number.'),
@@ -1259,7 +1261,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpExpense',
             'summary' => 'Change an expense',
-            'description' => 'Changes only the fields sent. A paid expense keeps its date and its figures - they are what left the till - so on one only category_id, supplier, supplier_tax_number, document_no, description and tax_deductible can change; sending the others is refused. A cancelled expense, or one dated in a locked period, is not changed. Sending amount alone keeps includes_tax on and works the VAT out again from the rate. A dry run makes every check and its detail names the fields that would change. PATCH is accepted beside POST.',
+            'description' => 'Changes only the fields sent. A paid expense keeps its date and its figures - they are what left the till - so on one only category_id, supplier, supplier_tax_number, document_no, description, tax_deductible and on_behalf can change; sending the others is refused. A cancelled expense, or one dated in a locked period, is not changed. Sending amount alone keeps includes_tax on and works the VAT out again from the rate. A dry run makes every check and its detail names the fields that would change. PATCH is accepted beside POST.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'date', 'in' => 'body', 'type' => 'datetime'),
@@ -1270,6 +1272,7 @@ function erp_api_routes()
                 array('name' => 'tax_amount', 'in' => 'body', 'type' => 'money', 'min' => 0, 'nullable' => true, 'description' => 'null or an empty value works it out again from the rate.'),
                 array('name' => 'tax_only', 'in' => 'body', 'type' => 'bool', 'description' => 'true makes the whole amount VAT paid at customs, false splits the total by the rate again. Kept as it is when left out; refused on one that repeats.'),
                 array('name' => 'tax_deductible', 'in' => 'body', 'type' => 'bool'),
+                array('name' => 'on_behalf', 'in' => 'body', 'type' => 'bool'),
                 array('name' => 'supplier', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
                 array('name' => 'supplier_tax_number', 'in' => 'body', 'type' => 'string', 'max_length' => 32),
                 array('name' => 'document_no', 'in' => 'body', 'type' => 'string', 'max_length' => 64),

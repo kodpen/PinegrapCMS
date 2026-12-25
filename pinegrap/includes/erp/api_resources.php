@@ -999,6 +999,7 @@ function erp_api_invoice_line_present($row)
         'withholding_code' => (string) $row['withholding_code'],
         'withholding_amount' => api_money($row['withholding_amount'] ?? 0),
         'line_total' => api_money($row['line_total']),
+        'on_behalf' => erp_on_behalf_marked($row),
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
         'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
@@ -1202,6 +1203,7 @@ function erp_api_invoice_schema()
             'withholding_code' => 'string',
             'withholding_amount' => 'integer',
             'line_total' => 'integer',
+            'on_behalf' => 'boolean',
             'returned_quantity' => 'number',
             'purchase_order_line' => 'string',
             'purchase_order_replacement' => 'boolean',
@@ -2038,6 +2040,7 @@ function erp_api_expense_category_present($row)
         'sort_order' => (int) $row['sort_order'],
         'active' => ((int) $row['is_active'] === 1),
         'tax_deductible' => !isset($row['tax_deductible']) || ((int) $row['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($row),
     );
 }
 
@@ -2051,6 +2054,7 @@ function erp_api_expense_category_schema()
         'sort_order' => 'integer',
         'active' => 'boolean',
         'tax_deductible' => 'boolean',
+        'on_behalf' => 'boolean',
     );
 }
 
@@ -2120,6 +2124,7 @@ function erp_api_expense_present($row)
         'tax_base' => api_money($row['tax_base']),
         'total_base' => api_money($row['total_base']),
         'tax_deductible' => ((int) $row['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($row),
         'status' => (string) $row['status'],
         'due_date' => erp_api_date($row['due_date']),
         'paid_date' => erp_api_date($row['paid_date']),
@@ -2166,6 +2171,7 @@ function erp_api_expense_schema()
         'tax_base' => 'integer',
         'total_base' => 'integer',
         'tax_deductible' => 'boolean',
+        'on_behalf' => 'boolean',
         'status' => 'string',
         'due_date' => 'date?',
         'paid_date' => 'date?',
@@ -2430,6 +2436,12 @@ function erp_api_expenses_create($params)
         'due_date' => isset($params['due_date']) ? erp_api_day($params['due_date']) : '',
     );
 
+    // Left out, the category decides (erp_on_behalf_expense()).
+    if (array_key_exists('on_behalf', $params)) {
+        erp_api_on_behalf_check($params['on_behalf'], 'erp_expenses', 'on_behalf');
+        $data['on_behalf'] = !empty($params['on_behalf']);
+    }
+
     if ($pay) {
         $data['pay'] = true;
         $data['cash_account_id'] = (int) $params['cash_account_id'];
@@ -2524,6 +2536,11 @@ function erp_api_expenses_update($params)
             : (($due > '0000-00-00') ? $due : ''),
     );
 
+    if ($sent('on_behalf')) {
+        erp_api_on_behalf_check($params['on_behalf'], 'erp_expenses', 'on_behalf');
+        $data['on_behalf'] = !empty($params['on_behalf']);
+    }
+
     $data['tax_only'] = $sent('tax_only') ? !empty($params['tax_only']) : erp_expense_tax_only($existing);
 
     if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount') || $sent('tax_only')) {
@@ -2555,7 +2572,7 @@ function erp_api_expenses_update($params)
 
     api_dry_run_stop('updated', 'erp_expense', array(
         'id' => (int) $existing['id'],
-        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
+        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'on_behalf', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
     ));
 
     $saved = erp_expense_save($data, $owner['id'], (int) $existing['id']);
@@ -2851,6 +2868,7 @@ function erp_api_quote_line_present($line, $position, $sku)
         'withholding_code' => (string) ($line['withholding_code'] ?? ''),
         'withholding_amount' => api_money($line['withholding_amount'] ?? 0),
         'line_total' => api_money($line['line_total'] ?? 0),
+        'on_behalf' => erp_on_behalf_marked($line),
     );
 }
 
@@ -3015,6 +3033,7 @@ function erp_api_quote_schema()
             'withholding_code' => 'string',
             'withholding_amount' => 'integer',
             'line_total' => 'integer',
+            'on_behalf' => 'boolean',
         )),
         // A nested object cannot be nullable inline; a nullable reference can.
         'signature' => 'ErpQuoteSignature?',

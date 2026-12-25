@@ -371,6 +371,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_on_behalf();              // 11.0.399
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
 
 }
@@ -13367,5 +13368,34 @@ function upgrade_2026_11_0_consent_from_trail() {
 		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
 
 	}
+
+}
+
+// 11.0.399 - What the store pays for its customer and passes on without
+// earning on it (a fee, a duty, a charge): on_behalf on an invoice line, a
+// product, an expense and an expense category, whose value a new expense
+// takes (includes/erp/on_behalf.php). Nothing already there is marked. The
+// columns go in place where the server can, else each copies its table.
+function upgrade_2026_11_0_on_behalf() {
+
+	foreach (array('erp_invoice_items', 'products', 'erp_expenses', 'erp_expense_categories') as $table) {
+
+		if (install_add_columns_instant($table, array('on_behalf' => "TINYINT(1) NOT NULL DEFAULT 0"))) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_column_exists($table, 'on_behalf')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.on_behalf')));
+
+		}
+
+		install_add_column($table, 'on_behalf', "TINYINT(1) NOT NULL DEFAULT 0");
+
+	}
+
+	install_note(lang('ERP: money paid on the customer\'s behalf can be marked on products, invoice lines and expenses. Nothing already there is marked.'));
 
 }

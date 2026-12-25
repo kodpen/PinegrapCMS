@@ -2618,6 +2618,7 @@ CREATE TABLE `erp_expense_categories` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `tax_deductible` tinyint(1) NOT NULL DEFAULT 1,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_sort` (`is_active`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2687,6 +2688,7 @@ CREATE TABLE `erp_expenses` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `recurrence_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_date` (`expense_date`),
   KEY `idx_category` (`category_id`,`expense_date`),
@@ -2742,6 +2744,7 @@ CREATE TABLE `erp_invoice_items` (
   `offer_discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `withholding_amount` bigint(20) NOT NULL DEFAULT 0,
   `source_line` varchar(16) NOT NULL DEFAULT '',
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
@@ -5265,6 +5268,7 @@ CREATE TABLE `products` (
   `preorder_limit` int(10) unsigned DEFAULT NULL,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),

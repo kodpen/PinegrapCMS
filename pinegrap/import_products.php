@@ -1800,6 +1800,10 @@ function convert_column_name($column_name)
             return pg_product_customs_ready() ? $column : false;
         }
 
+        if ($column === 'on_behalf') {
+            return pg_schema_has('products', 'on_behalf') ? $column : false;
+        }
+
         if ($column === 'access_when_paid') {
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }

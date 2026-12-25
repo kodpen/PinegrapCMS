@@ -72,6 +72,7 @@ function erp_api_quote_template_schema()
             'tax2_rate' => 'number',
             'withholding_code' => 'string',
             'withholding_rate' => 'number',
+            'on_behalf' => 'boolean?',
         )),
         'updated_at' => 'datetime',
     );
@@ -101,6 +102,9 @@ function erp_api_quote_template_present($row, $user_id)
             'tax2_rate' => (float) $line['tax2_rate'],
             'withholding_code' => (string) $line['withholding_code'],
             'withholding_rate' => (float) $line['withholding_rate'],
+            // null: the line does not say, and the product decides when a
+            // quote is made from the template.
+            'on_behalf' => array_key_exists('on_behalf', $line) ? erp_on_behalf_marked($line) : null,
         );
     }
 

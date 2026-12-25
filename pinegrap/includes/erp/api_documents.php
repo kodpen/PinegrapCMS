@@ -57,6 +57,21 @@ function erp_api_line_number($value)
 }
 
 /**
+ * Refuse a mark the database has no column for yet, with the 503 the other
+ * new fields answer: left out in silence it would be lost.
+ *
+ * @param mixed  $value The on_behalf value sent
+ * @param string $table The table that would keep it
+ * @param string $field The parameter named in the refusal
+ */
+function erp_api_on_behalf_check($value, $table, $field)
+{
+    if (!empty($value) && !erp_on_behalf_ready($table)) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), $field);
+    }
+}
+
+/**
  * The lines of an invoice or a quote as sent, checked and shaped the way
  * erp_manual_lines_build() reads them.
  *
@@ -66,6 +81,10 @@ function erp_api_line_number($value)
  * them out - the rate the panel's line editor would fill in, the account's
  * zone rate for a product without its own. The figures themselves are worked
  * out by the ERP, which refuses what it would refuse from the screen.
+ *
+ * on_behalf stands on a line only when it was sent: the save keeps the stored
+ * line's mark, or takes the product's, for a line without it
+ * (erp_on_behalf_fill_lines()).
  *
  * A document whose lines are tied to a purchase order's lines takes one more
  * field per line, named by $key_field: the purchase order line's key, which
@@ -80,7 +99,7 @@ function erp_api_line_number($value)
  */
 function erp_api_lines_in($raw, $account_id, $key_field = '')
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 
     if ($key_field !== '') {
         $known[] = $key_field;
@@ -213,6 +232,17 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'source_line' => $source_line,
             'replacement' => $replacement,
         );
+
+        if ($given('on_behalf')) {
+            if (!is_bool($line['on_behalf'])) {
+                api_fail_validation(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field('on_behalf'))), $field('on_behalf'));
+            }
+
+            erp_api_on_behalf_check($line['on_behalf'], 'erp_invoice_items', $field('on_behalf'));
+            $lines[$index]['on_behalf'] = $line['on_behalf'] ? 1 : 0;
+            // A marked line carries no tax, so none is asked for.
+            $lines[$index] = erp_on_behalf_line($lines[$index]);
+        }
 
         if ($product_id > 0) {
             $product_ids[$product_id] = true;
@@ -600,6 +630,9 @@ function erp_api_invoice_draft_in($params, $kept)
         $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
             WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
     }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $lines = erp_on_behalf_fill_lines($lines, empty($kept) ? array() : erp_on_behalf_invoice_lines((int) $kept['id']));
 
     if ($sent('supplier_invoice_date')) {
         $supplier_date = ((string) $params['supplier_invoice_date'] === '') ? '' : erp_api_day($params['supplier_invoice_date']);
@@ -1618,6 +1651,9 @@ function erp_api_quote_in($params, $quote)
     } else {
         $lines = (isset($kept['lines']) && is_array($kept['lines'])) ? $kept['lines'] : erp_quote_lines($quote);
     }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $lines = erp_on_behalf_fill_lines($lines, empty($quote) ? array() : erp_quote_lines($quote));
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {
         api_fail_validation(lang('The quote cannot run out before its date.'), 'valid_until');

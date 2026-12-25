@@ -31,6 +31,8 @@ function approved_columns_test_steps()
 		'account_tax_number' => "varchar(32) NOT NULL DEFAULT ''",
 	);
 
+	$on_behalf = array('on_behalf' => 'tinyint(1) NOT NULL DEFAULT 0');
+
 	return array(
 		'upgrade_2026_11_0_order_item_access' => array('order_items' => array('access_from' => 'date DEFAULT NULL')),
 		'upgrade_2026_11_0_currency_keep_rate' => array('currencies' => array('keep_rate' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
@@ -49,6 +51,7 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_product_created' => array('products' => array('created_timestamp' => 'int(10) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_product_access_when_paid' => array('products' => array('access_when_paid' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_order_prices_with_tax' => array('orders' => array('prices_include_tax' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
+		'upgrade_2026_11_0_on_behalf' => array('erp_invoice_items' => $on_behalf, 'products' => $on_behalf, 'erp_expenses' => $on_behalf, 'erp_expense_categories' => $on_behalf),
 	);
 }
 
