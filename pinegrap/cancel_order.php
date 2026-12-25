@@ -16,11 +16,11 @@
  *      the optional Iyzipay auto-refund. Keeping that logic in one place
  *      means the bulk-cancel path in edit_orders.php shares the same code.
  *
+ * "Customers can cancel an order that has not shipped" (Site Settings,
+ * E-Commerce; pg_customer_cancel_on()) must be on for customer self-service.
+ * Operators are not blocked by it (they always have escape-hatch access).
+ *
  * Site settings (data/config.php defines):
- *   ECOMMERCE_ORDER_CANCEL_ALLOWED         — bool, must be true for customer
- *                                            self-service. Operators are NOT
- *                                            blocked by this flag (they
- *                                            always have escape-hatch access).
  *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. Blocks the
  *                                            CUSTOMER once a tracking code is
  *                                            recorded. Operators are never
@@ -77,8 +77,7 @@ $current_user_id = defined('USER_ID') ? (int) USER_ID : 0;
 // Customers need the site-wide cancel-allowed flag. Operators bypass it (they
 // already have full ecommerce access; the flag is for self-service UX).
 if (!$is_admin) {
-    $cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
-    if (!$cancel_allowed) {
+    if (!pg_customer_cancel_on()) {
         output_error(lang('Order cancellation is not enabled on this site.'));
     }
 }
