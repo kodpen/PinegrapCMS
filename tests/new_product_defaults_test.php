@@ -96,3 +96,18 @@ function test_new_product_defaults_every_door()
 		pg_assert_contains($asks, pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }
+
+// Shipping is off, so the form asked nothing: the product is stored as the
+// other doors store it, or its buyers would give no address once it is on.
+function test_new_product_defaults_shipping_not_asked()
+{
+	pg_assert_true(pg_new_product_unasked_shippable(array('selection_type' => 'quantity', 'gift_card' => '', 'grant_private_access' => '')), 'goods');
+	pg_assert_false(pg_new_product_unasked_shippable(array('gift_card' => '1')), 'a gift card');
+	pg_assert_false(pg_new_product_unasked_shippable(array('selection_type' => 'donation')), 'a donation');
+	pg_assert_false(pg_new_product_unasked_shippable(array('grant_private_access' => '1')), 'a download');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$save = strpos($source, 'function pg_pb_save_new_product()');
+	pg_assert_true(strpos($source, 'pg_new_product_unasked_shippable($common)') > $save, 'the form asks it');
+	pg_assert_true(strpos($source, '$zone_ids = pg_pb_new_product_zone_ids();') > $save, 'and gives every zone');
+}

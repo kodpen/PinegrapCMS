@@ -426,7 +426,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         }
 
         // A large sheet takes a few seconds to rewrite.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $office_version = isset($request['office_version']) ? (string) $request['office_version'] : '';
         $office_saved = ($office_kind === 'xlsx')

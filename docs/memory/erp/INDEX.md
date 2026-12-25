@@ -4,6 +4,7 @@
 
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
+- erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
 - erp-account-csv-import-export.md: ERP account CSV import wizard (steps, matching, batches, defaults) and export profiles incl. Parasut XLSX templates and erp_export_log.
@@ -127,6 +128,7 @@
 - erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own [decision: here]
 - erp-goods-bought-in-parts-hunt.md: Goods bought from a supplier that arrive in parts, from the order to the profit report (bug hunt, 2026-12-24, PR #19447): how it is entered, what was fixed, read clean, left
 - erp-held-money-named.md: Money an ERP account holds that no invoice has taken, named to the customer on My Invoices, in the invoice's e-mail and in the reconciliation letter, and set against the late payment fee
+- erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps [decision: here]
 - erp-import-vat-report-hunt.md: The bug hunt of the ERP Import Accounts screen and the VAT report (2026-12-17): files read, what it fixed, what read clean, what was left
 - erp-input-keyboards.md: Phone keyboards of ERP boxes: liveform's opt-in autocapitalize, the till IBAN, the expense VKN/TCKN, the send-by-e-mail recipient list and the account card's e-mail, phone and postcode
 - erp-internal-waybill.md: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, one open waybill per address of an order, derived invoiced state, editor reuse, units and templates. [decision: decisions-made-schema-83.md]

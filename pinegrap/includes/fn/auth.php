@@ -1515,7 +1515,7 @@ function pg_account_security_section()
         // on the row as a tooltip rather than in another column.
         $device_title = trim((string) $r['user_agent']);
         $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
-            . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
+            . lang('First seen') . ': ' . date('Y-m-d ' . pg_time_format_code(), (int) $r['created_at']);
 
         $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
         $passkey_html = '';
@@ -3509,10 +3509,17 @@ function validate_calendar_event_access($calendar_event_id)
         return false;
     }
 }
+// Whether a person has the campaign right: any role above the user role, or
+// the right to manage e-mails. $user is a validate_user() array, whose rights
+// are booleans. Pure.
+function pg_user_email_access($user)
+{
+    return ($user['role'] < 3) || ($user['manage_emails'] == true);
+}
 function validate_email_access($user)
 {
     // if user has a role greater than user role OR user has access to manage emails, return true
-    if ($user['role'] < 3 || $user['manage_emails'] == true) {
+    if (pg_user_email_access($user)) {
         return true;
         // else user does not have access, so return false
     } else {
@@ -3666,7 +3673,7 @@ function we_host()
             }
         }
         // check reverse DNS for SERVER_ADDR
-        $rdns = @gethostbyaddr($server_addr);
+        $rdns = function_exists('gethostbyaddr') ? @gethostbyaddr($server_addr) : '';
         if ($rdns && stripos($rdns, 'cpls43.srvpanel.com') !== false) {
             return true;
         }
@@ -3675,7 +3682,7 @@ function we_host()
     if ($server_addr) {
         foreach ($known_hosts as $known) {
             if (!filter_var($known, FILTER_VALIDATE_IP)) {
-                $resolved = @gethostbyname($known);
+                $resolved = function_exists('gethostbyname') ? @gethostbyname($known) : '';
                 if ($resolved && $resolved !== $known && $resolved === $server_addr) {
                     return true;
                 }
@@ -8017,8 +8024,8 @@ function initialize_developer_security()
         // The user's stored unlock is read only for a page the list locks,
         // not on every request of a signed-in user.
         if (pg_developer_page_listed($file_name, $locked_pages, $pin)) {
-            $query = "SELECT user_devpasspin FROM user WHERE user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            $query = "SELECT user_devpasspin FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error(lang('Query failed.'));
             $row = mysqli_fetch_assoc($result);
             $devpasspin = is_array($row) ? $row['user_devpasspin'] : '';
 

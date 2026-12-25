@@ -1190,21 +1190,19 @@ function pg_bundle_sale_ref($line)
  * never changes this order, its return or its invoice.
  *
  * Each tracked component with stock left goes down by its quantity per
- * bundle times the line's quantity and is announced like any sale
- * (pg_product_stock_changed()); $stock_left carries what the lines above
- * left, as the sale loops do for plain products. The bundle's own cached
- * stock follows through the refresh the announcement runs.
+ * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
+ * and is announced like any sale (pg_product_stock_changed()). The bundle's
+ * own cached stock follows through the refresh the announcement runs.
  *
  * @param int    $order_item_id
  * @param int    $bundle_id
  * @param int    $quantity      bundles sold on the line
  * @param string $source        checkout, local_sale or marketplace
- * @param array  $stock_left    product_id => stock left, carried by the caller
  * @param int    $location_id   the location the units come off with stock per
  *                              location (0: the default location)
  * @return void
  */
-function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$stock_left, $location_id = 0)
+function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $location_id = 0)
 {
     $order_item_id = (int) $order_item_id;
     $quantity = max(0, (int) $quantity);
@@ -1232,35 +1230,11 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
         // records 0, so a cancel after tracking is switched on gives none.
         $component_row = (int) mysqli_insert_id(db::$con);
 
-        if (isset($stock_left[$product_id])) {
-            $before = $stock_left[$product_id];
-        } else {
-            $now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        $take = pg_stock_order_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref);
 
-            if (!$now || ((string) $now['inventory'] !== '1')) {
-                pg_stock_taken_record('order_item_components', $component_row, 0);
-                continue;
-            }
+        pg_stock_taken_record('order_item_components', $component_row, $take['taken']);
 
-            $before = (int) $now['inventory_quantity'];
-        }
-
-        if (($before <= 0) || ($quantity === 0)) {
-            pg_stock_taken_record('order_item_components', $component_row, 0);
-            continue;
-        }
-
-        $sale = pg_stock_sale_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref);
-
-        if ($sale === null) {
-            db("UPDATE products SET inventory_quantity = (inventory_quantity - '" . ($per_bundle * $quantity) . "') WHERE id = '" . $product_id . "'");
-        }
-
-        // Without locations the unsigned column stops at 0, so the sale took
-        // at most what was there; with them, what the location gave.
-        pg_stock_taken_record('order_item_components', $component_row, pg_stock_taken_of($before, $per_bundle * $quantity, ($sale === null) ? null : $sale['taken']));
-
-        if (($sale !== null) && ($sale['taken'] === 0)) {
+        if ($take['taken'] === 0) {
             continue;
         }
 
@@ -1281,8 +1255,7 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
                 'product_id' => $product_id));
         }
 
-        $stock_left[$product_id] = pg_product_stock_changed($product_id, $before, null, $source,
-            ($sale === null) ? null : $sale['location']);
+        pg_product_stock_changed($product_id, $take['before'], null, $source, $take['location']);
     }
 }
 

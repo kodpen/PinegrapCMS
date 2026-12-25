@@ -27,6 +27,7 @@ module: local_order
 
 ## What else reads it?
 - The limit for cancelling unpaid bank transfers leaves counter sales out (`pg_transfer_cancel_first_payment_sql()`).
+- The orders list's pill and its search word say "Payment to record" too (`pg_counter_sale_payment_pill()`).
 - View Order says "Paid at the counter" with the pill "Payment to record"; the printed order never says "Unpaid"; a cancelled one says the money goes back by hand (`pg_order_view_counter_payment()`).
 - The API's order gives `payment.paid_at` and `payment.to_record` (`pg_counter_sale_to_record_sql()`); the invoice gets its payment date; the buyer's order page shows its "Payment Received" step.
 - Awaiting payment, cancel and refund, exports, bulk payments and reviews ask `payment_method`, which is empty on a counter sale: unchanged.

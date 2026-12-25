@@ -40,6 +40,7 @@ function pg_order_reorder_lines($order_id)
             order_items.price AS old_price,
             order_items.calendar_event_id,
             order_items.recurrence_number,
+            order_items.id AS order_item_id,
             (SELECT COUNT(DISTINCT same.id)
                 FROM order_items AS same_line
                 INNER JOIN products AS same ON same.id = same_line.product_id

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
@@ -394,11 +396,11 @@ function test_campaign_profile_switch_tick_locked()
 // caught at the switch was mailed by the profile and by the flow.
 function test_campaign_profile_switch_mailed_person_sql()
 {
-	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_profile_flow_event_person_sql('ayse@example.org', 12));
-	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_profile_flow_event_person_sql('ayse@example.org', 0), 'no contact');
+	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql('ayse@example.org', 12)));
+	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql('ayse@example.org', 0)), 'no contact');
 	pg_assert_same("(r.contact_id = '12')", pg_profile_flow_event_person_sql('', 12), 'no address');
 	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
-	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
+	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_test_email_sql_plain(pg_profile_flow_event_person_sql("o'neil@example.org", 0)), 'escaped');
 }
 
 // A tick switches at least one chain whatever its plan cost: the budget is

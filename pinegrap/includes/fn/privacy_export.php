@@ -790,22 +790,9 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
-
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
@@ -890,6 +877,22 @@ function pg_privacy_export_find(array $input)
     )));
 
     return pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+}
+
+/**
+ * The query of the order lines, as they are stored. A line whose access waits
+ * for its order's payment has a mark in access_from, not a day: null is
+ * written for it. The second column of that name replaces the first in the row.
+ *
+ * @param string $where  condition on order_items
+ * @param bool   $access the column access_from is there
+ * @return string
+ */
+function _pg_privacy_export_order_items_sql($where, $access)
+{
+    return "SELECT order_items.*"
+        . ($access ? ", CASE WHEN " . pg_order_paid_access_waits_sql() . " THEN NULL ELSE order_items.access_from END AS access_from" : '') . "
+        FROM order_items WHERE " . $where . " ORDER BY order_id, id";
 }
 
 /**
@@ -1002,7 +1005,7 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    $sections['order_items'] = _pg_privacy_export_select("SELECT * FROM order_items WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id", $order_ids);
+    $sections['order_items'] = _pg_privacy_export_select(_pg_privacy_export_order_items_sql(_pg_privacy_export_in('order_id', $order_ids), pg_schema_has('order_items', 'access_from')), $order_ids);
 
     // What a gift card line says: who it is from, its message and where it
     // goes, also before a card is issued from it.
@@ -1033,7 +1036,11 @@ function pg_privacy_export_collect(array $found)
         if ($return_ids && pg_schema_has('order_return_items', 'return_id')) {
             $lines = array();
 
-            foreach (db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id") as $row) {
+            // Beside the numbers, what the person wrote on the pieces that
+            // came back (includes/fn/return_pieces.php).
+            foreach (pg_return_pieces_lines((array) db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id")) as $row) {
+                $row['piece_answers'] = pg_return_pieces_told($row);
+                unset($row['forms'], $row['texts'], $row['pieces_held']);
                 $lines[(int) $row['return_id']][] = $row;
             }
 
@@ -2176,7 +2183,8 @@ function _pg_privacy_export_column(array $rows, $column)
 
 /**
  * "column IN (…)" for some ids or texts; '' when there is none. Ids are
- * written as integers, texts escaped and quoted.
+ * written as integers, texts escaped and quoted, e-mail addresses compared
+ * exactly and in every spelling (pg_email_addresses_sql()).
  *
  * @param string $column  a trusted column name, optionally with its alias
  * @param array  $values
@@ -2185,12 +2193,18 @@ function _pg_privacy_export_column(array $rows, $column)
 function _pg_privacy_export_in($column, array $values)
 {
     $list = array();
+    $addresses = array();
 
     foreach ($values as $value) {
+        if (is_string($value) && (preg_match('/^[^\s@]+@[^\s@]+$/D', $value) === 1)) {
+            $addresses[] = $value;
+            continue;
+        }
+
         $list[] = is_int($value) ? (string) $value : "'" . e((string) $value) . "'";
     }
 
-    if (!$list) {
+    if (!$list && !$addresses) {
         return '';
     }
 
@@ -2198,7 +2212,15 @@ function _pg_privacy_export_in($column, array $values)
         return '`' . str_replace('`', '', $part) . '`';
     }, explode('.', (string) $column)));
 
-    return $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+    $plain = $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+
+    if (!$addresses) {
+        return $plain;
+    }
+
+    $exact = pg_email_addresses_sql($column, $addresses);
+
+    return $list ? '(' . $plain . ' OR ' . $exact . ')' : $exact;
 }
 
 /**
@@ -2330,9 +2352,8 @@ function _pg_privacy_export_order_currency($row, $base)
 function _pg_privacy_export_money($amount, $currency)
 {
     $amount = round((float) $amount);
-    $decimals = (fmod($amount, 100) == 0) ? pg_currency_decimals($currency) : 2;
 
-    return trim(pg_format_number($amount / 100, $decimals) . ' ' . $currency);
+    return trim(pg_format_number($amount / 100, pg_money_decimals($amount / 100, $currency)) . ' ' . $currency);
 }
 
 /**

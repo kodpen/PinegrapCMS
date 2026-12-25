@@ -136,7 +136,7 @@ function api_http_check_url($url, $allow_http = false) {
 
 	// A bare address needs no lookup, and gethostbyname() would hand it back
 	// unchanged anyway.
-	$ip = (filter_var($host, FILTER_VALIDATE_IP) !== false) ? $host : gethostbyname($host);
+	$ip = (filter_var($host, FILTER_VALIDATE_IP) !== false) ? $host : (function_exists('gethostbyname') ? gethostbyname($host) : $host);
 
 	if ($ip === $host && filter_var($host, FILTER_VALIDATE_IP) === false) {
 

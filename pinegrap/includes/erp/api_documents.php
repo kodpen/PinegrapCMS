@@ -836,7 +836,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
-    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_to_base((int) $built['totals']['grand_total'], $rate);
+    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
         && (($refusal = erp_credit_refusal($account, (int) $grand_total_base)) !== '')) {

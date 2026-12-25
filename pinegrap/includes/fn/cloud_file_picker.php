@@ -667,7 +667,7 @@ function pg_cloud_picker_fetch($provider, $choice, $connection_id, $max)
         return $fail(lang('The server could not write a temporary file.'));
     }
 
-    @set_time_limit(660);
+    pg_time_limit(660);
 
     $download = array();
 

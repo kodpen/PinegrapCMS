@@ -20,7 +20,7 @@ description: The bug hunt of bookings on the visitor's side (2026-11-20): the wi
 ## What read clean?
 - Two visitors on one start or overlapping starts: the hold, the confirm, the rebook after a lapsed hold and the deposit's keep all write under the staff lock or the unique key; the confirm's UPDATE names `status = 'held'` and `hold_until >= now`.
 - DST spring and autumn days, the busy window of a day and a month (±1 day, so buffers past midnight are seen), lead, horizon, the day's own times on a move.
-- The manage link: one 404 for a hold, wrong token and unknown id; a move renews the token; cancel and move only inside `cancel_hours`; the form token on every POST.
+- The manage link: one 404 for a hold, wrong token and unknown id; cancel and move only inside `cancel_hours`; the form token on every POST.
 - The deposit: hold kept under the lock, order reused on retry, offline as a request, the return and the state answer.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/commerce/bookings-model.md

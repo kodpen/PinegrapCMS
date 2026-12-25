@@ -1,10 +1,12 @@
 ---
 name: order-cancellation-config
-description: Order cancel config defines, cancel_order.php endpoint, order_view cancel tokens/visibility flags, new cancel and refund columns, email and driver auto-refund gates.
+description: The customer's cancel switch on Site Settings, the other cancel defines, cancel_order.php, order_view cancel tokens and flags, cancel and refund columns, e-mail and driver refund gates
 ---
 
-## Which config defines control cancellation? (data/config.php)
-- `ECOMMERCE_ORDER_CANCEL_ALLOWED` (bool, default `false`): customer self-service cancel enabled.
+## Where is a customer's own cancel switched on?
+- Site Settings › E-Commerce › Store, "Customers can cancel an order that has not shipped": `config_text` row `customer_order_cancel`, read by `pg_customer_cancel_on()`, off until switched on. `ECOMMERCE_ORDER_CANCEL_ALLOWED` is read by migration step 11.0.381 alone ([[order-returns-customer]]).
+
+## Which config defines control the rest? (data/config.php)
 - `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` (bool, default `true`): cancel only before shipping.
 - `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION` (bool, default `true`): customer email on cancel.
 - `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` (bool, default `false`): opt-in Iyzipay auto-refund.
@@ -12,7 +14,7 @@ description: Order cancel config defines, cancel_order.php endpoint, order_view 
 ## Which endpoint and order_view tokens are there?
 - `cancel_order.php`: CSRF + ownership check + status update. Refund is manual (gateway dashboard); a REFUND ACTION REQUIRED log entry is left.
 - Tokens: `__cancel_form` (pre-built form: CSRF + order_id + reason + submit + refund warning), `__cancel_status` (alert for the `?cancelled=1|shipped|already` flash).
-- Visibility flags (auto-wired in order_view default tree): `can_cancel` (`pg_sw_order_view_can_cancel()`: config on, the signed-in owner on the site (no guest who has just ordered, no receipt e-mail, as cancel_order.php refuses them; #14094), a status the cancel may move, and optionally not yet shipped; `__cancel_form` is '' while it is false), `is_cancelled`, `cancel_flash_success` / `cancel_flash_shipped` / `cancel_flash_already`.
+- Visibility flags (auto-wired in order_view default tree): `can_cancel` (`pg_sw_order_view_can_cancel()`: the switch on, the signed-in owner on the site (no guest who has just ordered, no receipt e-mail, as cancel_order.php refuses them; #14094), a status the cancel may move, and optionally not yet shipped; `__cancel_form` is '' while it is false), `is_cancelled`, `cancel_flash_success` / `cancel_flash_shipped` / `cancel_flash_already`.
 
 ## Which columns were added?
 - 2026.1.26 `orders`: `cancelled_at INT(10) UNSIGNED`, `cancelled_by INT(10) UNSIGNED`, `cancellation_reason VARCHAR(500)`.

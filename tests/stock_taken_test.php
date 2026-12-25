@@ -101,35 +101,52 @@ function test_stock_taken_every_taker_records_and_every_cancel_reads()
 	pg_assert_contains('stock_taken IS NOT NULL', stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_taken_returned'), 'a row with nothing recorded is left alone');
 }
 
-// 1. A product on two lines of one order: each line records its own share,
-// the second from the stock the first one left.
-function test_stock_taken_two_lines_of_one_product_record_their_own_share()
+// 1. What a sale took is answered by the statement that lowers the stock
+// (#19232): with the stock read first, two orders for the last piece in the
+// same moment both recorded it, and their two cancels gave back two.
+function test_stock_taken_comes_from_the_write()
 {
-	$stock = 3;
-	$first = pg_stock_taken_of($stock, 2);
-	$stock -= $first;
-	$second = pg_stock_taken_of($stock, 2);
+	$sql = preg_replace('/\s+/', ' ', pg_stock_order_take_sql('7', '3'));
+	pg_assert_same("UPDATE products SET inventory_quantity = LAST_INSERT_ID(inventory_quantity) - LEAST(inventory_quantity, 3) WHERE (id = '7') AND (inventory = '1') AND (inventory_quantity > 0)", $sql, 'lowers, stops at 0 and keeps the stock it found');
+	pg_assert_contains('LEAST(inventory_quantity, 0)', pg_stock_order_take_sql(7, -2), 'never raises the stock');
 
-	pg_assert_same(array(2, 1), array($first, $second), 'stock 3, two lines of 2: 2 then 1');
-	pg_assert_same(0, pg_stock_taken_of(0, 2), 'nothing left: 0');
-	pg_assert_same(1, pg_stock_taken_of(9, 2, 1), 'with locations: what the location gave');
-	pg_assert_same(0, pg_stock_taken_of(9, 2, -3), 'never below 0');
+	$take = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_order_take');
+	$without = substr($take, (int) strpos($take, 'db(pg_stock_order_take_sql($product_id, $units));'));
+	pg_assert_contains('mysqli_affected_rows(db::$con) < 1', $without, 'no row changed: nothing taken');
+	pg_assert_contains('$before = (int) mysqli_insert_id(db::$con);', $without, 'the stock found is the write\'s own answer');
+	pg_assert_false(stripos($without, 'SELECT') !== false, 'no read of the stock without locations');
+	pg_assert_contains("'before' => (int) \$sale['total_before']", $take, 'with locations: what the writer saw under its lock');
+	pg_assert_false(stripos($take, 'TRANSACTION') !== false, 'a take of its own, so two orders never wait for each other');
 
-	// The checkout's second line starts from what the first left ($stock_left).
-	$checkout = stock_taken_test_function('includes/fn/order_completion.php', 'pg_order_complete_line_stock');
-	pg_assert_contains('$inventory_quantity = $stock_left[$product_id];', $checkout, 'checkout: a later line reads what the line above left');
-	pg_assert_contains("pg_stock_taken_of(\$inventory_quantity, \$line['quantity']", $checkout);
+	// Stock 3, two lines of 2: 2, then what the first one left.
+	pg_assert_same(array(2, 1, 0), array(pg_stock_sale_amount(2, 3), pg_stock_sale_amount(2, 1), pg_stock_sale_amount(2, 0)));
+}
 
-	// A bundle's component reads the carried stock too.
-	$bundle = stock_taken_test_function('includes/fn/bundles.php', 'pg_bundle_take_stock');
-	pg_assert_contains('$before = $stock_left[$product_id];', $bundle, 'bundle: a component starts from the carried stock');
-	pg_assert_contains('pg_stock_taken_of($before, $per_bundle * $quantity', $bundle);
+// Every seller takes through the one function and records its answer; none
+// reads the stock before it or lowers it by a statement of its own.
+function test_stock_taken_every_seller_takes_through_one_function()
+{
+	$sellers = array(
+		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', "pg_stock_order_take(\$product_id, \$line['quantity'], \$location_id, \$source, \$ref)"),
+		array('includes/fn/bundles.php', 'pg_bundle_take_stock', 'pg_stock_order_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref)'),
+		array('includes/api/outbound/orders.php', 'mp_order_take_stock', "pg_stock_order_take(\$product_id, \$quantity, 0, 'marketplace', \$order_ref)"),
+		array('includes/fn/stock_sales.php', 'pg_order_stock_take_again', 'pg_stock_order_take($product_id, $returned, $location_id, $reason, $ref)'),
+	);
 
-	// The marketplace's plain line reads the stock right before its own
-	// write, and leaves it for a bundle line further down.
-	$marketplace = stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock');
-	pg_assert_true(strpos($marketplace, '$before = max(0, (int) db_value(') < strpos($marketplace, "pg_stock_total_write(\$product_id, 'adjust', -\$quantity"), 'marketplace: the stock is read before this line writes');
-	pg_assert_contains('$stock_left[$product_id] = $left;', $marketplace, 'marketplace: a later bundle line starts from what this line left');
+	foreach ($sellers as $seller) {
+		$body = stock_taken_test_function($seller[0], $seller[1]);
+		$take = strpos($body, $seller[2]);
+
+		pg_assert_true($take !== false, $seller[1] . ' takes through the one function');
+		pg_assert_same(0, preg_match('/SELECT[^"]*inventory_quantity/', substr($body, 0, (int) $take)), $seller[1] . ' reads no stock before it');
+		pg_assert_same(0, preg_match('/SET\s+inventory_quantity\s*=/', $body), $seller[1] . ' has no decrement of its own');
+
+		if ($seller[1] !== 'pg_order_stock_take_again') {
+			pg_assert_contains("\$take['taken']);", $body, $seller[1] . ' records what the write took');
+		}
+	}
+
+	pg_assert_contains("(inventory_quantity <= 0) AND (out_of_stock != '1')", stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock'), 'marketplace: a restock between the take and the flag leaves the product on sale');
 }
 
 // 2. An untracked product's line records 0 (#13097): every taker writes it
@@ -138,20 +155,29 @@ function test_stock_taken_two_lines_of_one_product_record_their_own_share()
 // the step.
 function test_stock_taken_untracked_records_zero()
 {
-	$checks = array(
-		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', 'if ($inventory != 1) {', "pg_stock_taken_record('order_items', (int) (\$line['order_item_id'] ?? 0), 0);"),
-		array('includes/api/outbound/orders.php', 'mp_order_take_stock', "if (empty(\$product['inventory'])) {", "pg_stock_taken_record('order_items', (int) (\$entry['order_item_id'] ?? 0), 0);"),
-		array('includes/fn/bundles.php', 'pg_bundle_take_stock', "if (!\$now || ((string) \$now['inventory'] !== '1')) {", "pg_stock_taken_record('order_item_components', \$component_row, 0);"),
-	);
+	// The take answers 0 for one: the statement matches tracked products
+	// only, and with locations it is asked before the location is.
+	pg_assert_contains("(inventory = '1')", pg_stock_order_take_sql(7, 1));
+	pg_assert_contains("((string) \$now['inventory'] !== '1')", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_order_take'));
 
-	foreach ($checks as $check) {
+	// The checkout and a bundle record that answer before they leave.
+	foreach (array(
+		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', 'return;'),
+		array('includes/fn/bundles.php', 'pg_bundle_take_stock', 'continue;'),
+	) as $check) {
 		$body = stock_taken_test_function($check[0], $check[1]);
-		$branch = strpos($body, $check[2]);
-		$record = ($branch === false) ? false : strpos($body, $check[3], $branch);
-		$leave = ($branch === false) ? false : min(array_filter(array(strpos($body, 'return;', $branch), strpos($body, 'continue;', $branch)), 'is_int'));
+		$record = strpos($body, "\$take['taken']);");
+		$leave = strpos($body, "if (\$take['taken'] === 0) {");
 
-		pg_assert_true(($record !== false) && ($record < $leave), $check[1] . ': an untracked product records 0 before it leaves');
+		pg_assert_true(($record !== false) && ($leave !== false) && ($record < $leave), $check[1] . ': recorded before it leaves');
+		pg_assert_contains($check[2], substr($body, (int) $leave, 60), $check[1]);
 	}
+
+	// The marketplace leaves an untracked product before any of it.
+	$body = stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock');
+	$branch = strpos($body, "if (empty(\$product['inventory'])) {");
+	$record = strpos($body, "pg_stock_taken_record('order_items', (int) (\$entry['order_item_id'] ?? 0), 0);", (int) $branch);
+	pg_assert_true(($branch !== false) && ($record !== false) && ($record < strpos($body, 'continue;', $branch)), 'marketplace: records 0 before it leaves');
 
 	// What a cancel and its preview give for such a line once tracked.
 	pg_assert_same(0, pg_stock_taken_put_back(0, 4), 'untracked at sale, tracked now: nothing back');
@@ -215,22 +241,15 @@ function test_stock_taken_put_back_after()
 	pg_assert_contains('pg_stock_taken_returned($table, $id, $units);', $record, 'before the step: stock_taken lowered, as before');
 }
 
-// 6. A restore takes again the smaller of what was put back and the stock.
-function test_stock_taken_take_again_amount()
+// 6. A restore takes again what was put back, as far as the stock holds.
+function test_stock_taken_take_again()
 {
-	pg_assert_same(3, pg_stock_take_again_amount(3, 10), 'stock enough: all of it');
-	pg_assert_same(2, pg_stock_take_again_amount('3', 2), 'stock short: what is there');
-	pg_assert_same(0, pg_stock_take_again_amount(3, 0), 'no stock: nothing');
-	pg_assert_same(0, pg_stock_take_again_amount(3, -2), 'never below 0');
-	pg_assert_same(0, pg_stock_take_again_amount(null, 5), 'nothing put back: nothing taken');
-
 	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
 	pg_assert_contains('(order_items.stock_returned > 0)', $again, 'only lines a cancel put back');
 	pg_assert_contains('(order_item_components.stock_returned > 0)', $again, 'the stored component rows');
 	pg_assert_false(strpos($again, 'pg_bundle_take_stock(') !== false, 'never through the bundle taker, which inserts new rows');
 	pg_assert_contains('SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = NULL', $again, 'taken raised, returned cleared');
-	pg_assert_contains("\$result['short'] += \$returned - \$taken;", $again, 'what the stock could not give is counted');
-	pg_assert_true(strpos($again, 'if ($sale === null) {') < strpos($again, 'inventory_quantity = GREATEST(0, CAST(inventory_quantity AS SIGNED) - '), 'the total is written only without locations');
+	pg_assert_contains("\$result['short'] += \$returned - \$take['taken'];", $again, 'what the stock could not give is counted');
 }
 
 // 7. The put-back reads only the lines in the order, at the order's location.

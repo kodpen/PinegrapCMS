@@ -420,26 +420,31 @@
             }
             node.appendChild(bare);
         }
-        // A product switched off goes on being sold: said before Apply and
-        // after it. Words and links in turn, the links to lists last.
-        if (data.off_sale) {
-            var goesOn = el("p", "pg-text-meta pg-assistant-card-warning");
+        // A product switched off goes on being sold, an account keeps its
+        // other ways in when its e-mail changes: said before Apply and after
+        // it. Words and links in turn, the links to lists last.
+        [data.off_sale, data.ways_in].forEach(function (said) {
+            if (!said) {
+                return;
+            }
+
+            var line = el("p", "pg-text-meta pg-assistant-card-warning");
             var lists = 0;
-            data.off_sale.pieces.forEach(function (piece) {
+            said.pieces.forEach(function (piece) {
                 if (piece.list) {
-                    goesOn.appendChild(document.createTextNode(lists ? " · " : " "));
+                    line.appendChild(document.createTextNode(lists ? " · " : " "));
                     lists += 1;
                 }
                 if (piece.url) {
                     var place = el("a", "", piece.text);
                     place.href = piece.url;
-                    goesOn.appendChild(place);
+                    line.appendChild(place);
                 } else {
-                    goesOn.appendChild(document.createTextNode(piece.text));
+                    line.appendChild(document.createTextNode(piece.text));
                 }
             });
-            node.appendChild(goesOn);
-        }
+            node.appendChild(line);
+        });
         // A leave stands for the job, and this one is asked all the same.
         if (data.asks && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));

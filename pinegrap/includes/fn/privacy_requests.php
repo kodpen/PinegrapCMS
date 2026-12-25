@@ -1186,16 +1186,78 @@ function _pg_privacy_request_gather_kv(array $list)
 }
 
 /**
+ * How the address of a request sent from My Account is known. Pure.
+ *
+ * @param array       $request  email
+ * @param string      $created  the status its first audit line gives, '' for none
+ * @param string|null $email    the account's address now, null when it is gone
+ * @param bool        $proven   the account's address is proven
+ * @return string  link (its own proof link was opened), proven or unproven
+ *                 (the account's address), changed (the account has another
+ *                 address now, or is gone)
+ */
+function pg_privacy_request_account_proof_kind(array $request, $created, $email, $proven)
+{
+    if ($created === 'unproven') {
+        return 'link';
+    }
+
+    if (($email === null) || (pg_privacy_normalize_email($email) !== pg_privacy_normalize_email($request['email'] ?? ''))) {
+        return 'changed';
+    }
+
+    return $proven ? 'proven' : 'unproven';
+}
+
+/**
+ * How a request's address is known, for pg_privacy_request_source_text().
+ *
+ * @param array $request
+ * @return string  '' for a request that did not come from My Account
+ */
+function pg_privacy_request_account_proof(array $request)
+{
+    if (($request['source'] ?? '') !== 'account') {
+        return '';
+    }
+
+    $first = pg_schema_has('audit_log') ? json_decode((string) db_value(
+        "SELECT after_json FROM audit_log
+        WHERE (entity_type = 'privacy_request') AND (entity_id = '" . (int) $request['id'] . "') AND (action = 'create')
+        ORDER BY id LIMIT 1"), true) : null;
+    $user_id = (int) ($request['user_id'] ?? 0);
+    $user = ($user_id > 0) ? db_item("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'") : null;
+    $email = is_array($user) ? (string) $user['user_email'] : null;
+
+    return pg_privacy_request_account_proof_kind(
+        $request,
+        is_array($first) ? (string) ($first['status'] ?? '') : '',
+        $email,
+        pg_proven_email_address($user_id, $email) !== '');
+}
+
+/**
  * How a request's address came, by where the request came from: the fact
  * on the request ('address') and the hint beside I checked who asks
  * ('hint', '' when the step's line says it). Pure.
  *
  * @param string $source
  * @param string $text   'address' or 'hint'
+ * @param string $proof  pg_privacy_request_account_proof()
  * @return string
  */
-function pg_privacy_request_source_text($source, $text)
+function pg_privacy_request_source_text($source, $text, $proof = '')
 {
+    if (($source === 'account') && ($proof !== '') && ($proof !== 'link')) {
+        $texts = array(
+            'proven'   => array(lang('The account\'s address is proven'), lang('The account\'s address is proven. Ask for more only when the request is about somebody else.')),
+            'unproven' => array(lang('The account\'s address was not proven'), lang('The account\'s address was not proven: check who asks before you answer.')),
+            'changed'  => array(lang('The account no longer has this address'), lang('The account no longer has this address: check who asks before you answer.')),
+        );
+
+        return $texts[$proof][($text === 'address') ? 0 : 1] ?? '';
+    }
+
     if ($source === 'staff') {
         // Step 1's own line says it already: no note under the box.
         return ($text === 'address') ? lang('Typed in by staff') : '';
@@ -1269,7 +1331,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     $first = lang('Check who asks first.');
 
     // 1. Who asks.
-    $hint = pg_privacy_request_source_text((string) $request['source'], 'hint');
+    $hint = pg_privacy_request_source_text((string) $request['source'], 'hint', pg_privacy_request_account_proof($request));
     $check = '<div class="form-field mb-4"><div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" id="privacy_request_verified" name="verified" value="1"' . (((int) $request['verified_at'] > 0) ? ' checked' : '') . '><label class="pg-text-2" for="privacy_request_verified">' . h(lang('I checked who asks')) . '</label></div>'
         . (($hint !== '') ? '<div class="form-text">' . h($hint) . '</div>' : '') . '</div>'
         . '<button type="submit" name="action" value="save" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Save')) . '</button>';
@@ -1688,7 +1750,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $facts = '<dl class="pg-kv mb-5">'
         . '<dt>' . h(lang('E-mail address')) . '</dt><dd>' . h($request['email']) . '</dd>'
         . '<dt>' . h(lang('Came from')) . '</dt><dd>' . h($labels['sources'][$request['source']] ?? $request['source']) . '</dd>'
-        . '<dt>' . h(lang('Proof of the address')) . '</dt><dd>' . h(pg_privacy_request_source_text((string) $request['source'], 'address')) . '</dd>'
+        . '<dt>' . h(lang('Proof of the address')) . '</dt><dd>' . h(pg_privacy_request_source_text((string) $request['source'], 'address', pg_privacy_request_account_proof($request))) . '</dd>'
         . '<dt>' . h(lang('Who asks')) . '</dt><dd>' . h(((int) $request['verified_at'] > 0) ? lang('Checked') : lang('Not checked yet')) . '</dd>'
         . '<dt>' . h(lang('Received')) . '</dt><dd>' . $time($request['received_at']) . '</dd>'
         . '<dt>' . h(lang('Status')) . '</dt><dd>' . h($labels['statuses'][$request['status']] ?? $request['status']) . '</dd>'

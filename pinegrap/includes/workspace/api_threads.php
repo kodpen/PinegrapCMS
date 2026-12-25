@@ -1041,7 +1041,7 @@ function ws_api_checkins_answer($params)
  */
 function ws_api_note_version_time($saved_full)
 {
-    $parsed = ((string) $saved_full !== '') ? DateTime::createFromFormat('!d.m.Y H:i', (string) $saved_full) : false;
+    $parsed = ((string) $saved_full !== '') ? DateTime::createFromFormat('!d.m.Y ' . pg_time_format_code(), (string) $saved_full) : false;
 
     return ($parsed instanceof DateTime) ? api_time($parsed->getTimestamp()) : null;
 }

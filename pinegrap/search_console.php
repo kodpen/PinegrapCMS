@@ -46,8 +46,8 @@ if ($_POST) {
 
 	// Linking reads up to ninety days from Google; the person waits for it,
 	// and a closed tab must not leave the setup half written.
-	ignore_user_abort(true);
-	@set_time_limit(300);
+	pg_ignore_user_abort(true);
+	pg_time_limit(300);
 
 	// The action and the account each carry one value; one sent as a list
 	// counts as not given, where a cast would log "Array to string conversion"

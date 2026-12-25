@@ -395,8 +395,8 @@ if (!$_POST) {
         $lists_posted);
     
     // get all contacts with e-mail address, so they can be updated
-    $query = "SELECT id, first_name FROM contacts WHERE email_address = ?";
-    $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
+    $query = "SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $current_email_address);
+    $result = db_q($query, array()) or output_error('Query failed.');
     
     $contacts = array();
     

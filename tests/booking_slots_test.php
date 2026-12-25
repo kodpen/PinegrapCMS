@@ -385,22 +385,29 @@ function test_booking_paths_read_the_booked_buffers()
 function test_booking_manage_token()
 {
 	$key = 'k';
-	$token = pg_booking_manage_token(12, 1800000000, $key);
+	$row = array('id' => 12, 'created_at' => 1799000000, 'name' => 'Ann Lee', 'email' => 'ann@example.com', 'phone' => '', 'end_at' => 1800000000);
+	$row['manage_token'] = pg_booking_manage_stored($row, $key);
+	$token = pg_booking_manage_token(12, $row['manage_token'], $key);
 
 	pg_assert_same(64, strlen($token));
-	pg_assert_same($token, pg_booking_manage_token(12, 1800000000, $key), 'drawn again from the booking');
-	pg_assert_false($token === pg_booking_manage_token(13, 1800000000, $key), 'another booking');
-	pg_assert_false($token === pg_booking_manage_token(12, 1800003600, $key), 'moved: a new link');
-	pg_assert_same('', pg_booking_manage_token(12, 1800000000, ''), 'no key');
-	pg_assert_same('', pg_booking_manage_token(0, 1800000000, $key));
+	pg_assert_same($row['manage_token'], pg_booking_manage_stored(array('start_at' => 1, 'end_at' => 2, 'staff_id' => 9) + $row, $key), 'moved: the same link');
+	pg_assert_false($row['manage_token'] === pg_booking_manage_stored(array('id' => 13) + $row, $key), 'another booking');
+	pg_assert_false($row['manage_token'] === pg_booking_manage_stored(array('email' => 'bob@example.com') + $row, $key), 'another customer');
+	pg_assert_same('', pg_booking_manage_token(12, $row['manage_token'], ''), 'no key');
+	pg_assert_same('', pg_booking_manage_token(12, '', $key), 'no hash, no link');
+	pg_assert_same('', pg_booking_manage_token(0, $row['manage_token'], $key));
+	pg_assert_same('', pg_booking_manage_stored($row, ''));
 
-	$stored = hash('sha256', $token);
-	pg_assert_true(pg_booking_manage_token_valid($token, $stored, 1800000000, 1799999999));
-	pg_assert_true(pg_booking_manage_token_valid($token, $stored, 1800000000, 1800000000), 'until the end');
-	pg_assert_false(pg_booking_manage_token_valid($token, $stored, 1800000000, 1800000001), 'expired with the booking');
-	pg_assert_false(pg_booking_manage_token_valid(strtoupper($token), $stored, 1800000000, 1), 'exact');
-	pg_assert_false(pg_booking_manage_token_valid('', hash('sha256', ''), 1800000000, 1));
-	pg_assert_false(pg_booking_manage_token_valid($token, '', 1800000000, 1));
+	pg_assert_true(pg_booking_manage_token_valid($token, $row, $key, 1799999999));
+	pg_assert_true(pg_booking_manage_token_valid($token, $row, $key, 1800000000), 'until the end');
+	pg_assert_false(pg_booking_manage_token_valid($token, $row, $key, 1800000001), 'expired with the booking');
+	pg_assert_true(pg_booking_manage_token_valid($token, array('end_at' => 1800086400) + $row, $key, 1800000001), 'until the end as it stands now');
+	pg_assert_false(pg_booking_manage_token_valid($token, $row, 'another key', 1), 'a reset key');
+	pg_assert_false(pg_booking_manage_token_valid(strtoupper($token), $row, $key, 1), 'exact');
+	pg_assert_false(pg_booking_manage_token_valid($token . "\n", $row, $key, 1), 'exact to the end');
+	pg_assert_false(pg_booking_manage_token_valid('', array('manage_token' => hash('sha256', '')) + $row, $key, 1));
+	pg_assert_false(pg_booking_manage_token_valid($token, array('manage_token' => '') + $row, $key, 1));
+	pg_assert_false(pg_booking_manage_token_valid($row['manage_token'], $row, $key, 1), 'what is stored opens nothing');
 }
 
 // A thing lent out by the day: the day has 23 hours in spring, so a service

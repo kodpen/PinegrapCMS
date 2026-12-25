@@ -386,8 +386,7 @@ function _pg_acct_country_options()
 function _pg_acct_states()
 {
     $states = array();
-    foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
-        LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+    foreach (pg_state_rows() as $s) {
         $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
     }
     $zip = array();
@@ -1939,7 +1938,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
                 '__device_user_agent' => trim((string)$d['user_agent']),
                 '__device_ip'         => (string)$d['ip_address'],
                 '__device_last_used'  => strip_tags(get_relative_time(array('timestamp' => $fresh))),
-                '__device_first_seen' => date('Y-m-d H:i', (int)$d['created_at']),
+                '__device_first_seen' => date('Y-m-d ' . pg_time_format_code(), (int)$d['created_at']),
                 '__device_selector'   => (string)$d['selector'],
                 '__device_passkey'    => $d_pk > 0 ? $pk_names[$d_pk] : '',
                 '__passkey_id'        => $d_pk > 0 ? (string)$d_pk : '',

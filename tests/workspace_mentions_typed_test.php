@@ -125,3 +125,36 @@ function test_workspace_mentions_typed_change()
 	pg_assert_same('<@app:9>', ws_message_tags_added($old, $more), 'a new mention is added');
 	pg_assert_same('<@app:7>', ws_message_tags_added('@mimar bak', $same), 'unconverted old text would ask again');
 }
+
+// Another application's handle is read last: after an agent's, and only when
+// no team member has the name, one the writer cannot ring included.
+function test_workspace_mentions_typed_application()
+{
+	$f = workspace_mentions_typed_fixture();
+	$apps = array(
+		array('label' => '@order-bot', 'token' => '<@app:20>'),
+		array('label' => '@mimar', 'token' => '<@app:21>'),
+		array('label' => '@erdal', 'token' => '<@app:22>'),
+		array('label' => '@gizli', 'token' => '<@app:23>'),
+		array('label' => '@claude', 'token' => '<@app:24>'),
+	);
+	$run = function ($body) use ($f, $apps) {
+		return ws_mentions_typed($body, $f['agents'], $f['people'], $apps);
+	};
+
+	pg_assert_same('<@app:20>, bak', $run('@Order-Bot, bak'), 'the application');
+	pg_assert_same('<@app:7>', $run('@mimar'), 'an agent before it');
+	pg_assert_same('<@user:3>', $run('@erdal'), 'a person before it');
+	pg_assert_same('@gizli', $run('@gizli'), 'a person who may not read the channel is not read as an application');
+	pg_assert_same("```\n@order-bot\n```", $run("```\n@order-bot\n```"), 'a block of code');
+	pg_assert_same('[x](https://a.test/@order-bot) https://a.test/@order-bot', $run('[x](https://a.test/@order-bot) https://a.test/@order-bot'), 'a link and an address');
+	pg_assert_same(array('> <@app:20>', '> <@app:7>'), array($run('> @order-bot'), $run('> @mimar')), 'a quoted line is read as an agent\'s handle in it is');
+
+	// An edit of a message written before: both texts are read the same way
+	// (ws_message_edit()), so a handle it held is no new mention.
+	$old = ws_mentioned_app_ids(ws_tokens($run('@order-bot bak')));
+
+	pg_assert_same($old, ws_mentioned_app_ids(ws_tokens($run('@order-bot bak, lütfen'))), 'nobody is told afterwards');
+	pg_assert_same(array(20), $old);
+	pg_assert_same('@claude `@order-bot` a@order-bot.com', $run('@claude `@order-bot` a@order-bot.com'), 'the assistants, code and an address stay');
+}

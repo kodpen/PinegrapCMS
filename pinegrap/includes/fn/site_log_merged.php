@@ -616,7 +616,7 @@ function pg_site_log_merged_page(array $source, array $terms, $cursor, $batch, a
     $memory = pg_ini_bytes(@ini_get('memory_limit'));
 
     if (($memory > 0) && ($memory < 512 * 1024 * 1024)) {
-        @ini_set('memory_limit', '512M');
+        @pg_ini_set('memory_limit', '512M');
     }
 
     $keys = pg_site_log_list_sort_keys();

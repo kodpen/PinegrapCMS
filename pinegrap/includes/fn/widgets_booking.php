@@ -595,14 +595,19 @@ function pg_booking_widget_done_text($status, $texts, $id = 0)
  */
 function pg_booking_widget_manage($id, $now)
 {
-    $row = db_item("SELECT status, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+    $row = db_item("SELECT id, status, start_at, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
 
     if (!is_array($row) || !in_array((string) $row['status'], array('requested', 'confirmed'), true)
-        || !pg_booking_manage_token_valid(pg_booking_manage_token((int) $id, (int) $row['end_at'], pg_booking_key()), (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        || ((int) $now > (int) $row['end_at'])) {
         return null;
     }
 
-    return array('url' => pg_booking_manage_url((int) $id, (int) $row['end_at']), 'label' => lang('Change or cancel your booking'));
+    $url = pg_booking_manage_url((int) $id, (string) $row['manage_token']);
+
+    return ($url !== '') ? array(
+        'url'   => $url,
+        'label' => pg_booking_change_closed($row, pg_booking_policy(), (int) $now) ? lang('View booking') : lang('Change or cancel your booking'),
+    ) : null;
 }
 
 /* ---------------------------------------------------------------------------

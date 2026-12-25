@@ -33,6 +33,30 @@
         return window.pgSiteDates || {};
     }
 
+    // The date picker's settings where the page has them, else the site's.
+    function picker() {
+        return ((typeof datetimepicker_options === 'object') && datetimepicker_options) || site();
+    }
+
+    /**
+     * A clock the server hands over as "HH:MM", on the site's clock: as it is
+     * with 24 hours, "4:05 PM" with 12; "24:00", the day's end, is "12:00 AM".
+     * The browser's twin of pg_form_output_time().
+     *
+     * @param {string} value
+     * @return {string} the value itself when it is no clock
+     */
+    function clock(value) {
+        var parts = /^(\d{1,2}):(\d{2})/.exec(value || '');
+        var hour = parts ? parseInt(parts[1], 10) % 24 : 0;
+
+        if (!parts || (String(picker().timeFormat || '').charAt(0) !== 'h')) {
+            return value || '';
+        }
+
+        return ((hour % 12) || 12) + ':' + parts[2] + ((hour < 12) ? ' AM' : ' PM');
+    }
+
     // An Intl format in the zone given, else in the page's, else in the
     // browser's own; a zone or a language the browser does not know falls
     // back to its own.
@@ -67,13 +91,10 @@
      * @return {string} '' with no moment
      */
     function text(seconds, parts, zone) {
-        var picker = ((typeof datetimepicker_options === 'object') && datetimepicker_options) || site();
-        var monthFirst = String(picker.dateFormat || '').charAt(0) === 'm';
-        var twelve = String(picker.timeFormat || '').charAt(0) === 'h';
+        var monthFirst = String(picker().dateFormat || '').charAt(0) === 'm';
         var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
         var moment = parseInt(seconds, 10) || 0;
         var at = {};
-        var hour;
         var day;
         var date;
         var time;
@@ -86,12 +107,9 @@
             at[part.type] = part.value;
         });
 
-        hour = parseInt(at.hour, 10);
         day = monthFirst ? at.month + '/' + at.day : at.day + '.' + at.month;
         date = day + (monthFirst ? '/' : '.') + at.year;
-        time = twelve
-            ? ((hour % 12) || 12) + ':' + at.minute + ((hour < 12) ? ' AM' : ' PM')
-            : at.hour + ':' + at.minute;
+        time = clock(at.hour + ':' + at.minute);
 
         switch (parts) {
             case 'date': return date;
@@ -124,5 +142,5 @@
         return format(lang || document.documentElement.lang || undefined, shape, zone).format(new Date(moment * 1000));
     }
 
-    window.PGWsDates = { text: text, words: words };
+    window.PGWsDates = { text: text, words: words, clock: clock };
 })();

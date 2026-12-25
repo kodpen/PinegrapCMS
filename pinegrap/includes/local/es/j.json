@@ -33,6 +33,7 @@
     "JavaScript": "JavaScript",
     "JavaScript AJAX": "JavaScript AJAX",
     "JavaScript code…": "Código JavaScript…",
+    "JavaScript is switched off in your browser. Go back with the browser's own Back button: what you typed is still there.": "JavaScript está desactivado en su navegador. Vuelva con el botón Atrás del propio navegador: lo que escribió sigue ahí.",
     "Jazz night": "Noche de jazz",
     "Jellyfish": "Medusas",
     "Jewel boxes of young stars and ancient swarms of thousands, star-hopped one by one.": "Joyeros de estrellas jóvenes y antiguos enjambres de miles, recorridos uno por uno de estrella en estrella.",
@@ -255,10 +256,12 @@
     "join-the-beta": "unase-a-la-beta",
     "join-the-library": "hagase-socio-de-la-biblioteca",
     "joined a contact group": "se unió a un grupo de contactos",
+    "joined later": "se unió después",
     "journal": "diario",
     "journal, blog, articles, studio visits, conversations, interviews, collecting": "diario, blog, artículos, visitas al estudio, conversaciones, entrevistas, coleccionismo",
     "journal-post": "publicacion-del-diario",
     "journal-story": "articulo-del-diario",
+    "jurors invited": "jurados invitados",
     "just now": "ahora mismo",
     "just opened": "recién abierto"
 }

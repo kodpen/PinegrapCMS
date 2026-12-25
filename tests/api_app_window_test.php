@@ -96,12 +96,12 @@ function test_api_app_window_doors()
 {
 	$screen = api_app_window_test_source('api_settings.php');
 
-	pg_assert_same(5, preg_match_all('/\bopenApp\(/', $screen), 'the function and its four calls');
+	pg_assert_same(4, preg_match_all('/\bopenApp\(/', $screen), 'the function and its three calls');
 	pg_assert_contains('openApp(row.dataset.app);', $screen, 'a row of the list, on General');
-	pg_assert_contains('.then(function () { openApp(card.existing); });', $screen, 'New application\'s card of an app the site already has');
+	pg_assert_contains('.then(function () { root.pgApiOpenApp(card.existing); });', api_app_window_test_source('assets/js/api_app_new.js'), 'New application\'s card of an app the site already has');
 	pg_assert_contains('openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab', $screen, 'a refused Save, on the tab of the fault');
 	pg_assert_contains('openApp(HOOKS_BACK.app_id, HOOKS_BACK);', $screen, 'the Events tab after a subscription');
-	pg_assert_contains('window.pgApiOpenApp = openApp;', $screen, 'the AI agent tab after its save');
+	pg_assert_contains('window.pgApiOpenApp = openApp;', $screen, 'the AI agent tab after its save, and New application');
 
 	$agent = api_app_window_test_source('includes/api/app_agent_view.php');
 	pg_assert_contains('window.pgApiOpenApp(BACK, {tab: "#d_agent"', $agent);
@@ -228,7 +228,7 @@ function test_api_app_window_rules()
 
 function test_api_app_window_keeps_nothing()
 {
-	$script = api_app_window_test_source('assets/js/api_app_window.js') . api_app_window_test_source('api_settings.php')
+	$script = api_app_window_test_source('assets/js/api_app_window.js') . api_app_window_test_source('assets/js/api_app_new.js') . api_app_window_test_source('api_settings.php')
 		. api_app_window_test_source('includes/api/app_agent_view.php');
 
 	foreach (array('localStorage', 'sessionStorage', 'pushState', 'replaceState', 'location.hash =') as $store) {

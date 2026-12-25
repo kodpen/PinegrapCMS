@@ -117,7 +117,7 @@ function pg_file_rotate_quarter($file, $left, $user_id)
     }
 
     // A large photo takes a couple of seconds to re-encode.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     // The engine turns clockwise, so a quarter to the left is three
     // quarters to the right.

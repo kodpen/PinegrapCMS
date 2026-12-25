@@ -25,7 +25,7 @@
   and state where they belong), followed by the country when it is not the
   store's own.
   invoice  .full_number .title .issue_date .due_date .doc_type .is_return
-           .status_label .is_cancelled .order_number .against_number .currency
+           .status_label .is_cancelled .order_number .po_number .against_number .currency
            .is_foreign .base_currency .exchange_rate .exchange_rate_date
            .grand_total_base
            .is_internet_sale .payment_method_label .payment_date
@@ -141,6 +141,7 @@
                 {{#invoice.due_date}}<tr><td class="k">{{label.due_date}}</td><td class="v">{{invoice.due_date}}</td></tr>{{/invoice.due_date}}
                 {{#invoice.against_number}}<tr><td class="k">{{label.returned_invoice}}</td><td class="v">{{invoice.against_number}}</td></tr>{{/invoice.against_number}}
                 {{#invoice.order_number}}<tr><td class="k">{{label.order_no}}</td><td class="v">{{invoice.order_number}}</td></tr>{{/invoice.order_number}}
+                {{#invoice.po_number}}<tr><td class="k">{{label.po_no}}</td><td class="v">{{invoice.po_number}}</td></tr>{{/invoice.po_number}}
                 <tr><td class="k">{{label.currency}}</td><td class="v">{{invoice.currency}}</td></tr>
                 {{#invoice.is_foreign}}<tr><td class="k">{{label.exchange_rate}}</td><td class="v">{{invoice.exchange_rate}}</td></tr>
                 <tr><td class="k">{{label.exchange_rate_date}}</td><td class="v">{{invoice.exchange_rate_date}}</td></tr>{{/invoice.is_foreign}}

@@ -16,6 +16,7 @@ module: order_view
 - ERP on: the receipts settled against `orders.erp_invoice_id` (erp_settlements → erp_account_transactions `collection` → erp_cash_transactions, a receipt with a `cancel` reversal left out), one row each: method · till, amount; the amount links to `erp_receipt.php` for whoever holds the ERP cash right.
 - ERP on, paid now and not recorded yet (`orders.paid_at`): "Paid at the counter", pill "Payment to record" (`erp/erp-counter-paid-at.md`).
 - ERP on and no receipt (Collect later, a failed invoice): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
+- The orders list's Payment pill and its search words say the same (`pg_counter_sale_payment_pill()`, `pg_counter_sale_received_sql()` in `includes/fn/counter_sale.php`, #20246); before, the list called every counter sale "Paid". The "Awaiting payment" quick filter still leaves counter sales out.
 
 - The printed order says the same: `print-order-header-facts.md`.
 

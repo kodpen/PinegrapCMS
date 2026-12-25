@@ -134,7 +134,7 @@ function db_q_catalog_gallery_form_test_built($text)
 // querying the user and contact rows, so it keeps 6 db_q() calls.
 function db_q_catalog_gallery_form_test_files()
 {
-	return array('get_catalog.php' => 11, 'get_photo_gallery.php' => 6, 'custom_form.php' => 18);
+	return array('get_catalog.php' => 11, 'get_photo_gallery.php' => 6, 'custom_form.php' => 10, 'includes/fn/form_gives.php' => 8);
 }
 
 function test_db_q_catalog_gallery_form_value_queries_use_db_q()
@@ -176,7 +176,7 @@ function test_db_q_catalog_gallery_form_values_fit_placeholders()
 			}
 
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach (token_get_all('<?php ' . $call['values'] . ';') as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

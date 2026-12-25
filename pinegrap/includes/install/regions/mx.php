@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The region of a new site in Mexico: the peso, Mexico City time, the standard
- * VAT rate of 16 % and one shipping zone with one sample method. No state is
- * listed.
+ * VAT rate of 16 % and one shipping zone with one sample method. Its states
+ * are the shipped ones (includes/geo/country_states.php).
  *
  * The rate: tax office SAT, sat.gob.mx, "Anexo 3 de la Resolución Miscelánea
  * Fiscal para 2026" (published 2026-01-09: "la tasa del 16%"), and article 1
@@ -13,8 +13,7 @@
  * on the address.
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php); what its
- * parts mean is said in regions/tr.php. The United States' states are those of
- * regions/default.php, as on every site.
+ * parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
     'country' => 'MX',
-    'states' => pg_install_region_data('default')['states'],
+    'states' => array(),
     'currencies' => array(
         array('code' => 'MXN', 'name' => array('string' => 'Mexican Peso'), 'symbol' => '$', 'exchange_rate' => '1.00000', 'base' => 1),
     ),

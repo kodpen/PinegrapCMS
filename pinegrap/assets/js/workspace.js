@@ -7973,7 +7973,7 @@
         }
 
         if (card.clock && card.clock.time) {
-            agentCardRow(facts, t('pc_local_time'), card.clock.time + (card.clock.other ? ' · ' + card.clock.zone : ''));
+            agentCardRow(facts, t('pc_local_time'), window.PGWsDates.clock(card.clock.time) + (card.clock.other ? ' · ' + card.clock.zone : ''));
         }
 
         if (card.seen) {
@@ -16854,7 +16854,7 @@
                 main.appendChild(open);
                 row.appendChild(main);
 
-                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + item.time));
+                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + window.PGWsDates.clock(item.time)));
                 row.addEventListener('click', function (event) {
                     if (event.target.closest('a, button')) {
                         return;
@@ -17166,7 +17166,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : item.time);
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -17185,7 +17185,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : item.time + '–' + item.until, item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time) + '–' + window.PGWsDates.clock(item.until), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -22939,7 +22939,7 @@
             // takes their place.
             if (state.since) {
                 var since = el('span', 'ws-claude-since');
-                var at = /\d{1,2}:\d{2}\s*$/.exec(state.since);
+                var at = /\d{1,2}:\d{2}( [AP]M)?\s*$/.exec(state.since);
                 var time = at ? at[0].trim() : state.since;
                 var word = at ? state.since.slice(0, at.index) : '';
 
@@ -23849,6 +23849,10 @@
 
                 if (change.off_sale) {
                     card.appendChild(pictureLine(change.off_sale));
+                }
+
+                if (change.ways_in) {
+                    card.appendChild(pictureLine(change.ways_in));
                 }
 
                 var actions = el('div', 'ws-draft-actions');
@@ -30050,6 +30054,12 @@
                 if (result.command && result.command.type === 'done' && result.command.saved) {
                     toast(t(result.command.created ? 'qc_created' : 'qe_saved'), 'success');
 
+                    // What the writer kept or changed beside it: no drawer
+                    // opens to say it, so it stays long enough to be read.
+                    (result.command.warnings || []).forEach(function (line) {
+                        toast(line, 'warning', { delay: 20000 });
+                    });
+
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
                     if (result.command.picture) {
@@ -35417,7 +35427,10 @@
     // other one groups thousands; a lone mark with three digits after it
     // groups them in an amount or a whole number, as /price and /stock read
     // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // thousandths: of an amount in a currency written with three decimals, the
+    // site's decimal mark, which tells "1.250" from a thousand and more; the
+    // third decimal must be 0 (pg_amount_typed_figure()).
+    function typedNumber(text, kind, thousandths) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35426,6 +35439,19 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
+            var sign = text.charAt(text.length - 4);
+            var before = text.slice(0, -4);
+
+            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
+                if (text.slice(-1) !== '0') {
+                    return null;
+                }
+
+                text = text.slice(0, -1);
+            }
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35472,7 +35498,7 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -35554,7 +35580,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.thousandths);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35578,7 +35604,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -37460,7 +37486,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -38023,7 +38049,7 @@
         // An event's hour on a day; none on the later days of one that began
         // before, where event.time is only the day's midnight.
         function eventTime(event) {
-            return event.continues ? '' : (event.time || '');
+            return event.continues ? '' : window.PGWsDates.clock(event.time);
         }
 
         // The days an event covers, '' for one day.
@@ -39135,10 +39161,10 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        // said: a line of the save just made, shown until the drawer is drawn
-        // again.
+        // said: the lines of the save just made, shown until the drawer is
+        // drawn again. Other callers hand their own answer over.
         var reopen = function (said) {
-            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+            openRecord(type, id, label, Object.assign({}, options, { said: Array.isArray(said) ? said : null }));
         };
 
         node.classList.add('ws-record-drawer');
@@ -39318,7 +39344,7 @@
             clear(box);
 
             if (said) {
-                data.notices = [said].concat(data.notices || []);
+                data.notices = said.concat(data.notices || []);
             }
 
             box.appendChild(quickEditSection(type, id, data, open, reopen));
@@ -39334,6 +39360,15 @@
                 box.appendChild(section);
             }
         });
+    }
+
+    // What a save has to say beside the change, as lines of the drawer: what
+    // the writer kept or changed with it, then where a product switched off
+    // goes on being sold.
+    function quickEditSaid(saved) {
+        var lines = ((saved && saved.warnings) || []).map(function (text) { return { text: text }; });
+
+        return (saved && saved.off_sale) ? lines.concat([saved.off_sale]) : lines;
     }
 
     // Does what the input holds differ from what the record held?
@@ -39631,7 +39666,7 @@
                 channel_id: channelId, decision: !!(decision && decision.checked)
             }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen(saved && saved.off_sale);
+                reopen(quickEditSaid(saved));
             }).catch(function (error) {
                 save.disabled = false;
 
@@ -40250,7 +40285,7 @@
             var node = el('article', 'ws-tl-item ws-tl-' + item.kind + (item.claude ? ' ws-tl-by-claude' : ''));
             node.setAttribute('data-ws-message', item.id);
 
-            node.appendChild(el('div', 'ws-tl-time', item.time));
+            node.appendChild(el('div', 'ws-tl-time', window.PGWsDates.clock(item.time)));
 
             var line = el('div', 'ws-tl-line');
             var dot = el('span', 'ws-tl-dot');

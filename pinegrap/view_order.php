@@ -807,7 +807,7 @@ if (!$_POST) {
                     ' . lang('Custom Billing Information') . '
                 </h2>
                 <div class="card-body">
-                    <table>' . pg_order_long_words_breakable($output_custom_billing_form) . '</table>
+                    ' . pg_order_long_words_breakable($output_custom_billing_form) . '
                 </div>
             </div>';
     }

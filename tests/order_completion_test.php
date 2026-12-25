@@ -110,7 +110,7 @@ function test_order_completion_tail_writes_in_order()
 		'address book' => array('"INSERT INTO address_book ('),
 		'ship and delivery dates' => array("delivery_date = '", 'delivery_date = ?'),
 		'order campaigns' => array("'action' => 'order_completed'"),
-		'stock' => array('UPDATE products SET inventory_quantity = (inventory_quantity - ?)'),
+		'stock' => array('pg_stock_order_take('),
 		'stock announced' => array('pg_product_stock_changed('),
 		'reservation spots' => array("pg_reservation_spots_write(\$calendar_event_id"),
 		'membership extended' => array('UPDATE contacts SET expiration_date = ? WHERE member_id = ?'),

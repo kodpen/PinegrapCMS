@@ -47,7 +47,7 @@ function pg_privacy_flow_names_person($event, array $payload, array $scope, arra
         return true;
     }
 
-    $emails = array_map('mb_strtolower', array_map('strval', (array) ($scope['plain_emails'] ?? array())));
+    $emails = pg_email_spellings((array) ($scope['plain_emails'] ?? array()));
     $keys = array('contact_id' => 'contact_ids', 'customer_id' => 'contact_ids', 'order_id' => 'order_ids');
     $found = false;
 

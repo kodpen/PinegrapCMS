@@ -7,7 +7,7 @@ module: install_region, install_country
 ## What does a new site in these countries start with?
 - Its currency, one tax zone with the standard rate holding the whole country, one shipping zone and one sample "Standard Shipping", in the shape of `install-region-own-states.md`. The method's columns but the price are `de.php`'s, read from it; Saudi Arabia writes its own.
 - Before, these sites had no tax and could not sell a shipped product.
-- Only the standard rate: no region file holds a reduced one, and the shop has no "prices include tax" setting yet (plan `shop-prices-with-tax`), so the tax is added at the checkout. No states are listed; the state box stays free text.
+- Only the standard rate: no region file holds a reduced one, and the shop has no "prices include tax" setting yet (plan `shop-prices-with-tax`), so the tax is added at the checkout. No states are listed (their addresses require none: `install-region-states-data.md`); the state box stays free text.
 
 ## Which rate, and from where? (all read 2026-12-24)
 - AE 5 %: mof.gov.ae, "Value Added Tax (VAT)". PL 23 % (8, 5): podatki.gov.pl, "General VAT rules and rates". CZ 21 % (12): financnisprava.gov.cz, "Popis systému". RO 21 % (11): ANAF's leaflet on Law 141/2025. The EU's table (Your Europe, "VAT rules and rates") says the same for PL, CZ, RO.

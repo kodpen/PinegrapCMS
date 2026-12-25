@@ -54,7 +54,9 @@ function test_migration_shape_open_version_creates_its_last_shape()
 	}
 
 	pg_assert_same(substr_count($source, "install_create_table('"), $created, 'every creating step is read');
-	pg_assert_same(array(), migration_shape_test_found($source), 'the creating step holds what the later steps add');
+
+	$message = migration_shape_message(migration_shape_findings($source), '2026.11.0.php');
+	pg_test_record($message === '', '', $message);
 }
 
 // Every account there at the upgrade has to read 1 and one opened later 0,
@@ -141,4 +143,41 @@ function test_migration_shape_names_both_lines()
 	pg_assert_same('upgrade_2030_1_0_second', $found[0]['step']);
 	pg_assert_same(7, $found[0]['line']);
 	pg_assert_same(10, $found[0]['created_line']);
+}
+
+function test_migration_shape_message_says_what_to_move_where()
+{
+	$created = 'CREATE TABLE in upgrade_2030_1_0_first(), line 10';
+	$kinds = array(
+		"install_add_column('t', 'a', 'INT');" => 'column t.a: missing in the creating step; added by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_add_index('t', 'idx_a', 'KEY idx_a (id)');" => 'index t.idx_a: missing in the creating step; added by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_modify_column('t', 'id', 'BIGINT NOT NULL');" => 'column t.id: another shape in the creating step; changed by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_drop_column('t', 'id');" => 'column t.id: dropped later, so the creating step leaves it out; dropped by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_drop_index('t', 'PRIMARY');" => 'index t.PRIMARY: dropped later, so the creating step leaves it out; dropped by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_drop_table('t');" => 'table t: dropped later, so the creating step leaves it out; dropped by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_rename_table('t', 'u');" => 'table t: renamed later, so the creating step uses the new name; renamed by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_rename_column('t', 'id', 'no');" => 'column t.id: renamed later, so the creating step uses the new name; renamed by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"db('ALTER TABLE t CHANGE id no INT');" => 'column t.id: renamed later, so the creating step uses the new name; renamed by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_modify_column('t', 'id', some_type());" => 'column t.id: not readable, the source does not show its shape: write it plainly; changed by upgrade_2030_1_0_second(), line 7; ' . $created,
+		"install_add_column('t', some_name(), 'INT');" => 'column t.(name not readable): missing in the creating step; added by upgrade_2030_1_0_second(), line 7; ' . $created,
+	);
+
+	foreach ($kinds as $later => $line) {
+		$message = migration_shape_message(migration_shape_findings(migration_shape_test_file($later)), '2030.1.0.php');
+
+		pg_assert_same("2030.1.0.php changes in a later step what it creates itself:\n- " . $line . "\n"
+			. 'The change belongs into the creating step, with the catch-up step in the same PR for sites that installed a beta: docs/memory/release/open-version-creates-last-shape.md', $message, $later);
+	}
+}
+
+function test_migration_shape_message_lists_every_finding()
+{
+	$source = migration_shape_test_file("install_add_column('t', 'a', 'INT');\ninstall_add_index('t', 'idx_a', 'KEY idx_a (a)');\ninstall_modify_column('older', 'a', 'BIGINT');", 'id INT', "\tinstall_add_column('older', 'a', 'INT');");
+	$message = migration_shape_message(migration_shape_findings($source), '2030.1.0.php');
+
+	pg_assert_same(5, count(explode("\n", $message)));
+	pg_assert_contains('- column t.a: missing in the creating step; added by upgrade_2030_1_0_second(), line 7;', $message);
+	pg_assert_contains('- index t.idx_a: missing in the creating step; added by upgrade_2030_1_0_second(), line 8;', $message);
+	pg_assert_contains('- column older.a: another shape in the creating step; changed by upgrade_2030_1_0_second(), line 9; first added in upgrade_2030_1_0_first(), line 15', $message, 'a column of an older table has no CREATE TABLE here');
+	pg_assert_same('', migration_shape_message(array(), '2030.1.0.php'), 'no finding, no message');
 }

@@ -150,7 +150,7 @@ function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30, $now = 
 /**
  * The Stock part's kicker and three tiles: the products whose stock is
  * tracked (those at zero too) with the pieces under them, the stock value at
- * the current price, and the products out of stock, in the rose tone above zero and a link to the products list's out
+ * the current price (with what lies closed to sale, named under it), and the products out of stock, in the rose tone above zero and a link to the products list's out
  * of stock filter for a reader the Operations Desk card gives that link.
  * The figures are now, whatever the card's period. Pure.
  *
@@ -163,6 +163,9 @@ function pg_dashboard_v2_shop_stock($summary, $can_list)
     $products = (int) ($summary['products'] ?? 0);
     $pieces = (int) ($summary['pieces'] ?? 0);
     $out = (int) ($summary['out'] ?? 0);
+    $closed = (int) ($summary['closed_pieces'] ?? 0);
+    $closed_value = (int) ($summary['closed_value'] ?? 0);
+    $value = (int) ($summary['value'] ?? 0);
 
     return array(
         'title' => lang('Stock'),
@@ -170,14 +173,17 @@ function pg_dashboard_v2_shop_stock($summary, $can_list)
             array(
                 'label' => lang('Products tracked'),
                 'text'  => pg_format_number($products, 0),
-                'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's')),
+                'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's'))
+                    . (($closed > 0) ? ', ' . lang(array('string' => '{var:1} more closed to sale', 'vars' => pg_format_number($closed, 0))) : ''),
                 'tone'  => '',
                 'url'   => '',
             ),
             array(
                 'label' => lang('Stock Value'),
-                'text'  => pg_dashboard_v2_money((int) ($summary['value'] ?? 0)),
-                'note'  => lang('At the current selling price'),
+                'text'  => pg_dashboard_v2_money($value),
+                'note'  => ($closed > 0)
+                    ? pg_stock_closed_split_text(pg_dashboard_v2_money($value - $closed_value), pg_dashboard_v2_money($closed_value), $closed)
+                    : lang('At the current selling price'),
                 'tone'  => '',
                 'url'   => '',
             ),

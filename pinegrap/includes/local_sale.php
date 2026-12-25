@@ -1552,6 +1552,26 @@ function local_sale_tills()
 }
 
 /**
+ * The sale this session completed last, for a screen that still shows its
+ * cart: the answer was lost on the way (a phone on a weak line), and an empty
+ * cart alone would have the same order written a second time.
+ *
+ * @param int $cart_id  the cart the screen names
+ * @return array|null  the result pg_local_order_complete() gave, null when
+ *                     that cart is not the one or a new one was begun since
+ */
+function local_sale_finished($cart_id)
+{
+    $finished = $_SESSION['ecommerce']['local_sale_finished'] ?? null;
+
+    if (((int) $cart_id <= 0) || !is_array($finished) || ((int) ($finished['cart_id'] ?? 0) !== (int) $cart_id) || (local_sale_order_id() > 0)) {
+        return null;
+    }
+
+    return is_array($finished['result'] ?? null) ? $finished['result'] : null;
+}
+
+/**
  * Complete the sale in the counter's cart: the session's cart order and the
  * picked customer go to pg_local_order_complete() (includes/fn/local_order.php),
  * which the external API's POST /orders shares. What the session keeps is
@@ -1565,10 +1585,18 @@ function local_sale_tills()
  */
 function local_sale_complete($user, $input)
 {
+    // Pressed again because the answer never arrived: the sale is written.
+    $finished = local_sale_finished((int) ($input['cart_id'] ?? 0));
+
+    if ($finished !== null) {
+        return local_sale_ok('', array('result' => $finished));
+    }
+
     if (!local_sale_account_stands()) {
         return local_sale_fail(lang('The account this sale is billed to changed meanwhile. Check the customer and complete the sale again.'), array('level' => 'warning', 'customer_changed' => true));
     }
 
+    $cart_id = local_sale_order_id();
     $input['price_account_id'] = local_sale_price_account();
     $input['tax_exempt'] = local_sale_tax_exempt_switched();
     $res = pg_local_order_complete($user, local_sale_order_id(), local_sale_customer(), $input);
@@ -1589,6 +1617,8 @@ function local_sale_complete($user, $input)
     unset($_SESSION['ecommerce']['local_sale_order_id']);
     unset($_SESSION['ecommerce']['local_sale_customer']);
     unset($_SESSION['ecommerce']['local_sale_tax_exempt']);
+
+    $_SESSION['ecommerce']['local_sale_finished'] = array('cart_id' => $cart_id, 'result' => $res['result']);
 
     // What the operator picked is remembered for the next sale: the till and
     // the way people pay rarely change between two customers.

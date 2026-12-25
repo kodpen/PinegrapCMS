@@ -32,6 +32,8 @@ class state { public static $pdo; }
 function db_items($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
+function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
 function pg_email_one_spelling($address) { return (string) $address; }

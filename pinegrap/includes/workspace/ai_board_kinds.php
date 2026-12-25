@@ -1037,7 +1037,7 @@ function ws_ai_bk_import_start($viewer, $plan)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     ws_board_import_sweep();

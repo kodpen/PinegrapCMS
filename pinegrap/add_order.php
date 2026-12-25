@@ -185,7 +185,10 @@ if ($request === 'search_customers') {
    GET: the whole screen state, and the recent sales drawer
    --------------------------------------------------------- */
 if ($request === 'state') {
-    add_order_json(local_sale_payload($user, local_sale_ok(), true));
+    // A screen whose cart was completed while its line was down is shown the
+    // sale, not an empty cart.
+    $finished = local_sale_finished(is_scalar($_GET['cart_id'] ?? null) ? (int) $_GET['cart_id'] : 0);
+    add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
 if ($request === 'recent') {
@@ -273,6 +276,7 @@ if ($action !== '') {
         case 'complete':
         case 'complete_order':
             $res = local_sale_complete($user, array(
+                'cart_id' => (int) ($_POST['cart_id'] ?? 0),
                 'pay_method' => (string) ($_POST['pay_method'] ?? ''),
                 'pay_till' => (int) ($_POST['pay_till'] ?? 0),
                 'received' => (int) ($_POST['received'] ?? 0),
@@ -347,6 +351,7 @@ $config = array(
     // The currency's smallest unit in hundredths: 100 where it has no
     // decimals, and an amount typed with a fraction is then a whole one.
     'step' => pg_local_order_step(),
+    'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
@@ -359,6 +364,7 @@ $config = array(
     'methods' => $methods,
     'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'thousandths' => pg_currency_thousandths_note(),
         'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
@@ -632,6 +638,7 @@ echo
 
     ' . output_footer() . '
 
+    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/add_order.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/add_order.js') . '"></script>
 ';
 

@@ -57,9 +57,12 @@ define('WS_QUICK_EDIT_STOCK_FIELD', 'quantity');
  * @param string $type  the kind of record
  * @param string $name  the field's name
  * @param array  $field the catalogue's [kind, limit, label, column]
- * @return array name, kind, label, limit, values, labels, column
+ * @param string $currency the currency a money field is in, '' for the shop's own
+ * @return array name, kind, label, limit, values, labels, column; a money
+ *               field counted in thousandths also has thousandths (the
+ *               site's decimal mark and the sentence that tells the limit)
  */
-function ws_quick_edit_field_meta($type, $name, $field)
+function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
 {
     $kind = (string) $field[0];
     $limit = null;
@@ -88,7 +91,7 @@ function ws_quick_edit_field_meta($type, $name, $field)
         $limit = array('max_length' => (int) $field[1]);
     }
 
-    return array(
+    $meta = array(
         'name'   => (string) $name,
         'kind'   => $kind,
         // A weight or size with the unit its box takes.
@@ -100,6 +103,13 @@ function ws_quick_edit_field_meta($type, $name, $field)
         // cancelling); the drawer shows it only when that one asks for it.
         'column' => ((string) $field[3] !== ''),
     );
+
+    // "1.250" is one and a quarter dinars in the box, not a thousand and more.
+    if (($kind === 'money') && pg_currency_thousandths(($currency !== '') ? $currency : pg_shop_currency_code())) {
+        $meta['thousandths'] = array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note());
+    }
+
+    return $meta;
 }
 
 /**
@@ -286,7 +296,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
             continue;
         }
 
-        $meta = ws_quick_edit_field_meta($type, $name, $field);
+        $meta = ws_quick_edit_field_meta($type, $name, $field, ($name === 'credit_limit') ? (string) ($record['currency'] ?? '') : '');
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
         $meta['value'] = ws_change_measure_box($field, $meta['value']);
@@ -395,13 +405,14 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
  *                           checked against the record
  * @param int    $channel_id the channel the drawer was opened from, or 0
  * @param bool   $decision   keep the change in that channel as a decision
- * @return array ok, error, stale, lines (what changed, in words), decision_id,
+ * @return array ok, error, stale, lines (what changed, in words), warnings
+ *               (what the writer has to say beside it), decision_id,
  *               off_sale (where a product switched off goes on, or null)
  */
 function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $channel_id = 0, $decision = false)
 {
     $fail = function ($error, $stale = false) {
-        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0, 'off_sale' => null);
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'warnings' => array(), 'decision_id' => 0, 'off_sale' => null);
     };
 
     $check = ws_quick_edit_check($viewer, $type, $id);
@@ -467,6 +478,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    $warnings = array();
     $off_sale = array();
     $person = ws_person_name($viewer['id']);
     $now = time();
@@ -493,6 +505,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         if (ws_off_sale_switches($row['type'], 'update', $values)) {
             $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
+
+        $warnings = array_merge($warnings, ws_change_notice_lines($done));
 
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
@@ -523,6 +537,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         $body = ws_quick_edit_decision_body($type, $tag, $lines);
+        $body .= $warnings ? "\n" . implode("\n", $warnings) : '';
         $goes_on = ws_off_sale_said($off_sale);
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
@@ -537,7 +552,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
+    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'warnings' => $warnings, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
 }
 
 /**

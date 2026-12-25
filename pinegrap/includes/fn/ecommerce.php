@@ -1025,6 +1025,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
     if (!$action || !$action['add_product_product_id'] || !$action['add_product_quantity'] || ($action['product_name'] === NULL)) {
         return true;
     }
+    $action['product_price'] = pg_cart_new_line_price($action['add_product_product_id'], $ship_to_id ?: ((ECOMMERCE_SHIPPING == true) && ($action['product_shippable'] == 1) ? (int) pg_single_recipient_ship_to_id() : 0), $action['product_price']);
     $discounted_price = pg_offer_gift_price($action['product_price'], $action['add_product_discount_amount'], $action['add_product_discount_percentage'], pg_market_cart_step());
     $discounted_by_offer = (($action['add_product_discount_amount'] != 0) || ($action['add_product_discount_percentage'] != 0)) ? 1 : 0;
 
@@ -1091,7 +1092,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
         if (($paid_order_item['discounted_by_offer'] == 1)
             && (($paid_order_item['line_offer_action_type'] == 'add product') || (pg_offer_action_target(array('discount_product_target' => $paid_order_item['line_offer_action_target'])) == 'cheapest'))) {
             $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
-            $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) $member_prices[(int) $action['add_product_product_id']]['price'] : (int) $action['product_price'];
+            $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) pg_cart_line_price($paid_order_item['id'], $member_prices[(int) $action['add_product_product_id']]['price']) : (int) $action['product_price'];
         }
         $line_price = pg_offer_gift_line_unit_price($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $discounted_price, $action['add_product_quantity'], pg_market_cart_step());
         db("UPDATE order_items
@@ -2060,7 +2061,7 @@ function pg_erp_auto_invoice_defer($order_id, $trigger)
 
             // A host can disable it, and PHP 8 then has no such function.
             if (function_exists('ignore_user_abort')) {
-                @ignore_user_abort(true);
+                pg_ignore_user_abort(true);
             }
 
             foreach ($entries as $entry) {
@@ -3060,6 +3061,16 @@ function update_order_item_prices()
     // no offer has touched costs that member their price, not the list price.
     $member_prices = pg_erp_member_prices();
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    // Where the prices hold their tax, a line whose buyer pays none is
+    // charged the price without the shop's rate for it.
+    $untaxed_before = pg_cart_untaxed_lines($order_id);
+    $untaxed = array();
+
+    foreach (pg_cart_tax_rule_follow($order_id) ? pg_cart_untaxed_rates($order_id) : array() as $untaxed_id => $untaxed_rate) {
+        $untaxed[$untaxed_id] = array('rate' => $untaxed_rate, 'typed' => null);
+    }
+
+    pg_cart_untaxed_lines($order_id, $untaxed);
     $comparable = pg_cart_priced_as($order_id)
         && !pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
     // loop through all order items
@@ -3087,9 +3098,18 @@ function update_order_item_prices()
                     ? pg_market_cart_amount($member_prices[(int) $order_items[$key]['product_id']]['price'])
                     : pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']);
                 $list_price = $agreed ? pg_market_cart_price($order_items[$key]['product_price'], $order_items[$key]['product_id']) : $price;
+                $typed_price = (int) $price;
+                $price = pg_cart_line_price($order_items[$key]['id'], $price);
+                $list_price = pg_cart_line_price($order_items[$key]['id'], $list_price);
+
+                if (isset($untaxed[(int) $order_items[$key]['id']])) {
+                    $untaxed[(int) $order_items[$key]['id']]['typed'] = $typed_price;
+                }
+
+                $price_was = pg_cart_line_price_was($order_items[$key]['price'], $untaxed_before[(int) $order_items[$key]['id']] ?? null, $typed_price, $price);
                 // A price the shop changed is told on the next cart or
                 // checkout page, before the shopper pays it.
-                if (pg_cart_line_price_moved(array('product_price' => $list_price) + $order_items[$key], $price, $agreed, $comparable)) {
+                if (pg_cart_line_price_moved(array('product_price' => $list_price, 'price' => $price_was) + $order_items[$key], $price, $agreed, $comparable)) {
                     pg_cart_price_change_keep($order_id, $order_items[$key]['id'], $order_items[$key], $order_items[$key]['price'], $price);
                 }
                 if ((string) $order_items[$key]['price'] !== (string) $price) {
@@ -3103,6 +3123,8 @@ function update_order_item_prices()
             remove_order_item($order_items[$key]['id']);
         }
     }
+
+    pg_cart_untaxed_lines($order_id, $untaxed);
     // A product that stopped shipping after it was added needs no address and
     // no shipping. After the prices: a rate can depend on the subtotal.
     pg_cart_take_unshipped_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -4221,10 +4243,11 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         $product['compare_at_price'] = $variant['compare_at_price'];
     }
 
-    // So do a weight and sizes of its own (an import's variation).
-    foreach (array('weight', 'length', 'width', 'height') as $measure) {
-        if (isset($variant[$measure])) {
-            $product[$measure] = $variant[$measure];
+    // So does what an import's variation says of its own: weight, sizes, tax,
+    // shipping and back order.
+    foreach (array('weight', 'length', 'width', 'height', 'taxable', 'tax_class', 'shippable', 'backorder') as $own) {
+        if (isset($variant[$own])) {
+            $product[$own] = $variant[$own];
         }
     }
 
@@ -5627,9 +5650,10 @@ function pg_tax_spread($total, $weights, $step = 1)
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param int   $step      the order currency's smallest unit in hundredths (pg_tax_by_rate())
+ * @param mixed $include   whether the amounts hold their tax (pg_order_include_tax())
  * @return int
  */
-function pg_order_charged_tax($lines, $discount, $step = 1)
+function pg_order_charged_tax($lines, $discount, $step = 1, $include = 0)
 {
     $amounts = array();
     $subtotal = array_sum(pg_order_discount_amounts($lines));
@@ -5670,7 +5694,7 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
         $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
     }
 
-    return max(0, array_sum(pg_tax_by_rate($taxed, $step)));
+    return max(0, array_sum(pg_tax_lines_by_rule($include, $taxed, $step)));
 }
 
 /**
@@ -5695,9 +5719,10 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
  * @param int      $step       the order currency's smallest unit in hundredths: whole units, as
  *                             pg_order_charged_tax() charged them, unless the order was charged
  *                             in hundredths (pg_money_step_kept())
+ * @param mixed    $include    whether the amounts hold their tax (orders.prices_include_tax)
  * @return array  key => int, in the order given
  */
-function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step = 1)
+function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step = 1, $include = 0)
 {
     $step = pg_money_step_kept($step, array_merge(array((int) $order_tax), array_column((array) $lines, 'tax')));
     $taxes = array();
@@ -5737,11 +5762,11 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step
             foreach ($charged as $key => $line) {
                 $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
             }
-            foreach (pg_tax_by_rate($taxed, $step) as $key => $tax) {
+            foreach (pg_tax_lines_by_rule($include, $taxed, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         } else {
-            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount, $step) - $donation_tax, $own, $step) as $key => $tax) {
+            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount, $step, $include) - $donation_tax, $own, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         }
@@ -5800,7 +5825,7 @@ function pg_order_items_charged_tax($item_ids, $discount)
         );
     }
 
-    return pg_order_charged_tax(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
+    return pg_order_charged_tax(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -5866,9 +5891,10 @@ function pg_order_page_figures($order, $session)
  *
  * @param array $lines  id => ['amount' => int minor units, 'rate' => float percent, 'alone' => bool]
  * @param int   $step   the order currency's smallest unit in hundredths (pg_tax_by_rate())
+ * @param mixed $include whether the amounts hold their tax (pg_order_include_tax())
  * @return array  id => int, in the order of the ids
  */
-function pg_order_line_taxes($lines, $step = 1)
+function pg_order_line_taxes($lines, $step = 1, $include = 0)
 {
     $lines = (array) $lines;
     ksort($lines);
@@ -5877,13 +5903,13 @@ function pg_order_line_taxes($lines, $step = 1)
 
     foreach ($lines as $id => $line) {
         if (!empty($line['alone'])) {
-            $taxes[$id] = pg_tax_by_rate(array($id => $line), $step)[$id];
+            $taxes[$id] = pg_tax_lines_by_rule($include, array($id => $line), $step)[$id];
         } else {
             $together[$id] = $line;
         }
     }
 
-    foreach (pg_tax_by_rate($together, $step) as $id => $tax) {
+    foreach (pg_tax_lines_by_rule($include, $together, $step) as $id => $tax) {
         $taxes[$id] = $tax;
     }
 
@@ -6059,9 +6085,10 @@ function pg_order_charge_shares($gross, $groups)
  * @param int   $step      the order currency's smallest unit in hundredths: above 1 (a
  *                         currency without decimals) the charges stay as they are, as a
  *                         minor unit lower would leave a fraction of a unit
+ * @param mixed $include   whether the amounts hold their tax (pg_order_include_tax())
  * @return array  name => int, as they are charged
  */
-function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
+function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $include = 0)
 {
     $charged = array_map('intval', (array) $charges);
 
@@ -6091,20 +6118,20 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         $nets[$key] = array('amount' => $amounts[$key] - (int) ($shares[$key] ?? 0), 'rate' => max(0, (float) $line['rate']));
     }
 
-    $taxes = pg_tax_by_rate($nets);
+    $taxes = pg_tax_lines_by_rule($include, $nets);
     $totals = array();
     $groups = array();
 
     foreach ($nets as $key => $net) {
         $group = number_format($net['rate'], 3, '.', '');
-        $totals[$group] = ($totals[$group] ?? 0) + $net['amount'] + (int) $taxes[$key];
+        $totals[$group] = ($totals[$group] ?? 0) + $net['amount'] + pg_order_tax_added($include, $taxes[$key]);
 
         if ($net['amount'] > 0) {
             if (!isset($groups[$group])) {
                 $groups[$group] = array('rate' => $net['rate'], 'net' => 0, 'total' => 0);
             }
 
-            $groups[$group]['net'] += $net['amount'];
+            $groups[$group]['net'] += pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
         }
     }
 
@@ -6225,7 +6252,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -6243,9 +6270,10 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
  * @param int   $installment  the instalment charge the bank quoted, minor units
  * @param int   $step         the order currency's smallest unit in hundredths; in whole units it is
  *                            taken as quoted, like the other charges
+ * @param mixed $include      whether the lines' amounts hold their tax (pg_order_include_tax())
  * @return int  the instalment charge to take
  */
-function pg_order_installment_charge($lines, $discount, $charges, $installment, $step = 1)
+function pg_order_installment_charge($lines, $discount, $charges, $installment, $step = 1, $include = 0)
 {
     $installment = (int) $installment;
 
@@ -6256,7 +6284,7 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
     $charges = array_map('intval', (array) $charges);
     $charges['installment'] = $installment;
 
-    return (int) pg_order_charges_reachable($lines, $discount, $charges, $step)['installment'];
+    return (int) pg_order_charges_reachable($lines, $discount, $charges, $step, $include)['installment'];
 }
 
 /**
@@ -6275,6 +6303,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 {
     // The shipping of a recipient who pays no tax follows the same addresses.
     pg_order_tax_addresses($ship_to_addresses);
+    // Where the prices hold their tax, a buyer the addresses leave without
+    // tax is charged the price without the shop's.
+    pg_cart_prices_settle((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $ship_to_addresses);
 
     // get information from order
     $query = "SELECT
@@ -6447,7 +6478,8 @@ function update_order_item_taxes($ship_to_addresses = array())
         // tax is left at zero. It held the unit amount and is no longer
         // written, so anything still reading it shows nothing rather than
         // quietly multiplying a line amount by the quantity again.
-        $taxes = pg_order_line_taxes($lines, pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)));
+        $taxed_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+        $taxes = pg_order_line_taxes($lines, pg_order_money_step($taxed_order_id), pg_order_include_tax($taxed_order_id));
 
         foreach ($lines as $id => $line) {
             $query = "UPDATE order_items
@@ -6679,7 +6711,7 @@ function pg_offer_restored_line_price($order_item, $member_prices)
         return null;
     }
     $product_id = (int) $order_item['product_id'];
-    return isset($member_prices[$product_id]) ? $member_prices[$product_id]['price'] : $order_item['product_price'];
+    return isset($member_prices[$product_id]) ? pg_cart_line_price($order_item['id'] ?? 0, $member_prices[$product_id]['price']) : $order_item['product_price'];
 }
 
 // How many units of a cart line a product discount covers. "The cheapest item
@@ -8252,7 +8284,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_items = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $order_items[] = pg_market_cart_offer_row($row);
+        $order_items[] = pg_cart_line_offer_row($row);
     }
     // The signed-in member's agreed prices (pg_erp_member_prices()): an item
     // stripped of its offer goes back to that member's price, and an offer
@@ -8443,7 +8475,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $ship_tos = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $row = pg_market_cart_offer_row($row);
+        $row = pg_cart_line_offer_row($row);
         // if this ship to has not been added yet, then add it
         if (isset($ship_tos[$row['ship_to_id']]) == false) {
             $ship_tos[$row['ship_to_id']] = array();
@@ -8555,7 +8587,7 @@ function apply_offers_to_cart()
                                     // beat to take the item (erp_storefront_price()).
                                     $line_price = $order_item['product_price'];
                                     if (isset($member_prices[(int) $order_item['product_id']])) {
-                                        $member = $member_prices[(int) $order_item['product_id']];
+                                        $member = pg_cart_line_member_price($order_item['id'], $member_prices[(int) $order_item['product_id']]);
                                         if (erp_storefront_price($member['list'], $member['terms'], $discounted_price)['source'] !== 'offer') {
                                             continue;
                                         }
@@ -8676,7 +8708,7 @@ function apply_offers_to_cart()
     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_items = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $order_items[] = pg_market_cart_offer_row($row);
+        $order_items[] = pg_cart_line_offer_row($row);
     }
     // create array that will keep track of offers and actions that have added products
     $offers_and_offer_actions = array();
@@ -9219,7 +9251,7 @@ function get_best_offer_id($offer_code, $scope = '')
     $result = db_q($query, array((string) $cart_order_id)) or output_error(lang('Query failed.'));
     $ship_tos = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        $row = pg_market_cart_offer_row($row);
+        $row = pg_cart_line_offer_row($row);
         // if this ship to has not been added yet, then add it
         if (isset($ship_tos[$row['ship_to_id']]) == false) {
             $ship_tos[$row['ship_to_id']] = array();
@@ -9336,7 +9368,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                     // beat to take the item (erp_storefront_price()).
                                     $line_price = $order_item['product_price'];
                                     if (isset($member_prices[(int) $order_item['product_id']])) {
-                                        $member = $member_prices[(int) $order_item['product_id']];
+                                        $member = pg_cart_line_member_price($order_item['id'], $member_prices[(int) $order_item['product_id']]);
                                         if (erp_storefront_price($member['list'], $member['terms'], $discounted_price)['source'] !== 'offer') {
                                             continue;
                                         }
@@ -11163,44 +11195,7 @@ function pg_visitor_money_text($base_amount, $symbol = null)
  */
 function pg_parse_amount($value)
 {
-    $value = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
-    $negative = (strpos($value, '-') === 0);
-    $value = preg_replace('/[^0-9.,]/', '', $value);
-    if ($value === '') return 0.0;
-
-    $last_dot   = strrpos($value, '.');
-    $last_comma = strrpos($value, ',');
-
-    if (($last_dot !== false) && ($last_comma !== false)) {
-        $decimal = ($last_dot > $last_comma) ? '.' : ',';
-    } else {
-        $sep = ($last_dot !== false) ? '.' : (($last_comma !== false) ? ',' : '');
-        if ($sep === '') {
-            $decimal = '';
-        } elseif (substr_count($value, $sep) > 1) {
-            $decimal = '';
-        } else {
-            $after = strlen($value) - strrpos($value, $sep) - 1;
-            $before = substr($value, 0, strrpos($value, $sep));
-            if (($after === 3) && preg_match('/^[1-9][0-9]{0,2}$/', $before)) {
-                $s = pg_number_separators();
-                $decimal = ($s['decimal'] === $sep) ? $sep : '';
-            } else {
-                $decimal = $sep;
-            }
-        }
-    }
-
-    if ($decimal === '') {
-        $number = str_replace(array('.', ','), '', $value);
-    } else {
-        $pos = strrpos($value, $decimal);
-        $number = str_replace(array('.', ','), '', substr($value, 0, $pos)) . '.'
-                . str_replace(array('.', ','), '', substr($value, $pos + 1));
-    }
-
-    $number = (float) $number;
-    return $negative ? -$number : $number;
+    return (float) pg_amount_typed_figure($value);
 }
 
 /**
@@ -11304,7 +11299,7 @@ function pg_normalize_amount($value)
 /**
  * What the storefront scripts need to write money the same way: a data
  * attribute value (JSON) with the separators, the visitor's symbol and how
- * many decimals a whole amount prints with (pg_currency_decimals()) in the
+ * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
  *
@@ -11325,12 +11320,12 @@ function pg_money_format_json()
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
-        'decimals'  => pg_currency_decimals($code),
+        'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
-            'decimals' => pg_currency_decimals($base),
+            'decimals' => pg_currency_written_decimals($base),
         ),
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }

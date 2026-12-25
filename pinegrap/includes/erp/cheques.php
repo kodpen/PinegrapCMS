@@ -562,7 +562,7 @@ function erp_cheque_create($data, $user_id)
             account_id = '" . (int) $data['account_id'] . "',
             amount = '" . $amount . "',
             currency = '" . escape($rate['currency']) . "',
-            amount_base = '" . (($rate['currency'] === erp_base_currency()) ? $amount : erp_to_base($amount, $rate['rate'])) . "',
+            amount_base = '" . (int) $posted['amount_base'] . "',
             doc_date = '" . escape($doc_date) . "',
             due_date = '" . escape($due_date) . "',
             serial_no = '" . escape($serial) . "',

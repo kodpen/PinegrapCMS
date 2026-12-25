@@ -307,7 +307,7 @@ function ws_ai_channel_of_request($row)
  * @param array  $args   message_id, text, emoji, on
  * @param array  $who    app (ws_claude_app() row), owner (ws_ai_viewer() of its owner or null), name (Pinegrap AI or Claude)
  * @param bool   $check  only check, write nothing (a dry run)
- * @return array ok, error, code (the refusal's), and once done message_id
+ * @return array ok, error, code (the refusal's), and once done message_id and notice (ws_message_writer_notice(): applications its words mention that were not told)
  */
 function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
 {
@@ -400,7 +400,8 @@ function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
 
     $row_id = ($message && is_array($message['row'])) ? (int) $message['row']['id'] : 0;
 
-    return array('ok' => true, 'error' => '', 'code' => '', 'message_id' => (int) ($done['message_id'] ?? $row_id));
+    return array('ok' => true, 'error' => '', 'code' => '', 'message_id' => (int) ($done['message_id'] ?? $row_id),
+        'notice' => ws_message_writer_notice($done['apps_unread'] ?? array(), array(), $done['apps_untold'] ?? array()));
 }
 
 /**
@@ -469,5 +470,9 @@ function ws_ai_channel_tool_run($row, $asker, $name, $args)
     $actions = ws_ai_channel_tool_actions();
     $done = ws_ai_channel_act($row, $asker, $actions[$name], (array) $args, ws_ai_channel_pinegrap());
 
-    return $done['ok'] ? array('done' => true, 'message_id' => $done['message_id']) : array('error' => $done['error']);
+    if (!$done['ok']) {
+        return array('error' => $done['error']);
+    }
+
+    return array('done' => true, 'message_id' => $done['message_id']) + (($done['notice'] !== '') ? array('notice' => $done['notice']) : array());
 }

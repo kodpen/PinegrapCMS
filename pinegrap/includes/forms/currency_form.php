@@ -127,6 +127,7 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                                             <label for="code" class="form-label">' . lang('Code') . '</label>
                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'code', 'id'=>'code', 'class'=>'form-control text-uppercase', 'maxlength'=>'3', 'required'=>'required', 'pattern'=>'[A-Za-z]{3}', 'aria-describedby'=>'code_help')) . '
                                             <div id="code_help" class="form-text">' . lang('Three-letter ISO 4217 code, e.g. USD or EUR.') . '</div>
+                                            <div id="code_decimals" class="form-text" aria-live="polite" data-codes="' . h(implode(' ', pg_currency_thousandths_codes())) . '"' . (pg_currency_thousandths((string) $liveform->get_field_value('code')) ? '' : ' hidden') . '>' . h(pg_currency_thousandths_note()) . '</div>
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="symbol" class="form-label">' . lang('Symbol') . '</label>
@@ -216,6 +217,8 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                             summaryRate.textContent = base.checked
                                 ? "1 " + baseCode + " = 1 " + baseCode
                                 : ((rate.value.trim() !== "" && typed !== "") ? "1 " + baseCode + " = " + rate.value.trim() + " " + typed : "");
+                            var decimals = document.getElementById("code_decimals");
+                            decimals.hidden = typed === "" || decimals.getAttribute("data-codes").split(" ").indexOf(typed) < 0;
                         }
 
                         code.addEventListener("input", summary);

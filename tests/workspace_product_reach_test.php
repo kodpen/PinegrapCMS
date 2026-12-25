@@ -146,7 +146,8 @@ function test_workspace_product_reach_api_shares_the_writer()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 
 	pg_assert_contains("pg_product_images_write(\$id, \$images, 'api_exec')", $source);
-	pg_assert_contains("pg_product_options_write(\$id, \$attributes, 'api_exec')", $source);
+	pg_assert_contains('pg_product_options_locked($attributes, function ($held) use ($id)', $source);
+	pg_assert_contains("pg_product_options_write(\$id, \$held, 'api_exec')", $source);
 }
 
 function test_workspace_product_reach_zones_value()

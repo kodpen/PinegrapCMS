@@ -1,6 +1,6 @@
 ---
 name: social-sign-in-address-match
-description: Social sign-in ties a verified address only to an account with the same address, letter case aside (look-alikes refused, #1196); a member not proven keeps only that provider
+description: A person or an account taken by an e-mail address is compared exactly, sign-in providers included; what a provider's tie leaves a member who is not proven
 ---
 
 ## Which account does a verified provider address tie to?
@@ -10,18 +10,15 @@ description: Social sign-in ties a verified address only to an account with the 
 ## What does the tie do to the account?
 - A member (role 3 or none) whose address was not proven (`user_email_verified_at` 0 or 1) keeps only the provider of this sign-in: the password, a pending set password link, passkeys, the second step (key or setup, recovery codes), every remembered device and session, and the links to other providers go. One notice on My Account names what went. Staff, and an account already proven, are only tied ([[account-email-proven]]).
 
-## Why is the SQL lookup not enough?
-- `user.user_email` uses an accent-folding collation (`utf8mb4_unicode_ci`): `jane@sirket.com` finds the account of `jane@şirket.com` and the other way round, two different domains. Before, a provider account at the look-alike domain was tied to the other person's account and signed in to it (takeover).
-- The installer accepted an administrator address with such letters until every address had one spelling ([[email-address-one-spelling]]), so an old row may hold them; a new one is stored as xn--, which the collation does not fold.
-- The collation itself is not changed.
+## What about every other lookup by e-mail?
+- The rule: a person or an account taken by an e-mail address is compared exactly with the stored address, through one function. Architect (2026-12-24). In a query `pg_email_address_sql()`, for several addresses `pg_email_addresses_sql()`; on a row `pg_email_address_matches()` ([[email-address-one-spelling]]).
+- Letter case and the spelling of the domain do not count, an accent does. Of several rows that differ by an accent the exact one is taken, not the first. No column's collation is changed.
+- It holds for a user name that is an address too: the lookups of the signed-in account by `$_SESSION['sessionusername']` go through the function.
 
-## What does a look-alike get?
-- `signin.php` asks `pg_signin_address_refusal()` over `pg_signin_address_accounts()` when nobody matched: `connected` (an account has the very address, tied to another person at the provider) keeps its old refusal; `in_use` (only a look-alike has an account) shows its own refusal screen and log line. Nothing is tied, and no second account is opened beside it: the sign-up forms count a folded address as "in use" too, so one account per address holds.
-- The way out for the real owner is signing in with the password and connecting the provider from the account page ([[social-sign-in-connect]]).
-
-## What about other lookups by e-mail?
-- Form auto-registration (`custom_form.php`) finds a folded row and only skips registration: the submission is not bound to that account and the contact is not connected. A guest order is linked to the account found by billing address (an owner decision). If either ever gains an exact check, a folded but not exact row must refuse like `in_use`, never fall through to creating an account: a second account folding to the victim's address would make the victim's own reset and e-mail login pick an arbitrary row.
-- Duplicate checks on sign-up and profile forms fold too, which is stricter (they refuse). Logins by e-mail still need the password.
+## What if only an address written almost the same has an account?
+- It is another person's. Sign-up, a changed address, an order's or a form's auto-registration and a provider's sign-in open or save the new one beside it; each then signs in to its own. Before (#1196) the provider's sign-in and the sign-up forms refused it.
+- `signin.php` refuses a verified address nobody matched only while an account has that very address (`pg_signin_address_accounts()`): it is tied to another person at the provider. Its owner signs in with the password and connects the provider from the account page ([[social-sign-in-connect]]).
 
 ## Where are the tests?
-- `tests/signin_test.php`: the pure decision (`pg_signin_same_address_user()`, `pg_signin_address_refusal()`, `pg_email_address_matches()`), what the tie removes and names (`pg_signin_address_tie_plan()`, `pg_signin_address_tie_told()`) and a source check that `pg_signin_match_user()` uses the exact-match helper.
+- `tests/signin_test.php`: the pure decision (`pg_signin_same_address_user()`, `pg_email_address_matches()`), what the tie removes and names (`pg_signin_address_tie_plan()`, `pg_signin_address_tie_told()`) and a source check that `pg_signin_match_user()` uses the exact-match helper.
+- `tests/address_compared_exactly_test.php` reads every product file for a comparison of an address column written beside the function; the few left are listed there with their reasons.

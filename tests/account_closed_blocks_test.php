@@ -130,7 +130,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 				. (((string) $row['staff_name'] !== '') ? ' · ' . h((string) $row['staff_name']) : '')
 				. (($deposit !== '') ? ' · ' . h($deposit) : '') . '</div>';
 
-			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
+			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (string) $row['manage_token']) : '';
 
 			if (($url !== '') && ((string) $row['manage_token'] !== '')) {
 				$rights = pg_booking_manage_rights($row, $policy, $now);
@@ -166,7 +166,7 @@ function account_blocks_test_bookings(&$now)
 	$now = 4000000000;
 	$b = function ($id, $service, $status, $start, $staff) {
 		return array('id' => $id, 'service_name' => $service, 'status' => $status, 'start_at' => $start, 'end_at' => $start + 2700,
-			'staff_name' => $staff, 'manage_token' => 'tok' . $id, 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
+			'staff_name' => $staff, 'manage_token' => hash('sha256', 'tok' . $id), 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
 	};
 	return array($b(1, 'Cut & Style', 'confirmed', $now + 86400, 'Ana'), $b(2, 'Colour', 'requested', $now + 3600, ''),
 		$b(3, 'Cut', 'done', $now - 86400, 'Ana'), $b(4, 'Massage', 'cancelled', $now + 7200, ''));

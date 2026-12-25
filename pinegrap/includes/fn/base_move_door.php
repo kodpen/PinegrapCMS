@@ -343,10 +343,10 @@ function pg_base_move_go_on()
 {
     // A browser that goes away does not stop the work; the time PHP allows
     // must outlast it.
-    ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(PG_BASE_MOVE_SAVE_SECONDS + 60);
+        pg_time_limit(PG_BASE_MOVE_SAVE_SECONDS + 60);
     }
 
     $until = microtime(true) + PG_BASE_MOVE_SAVE_SECONDS;
@@ -384,7 +384,7 @@ function pg_base_move_go_on()
 function pg_base_move_example(array $change, $minor)
 {
     $text = function ($minor, $code) {
-        return pg_format_number($minor / 100, (pg_currency_minor_step($code) === 100) ? 0 : 2) . ' ' . $code;
+        return pg_format_number($minor / 100, pg_currency_written_decimals($code)) . ' ' . $code;
     };
 
     return array($text($minor, $change['old']), $text(pg_base_move_amount($minor, $change['rate'], $change['new']), $change['new']));

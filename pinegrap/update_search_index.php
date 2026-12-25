@@ -15,10 +15,6 @@
  *              2017–2026 Kodpen
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
-// This feature can take a long time to run for a large site,
-// so increase the allowed execution time for the PHP script.
-ini_set('max_execution_time', '9999');
-
 // This script is responsible for looping through necessary pages and files and storing the URL
 // and plain text content for each item in the database for full-text searching.
 
@@ -39,6 +35,10 @@ require_once(dirname(__FILE__) . '/includes/cron_start_wait.php');
 pg_cron_start_wait(dirname(__FILE__));
 
 include('init.php');
+
+// This feature can take a long time to run for a large site,
+// so increase the allowed execution time for the PHP script.
+pg_ini_set('max_execution_time', '9999');
 
 require_once(dirname(__FILE__) . '/get_page_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_text.php');
