@@ -312,7 +312,7 @@ function pg_coll_rows_of($form_id, $field_id, $child_page_id)
     $records = array();
     foreach ((array)db_items(
         "SELECT id, reference_code FROM forms
-         WHERE page_id = '$child_page_id' AND reference_code IN (" . implode(',', $quoted) . ")") as $row) {
+         WHERE page_id = '" . (int)$child_page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")") as $row) {
         $records[(string)$row['reference_code']] = array('id' => (int)$row['id'], 'reference_code' => (string)$row['reference_code'], 'values' => array());
     }
     if (!$records) return array();
@@ -342,30 +342,38 @@ function pg_coll_rows_of($form_id, $field_id, $child_page_id)
 }
 
 /**
- * Whether a value posted for a rows field outside its editor names only
- * records of the child collection, at most pg_coll_rows_max() of them. A
- * field whose child form is gone takes no code.
+ * The codes of a value posted for a rows field outside its editor (pure),
+ * null when it is not a list of reference codes, at most pg_coll_rows_max()
+ * of them.
  *
  * @param mixed $value
+ * @return array|null
+ */
+function pg_coll_rows_value_codes($value)
+{
+    if (is_array($value)) return null;
+    $value = trim((string)$value);
+    $codes = pg_coll_rows_codes($value);
+    $parts = array_filter(array_map('trim', explode(',', $value)), 'strlen');
+    return (count($codes) !== count($parts) || count($codes) > pg_coll_rows_max()) ? null : $codes;
+}
+
+/**
+ * Whether every one of $codes is a record of the child collection.
+ *
+ * @param array $codes
  * @param int   $child_page_id
  * @return bool
  */
-function pg_coll_rows_value_ok($value, $child_page_id)
+function pg_coll_rows_codes_known($codes, $child_page_id)
 {
-    if (is_array($value)) return false;
-    $value = trim((string)$value);
-    if ($value === '') return true;
-    $codes = pg_coll_rows_codes($value);
-    $parts = array_filter(array_map('trim', explode(',', $value)), 'strlen');
-    if (count($codes) !== count($parts) || count($codes) > pg_coll_rows_max()) return false;
-    $child_page_id = (int)$child_page_id;
-    if ($child_page_id <= 0) return false;
+    if (!$codes) return true;
 
     $quoted = array();
     foreach ($codes as $code) $quoted[] = "'" . e($code) . "'";
     $found = (int)db_value(
         "SELECT COUNT(*) FROM forms
-         WHERE page_id = '$child_page_id' AND reference_code IN (" . implode(',', $quoted) . ")");
+         WHERE page_id = '" . (int)$child_page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")");
     return $found === count($codes);
 }
 
@@ -1273,7 +1281,9 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
-        if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
+        // The screen's own required mark is lifted: it reads the text box the
+        // editor stands in for. A refusal of the codes posted there stays.
+        if ($liveform->check_field_error($field_id) && in_array($liveform->get_field_value($field_id), array('', null, array()), true)) $liveform->unmark_error($field_id);
         if (!$item['spec']['ok'] || in_array((int)$field_id, array_map('intval', $not_offered), true)) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id));
@@ -1288,6 +1298,14 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->assign_field_value('rows_' . $field_id, '');
             continue;
         }
+        // Staff are told which rows another record keeps; a visitor is only
+        // told that the row is not one of this record's.
+        $added = $visitor ? array() : array_diff(pg_coll_rows_posted_codes($posted), $stored);
+        $refusal = pg_coll_rows_taken_refusal($added, $item['spec']['page_id'], (int)$form_id, (int)$field_id, (string)$item['field']['label']);
+        if ($refusal !== '') {
+            $liveform->mark_error('rows_' . $field_id, h($refusal));
+            continue;
+        }
         $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
         $item['spec'] = $visitor
             ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
@@ -1300,6 +1318,23 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->mark_error('rows_' . $field_id, $message);
         }
     }
+}
+
+/**
+ * The codes a posted list of rows names, a new row's empty one left out
+ * (pure).
+ *
+ * @param array $posted pg_coll_rows_posted()
+ * @return array
+ */
+function pg_coll_rows_posted_codes($posted)
+{
+    $codes = array();
+    foreach ((array)$posted as $row) {
+        $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? trim((string)$row['code']) : '';
+        if ($code !== '') $codes[] = $code;
+    }
+    return array_values(array_unique($codes));
 }
 
 /**
@@ -1755,10 +1790,12 @@ function pg_coll_rows_taken($codes, $held)
 
 /**
  * Why a value written to a rows field from outside the rows editor (the
- * API, a Workspace change) cannot be kept, '' when it can: only reference
- * codes of the child collection's records, at most pg_coll_rows_max(), each
- * standing in no other record's list, so no record takes over another's
- * rows. The record's own list may keep its codes. Plain text.
+ * API, a Workspace change, staff's text box of codes) cannot be kept, ''
+ * when it can: only reference codes of the child collection's records, at
+ * most pg_coll_rows_max(), each standing in no other record's list, so no
+ * record takes over another's rows. Only the codes the value adds are asked:
+ * a row the record lists already may stay, also where a second record lists
+ * it too, so such a record still saves. Plain text.
  *
  * @param mixed  $value
  * @param int    $child_page_id the field's child collection
@@ -1771,23 +1808,42 @@ function pg_coll_rows_outside_refusal($value, $child_page_id, $form_id, $field_i
 {
     if (is_scalar($value) && trim((string)$value) === '') return '';
 
-    if (!pg_coll_rows_value_ok($value, $child_page_id)) {
+    $codes = pg_coll_rows_value_codes($value);
+    $readable = $codes !== null && (int)$child_page_id > 0;
+    $added = $readable ? array_diff($codes, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id))) : array();
+
+    if (!$readable || !pg_coll_rows_codes_known($added, $child_page_id)) {
         return lang(array(
             'string' => 'The field {var:1} keeps rows: only reference codes of records of its rows collection, at most {var:2}, separated by commas.',
             'vars'   => array((string)$name, pg_coll_rows_max()),
         ));
     }
 
-    $codes = pg_coll_rows_codes($value);
-    $taken = pg_coll_rows_taken($codes, db_values(pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id)));
-    if ($taken) {
-        return lang(array(
-            'string' => 'The field {var:1} names rows another record keeps: {var:2}.',
-            'vars'   => array((string)$name, implode(', ', $taken)),
-        ));
-    }
+    return pg_coll_rows_taken_refusal($added, $child_page_id, $form_id, $field_id, $name);
+}
 
-    return '';
+/**
+ * The refusal of $codes a save adds to a record's rows field that another
+ * list holds, naming them; '' when none is held. Plain text.
+ *
+ * @param array  $codes
+ * @param int    $child_page_id
+ * @param int    $form_id       the record written, 0 for a new one
+ * @param int    $field_id
+ * @param string $name          the field's name, for the message
+ * @return string
+ */
+function pg_coll_rows_taken_refusal($codes, $child_page_id, $form_id, $field_id, $name)
+{
+    if (!$codes) return '';
+
+    $taken = pg_coll_rows_taken($codes, db_values(pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id)));
+    if (!$taken) return '';
+
+    return lang(array(
+        'string' => 'The field {var:1} names rows another record keeps: {var:2}.',
+        'vars'   => array((string)$name, implode(', ', $taken)),
+    ));
 }
 
 /**

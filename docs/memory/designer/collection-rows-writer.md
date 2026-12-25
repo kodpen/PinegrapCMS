@@ -25,7 +25,7 @@ module: collection_rows
 
 ## What does the site and canvas show?
 - The site form draws the rows editor in place of the control (`collection-rows-site-form.md`). The canvas shows three numbered "Sample row" lines in muted text (`_cfRowsSample()`); the kind is labelled "Record rows" (the "Rows" key is a text area's line count elsewhere).
-- A value posted outside the editor (site form, panel text box) is checked by `pg_coll_check_field()`: only codes of the child form's records, at most 100 (`pg_coll_rows_value_ok()`). A visitor's save: [[submitted-form-rows-field-hidden]].
+- A value posted outside the editor (site form, panel text box) is checked by `pg_coll_check_field()`: `pg_coll_rows_outside_refusal()`, as the API's. A visitor's save: [[submitted-form-rows-field-hidden]].
 - The API, a Workspace change and Import Submitted Forms: `collection-rows-outside.md`.
 
 Tests: `tests/collections_rows_test.php`, `tests/collections_kinds_test.php` (the twin).
