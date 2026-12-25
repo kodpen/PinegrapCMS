@@ -351,7 +351,7 @@ $page_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_order.php';
 // else only has the till view. The choice is remembered in the browser.
 $default_mode = $can_erp ? 'belge' : 'kasa';
 
-$methods = local_sale_methods();
+$methods = local_sale_method_labels(local_sale_can_record($user) || !$erp_on);
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),

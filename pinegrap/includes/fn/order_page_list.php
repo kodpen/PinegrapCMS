@@ -589,7 +589,7 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
     return 'CASE'
-        . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total THEN CASE WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
+        . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total THEN CASE" . ($paid_known ? " WHEN orders.paid_at > 0 THEN 'to_record'" : '') . " WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
         . ' WHEN ' . $short . " THEN 'short'"
         . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
@@ -648,6 +648,7 @@ function pg_order_page_list_pill_search(array $filter)
             'not_received' => lang('No payment received'),
             'paid' => lang('Paid'),
             'unpaid' => lang('Unpaid'),
+            'to_record' => lang('Payment to record'),
         )),
         array('expr' => $shipping, 'labels' => array(
             'returned' => lang('Returned to sender'),

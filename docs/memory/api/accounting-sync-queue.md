@@ -26,5 +26,5 @@ module: accounting_sync
 - `pg_accounting_sync_key($row, $operation)`: an HMAC of the row's pairing and the operation under `ENCRYPTION_KEY`, the same on every try, 50 characters (QuickBooks' `requestid` limit). With the unique key, one record is one row and one sale.
 
 ## What is not sent?
-- A counter sale with the ERP off (it stamps no `paid_at`; with the ERP on its invoice and receipt are sent), an ERP receipt not linked to an invoice, and with the ERP on and automatic invoices off an order without an ERP invoice.
+- A counter sale with the ERP off (it stamps no `paid_at`; with the ERP on it may, and its invoice and receipt are sent), an ERP receipt not linked to an invoice, and with the ERP on and automatic invoices off an order without an ERP invoice.
 - Nothing comes back.

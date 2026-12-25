@@ -198,6 +198,32 @@ function test_order_view_counter_payment_with_erp()
 	pg_assert_same(array('#41, #42'), $sale['note']['vars'], 'both named');
 }
 
+// The buyer paid at the till and the store has yet to record it: never called
+// unpaid, on the screen or on the paper the buyer takes home.
+function test_order_view_counter_payment_to_record()
+{
+	$receipts = array(array('id' => 41, 'method' => 'cash', 'till' => 'Till 1', 'amount' => 7000));
+	$money = function ($cents) { return (string) $cents; };
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Paid at the counter', $sale['title']['string']);
+	pg_assert_same(array(array('string' => 'Payment to record'), 'amber'), $sale['pill']);
+	pg_assert_same('<div><strong>Paid at the counter</strong></div>', pg_order_print_counter_payment($sale, array(), 12000, $money), 'the paper asks for nothing');
+
+	$part = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'paid_now' => true));
+	pg_assert_same('Payment to record', $part['pill'][0]['string'], 'recorded in part');
+	pg_assert_false(strpos(pg_order_print_counter_payment($part, $receipts, 5000, $money), 'Still to be paid') !== false);
+
+	pg_assert_same(null, pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 7000, 'paid_now' => true))['pill'], 'recorded in full');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => true, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand.', $sale['note']['string'], 'cancelled');
+	pg_assert_same(null, $sale['pill']);
+
+	$later = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'paid_now' => false));
+	pg_assert_contains('Still to be paid', pg_order_print_counter_payment($later, array(), 12000, $money), 'collected later as before');
+}
+
 function test_order_view_counter_method_words()
 {
 	pg_assert_same(array('string' => 'Cash'), pg_order_view_counter_method('cash'), 'cash');

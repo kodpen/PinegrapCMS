@@ -88,7 +88,8 @@ function pg_order_paid_access_line_hold(array $line, $unpaid)
 /**
  * The condition on orders that nothing is owed any more: the payment
  * arrived or there was nothing to pay, and no gift card left a part unpaid.
- * A counter sale keeps no payment date: its invoice being paid says it.
+ * A counter sale left owed keeps no payment date: its invoice being paid
+ * says it.
  *
  * @return string
  */

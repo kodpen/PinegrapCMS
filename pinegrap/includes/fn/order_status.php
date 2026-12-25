@@ -300,8 +300,8 @@ function pg_order_unmark_paid($order_id, $user_id = 0)
 
 /**
  * The UPDATE of pg_order_unmark_paid(). Its conditions are the gate: only a
- * paid bank transfer order, or a card order charged by hand, that is complete
- * or exported changes, so a second press, or a cancellation in between,
+ * paid bank transfer order, a card order charged by hand, or a counter sale
+ * paid at the till, that is complete or exported changes, so a second press, or a cancellation in between,
  * changes no row. A gateway that took a card without naming a transaction
  * wrote the order date as paid_at, which Payment Received never does.
  *
@@ -312,7 +312,7 @@ function pg_order_unmark_paid_sql($order_id)
 {
     return "UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order_id . "' AND paid_at > 0
-            AND ((payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql() . " AND (paid_at > order_date))) AND " . pg_order_to_ship_sql();
+            AND ((payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql() . " AND (paid_at > order_date)) OR (type = 'local')) AND " . pg_order_to_ship_sql();
 }
 
 /**

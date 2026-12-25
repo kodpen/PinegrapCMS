@@ -4953,6 +4953,7 @@
     "Counted.": "Sayıldı.",
     "Counter": "Tezgâh",
     "Counter Seats": "Tezgâh Yerleri",
+    "Counter payments to record": "Kaydedilecek kasa ödemeleri",
     "Counter sale": "Kasa satışı",
     "Counter sale #{var:1}": "Tezgâh satışı #{var:1}",
     "Counter sale #{var:1}, part {var:2}": "Tezgâh satışı #{var:1}, {var:2}. parça",

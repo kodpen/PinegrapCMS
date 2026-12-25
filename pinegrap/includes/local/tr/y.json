@@ -691,6 +691,7 @@
     "You signed in to {var:1}, but the account on this site it is connected to cannot sign in.": "{var:1} ile giriş yaptınız, ancak bu sitede bağlı olduğu hesap giriş yapamaz.",
     "You signed out of {var:1} and are back in your own account.": "{var:1} hesabından çıktınız; yeniden kendi hesabınızdasınız.",
     "You stand in for {var:1} while they are away": "{var:1} uzaktayken vekili sizsiniz",
+    "You take the payment; the invoice stays open until the ERP manager records it.": "Ödemeyi siz alırsınız; fatura, ERP yöneticisi tahsilatı kaydedene kadar açık kalır.",
     "You take your figures home on a card; bring it next time to see how they change.": "Değerlerinizi bir kartla eve götürürsünüz; nasıl değiştiklerini görmek için bir dahaki sefere getirin.",
     "You take your prints home": "Baskılarınızı eve götürürsünüz",
     "You took the offered place. You are signed up now.": "Devredilen yeri aldınız. Artık kaydınız yapıldı.",

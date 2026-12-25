@@ -1052,7 +1052,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         $row['part_payment'] = $parts[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
-            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'])
+            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
             : null;
         $states[$id] = array(
             'payment' => ($owed !== null) ? $owed : $pills['payment'],

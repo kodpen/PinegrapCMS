@@ -208,3 +208,30 @@ function test_erp_order_on_road_sql_keeps_what_is_on_its_way()
 	$ids = $db->query('SELECT i.id FROM erp_invoices i WHERE ' . pg_order_cod_on_road_sql('i', $today, true, $known) . ' ORDER BY i.id')->fetchAll(PDO::FETCH_COLUMN);
 	pg_assert_same(array_keys(array_filter($kept)), array_map('intval', $ids));
 }
+
+// A counter sale paid at the till is nobody's debt: the digest, the follow-up
+// and the flow event leave it out as the customer's mail does. A paid web
+// order stays announced to the store, as its receipt is still to be recorded.
+function test_erp_order_counter_paid_is_not_announced()
+{
+	$rows = array(
+		array('id' => 1, 'order_id' => 11, 'direction' => 'sales'),
+		array('id' => 2, 'order_id' => 12, 'direction' => 'sales'),
+		array('id' => 3, 'order_id' => 13, 'direction' => 'sales'),
+		array('id' => 4, 'order_id' => 0, 'direction' => 'sales'),
+		array('id' => 5, 'order_id' => 0, 'direction' => 'purchase'),
+	);
+	$orders = array(
+		array('id' => 11, 'type' => 'local', 'paid_at' => 1700000000),
+		array('id' => 12, 'type' => 'local', 'paid_at' => 0),
+		array('id' => 13, 'type' => 'online', 'paid_at' => 1700000000),
+	);
+
+	pg_assert_same(array(2, 3, 4, 5), array_column(erp_overdue_without_counter_paid($rows, $orders), 'id'), 'announced');
+	pg_assert_same(array(2, 4, 5), array_column(erp_overdue_unpaid_documents($rows, $orders), 'id'), 'the customer is asked for');
+	pg_assert_same(array(1), array_column(erp_counter_payments_to_record($rows, $orders), 'id'), 'to be recorded');
+	pg_assert_same(array(), erp_counter_payments_to_record($rows, array()), 'a site without orders.paid_at');
+
+	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
+	pg_assert_contains('$rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));', $notify, 'the candidates every channel reads');
+}

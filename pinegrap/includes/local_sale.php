@@ -81,6 +81,18 @@ function local_sale_can_cash($user)
     return local_sale_can_erp($user) && (((int) $user['role'] < 3) || !empty($user['manage_erp_cash']));
 }
 
+/**
+ * Whether this operator's payments are recorded: the cash right and a till
+ * or bank account for the money to go to.
+ *
+ * @param array $user
+ * @return bool
+ */
+function local_sale_can_record($user)
+{
+    return local_sale_can_cash($user) && (local_sale_tills() !== array());
+}
+
 /* ---------------------------------------------------------------------
    Result arrays
    --------------------------------------------------------------------- */
@@ -1444,6 +1456,55 @@ function local_sale_methods()
 }
 
 /**
+ * The names of the ways of paying as an operator reads them. Where no money
+ * is recorded, 'cash' only says it was taken now, whichever way.
+ *
+ * @param bool $can_record local_sale_can_record(); true with the ERP off
+ * @return array  code => label
+ */
+function local_sale_method_labels($can_record)
+{
+    return $can_record ? local_sale_methods() : array_replace(local_sale_methods(), array('cash' => lang('Paid now')));
+}
+
+/**
+ * The ways of paying the payment card offers as buttons. Where no money is
+ * recorded (no cash right, or no till set up) the operator says whether the
+ * buyer pays now or later, which decides the credit limit, the paid access
+ * and the reminders. Pure.
+ *
+ * @param bool $erp        local_sale_erp_on()
+ * @param bool $can_record local_sale_can_record()
+ * @return array  code => icon, none with the ERP off
+ */
+function local_sale_pay_choices($erp, $can_record)
+{
+    if (!$erp) {
+        return array();
+    }
+
+    return $can_record
+        ? array('cash' => 'bi-cash-coin', 'card' => 'bi-credit-card', 'transfer' => 'bi-bank', 'later' => 'bi-hourglass-split')
+        : array('cash' => 'bi-cash-coin', 'later' => 'bi-hourglass-split');
+}
+
+/**
+ * The way of paying a sale starts from: the remembered one, and cash
+ * ("Paid now") where no money is recorded, as another way remembered from
+ * before has no button there. Pure.
+ *
+ * @param string $remembered the session's local_sale_next_method()
+ * @param bool   $can_record local_sale_can_record(); true with the ERP off
+ * @return string
+ */
+function local_sale_start_method($remembered, $can_record)
+{
+    $method = local_sale_next_method($remembered);
+
+    return ($can_record && isset(local_sale_methods()[$method])) ? $method : 'cash';
+}
+
+/**
  * The parts of a split payment as the screen sent them: two at most, each a
  * way of paying, a till and an amount in kurus. What is left of the total
  * stays on the account. In a currency without decimals each part counts as
@@ -2161,18 +2222,21 @@ function local_sale_render_pay($user)
     $remembered = (isset($_SESSION['ecommerce']['local_sale_payment']) && is_array($_SESSION['ecommerce']['local_sale_payment']))
         ? $_SESSION['ecommerce']['local_sale_payment']
         : array('method' => 'cash', 'till' => 0);
-    $methods = local_sale_methods();
-    $method = isset($methods[$remembered['method'] ?? '']) ? (string) $remembered['method'] : 'cash';
+    $can_record = local_sale_can_record($user);
+    $methods = local_sale_method_labels($can_record || !$erp);
+    $method = local_sale_start_method((string) ($remembered['method'] ?? ''), $can_record || !$erp);
+    $choices = local_sale_pay_choices($erp, $can_record);
     $output = '';
 
-    if ($erp && $can_cash && !empty($tills)) {
-        $tiles = array('cash' => 'bi-cash-coin', 'card' => 'bi-credit-card', 'transfer' => 'bi-bank', 'later' => 'bi-hourglass-split');
+    if ($choices) {
         $output .= '<div class="pg-sale-methods" role="group" aria-label="' . h(lang('Payment Method')) . '">';
-        foreach ($tiles as $code => $icon) {
+        foreach ($choices as $code => $icon) {
             $output .= '<button type="button" class="pg-sale-method no-submit" data-sale-method="' . $code . '" aria-pressed="' . (($method === $code) ? 'true' : 'false') . '"><i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($methods[$code]) . '</button>';
         }
         $output .= '</div>';
+    }
 
+    if ($can_record) {
         $extra = in_array($method, array('cheque', 'other'), true);
         $output .= '<button type="button" class="pg-sale-link no-submit" data-sale-extra-show' . ($extra ? ' hidden' : '') . '>' . lang('Cheque or another method') . '</button>'
             . '<select class="form-control form-control-sm" id="pg_sale_extra" aria-label="' . h(lang('Other payment method')) . '"' . ($extra ? '' : ' hidden') . '>'
@@ -2217,9 +2281,11 @@ function local_sale_render_pay($user)
             . '<button type="button" class="pg-sale-link no-submit align-self-start" data-sale-method="cash">' . lang('One way of paying') . '</button>'
             . '</div></div>';
     } elseif ($erp && $can_cash) {
-        $output .= '<div class="pg-sale-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.') . '</span></div>';
+        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.') . '</span></div>';
     } elseif ($erp) {
-        $output .= '<div class="pg-sale-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('The invoice is issued with the sale; the ERP manager records the payment.') . '</span></div>';
+        // What stays owed is said by the invoice's own note
+        // (local_sale_render_invoice_note()).
+        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('You take the payment; the invoice stays open until the ERP manager records it.') . '</span></div>';
     }
 
     // What cash is asked for when no coin pays the amount; the script fills it.
@@ -2254,7 +2320,7 @@ function local_sale_render_pay($user)
  */
 function local_sale_render_done($r, $user)
 {
-    $methods = local_sale_methods();
+    $methods = local_sale_method_labels(local_sale_can_record($user) || !local_sale_erp_on());
     $can_erp = local_sale_can_erp($user);
     $how = ($r['method'] === 'later') ? $methods['later'] : ($methods[$r['method']] ?? '');
     if ($r['till_name'] !== '') {
