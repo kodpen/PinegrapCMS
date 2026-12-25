@@ -4,13 +4,14 @@
  * Image editor: a 3D drawing as a picture layer. Its pixels are a free
  * photo's; the layer's field drawing3d keeps what they were made from:
  *
- *   { scene, kind, id, name, size, names, items, free, beside, want }
+ *   { scene, kind, id, name, size, names, items, free, beside, want, change }
  *
  * scene is the recipe's JSON text, kind the size shown (draft or final), id
  * the drawing shown, name its first thing's name by language, size its
  * picture's in pixels, names the things' words are laid on, items, free
  * and beside where its things and its empty sides are, want the id of a
- * full size still to come. A draft is drawn at once; the full size is
+ * full size still to come, change what a person changed in the recipe and is
+ * not drawn yet (pg_image_editor_drawing3dhand.js). A draft is drawn at once; the full size is
  * ordered when the drawing is left (another layer chosen, the panel closed,
  * the canvas saved or exported) and takes the draft's place in the same
  * layer and the same undo step.
@@ -149,6 +150,12 @@
 
             if (e.src) {
                 drawing3dLaid(l, e);
+
+                // What is not drawn yet is still wanted of the full size.
+                if (d.change) {
+                    l.drawing3d.change = d.change;
+                }
+
                 n++;
             } else if ((d.want || '') !== (e.want || '')) {
                 if (e.want) {
@@ -665,6 +672,14 @@
         return !!X.config().drawing3d && !!this.drawing3d && !this.drawing3d.off;
     };
 
+    // What the parts bundled after this one ask the site with.
+    X.drawing3d = { ask: ask, follow: follow, pixels: pixels, pause: pause, HOLD: HOLD, PAUSE: PAUSE };
+
+    // The draft layer l waits for, or how its last one ended; null for none.
+    Editor.prototype.drawing3dJob = function (l) {
+        return this.drawing3d.drafts[l.id] || null;
+    };
+
     // ---- the full size ----
 
     // The full size of layer l's draft, ordered once: a promise that is
@@ -673,7 +688,8 @@
     Editor.prototype.drawing3dFinal = function (l, again) {
         var self = this, st = this.drawing3d, from = l.drawing3d.id, job = st.jobs[from];
 
-        if (!this.drawing3dOffered() || (l.drawing3d.kind === 'final')) {
+        // A changed drawing is drawn as a draft first.
+        if (!this.drawing3dOffered() || (l.drawing3d.kind === 'final') || l.drawing3d.change) {
             return Promise.resolve();
         }
 
@@ -736,7 +752,7 @@
     // undo step. A promise of whether it was drawn; a later draft of the
     // layer makes an earlier one count for nothing.
     Editor.prototype.drawing3dDraw = function (id, o) {
-        var self = this, st = this.drawing3d, l = this.layer(id), body, job;
+        var self = this, st = this.drawing3d, l = this.layer(id), body, job, change;
 
         o = o || {};
 
@@ -746,8 +762,11 @@
 
         body = { action: 'drawing3d_order', kind: 'draft', scene: o.scene || l.drawing3d.scene };
 
-        if (o.change) {
-            body.change = o.change;
+        // What was changed by hand and is not drawn yet goes with it.
+        change = (l.drawing3d.change && !o.scene) ? M.drawing3dJoined(l.drawing3d.change, o.change) : o.change;
+
+        if (change) {
+            body.change = change;
         }
 
         job = st.drafts[id] = { state: 'running', message: '', details: '', redo: o };
@@ -792,7 +811,7 @@
     // The drawing of layer id is left: its full size is ordered, unless a
     // draft is still being drawn for it or its last try ended without one.
     Editor.prototype.drawing3dLeave = function (id) {
-        var l = this.layer(id), draft = this.drawing3d.drafts[id];
+        var l = this.layer(id), draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
 
         if (drawing3dOn(l) && !(draft && (draft.state === 'running'))) {
             this.drawing3dFinal(l);
@@ -875,7 +894,7 @@
             return drawing3dLayers(self.doc).filter(function (l) {
                 var job = st.jobs[l.drawing3d.id];
 
-                return (l.drawing3d.kind !== 'final') && (!job || (job.state === 'running'));
+                return (l.drawing3d.kind !== 'final') && !l.drawing3d.change && (!job || (job.state === 'running'));
             });
         };
 
@@ -995,8 +1014,8 @@
         }
 
         vr = this.viewRect();
-        Object.keys(st.drafts).forEach(function (id) {
-            var l = self.layer(id), g = (self.layerGroups || {})[id], on = !!l && !l.hidden && (st.drafts[id].state === 'running');
+        this.doc.layers.filter(drawing3dOn).forEach(function (l) {
+            var job = self.drawing3dJob(l), g = (self.layerGroups || {})[l.id], on = !!job && !l.hidden && (job.state === 'running');
 
             if (g) {
                 g.classList.toggle('pgie-d3wait', on);
@@ -1072,6 +1091,25 @@
 
     Editor.prototype.drawing3dActing = function (more) {
         return Object.assign({ layout: Editor.prototype.textLayout, hint: t('textPlaceholder'), plain: !this.drawing3dOffered() }, more || {});
+    };
+
+    // New places laid into the layers without a change() of their own: the
+    // words on them go along, in the open scene (before is the document as
+    // it was) and in a closed one's list of layers.
+    Editor.prototype.drawing3dRefit = function (before) {
+        var was = acting;
+
+        acting = this.drawing3dActing(this.textEdit ? { typing: this.textEdit.id } : {});
+
+        try {
+            M.attachKeep(before, this.doc, this.attachFit.bind(this));
+        } finally {
+            acting = was;
+        }
+    };
+
+    Editor.prototype.drawing3dRefitClosed = function (was, layers) {
+        drawing3dKeepWords(was, layers, this.drawing3dActing({}));
     };
 
     var changeKept = Editor.prototype.change;
@@ -1241,7 +1279,7 @@
     // The part "3D drawing": how the drawing stands, then what kept it from
     // being drawn.
     Editor.prototype.drawing3dPanel = function (l) {
-        var self = this, st = this.drawing3d, draft = st.drafts[l.id], final = (l.drawing3d.kind === 'final');
+        var self = this, st = this.drawing3d, draft = this.drawing3dJob(l), final = (l.drawing3d.kind === 'final');
         var full = final ? null : (st.jobs[l.drawing3d.id] || null), going = function (job) { return !!job && (job.state === 'running'); };
         var runs = going(draft) || going(full), job = going(draft) ? null : (draft || (going(full) ? null : full)), rows;
         var state = t(going(draft) ? 'drawing3dDrawing' : (going(full) ? 'drawing3dFinal' : (final ? 'drawing3dFull' : 'drawing3dDraft')));
@@ -1480,6 +1518,7 @@
                 if (!self.finished && (st.held === told)) {
                     st.held = null;
                     self.drawing3dTiles();
+                    self.drawing3dShow();
                 }
             });
         }
