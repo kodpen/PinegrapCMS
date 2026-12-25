@@ -2624,6 +2624,7 @@
     "Order #{var:1} was marked paid, but its receipt was not recorded: {var:2}": "#{var:1} numaralı sipariş ödendi olarak işaretlendi ama tahsilatı kaydedilemedi: {var:2}",
     "Order #{var:1} was not cancelled: {var:2}": "#{var:1} numaralı sipariş iptal edilmedi: {var:2}",
     "Order #{var:1} was paid by payment {var:2} at {var:3}, but could not be completed: {var:4}. It was not deleted. Check the payment on {var:3}'s own screen.": "#{var:1} numaralı sipariş {var:3} üzerinde {var:2} ödemesiyle ödenmiş, ancak tamamlanamadı: {var:4}. Sipariş silinmedi. Ödemeyi {var:3} ekranında kontrol edin.",
+    "Order #{var:1} was paid, but nothing charges the next payments of its subscription, so the subscription will not renew.": "#{var:1} numaralı sipariş ödendi, ancak aboneliğinin sonraki ödemelerini tahsil edecek bir düzen yok; abonelik yenilenmeyecek.",
     "Order #{var:1} was restored, but the e-mail that tells the customer could not be sent.": "#{var:1} numaralı sipariş geri yüklendi, ancak müşteriye bunu bildiren e-posta gönderilemedi.",
     "Order #{var:1} · {var:2}": "Sipariş #{var:1} · {var:2}",
     "Order #{var:1}: booking #{var:2} was cancelled with it.": "Sipariş #{var:1}: randevu #{var:2} onunla birlikte iptal edildi.",
