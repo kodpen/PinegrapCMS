@@ -392,12 +392,15 @@ function test_assistant_windows_claude()
 		pg_assert_true(($route['ability'] === '') || isset($abilities[$route['ability']]), $id . ' names an ability');
 		pg_assert_same(array(), array_diff($route['kinds'], array_keys(ws_assistant_window_kinds())), $id . ' names known kinds');
 
-		// ws_api_claude_talk_request() refuses the Studio, a note and a task.
+		// ws_api_claude_talk_request() refuses the Studio and a note.
 		if (strpos($sources[$id], 'ws_api_claude_talk_request(') !== false) {
 			$open_canvas = strpos($sources[$id], "'not_canvas'") !== false;
-			// Its last argument lets a channel's request through.
-			$in_talk = (preg_match("/ws_api_claude_talk_request\\([^;]*, true\\);/", $sources[$id]) === 1) ? array('talk', 'canvas', 'channel') : array('talk', 'canvas');
-			pg_assert_same($open_canvas ? array('canvas') : $in_talk, $route['kinds'], $id . ' is served in these windows');
+			// Its last argument names the windows, a talk alone when left out.
+			$named = preg_match("/ws_api_claude_talk_request\\(.*, array\\(([^)]*)\\)\\);/", $sources[$id], $match) ? array_map(function ($window) {
+				return trim($window, " '");
+			}, explode(',', $match[1])) : array('talk');
+			$in = array_merge(in_array('talk', $named, true) ? array('talk', 'canvas') : array(), array_values(array_diff($named, array('talk'))));
+			pg_assert_same($open_canvas ? array('canvas') : $in, $route['kinds'], $id . ' is served in these windows');
 		}
 	}
 }

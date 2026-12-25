@@ -961,7 +961,6 @@
     "A design file is opened into Files: save this image in the File Manager first.": "Un archivo de diseño se abre en Archivos: guarde primero esta imagen en el Administrador de archivos.",
     "A design file or another detail? Add it on the request's page; the proposal comes there too.": "¿Un archivo de diseño u otro detalle? Añádalo en la página de la solicitud; la propuesta también llega allí.",
     "A design is a set of pages that share stylesheets, scripts, fonts and a theme.": "Un diseño es un conjunto de páginas que comparten hojas de estilo, scripts, fuentes y un tema.",
-    "A design is drawn this way only for a request of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.": "Un diseño se dibuja así solo para una solicitud de una charla con un asistente; en un canal, use POST /workspace/channels/{id}/canvases.",
     "A design keeps at most 24 of its own variables.": "Un diseño conserva como máximo 24 variables propias.",
     "A design keeps up to 20 flows.": "Un diseño conserva hasta 20 flujos.",
     "A design template can be used with a starter site only. A backup or a zip file is restored exactly as it was.": "Una plantilla de diseño solo se puede usar con un sitio inicial. Una copia de seguridad o un archivo zip se restaura exactamente como era.",

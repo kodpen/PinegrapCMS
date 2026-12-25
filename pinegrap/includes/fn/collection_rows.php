@@ -1633,6 +1633,25 @@ function pg_coll_rows_list_sql($codes)
 }
 
 /**
+ * Whether a list's filters make it the rows of the record its page shows
+ * (the dynamic value 'shown record rows'; a fixed value wins). Pure.
+ *
+ * @param mixed $filters the list's filters
+ * @return bool
+ */
+function pg_coll_rows_lists_shown($filters)
+{
+    foreach ((is_array($filters) ? $filters : array()) as $filter) {
+        if (is_array($filter) && isset($filter['dynamic_value']) && $filter['dynamic_value'] === 'shown record rows'
+            && (!isset($filter['value']) || (string)$filter['value'] === '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The stored value of the rows field named $field_name of the complete
  * record whose reference code is $parent_code, when that field keeps its
  * rows in the form on $child_page_id; '' when there is no such record or

@@ -161,3 +161,16 @@ function test_produce_wholesaler_return_of_an_order_on_account()
 	pg_assert_same(false, pg_return_without_money(array('status' => 'received') + $return, $order), 'not settled yet');
 	pg_assert_same(false, pg_return_without_money(array('status' => 'refunded'), $order), 'a return refunded before the refund was kept');
 }
+
+function test_produce_wholesaler_a_return_of_an_order_nobody_paid_gave_no_money_back()
+{
+	$return = array('status' => 'refunded', 'refund_method' => 'manual', 'refund_amount' => '0', 'refunded_at' => '1790000000');
+	$order = array('total' => '154500', 'status' => 'complete', 'payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => '0', 'refunded_amount' => '0');
+
+	pg_assert_same(true, pg_return_without_money($return, $order), 'the transfer had not arrived');
+	pg_assert_same(true, pg_return_without_money($return, array('status' => 'cancelled') + $order), 'nor had it once the order is cancelled');
+	pg_assert_same(true, pg_return_without_money($return, array('paid_at' => '1790000500') + $order), 'the rest was paid after the return was closed');
+	pg_assert_same(false, pg_return_without_money($return, array('paid_at' => '1780000000') + $order), 'paid before: the money went back another way');
+	pg_assert_same(false, pg_return_without_money($return, array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'ch_1') + $order), 'a charged card');
+	pg_assert_same(false, pg_return_without_money($return, array('refunded_amount' => '500') + $order), 'it went back from the order screen');
+}
