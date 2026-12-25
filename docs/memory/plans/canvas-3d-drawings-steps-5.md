@@ -1,6 +1,6 @@
 ---
 name: canvas-3d-drawings-steps-5
-description: TH12-TH14 of plans/canvas-3d-drawings.md: the page component that turns a thing with the mouse, short loops, the close-out; what the plan leaves out and what is open
+description: TH12, TH13a, TH13b, TH14 of plans/canvas-3d-drawings.md: the page component that turns a thing with the mouse, short loops, the close-out; what the plan leaves out and what is open
 ---
 
 ## What does TH12 build?
@@ -11,8 +11,9 @@ description: TH12-TH14 of plans/canvas-3d-drawings.md: the page component that t
 - The set is left out of the page's picture sizes (`designer/responsive-images.md`): they would pick a width for one view. It loads when it comes near (`loading="lazy"`).
 - Screen check: canvas, Preview and page with the mouse, a finger and keys; 1440 and 390 px.
 
-## What does TH13 build?
-- The fold "Movement" in the drawing's panel: a select a thing (None, Float, Spin, Sway, Swing, Pulse, Hop: `move`), "Length" 2 to 8 seconds, the row button "Make the loop" with "Takes one to four minutes." as its small line. An assistant: `seconds` on `draw_3d`, only when asked for something that moves.
+## What do TH13a and TH13b build?
+- TH13a is the fold and what a person makes with it, as built in `ui/image-editor-drawing-3d-loop.md`. TH13b is `seconds` on `draw_3d` and the background way `address`; it needs a talk's design with a drawing on it (TH6).
+- The fold "Movement" in the drawing's panel: a select a thing (None, Floating, Spin, Sway, Swing, Pulse, Hop: `move`), "Length" 2 to 8 seconds, the row button "Make the loop" with "Takes one to four minutes." as its small line. An assistant: `seconds` on `draw_3d`, only when asked for something that moves.
 - Made in the background as a talk's pieces are (`workspace/assistant-background-pieces.md`): a third way, `address`, whose row counts the answer's `step`. In the editor the panel's state line counts, and the tab may be closed: `want` is settled at the next opening.
 - With a ground: an MP4 as a video layer (`ui/image-editor-clip.md`) under the words, so an exported video has them and its languages. Without: the canvas keeps the still, since a video layer has no transparency, and Save lays the animated WebP beside it as a file whose name ends in `-loop`, for a page's picture.
 - No sound. On a page the still shows under reduced motion.

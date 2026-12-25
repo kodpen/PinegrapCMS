@@ -58,8 +58,8 @@ function test_order_proof_panel_door()
 	pg_assert_false(in_array(false, $at, true));
 	pg_assert_same($sorted, $at, 'an empty body, the right, the token and the lock come before the write');
 
-	// Until a mail goes out the screen may not say that one did.
-	pg_assert_same(false, pg_order_proof_tell_buyer(array('id' => 1)));
+	pg_assert_contains('$untold = pg_order_proof_tell_buyer($result[\'proof\']);', $door, 'both forms mail the buyer');
+	pg_assert_contains('$liveform->add_warning(h($untold));', $door, 'and say why no mail went');
 }
 
 function test_order_proof_panel_file_is_an_attachment()

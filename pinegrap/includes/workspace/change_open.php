@@ -5,8 +5,8 @@
  * Workspace - whether every reader of a channel could open the record a
  * change is on (ws_change_readers_open()), which every text a channel reads
  * of a change asks before it names the record and gives its values
- * (change_names.php), and the folder a record that lies in one is or will be
- * kept in, which its card asks (ws_change_sees()).
+ * (change_names.php), and whether one reader could, which its card asks by
+ * the same functions (ws_change_sees()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,9 +81,10 @@ function ws_change_channel_people($channel)
 /**
  * Whether each of these people may open the records: the kind's right, and,
  * for the user role, what narrows that right to some of its records. The shop
- * and the ERP are open whole to their right.
+ * and the ERP are open whole to their right. Asked of the readers of a
+ * channel for a decision, and of one reader for a card.
  *
- * @param array[] $people ws_change_channel_people()
+ * @param array[] $people ws_change_channel_people(), or one viewer
  * @param string  $type
  * @param int[]   $ids    the records; none for one that is not known
  * @return bool
@@ -98,7 +99,7 @@ function ws_change_people_open($people, $type, $ids)
             return false;
         }
 
-        if (((int) $person['role'] >= 3) && !in_array($right, array('ecommerce', 'erp'), true)) {
+        if (((int) ($person['role'] ?? 9) >= 3) && !in_array($right, array('ecommerce', 'erp'), true)) {
             $narrow[] = $person;
         }
     }
@@ -107,19 +108,26 @@ function ws_change_people_open($people, $type, $ids)
         return !empty($people);
     }
 
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    $opened = $ids ? ws_change_opened(array_column($narrow, 'id'), $type, $ids) : array();
+
+    if ($opened !== null) {
+        foreach ($opened as $theirs) {
+            if (array_diff($ids, $theirs)) {
+                return false;
+            }
+        }
+
+        return !empty($opened);
+    }
+
     // Asked record by record, so not of a change of many.
     if (count($ids) !== 1) {
         return false;
     }
 
-    if (ws_change_in_folder($type)) {
-        $folders = ws_change_folders_of($type, (int) $ids[0], array());
-
-        return !empty($folders) && ws_change_folders_edited(array_column($narrow, 'id'), $folders);
-    }
-
     foreach ($narrow as $person) {
-        if (!ws_change_allowed($person, $type, (int) $ids[0])) {
+        if (!ws_change_allowed($person, $type, $ids[0])) {
             return false;
         }
     }
@@ -128,54 +136,121 @@ function ws_change_people_open($people, $type, $ids)
 }
 
 /**
- * Whether every one of these people below the managers may edit every one of
- * these folders: they were given it, or a folder above it, to edit
- * (pg_folder_edit_access()). One query, however many people.
+ * Which of these records each of these people of the user role opens, in the
+ * same few queries however many there are: a calendar event in one of their
+ * calendars, what lies in a folder where they may edit it, a review date
+ * where the item is theirs as well (view_content_review.php).
+ *
+ * @param int[]  $user_ids people below the managers
+ * @param string $type
+ * @param int[]  $ids      at least one
+ * @return array|null user id => ids; null for a kind asked record by record
+ */
+function ws_change_opened($user_ids, $type, $ids)
+{
+    $user_ids = array_values(array_unique(array_map('intval', $user_ids)));
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    $opened = array_fill_keys($user_ids, array());
+
+    if ((string) $type === 'calendar_event') {
+        foreach ((array) db_items("SELECT DISTINCT u.user_id, x.calendar_event_id FROM calendar_events_calendars_xref x
+            INNER JOIN users_calendars_xref u ON u.calendar_id = x.calendar_id
+            WHERE x.calendar_event_id IN (" . implode(',', $ids) . ") AND u.user_id IN (" . implode(',', $user_ids) . ")") as $row) {
+            $opened[(int) $row['user_id']][] = (int) $row['calendar_event_id'];
+        }
+
+        return $opened;
+    }
+
+    $folders = ws_change_records_folders($type, $ids);
+
+    if ($folders === null) {
+        return null;
+    }
+
+    $given = $folders ? ws_change_folders_given($user_ids, $folders) : array();
+    $review = ws_assist_rd_kind_of($type);
+    $people = array();
+
+    foreach (($review !== '') ? (array) db_items("SELECT item_id, user_id FROM content_review WHERE item_kind = '" . e($review) . "' AND item_id IN (" . implode(',', $ids) . ")") : array() as $row) {
+        $people[(int) $row['item_id']] = (int) $row['user_id'];
+    }
+
+    foreach ($user_ids as $user_id) {
+        foreach ($folders as $id => $folder_id) {
+            if (isset($given[$user_id][$folder_id]) && (($review === '') || (($people[$id] ?? 0) === $user_id))) {
+                $opened[$user_id][] = $id;
+            }
+        }
+    }
+
+    return $opened;
+}
+
+/**
+ * Which of a job's records (ws_assist_items) a reader does not open, of the
+ * kinds whose card asks the record: its row on the job's card is then
+ * without the name and the words.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int[]  $ids
+ * @return int[]
+ */
+function ws_change_closed($viewer, $type, $ids)
+{
+    if (!in_array((string) $type, array('page', 'file', 'comment', 'form', 'folder', 'calendar_event', 'redirect'), true)
+        || !$ids || ws_change_people_open(array($viewer), $type, $ids)) {
+        return array();
+    }
+
+    $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
+
+    return array_values(array_diff(array_map('intval', $ids), $opened[(int) $viewer['id']] ?? array()));
+}
+
+/**
+ * Which of these folders each of these people below the managers may edit:
+ * they were given it, or a folder above it, to edit (pg_folder_edit_access()).
+ * One query, however many people and folders.
  *
  * @param int[] $user_ids
  * @param int[] $folder_ids
- * @return bool
+ * @return array user id => (folder id => true)
  */
-function ws_change_folders_edited($user_ids, $folder_ids)
+function ws_change_folders_given($user_ids, $folder_ids)
 {
     $user_ids = array_values(array_unique(array_map('intval', (array) $user_ids)));
     $rows = pg_folder_access_tree()['rows'];
     $chains = array();
 
-    foreach ((array) $folder_ids as $folder_id) {
-        $chain = array();
-
-        for ($at = (int) $folder_id; isset($rows[$at]) && !isset($chain[$at]); $at = (int) $rows[$at]['folder_parent']) {
-            $chain[$at] = $at;
+    foreach (array_unique(array_map('intval', (array) $folder_ids)) as $folder_id) {
+        for ($at = $folder_id; isset($rows[$at]) && !isset($chains[$folder_id][$at]); $at = (int) $rows[$at]['folder_parent']) {
+            $chains[$folder_id][$at] = $at;
         }
-
-        if (!$chain) {
-            return false;
-        }
-
-        $chains[] = $chain;
     }
 
     if (!$chains || !$user_ids) {
-        return false;
+        return array();
     }
 
     $given = array();
+    $out = array();
 
     foreach ((array) db_items("SELECT aclfolder_user, aclfolder_folder FROM aclfolder
-        WHERE aclfolder_rights = 2 AND aclfolder_user IN (" . implode(',', $user_ids) . ") AND aclfolder_folder IN (" . implode(',', array_unique(array_merge(...$chains))) . ")") as $row) {
+        WHERE aclfolder_rights = 2 AND aclfolder_user IN (" . implode(',', $user_ids) . ") AND aclfolder_folder IN (" . implode(',', array_unique(array_merge(...array_values($chains)))) . ")") as $row) {
         $given[(int) $row['aclfolder_user']][(int) $row['aclfolder_folder']] = true;
     }
 
-    foreach ($user_ids as $user_id) {
-        foreach ($chains as $chain) {
-            if (!array_intersect_key($chain, $given[$user_id] ?? array())) {
-                return false;
+    foreach ($given as $user_id => $theirs) {
+        foreach ($chains as $folder_id => $chain) {
+            if (array_intersect_key($chain, $theirs)) {
+                $out[$user_id][$folder_id] = true;
             }
         }
     }
 
-    return true;
+    return $out;
 }
 
 /**
@@ -295,6 +370,52 @@ function ws_change_comment_item_shown($item_type, $item_id)
 }
 
 /**
+ * The folder each of these records lies in: a page's, a file's (a design's
+ * file is not the user role's), that of the page of a form or a comment, a
+ * folder itself.
+ *
+ * @param string $type
+ * @param int[]  $ids  at least one
+ * @return array|null id => folder id, without a record that is gone; null for
+ *                    a kind that lies in no folder
+ */
+function ws_change_records_folders($type, $ids)
+{
+    $in = implode(',', array_map('intval', $ids));
+
+    switch ((string) $type) {
+        case 'form':
+        case 'record_new':
+        case 'record_review_date':
+            $sql = "SELECT f.id AS id, p.page_folder AS folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")";
+            break;
+
+        case 'comment':
+            $sql = "SELECT c.id AS id, p.page_folder AS folder FROM comments c INNER JOIN page p ON p.page_id = c.page_id WHERE c.id IN (" . $in . ")";
+            break;
+
+        case 'page':
+        case 'page_new':
+        case 'form_new':
+        case 'review_date':
+            $sql = "SELECT page_id AS id, page_folder AS folder FROM page WHERE page_id IN (" . $in . ")";
+            break;
+
+        case 'file':
+            $sql = "SELECT id, folder FROM files WHERE id IN (" . $in . ") AND design <> '1'";
+            break;
+
+        case 'folder':
+            return array_combine($ids, $ids);
+
+        default:
+            return null;
+    }
+
+    return array_map('intval', array_column((array) db_items($sql), 'folder', 'id'));
+}
+
+/**
  * The folders the record of ws_change_in_folder() lies in, or will once the
  * change is made: a new page waits among the drafts and goes to the folder it
  * names.
@@ -313,27 +434,27 @@ function ws_change_folders_of($type, $id, $values)
         return is_scalar($value) ? (int) $value : 0;
     };
 
+    if ($id > 0) {
+        return array_values(array_filter((array) ws_change_records_folders($type, array($id))));
+    }
+
     switch ((string) $type) {
         case 'form':
         case 'record_new':
-            $folders = array(($id > 0)
-                ? db_value("SELECT p.page_folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . $id . "'")
-                : db_value("SELECT page_folder FROM page WHERE page_id = '" . $number(((string) $type === 'form') ? 'form_id' : 'form') . "'"));
+            $folders = array(db_value("SELECT page_folder FROM page WHERE page_id = '" . $number(((string) $type === 'form') ? 'form_id' : 'form') . "'"));
             break;
 
         case 'page_new':
         case 'form_new':
-            $folders = ($id > 0)
-                ? array(db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'"))
-                : array(pg_page_draft_folder_id(false), $number('folder'));
+            $folders = array(pg_page_draft_folder_id(false), $number('folder'));
             break;
 
         case 'file':
-            $folders = array(($id > 0) ? db_value("SELECT folder FROM files WHERE id = '" . $id . "'") : $number('folder_id'));
+            $folders = array($number('folder_id'));
             break;
 
         case 'folder':
-            $folders = array(($id > 0) ? $id : $number('parent_id'));
+            $folders = array($number('parent_id'));
             break;
 
         default:

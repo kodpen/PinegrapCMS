@@ -301,6 +301,79 @@ function pg_shipping_method_zone_warning($zone_options)
 }
 
 /**
+ * Whether an order past the cart goes with a shipping method: one row is
+ * enough, nothing is counted. STRAIGHT_JOIN keeps ship_tos first, so the
+ * read ends at the method's first order.
+ *
+ * @param int $shipping_method_id
+ * @return bool
+ */
+function pg_shipping_method_has_orders($shipping_method_id)
+{
+    $result = db_q(
+        "SELECT 1
+        FROM ship_tos
+        STRAIGHT_JOIN orders ON orders.id = ship_tos.order_id
+        WHERE ship_tos.shipping_method_id = ? AND orders.status != 'incomplete'
+        LIMIT 1", array((int) $shipping_method_id));
+
+    return $result && (mysqli_num_rows($result) > 0);
+}
+
+/**
+ * What another name does to a method orders already use: an order keeps the
+ * method's id, and its screens and papers read the name of today.
+ *
+ * @return string
+ */
+function pg_shipping_method_rename_text()
+{
+    return lang('Orders that already used this method, and their papers, show the new name too. For a new carrier, create a shipping method of its own.');
+}
+
+/**
+ * The line under Display Name of a method orders already use. The live
+ * region is always drawn and its words are shown while the name differs
+ * from the stored one. Without scripts the form says so to the save, which
+ * leaves the same words on the list (pg_shipping_method_rename_unsaid()).
+ *
+ * @return string
+ */
+function pg_shipping_method_rename_note()
+{
+    return '<div id="name_note" class="form-text" role="status" aria-live="polite"><div id="name_note_text" hidden>'
+        . h(pg_shipping_method_rename_text())
+        . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a></div></div>
+                                            <noscript><input type="hidden" name="rename_unsaid" value="1"></noscript>
+                                            <script>
+                                                // The line follows the field: shown while the name is not the stored one.
+                                                (function () {
+                                                    var name = document.getElementById(\'name\');
+                                                    var follow = function () {
+                                                        document.getElementById(\'name_note_text\').hidden = (name.value === name.defaultValue);
+                                                    };
+                                                    name.addEventListener(\'input\', follow);
+                                                    // A browser may put a typed name back when the page is opened again.
+                                                    window.addEventListener(\'pageshow\', follow);
+                                                })();
+                                            </script>';
+}
+
+/**
+ * Whether a save gave a method another name on a screen that could not say
+ * what that does (a browser without scripts).
+ *
+ * @param array  $post
+ * @param string $stored the name before the save
+ * @param string $saved  the name saved
+ * @return bool
+ */
+function pg_shipping_method_rename_unsaid($post, $stored, $saved)
+{
+    return (($post['rename_unsaid'] ?? '') === '1') && ((string) $stored !== (string) $saved);
+}
+
+/**
  * One help line under each fee field and the whole sum under the charges,
  * written from what update_shipping_cost_for_ship_to() (shipping.php) adds
  * up for a delivery address: the method's base rate once, then for every
@@ -1159,7 +1232,8 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <label for="name" class="form-label">' . lang('Display Name') . '</label>
-                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required />
+                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required' . (!empty($values['has_orders']) ? ' aria-describedby="name_note"' : '') . ' />
+                                            ' . (!empty($values['has_orders']) ? pg_shipping_method_rename_note() : '') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Display Message') . '</label>

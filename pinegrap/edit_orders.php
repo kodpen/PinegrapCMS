@@ -606,7 +606,12 @@ if (!empty($_POST['orders'])) {
             if ($bulk_refunds['provider']) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Order(s) {var:1}: {var:2}',
-                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('')))));
+                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('Credit/Debit Card')))));
+            }
+            if ($bulk_refunds['counter']) {
+                $liveform_view_orders->add_warning(lang(array(
+                    'string' => 'Order(s) {var:1}: {var:2}',
+                    'vars'   => array($bulk_numbers($bulk_refunds['counter']), pg_order_refund_instruction('')))));
             }
             if ($bulk_refunds['gift_card']) {
                 $liveform_view_orders->add_warning(lang(array(

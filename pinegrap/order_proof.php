@@ -61,13 +61,13 @@ $liveform = new liveform('view_order');
 
 if ($result['ok']) {
     $version = array((int) $result['proof']['version']);
-    $told = pg_order_proof_tell_buyer($result['proof']);
+    $untold = pg_order_proof_tell_buyer($result['proof']);
     $liveform->add_notice(h(($request === 'send')
         ? lang(array('string' => 'Version {var:1} of the proof was saved.', 'vars' => $version))
         : lang(array('string' => 'Version {var:1} of the proof was approved for the buyer.', 'vars' => $version))));
 
-    if (!$told) {
-        $liveform->add_warning(h(lang('No e-mail went to the buyer: tell them yourself.')));
+    if ($untold !== '') {
+        $liveform->add_warning(h($untold));
     }
 } else {
     $liveform->mark_error('_error', h($result['error']));

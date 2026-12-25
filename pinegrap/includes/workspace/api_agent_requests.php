@@ -386,6 +386,8 @@ function ws_api_agent_request_brief($params)
     // The brief carries the channel's memory and the message as they are
     // now: an agent no longer allowed there reads none of it.
     ws_api_agent_request_reach_stop($agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -651,10 +653,14 @@ function ws_api_agent_requests_list($params)
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND " . $where . " ORDER BY id ASC LIMIT 50");
     }
 
-    api_ok_list(array_map(function ($row) use ($viewer) {
-        $row = ws_agent_waited_row($row);
+    $rows = array_map('ws_agent_waited_row', $rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $places = ws_request_places($rows, null, true);
 
-        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row));
+    api_ok_list(array_map(function ($row) use ($viewer, $places) {
+        $place = $places[(int) $row['id']];
+
+        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row, $place), $place['ok']);
     }, $rows), 50);
 }
 
@@ -677,6 +683,8 @@ function ws_api_agent_request_claim($params)
 
     // Taken out of the channel: no eye and no "is working on it" there.
     ws_api_agent_request_reach_stop($agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     if (function_exists('ws_edit_hold_is_held') && ws_edit_hold_is_held($row, time())) {
         $said = ws_edit_hold_refusal_error('held');
@@ -856,21 +864,25 @@ function ws_api_agent_request_answer($params)
     // run meets the same refusal; they are written once the answer is.
     $model = ws_api_agent_answer_model($params);
     $context = ws_api_agent_answer_context($params);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
 
     // A task handed to the agent: the answer is the run's note on the task.
     if ((int) ($row['task_id'] ?? 0) > 0) {
+        ws_api_request_place_stop($row);
         ws_api_agent_task_answer($agent, $viewer, $row, $params, $model, $context);
         return;
     }
 
     // A flow job: words only, the job moves on (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_api_request_place_stop($row);
         ws_assist_agent_api_answer($agent, $viewer, $row, $params);
         return;
     }
 
     ws_api_agent_request_kept_stop($row);
     ws_api_agent_request_deleted_stop($agent, $row);
+    ws_api_request_place_stop($row);
 
     // Held while the message is edited; edited after the claim, the
     // request waits again for a claim that reads the new words.
@@ -1156,7 +1168,9 @@ function ws_api_agent_request_fail($params)
     // nothing is written under it.
     $kept = function_exists('ws_agent_request_in_past') && ws_agent_request_in_past($row);
     $gone = ((int) $row['message_id'] > 0) && ws_agent_request_message_deleted($row, ws_message((int) $row['message_id']));
-    $place = ($kept || $gone) ? null : ws_api_agent_request_place($viewer, $agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    // Nor is it written where the person who asked can no longer read it.
+    $place = ($kept || $gone || !ws_request_place($row)['ok']) ? null : ws_api_agent_request_place($viewer, $agent, $row);
 
     api_dry_run_stop('failed', 'workspace_agent_request', array('id' => (int) $row['id'], 'told_in_channel' => (bool) $place));
 
@@ -1210,6 +1224,8 @@ function ws_api_agent_request_progress($params)
     $viewer = ws_api_viewer();
     $row = ws_api_agent_request_or_404($agent, $params['id']);
     $now = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     // Written only over the state it was checked against, so two notes sent
     // at once cannot both pass the brake; the loser is checked again.

@@ -693,6 +693,7 @@ function remove_order_item($order_item_id)
     $query = "DELETE FROM order_items WHERE id = ?";
     $result = db_q($query, array((string) $order_item_id)) or output_error(lang('Query failed.'));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . escape($order_item_id) . "'");
+    pg_tax_parts_lines_left($order_item_id);
     // A file a shopper uploaded with the line's product form goes with its answer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($order_item_id);
@@ -3054,6 +3055,7 @@ function pg_order_drop_saved_lines($order_id)
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+    pg_tax_parts_lines_left($ids);
 
     foreach ($ship_to_ids as $ship_to_id) {
         $empty = db_value("SELECT id FROM ship_tos
@@ -6411,7 +6413,8 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
 /**
  * Takes the tax of every line of the session's order and writes it to
  * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address.
+ * recipient's address, a line without one on the billing address. Its named
+ * parts are written beside it (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6481,6 +6484,7 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
+        pg_order_line_tax_parts_save((int) ($_SESSION['ecommerce']['order_id'] ?? 0), array(), array());
         // else order is not tax-exempt, so we need to apply taxes to order items
     } else {
         // Each line's amount and the rate it is charged at, gathered over every
@@ -6588,6 +6592,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
+                    // Whose zone's named taxes the line's tax is split over.
+                    'place' => array((string) $line_country, (string) $line_state),
                     'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
@@ -6616,6 +6622,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
         }
+
+        pg_order_line_tax_parts_save($taxed_order_id, $lines, $taxes, pg_order_money_step($taxed_order_id));
     }
 }
 // Does this shopper meet the conditions an offer sets on them?
@@ -15255,7 +15263,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // arrived (Offline Payment, a method whose service left the payment pending or
 // a card nobody charged, pg_order_card_uncharged(), paid_at still 0) owes no payment money: nothing was taken. A row without
 // paid_at (a schema before the column) cannot tell, so its payment counts as
-// arrived. The order screen, the orders list card, the dashboard lane and the
+// arrived. Where the books name receipts (pg_order_cancel_received()) they say
+// what came in, marked paid or not: a deposit is owed back in full, and no
+// more than it. The order screen, the orders list card, the dashboard lane and the
 // cancel notices all read it, so they show one figure.
 function pg_order_cancel_refund_owed(array $order)
 {
@@ -15264,7 +15274,9 @@ function pg_order_cancel_refund_owed(array $order)
         && ((int) $order['paid_at'] === 0)
         && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order));
 
-    $payment = $unpaid ? 0 : max(0, (int) round((float) ($order['total'] ?? 0)) - (int) round((float) ($order['refunded_amount'] ?? 0)));
+    $came = pg_order_cancel_received($order);
+    $came = ($came !== null) ? $came : ($unpaid ? 0 : (int) round((float) ($order['total'] ?? 0)));
+    $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
     } else {
@@ -15283,6 +15295,11 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 
     if ($has_paid_at) {
         $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_card_uncharged_sql() . ' OR ' . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
+    }
+
+    // LEAST() of NULL is NULL: with no receipt in the books the line above holds.
+    if ($has_paid_at && $has_refunded_amount && pg_order_cancel_received_ready()) {
+        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), ' . $payment . ')';
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
@@ -15365,6 +15382,11 @@ function pg_order_refund_instruction($payment_method, $provider = '')
         return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
     }
 
+    // A counter sale names no method.
+    if ((string) $payment_method === '') {
+        return lang('The payment was NOT refunded automatically. Give the amount back to the customer.');
+    }
+
     return ((string) $provider !== '')
         ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
@@ -15407,10 +15429,11 @@ function pg_order_refund_taken_back_text($payment_method)
 // provider's dashboard ('provider'), and that gift cards paid part of
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
 // pg_order_gift_card_owed_base(): orders charged in different currencies add
-// up in the money the cards hold).
+// up in the money the cards hold). A counter sale's payment goes back from
+// the till ('counter').
 function pg_order_bulk_cancel_refunds(array $cancelled)
 {
-    $groups = array('refunded' => array(), 'transfer' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
+    $groups = array('refunded' => array(), 'transfer' => array(), 'counter' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
 
     foreach ($cancelled as $entry) {
         $order  = (array) ($entry['order'] ?? array());
@@ -15422,6 +15445,11 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
             $groups['refunded'][] = $number;
         } elseif (!empty($entry['payment_by_hand'])) {
             $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
+        }
+
+        // A counter sale names no method: no payment service holds its money.
+        if (((string) ($order['payment_method'] ?? '') === '') && (end($groups['provider']) === $number)) {
+            $groups['counter'][] = array_pop($groups['provider']);
         }
 
         if ($owed['gift_card'] > 0) {
@@ -15499,22 +15527,27 @@ function pg_order_log_status($status)
 // A void takes no amount and reverses the whole payment, so a payment partly
 // refunded already (the order screen's or a return's refund) is not voided:
 // what is left goes to the operator. Amounts are minor units.
-function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false)
+// $received is pg_order_cancel_received(): what the books say came in, null
+// when they name nothing. It arrived whatever $paid_at says, and it is what is
+// on the order; 'part' is there when it does not cover the total. A counter
+// sale names no method, so its deposit alone is staff's to give back.
+function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false, $received = null)
 {
-    $total_cents     = (int) $total_cents;
+    $part            = ($received !== null) && ((int) $received < (int) $total_cents);
+    $total_cents     = (int) (($received !== null) ? $received : $total_cents);
     $refunded_cents  = max(0, (int) $refunded_cents);
     $remaining       = max(0, $total_cents - $refunded_cents);
     $payment_method  = (string) $payment_method;
     $transaction_id  = is_bool($transaction) ? '' : (string) $transaction;
     $has_transaction = is_bool($transaction) ? $transaction : ($transaction_id !== '');
-    $unpaid          = ($paid_at !== null) && ((int) $paid_at === 0)
+    $unpaid          = ($received === null) && ($paid_at !== null) && ((int) $paid_at === 0)
         && (($payment_method === 'Offline Payment') || pg_order_payment_may_pend($payment_method, $transaction_id) || $card_uncharged);
 
     if ($remaining <= 0) {
         $action = 'none';
     } elseif ($auto_refund && $has_transaction && (string) $cancel_driver !== '' && $refunded_cents === 0) {
         $action = 'void';
-    } elseif ($payment_method !== '' && !$unpaid) {
+    } elseif (($payment_method !== '' || $part) && !$unpaid) {
         $action = 'manual';
     } else {
         $action = 'none';
@@ -15522,8 +15555,12 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
 
     $plan = array('action' => $action, 'remaining' => $remaining, 'refunded' => $refunded_cents);
 
+    if ($part) {
+        $plan['part'] = true;
+    }
+
     // The cancel window says why it refunds nothing (pg_order_cancel_effects()).
-    if ($card_uncharged && ($remaining > 0)) {
+    if ($card_uncharged && ($received === null) && ($remaining > 0)) {
         $plan['card_uncharged'] = true;
     }
 
@@ -15580,7 +15617,8 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         $driver,
         $auto_refund,
         ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
-        pg_order_card_uncharged($order)
+        pg_order_card_uncharged($order),
+        pg_order_cancel_received($order)
     ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
 
     if ($plan['action'] !== 'void') {

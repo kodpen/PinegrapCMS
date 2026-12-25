@@ -933,7 +933,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the order number, order_total what happened (requested;
 		// shipped when the customer sent the goods back; refund_due and
-		// refund_overdue from the daily reminder) and form_id the return
+		// refund_overdue from the daily reminder, refund_unrecorded in place
+		// of either while no payment is recorded) and form_id the return
 		// (pg_return_notify_staff()), whose screen the line opens.
 		$number = h($notification['title']);
 		switch ((string) ($notification['order_total'] ?? '')) {
@@ -948,6 +949,10 @@ function pg_notification_display($notification, $reader_role = null)
 			case 'refund_overdue':
 				$display['title'] = lang('The refund of a return is overdue.');
 				$display['short'] = lang(array('string' => 'Refund overdue #{var:1}', 'vars' => array($number)));
+				break;
+			case 'refund_unrecorded':
+				$display['title'] = lang('Payment not recorded: check it, then refund or close the return');
+				$display['short'] = lang(array('string' => 'Payment not recorded #{var:1}', 'vars' => array($number)));
 				break;
 			default:
 				$display['title'] = lang('A customer asked to return goods.');
