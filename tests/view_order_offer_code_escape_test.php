@@ -26,6 +26,6 @@ function test_view_order_offer_code_escape()
 		pg_assert_same(false, strpos($source, "' . \$" . $name . " . '"), $name . ' printed raw');
 		pg_assert_contains("h(\$" . $name . ")", $source, $name . ' escaped');
 	}
-	pg_assert_contains("pg_order_view_kv(lang('Special Offer Code'), h(\$special_offer_code))", $source, 'the Order Information row');
+	pg_assert_contains("pg_order_view_kv(lang('Special Offer Code'), h(\$special_offer_code) . (\$order_offers['typed']", $source, 'the Order Information row');
 	pg_assert_contains("'<span id=\"pg_order_reference_code\" class=\"pg-tabular\">' . h(\$reference_code) . '</span>", $source, 'the reference code beside its copy button');
 }

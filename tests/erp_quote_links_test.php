@@ -84,7 +84,7 @@ function test_erp_quote_link_used_follows_the_saved_state()
 	pg_assert_same('used', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'accepted', 'signed' => 1)), $now), 'accepted through it');
 	pg_assert_same('used', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'invoiced', 'invoice_status' => 'draft', 'signed' => 1)), $now), 'accepted, then invoiced');
 	pg_assert_same('closed', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'cancelled', 'signed' => 1)), $now), 'cancelled');
-	pg_assert_same('closed', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'rejected')), $now), 'rejected');
+	pg_assert_same('closed', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'rejected', 'signed' => 1)), $now), 'signed, then rejected by staff');
 	pg_assert_same('closed', erp_quote_link_state($used, erp_quote_links_test_quote(array('status' => 'open', 'signed' => 1)), $now), 'opened again');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('used_at' => 1, 'revoked_at' => 1)), erp_quote_links_test_quote(array('status' => 'cancelled')), $now), 'revoked still wins');
 }

@@ -441,6 +441,11 @@ if (!$_POST) {
             exit();
         }
 
+        // The reminders that wait for this event, with the start they were
+        // timed from: read before the removed instances are cleared, as a
+        // series starts with the first instance left.
+        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
+
         // A removed instance is stored by its number in the series: when the
         // instances move to other days, the numbers would remove other days,
         // so they are cleared. A new clock time keeps them.
@@ -484,9 +489,6 @@ if (!$_POST) {
             }
         }
         
-        // The reminders that wait for this event, with the start they were
-        // timed from.
-        $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
         $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
         $places_reserved = pg_calendar_event_places_reserved($liveform->get_field_value('id'));
         $when_and_where = pg_calendar_event_when_and_where($liveform->get_field_value('id'));

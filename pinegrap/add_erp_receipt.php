@@ -210,12 +210,14 @@ if ($preset_refusal !== '') {
     $offered_currencies = $fx_on ? array_values(erp_fx_currency_options()) : array();
 
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
-    // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    // Keyed by id, so two accounts of the same name stay two options.
     $account_currencies = array();
+    $listed_accounts = erp_accounts(array('status' => 'active'));
+    $account_labels = erp_account_list_labels($listed_accounts);
 
-    foreach (erp_accounts(array('status' => 'active')) as $account) {
+    foreach ($listed_accounts as $account) {
         $account_currencies[(string) (int) $account['id']] = erp_fx_start_currency($account['currency'], $offered_currencies, erp_base_currency());
-        $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
+        $account_options['account_' . (int) $account['id']] = array('label' => h($account_labels[(int) $account['id']]), 'value' => (string) (int) $account['id']);
     }
 
     // The account the form came up with (the drawer, the order's refund, a

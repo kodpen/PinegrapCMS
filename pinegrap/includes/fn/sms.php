@@ -110,7 +110,7 @@ function pg_sms_providers()
             'user_label'       => lang('Account SID'),
             'password_label'   => lang('Auth Token'),
             'help'             => lang(array(
-                'string' => 'Enter the Account SID and Auth Token of your {var:1} account (Console › Account Info) and, as the sender, one of its phone numbers in international form (+14155550100) or a Messaging Service SID (MG…). Saving checks them with {var:1}. {var:1} sends to every country its geographic permissions allow; a number typed without a country code is read as a Turkish one. To remove the account from this site, switch SMS off and empty the Account SID.',
+                'string' => 'Enter the Account SID and Auth Token of your {var:1} account (Console › Account Info) and, as the sender, one of its phone numbers in international form (+14155550100) or a Messaging Service SID (MG…). Saving checks them with {var:1}. {var:1} sends to every country its geographic permissions allow; a number typed without a country code is read by the country of the contact, else by that of this site. To remove the account from this site, switch SMS off and empty the Account SID.',
                 'vars'   => array($twilio))),
             'refused_fields'   => array('20003' => 'password'),
             'user_sends'       => false,

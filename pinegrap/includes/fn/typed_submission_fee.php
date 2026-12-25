@@ -103,11 +103,7 @@ function pg_typed_fee_check($liveform, $page_id, $fields)
     }
 
     if (!$fee['ok']) {
-        $messages = array(
-            'below_min' => lang('The amount is below the minimum.'),
-            'above_max' => lang('The amount is above the maximum.'),
-        );
-        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', $messages[$fee['error']] ?? lang('Please enter an amount.'));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', h(pg_form_payment_amount_message($fee['error'])));
 
         return $fee;
     }

@@ -18,7 +18,7 @@ description: A checklist item of a Workspace message made into a task (ws_checkl
 - Notes, task descriptions, guest pages and the drawer's list leave the argument out and draw checklists as before.
 
 ## Who may?
-- `ws_checklist_item_task_offered()`: the reader may post in the channel (not an earlier era), the message is a person's or an application's `message`/`note`/`decision`, not deleted, with a checklist. `ws_checklist_item_task_check()` adds: the item exists, has no task yet, gives a title, `ws_can_assign_to()`, no hard leave clash (refused; /task shows it and may force), then `ws_task_create_check()`.
+- `ws_checklist_item_task_offered()`: the reader may post in the channel (not an earlier era), the message is a person's or an application's `message`/`note`/`decision`, not deleted, with a checklist. `ws_checklist_item_task_check()` adds: the item exists, has no task yet, gives a title, `ws_can_assign_to()`, no hard leave clash (`task-handover-away.md`), then `ws_task_create_check()`.
 
 ## API?
 - `POST /workspace/messages/{id}/item-task` (`workspace.messages.item_task`, `tasks:write`, `dry_run`, 201 `WorkspaceTask`) runs the same check; an item already made into a task is 422, so a retry does not make two.

@@ -75,6 +75,8 @@ echo json_encode(array(
 	'home' => erp_address_locality(array('city' => 'Ankara'), 'tr'),
 	'without' => erp_address_locality($berlin, 'DE', false),
 	'stored' => erp_country_name('de'),
+	'same' => erp_address_locality(array('city' => 'Dubai', 'state' => 'DUBAI'), 'AE', false),
+	'other' => erp_address_locality(array('postcode' => '400001', 'city' => 'Cluj-Napoca', 'state' => 'CJ'), 'RO', false),
 ));
 PHP;
 
@@ -110,6 +112,8 @@ function test_erp_address_locality_names_the_country_in_the_language()
 		'home' => 'Ankara',
 		'without' => '10115 Berlin',
 		'stored' => 'Germany',
+		'same' => 'Dubai',
+		'other' => '400001 Cluj-Napoca, CJ',
 	), $run);
 }
 
