@@ -82,7 +82,7 @@ function test_salutation_forms_compare_with_the_options()
 		'billing_information.php'          => array("pg_liveform_salutation_values(\$liveform, array('billing_salutation'));"),
 		'shipping_address_and_arrival.php' => array("pg_liveform_salutation_values(\$liveform, array('salutation'));"),
 		'update_address_book.php'          => array("pg_liveform_salutation_values(\$liveform, array('salutation'));"),
-		'my_account_profile.php'           => array("pg_liveform_salutation_values(\$liveform, array('salutation'));"),
+		'includes/fn/member_profile.php'   => array("pg_liveform_salutation_values(\$liveform, array('salutation'));"),
 	);
 
 	foreach ($forms as $file => $calls) {
