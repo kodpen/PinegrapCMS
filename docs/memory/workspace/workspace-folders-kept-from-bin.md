@@ -8,7 +8,7 @@ description: The folders the Workspace keeps files in (Workspace, Notes, a chann
 
 ## Which folders are refused?
 - `config.ws_folder_id`, `config.ws_notes_folder_id`, `ws_channels.folder_id` and `ws_notes.folder_id` (`pg_recycle_workspace_folder_ids()`, `includes/explorer/recycle_bin.php`). Direct messages and talks with an assistant are channels; an archived channel keeps its row, so its folder too.
-- Deleting a channel or a note deletes its row: its folder is an ordinary one from then on, also inside the Workspace folder.
+- Deleting a channel or a note deletes its row: its folder may be binned from then on, by who may open the files in it (`platform/deleted-place-keeps-file-rule.md`).
 - A folder that holds such a folder, at any depth, is refused as a whole and the message names the topmost ones, three at most.
 - The files in these folders are deleted as any other.
 
