@@ -367,6 +367,22 @@ function pg_form_payment_order_write($record_id, $fee, $contact)
 }
 
 /**
+ * What orders.legal_acceptance of a fee order keeps: the language of the page
+ * the visitor sent the form or the booking from. The payment completes the
+ * order from its row (pg_order_complete_from_payment()), and the e-mails that
+ * waited for it are written in that language (pg_order_mail_lang()). No legal
+ * document is shown on such a page, so none is noted as accepted. Pure.
+ *
+ * @param string $language pg_tr_language(), '' for the site's own
+ * @param int    $at
+ * @return string|null JSON, null when there is nothing to keep
+ */
+function pg_form_payment_order_language($language, $at)
+{
+    return pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language);
+}
+
+/**
  * Writes a one-line fee order from pg_form_payment_order_columns(): the
  * incomplete order with a new reference code and its order_items line. A
  * booking's deposit order is written the same way.
@@ -386,6 +402,13 @@ function pg_form_payment_order_insert($columns)
 
     if (pg_schema_has('orders', 'type')) {
         $order['type'] = 'online';
+    }
+
+    $language = pg_schema_has('orders', 'legal_acceptance')
+        ? pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time()) : null;
+
+    if ($language !== null) {
+        $order['legal_acceptance'] = $language;
     }
 
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($order)) . ")

@@ -103,3 +103,24 @@ function test_town_hall_payment_part_hides_with_its_amount()
 	pg_assert_same('<i></i>', pg_form_payment_ruled_html('<i></i>', array('amount_source' => 'product') + $settings, $map, array('0')));
 	pg_assert_contains('pg_form_payment_ruled(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
 }
+
+/**
+ * The order of a form's fee keeps the language the form was sent in: the
+ * payment may be recorded weeks later, by staff or by a bank's message, and
+ * the held e-mails read the language from the order.
+ */
+function test_town_hall_fee_order_keeps_the_sender_language()
+{
+	$json = pg_form_payment_order_language('ca', 1800000000);
+	$read = pg_order_legal_acceptance_read($json, '', 0, array('ca'));
+
+	pg_assert_same('ca', $read['language']);
+	pg_assert_same(array(), $read['types'], 'no document was shown, none is accepted');
+	pg_assert_false($read['shown']);
+	pg_assert_same('', pg_order_legal_acceptance_read($json, '', 0, array('fr'))['language'], 'a language no longer served');
+	pg_assert_same(null, pg_form_payment_order_language('', 1800000000), 'the site language needs no note');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
+	$insert = substr($source, (int) strpos($source, 'function pg_form_payment_order_insert('), 1400);
+	pg_assert_contains("pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time())", $insert);
+}
