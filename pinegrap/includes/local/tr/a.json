@@ -7589,6 +7589,7 @@
     "An eBay buyer closed their eBay account": "Bir eBay alıcısı eBay hesabını kapattı",
     "An earlier OPTIMIZE of {var:1} did not finish.": "{var:1} için daha önce başlatılan OPTIMIZE bitmedi.",
     "An earlier attempt to move {var:1} did not finish, so it was left on MyISAM; convert it from the Database Engine screen": "{var:1} tablosunu taşımaya yönelik önceki deneme tamamlanmadı, bu yüzden MyISAM'da bırakıldı; Veritabanı Motoru ekranından dönüştürün",
+    "An earlier erasure found this address shared. Tick what the request is about: only that is taken.": "Önceki bir silme işlemi bu adresin paylaşıldığını buldu. Başvurunun neyle ilgili olduğunu işaretleyin: yalnızca o alınır.",
     "An earlier message": "Önceki bir mesaj",
     "An earlier or list price of this article, higher than the price it sells at.": "Bu ürünün önceki ya da liste fiyatı; satış fiyatından yüksektir.",
     "An earlier payment for this order was taken for another total and could not be given back automatically, so nothing new was charged. Please contact the store before you pay again.": "Bu sipariş için daha önce başka bir tutarda ödeme alınmış ve otomatik olarak iade edilemedi, bu yüzden yeni bir tahsilat yapılmadı. Lütfen yeniden ödemeden önce mağazayla iletişime geçiniz.",
