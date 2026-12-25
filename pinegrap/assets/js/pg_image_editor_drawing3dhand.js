@@ -569,16 +569,17 @@
     // The drawing as it was when its panel opened, kept up with its files
     // and its full size while the recipe is the same.
     function base(self) {
-        var st = self.d3hand, shown = self.drawing3dOffered() ? self.drawing3d.shown : null, l = shown ? self.layer(shown.id) : null, b = st.base;
-        var fresh = l && (!b || (b.id !== l.id) || (b.scene !== (self.doc.scene || '')) || (shown.sheet && !b.sheet));
+        var st = self.d3hand, b = st.base, sheet = !!self.sheetOpen, open = self.drawing3dOffered() && !self.layersOpen && (['select', 'drawing3d'].indexOf(self.tool) >= 0);
+        var picked = open ? self.selected() : [], l = ((picked.length === 1) && M.drawing3dOn(picked[0])) ? picked[0] : null;
+        var fresh = l && (!b || (b.id !== l.id) || (b.scene !== (self.doc.scene || '')) || (sheet && !b.sheet));
 
         if (!l) {
             st.base = null;
             st.missed = false;
         } else if (fresh || (!waits(l) && !b.layer.drawing3d.change && (l.drawing3d.scene === b.layer.drawing3d.scene) && (l.src !== b.layer.src))) {
-            st.base = { id: l.id, scene: self.doc.scene || '', sheet: shown.sheet, layer: M.clone(l) };
+            st.base = { id: l.id, scene: self.doc.scene || '', sheet: sheet, layer: M.clone(l) };
         } else {
-            b.sheet = shown.sheet;
+            b.sheet = sheet;
         }
     }
 
@@ -715,6 +716,10 @@
         }
 
         out.forEach(function (part) {
+            if (part.querySelector('.pgie-slide')) {
+                part.classList.add('pgie-d3slides');
+            }
+
             Array.prototype.forEach.call(off ? part.querySelectorAll('button:not(.pgie-fold), input') : [], function (n) { n.disabled = true; });
         });
 
@@ -797,8 +802,9 @@
             return;
         }
 
-        // The panel is drawn before the view, which says it is open.
-        b = (this.d3hand.base && (this.d3hand.base.id === picked[0].id)) ? this.d3hand.base.layer.drawing3d : picked[0].drawing3d;
+        // The panel is drawn before the stage's views.
+        base(this);
+        b = this.d3hand.base.layer.drawing3d;
         bar = X.footBar({ reset: function () { self.drawing3dReset(); } });
         bar.querySelector('button').title = t('reset') + ': ' + t('drawing3dPart');
         bar.querySelector('button').disabled = (b.scene === picked[0].drawing3d.scene) && ((b.change || '') === (picked[0].drawing3d.change || ''));

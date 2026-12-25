@@ -78,7 +78,10 @@ function test_drawing_3d_hand_actions()
 	}
 
 	$parts = pg_image_editor_parts();
-	pg_assert_same(array_search('drawing3d', $parts, true) + 1, array_search('drawing3dhand', $parts, true), 'bundled after the drawings');
+	pg_assert_same(array_search('drawing3d', $parts, true) + 1, array_search('drawing3dhand', $parts, true), 'its labels go with it');
+
+	$bundle = pg_js_bundles()['assets/js/pg_image_editor.min.js'];
+	pg_assert_same(array_search('assets/js/pg_image_editor_drawing3d.js', $bundle, true) + 1, array_search('assets/js/pg_image_editor_drawing3dhand.js', $bundle, true), 'bundled after the drawings');
 
 	$load = "require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');";
 	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
