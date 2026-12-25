@@ -11265,6 +11265,50 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     return $discounted_product_prices;
 }
+
+/**
+ * get_discounted_product_prices() for the parts of a drawn page (the product,
+ * the products beside it, its structured data), worked out once a page
+ * (pg_page_read()). A visitor with no account, no cart and no offer code sees
+ * the prices everybody gets, so one answer serves the page and its structured
+ * data.
+ *
+ * @param bool       $for_member false: the prices everybody gets
+ * @param array|null $offer_ends filled with product id => end date (Y-m-d)
+ * @return array product id => minor units
+ */
+function pg_page_offer_prices($for_member = true, &$offer_ends = null)
+{
+    $visitor = array(
+        defined('USER_ID') ? (int) USER_ID : 0,
+        (string) ($_SESSION['ecommerce']['order_id'] ?? ''),
+        (string) ($_SESSION['ecommerce']['special_offer_code'] ?? ''),
+    );
+    $everybody = !$for_member || ($visitor === array(0, '', ''));
+
+    // The tables the prices come from, for pg_page_read().
+    $answer = pg_page_read(
+        'offers offer_actions offers_offer_actions_xref offer_rules offer_rules_products_xref offer_conditions key_codes'
+            . ' products product_groups products_groups_xref orders order_items ship_tos user contacts_contact_groups_xref'
+            . ' erp_accounts erp_account_prices currencies ' . ($everybody ? 'everybody' : json_encode($visitor)),
+        function () use ($everybody) {
+            $ends = array();
+            $prices = get_discounted_product_prices(!$everybody, $ends);
+
+            return array(is_array($prices) ? $prices : array(), (array) $ends);
+        }
+    );
+
+    // The visitor's own offers in a market are the same rows then.
+    if ($for_member && $everybody) {
+        pg_market_visitor_offers(true, pg_market_visitor_offers(false));
+    }
+
+    $offer_ends = $answer[1];
+
+    return $answer[0];
+}
+
 // ── Money and number display ────────────────────────────────────────────
 //
 // One rule for every figure a person reads, the one the ERP uses too
@@ -17716,7 +17760,7 @@ function pg_product_more_images($product_ids)
 
     $images = array();
 
-    foreach (db_items(
+    foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
         WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {

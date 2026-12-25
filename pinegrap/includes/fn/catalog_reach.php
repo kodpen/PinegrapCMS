@@ -641,7 +641,7 @@ function pg_catalog_closed_products(array $product_ids)
     $open = array();
 
     foreach (array_chunk($product_ids, 1000) as $ids) {
-        foreach ((array) db_items(
+        foreach ((array) db_page_items(
             'SELECT product, product_group FROM products_groups_xref WHERE product IN (' . implode(',', $ids) . ')') as $row) {
             $group_id = (int) $row['product_group'];
 

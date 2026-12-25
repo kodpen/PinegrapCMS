@@ -1295,7 +1295,7 @@ function pg_page_tree_json($page_id)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
-    $tree = db_value(
+    $tree = db_page_value(
         "SELECT " . pg_page_tree_sql_expr() . "
          FROM page
          INNER JOIN style ON page.page_style = style.style_id

@@ -1754,8 +1754,7 @@ function _pg_catalog_listing_offer_prices()
     static $prices = null;
 
     if ($prices === null) {
-        $prices = get_discounted_product_prices();
-        $prices = is_array($prices) ? $prices : array();
+        $prices = pg_page_offer_prices();
     }
 
     return $prices;
@@ -4223,7 +4222,7 @@ function _civ_resolve_catalog_listing_root_group_id($page_id)
     // page. We could intersect via JSON_EXTRACT, but a LIKE scan + substring
     // match is portable across MySQL versions and the candidate set stays
     // small (one per catalog page, typically <10 across a whole site).
-    $cl_rows = db_items(
+    $cl_rows = db_page_items(
         "SELECT id, system_region_config FROM shared_components
          WHERE system_region_config LIKE '%\"regionType\":\"catalog_listing\"%'"
     );
@@ -5143,10 +5142,8 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
         if ($dp_name) $url_prefix = $base_path . encode_url_path($dp_name) . '/';
     }
 
-    // Discount lookup — applied per item. Single call per request.
-    $disc_prices = function_exists('get_discounted_product_prices')
-        ? get_discounted_product_prices() : array();
-    if (!is_array($disc_prices)) $disc_prices = array();
+    // Discount lookup — applied per item.
+    $disc_prices = pg_page_offer_prices();
 
     // The products already in the visitor's cart are not offered again.
     $in_cart = _civ_xsell_cart_products();
@@ -6712,13 +6709,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // Select-group fallback — same logic as the main fetch below, but
         // with the lightweight column set the bindings context needs.
         if (!$_civ_pre_p) {
-            $_civ_grp_id = (int)db_value(
-                "SELECT id FROM product_groups
-                 WHERE address_name = '" . e($_civ_pre_addr) . "'
-                   AND enabled = 1
-                   AND display_type = 'select'
-                 LIMIT 1"
-            );
+            $_civ_grp_id = _civ_select_group_id($_civ_pre_addr);
             if ($_civ_grp_id > 0) {
                 $_civ_pre_p = db_item(
                     "SELECT products.id, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity,
@@ -7136,9 +7127,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // both the SSR price tokens (so the first paint shows the discount)
     // AND the per-variant payload (so JS can show the right strike-through
     // when the visitor switches variants).
-    $_civ_disc_prices = function_exists('get_discounted_product_prices')
-        ? get_discounted_product_prices() : array();
-    if (!is_array($_civ_disc_prices)) $_civ_disc_prices = array();
+    $_civ_disc_prices = pg_page_offer_prices();
     if ($is_select_group && $select_group_id > 0) {
         // Pull every enabled product in the group along with their
         // attribute → option assignments, without the attributes a product
@@ -7837,7 +7826,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             if ($_civ_detail_page === null) {
                 $_civ_detail_page = (isset($cfg['catalog_detail_page_id']) && (int)$cfg['catalog_detail_page_id'] > 0)
                     ? (int)$cfg['catalog_detail_page_id']
-                    : (int)db_value("SELECT page_id FROM page WHERE page_name = '"
+                    : (int)db_page_value("SELECT page_id FROM page WHERE page_name = '"
                                     . e(isset($_GET['page']) ? explode('/', (string)$_GET['page'])[0] : '')
                                     . "' LIMIT 1");
             }
@@ -8748,7 +8737,7 @@ function _pg_catalog_item_resolve_product($product_group_id)
 
     $p = null;
     if ($product_address_name !== '') {
-        $p = db_item(
+        $p = db_page_item(
             "SELECT $cols FROM products
              WHERE products.enabled = 1 AND products.address_name = '" . e($product_address_name) . "' $group_filter
              LIMIT 1"
@@ -8756,13 +8745,9 @@ function _pg_catalog_item_resolve_product($product_group_id)
         if (!$p) {
             // Slug may point at a select-type product_group (variant chooser
             // landing page) — fall back to its first enabled product.
-            $grp_id = (int)db_value(
-                "SELECT id FROM product_groups
-                 WHERE address_name = '" . e($product_address_name) . "' AND enabled = 1 AND display_type = 'select'
-                 LIMIT 1"
-            );
+            $grp_id = _civ_select_group_id($product_address_name);
             if ($grp_id > 0) {
-                $p = db_item(
+                $p = db_page_item(
                     "SELECT $cols FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
                      WHERE products.enabled = 1 AND pgx.product_group = '$grp_id'
@@ -8771,13 +8756,13 @@ function _pg_catalog_item_resolve_product($product_group_id)
             }
         }
     } elseif ($product_id_direct > 0) {
-        $p = db_item(
+        $p = db_page_item(
             "SELECT $cols FROM products
              WHERE products.enabled = 1 AND products.id = '" . $product_id_direct . "' $group_filter
              LIMIT 1"
         );
     } elseif ($product_group_id > 0) {
-        $p = db_item(
+        $p = db_page_item(
             "SELECT $cols FROM products
              INNER JOIN products_groups_xref pgx ON pgx.product = products.id
              WHERE products.enabled = 1 AND pgx.product_group = '" . $product_group_id . "'
@@ -8792,6 +8777,16 @@ function _pg_catalog_item_resolve_product($product_group_id)
         if (!empty($grp_id) ? pg_catalog_group_closed($grp_id) : pg_catalog_product_closed($p['id'])) $p = null;
     }
     return $p;
+}
+
+// The id of the select group (variant chooser) an address names, 0 for none.
+function _civ_select_group_id($address_name)
+{
+    return (int)db_page_value(
+        "SELECT id FROM product_groups
+         WHERE address_name = '" . e($address_name) . "' AND enabled = 1 AND display_type = 'select'
+         LIMIT 1"
+    );
 }
 
 // The product a page's address names for its catalog_item_view widget
@@ -9239,12 +9234,12 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
-    // who is not signed in (get_discounted_product_prices(false)); in a
+    // who is not signed in (pg_page_offer_prices(false)); in a
     // market it is the market's, in its currency.
     $offer_ends = array();
-    $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
+    $offer_prices = pg_page_offer_prices(false, $offer_ends);
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
-    $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
+    $offer_price = isset($offer_prices[$product_id]) ? $offer_prices[$product_id] : null;
     $price = pg_product_jsonld_price($product_id, isset($product['price']) ? $product['price'] : 0, $offer_price,
         isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d'));
 

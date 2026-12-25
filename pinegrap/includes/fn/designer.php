@@ -803,7 +803,7 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
     // Batch fetch — one query for every distinct shared id on the page
     // Also fetch system_region_config to detect system widgets.
     $ids_str = implode(',', $ids);
-    $rows    = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
+    $rows    = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
     $by_id   = array();
     if ($rows) {
         foreach ($rows as $r) {
