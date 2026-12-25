@@ -259,7 +259,7 @@ function test_api_webhook_test_refusal()
 	pg_assert_same('event', $no_sample['field']);
 }
 
-// A locked row: the actions are refused before any branch, and the drawer
+// A locked row: the actions are refused before any branch, and the window
 // hides the form, its button and the sample box.
 function test_api_app_locked_row_shows_no_form_and_no_sample()
 {
@@ -271,7 +271,7 @@ function test_api_app_locked_row_shows_no_form_and_no_sample()
 	pg_assert_true($lock < strpos($panel, "\$action === 'webhook_sample'"), 'before a sample is handled');
 
 	foreach (array('.api-hook-acts', '.api-hook-new', '.api-hook-form', '.api-hook-sample') as $part) {
-		pg_assert_contains('#api_drawer.api-locked ' . $part, $panel, $part . ' hidden on a locked row');
+		pg_assert_contains('#api_window.api-locked ' . $part, $panel, $part . ' hidden on a locked row');
 	}
 
 	// The sample button is drawn inside the actions the lock hides.
@@ -331,7 +331,7 @@ function test_api_app_save_keeps_a_filled_subscription_form()
 	pg_assert_contains('document.getElementById("d_hook_url").value.trim() !== "" || hookChosen.length > 0', $panel, 'an address or a chosen event holds it');
 
 	$at = strpos($panel, 'document.getElementById("d_action").form.addEventListener("submit"');
-	pg_assert_true($at !== false, 'the drawer form is watched on submit');
+	pg_assert_true($at !== false, 'the window\'s form is watched on submit');
 
 	$handler = substr($panel, $at, 900);
 	pg_assert_contains('submitter.id === "d_save" || !submitter.name', $handler, 'Save and Return are the saves');
