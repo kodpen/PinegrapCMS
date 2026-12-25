@@ -1,5 +1,14 @@
 <?php
 /**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+/**
  * The payment schedule of a recurring line on the order preview, the receipts
  * and My Account's order page (pg_order_view_schedule_told()). No database.
  */
@@ -20,5 +29,21 @@ function test_order_line_schedule_told_on_every_page()
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same($count, substr_count($source, 'pg_order_view_schedule_told('), $file);
+	}
+}
+
+function test_order_line_period_told_before_the_order()
+{
+	pg_assert_same(lang('Monthly') . ' (' . lang('Number of Payments') . ': 10)', pg_order_view_period_told('Monthly', '0', '10'), 'fixed by the product');
+	pg_assert_same(lang('Weekly'), pg_order_view_period_told('Weekly', '0', '0'), 'without an end');
+	pg_assert_same(lang('Monthly'), pg_order_view_period_told('Monthly', '1', '10'), 'the buyer sets it: its own boxes say it');
+
+	$row = pg_eo_item_layout_values(array('recurring' => 1, 'payment_period' => 'Monthly', 'recurring_schedule_editable_by_customer' => 0, 'product_number_of_payments' => 10));
+	pg_assert_same(h(pg_order_view_period_told('Monthly', 0, 10)), $row['^^__item_recurring_period^^'], 'the Express Order widget');
+
+	foreach (array('get_express_order.php', 'get_shopping_cart.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(2, substr_count($source, 'pg_order_view_period_told('), $file);
 	}
 }
