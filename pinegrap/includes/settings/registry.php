@@ -295,7 +295,7 @@ function pg_settings_categories()
                 'pgset-captcha'    => pg_settings_keywords(lang('captcha, spam, robot, bot, turnstile, cloudflare, hcaptcha, site key, secret key, stopforumspam, form limits, blocked email')),
                 'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number')),
                 'pgset-audit'      => pg_settings_keywords(lang('audit, audit trail, changes, history, retention, kvkk, gdpr, who changed')),
-                'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log')),
+                'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log') . ', ' . lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-encryption' => pg_settings_keywords(lang('encryption, encryption key, config.php, card number, two-step, secret, openssl')),
             ),
         ),
@@ -589,7 +589,7 @@ function pg_settings_categories()
             'group' => 'workspace',
             'gate'  => 'workspace',
             'icon'  => 'bi-robot',
-            'description' => lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.'),
+            'description' => lang('Claude, the agents, Pinegrap AI, voice transcripts and the MCP servers.'),
             'sections' => array(
                 'pgset-ws-claude'            => lang('Claude in the channels'),
                 'pgset-ws-agents'            => lang('Workspace agents'),
@@ -598,7 +598,6 @@ function pg_settings_categories()
                 'pgset-ws-digest'            => lang('Daily digest'),
                 'pgset-ws-voice'             => lang('Voice message transcripts'),
                 'pgset-ws-mcp'               => lang('MCP servers'),
-                'pgset-ws-bulk'              => lang('Bulk changes by the assistants'),
                 'pgset-ws-canvas-templates'  => lang('Canvas templates'),
                 'pgset-ws-assist'            => lang('Assistant jobs in flows'),
             ),
@@ -609,7 +608,6 @@ function pg_settings_categories()
                 'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
                 'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
-                'pgset-ws-bulk'              => pg_settings_keywords(lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
@@ -1467,6 +1465,8 @@ function pg_settings_legacy_anchors()
         'login_throttle'   => array('security',   'pgset-throttle'),
         'login_throttle_attempts' => array('security', 'pgset-throttle'),
         'mass_deletion'    => array('security',   'pgset-deletion'),
+        // The assistants' bulk deletes left Assistants and agents for it too.
+        'pgset-ws-bulk'    => array('security',   'pgset-deletion'),
         'pgset-waf'        => array('firewall',   'pgset-waf'),
         'pgsub-bots'       => array('firewall',   'pgset-bots'),
         'pgsub-iplists'    => array('firewall',   'pgset-iplists'),
@@ -1556,7 +1556,6 @@ function pg_settings_legacy_anchors()
         'ws-calendar'      => array('workspace_team', 'pgset-ws-calendar'),
         // Workspace Settings cards moved into Assistants and agents.
         'ws-claude'        => array('workspace_assistants', 'pgset-ws-claude'),
-        'ws-bulk'          => array('workspace_assistants', 'pgset-ws-bulk'),
         'ws-agents'        => array('workspace_assistants', 'pgset-ws-agents'),
         'ws-ai'            => array('workspace_assistants', 'pgset-ws-ai'),
         'ws-mcp'           => array('workspace_assistants', 'pgset-ws-mcp'),
@@ -1565,6 +1564,7 @@ function pg_settings_legacy_anchors()
         'pgset-ws-voice'   => array('workspace_assistants', 'pgset-ws-voice'),
         'ws-templates'     => array('workspace_channels', 'pgset-ws-templates'),
         'ws-mail'          => array('email', 'pgset-ws-mail'),
+        'ws-bulk'          => array('security', 'pgset-deletion'),
         // SMTP Settings became the E-mail category's Sending tab; its
         // screen's card anchors (smtp_settings.php#mail_domain_card).
         // The Sending service card went into How e-mail leaves' ways sheet.
