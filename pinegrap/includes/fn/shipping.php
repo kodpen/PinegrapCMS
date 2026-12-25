@@ -687,7 +687,7 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
             $status_at = ((int) $opts['status_at'] > 0) ? min((int) $opts['status_at'], $now) : $now;
 
             db("UPDATE shipping_tracking_numbers
-                SET status = '" . e($status) . "', status_at = '" . $status_at . "'
+                SET " . pg_shipment_status_set_sql($status, $status_at) . "
                 WHERE (id = '" . (int) $existing['id'] . "') AND (delivered_at = 0) AND (status != '" . e($status) . "')");
         }
 
@@ -722,6 +722,31 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
     $out['ok'] = ($out['id'] > 0);
 
     return $out;
+}
+
+/**
+ * The columns a carrier's report writes on a parcel. A label bought here
+ * records its parcel at the purchase, while the box is still in the shop: the
+ * first report that it moved says when it left, so shipped_at takes that time.
+ * A time somebody stated, or an earlier report wrote, is no longer the moment
+ * the row was made and stays. shipped_at is set first: MySQL assigns from left
+ * to right, so it reads the status the parcel had. Pure.
+ *
+ * @param  string $status    pg_shipment_status_reported()
+ * @param  int    $status_at unix time
+ * @return string the assignments of an UPDATE of shipping_tracking_numbers
+ */
+function pg_shipment_status_set_sql($status, $status_at)
+{
+    $status_at = (int) $status_at;
+    $left = '';
+
+    if ($status !== 'created') {
+        $left = "shipped_at = IF((source = 'carrier') AND (status IN ('', 'created')) AND (shipped_at = created_at),
+                    GREATEST(created_at, '" . $status_at . "'), shipped_at), ";
+    }
+
+    return $left . "status = '" . e($status) . "', status_at = '" . $status_at . "'";
 }
 
 /**
@@ -2559,7 +2584,9 @@ function pg_address_labels_editor_config($country, $words = null)
 
 /**
  * The store's default country code (countries.default_selected), '' when
- * none is set.
+ * none is set or the table is not there yet (the installer connected to a
+ * database that is still empty); that answer is not remembered, as the same
+ * request may create the table.
  *
  * @return string
  */
@@ -2568,6 +2595,10 @@ function pg_address_default_country()
     static $code = null;
 
     if ($code === null) {
+        if (!pg_schema_has('countries', 'default_selected')) {
+            return '';
+        }
+
         $code = (string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1");
     }
 
@@ -2724,12 +2755,11 @@ function pg_shipping_postcode_province_text($province)
  * earliest parcel shipped_at, else its ship_date. The earliest shipped address
  * wins; with none shipped, the earliest ship_date of all is the estimate.
  *
- * Delivered is a fact when every parcel of the order has a delivered_at and
- * nothing is left to ship: its day is the last parcel's. Left to ship is a
- * line that keeps a shipped quantity below its own, and an address with
- * lines that has not been shipped at all; a line that keeps no shipped
- * quantity went with its address's parcel. Until then the step is the
- * earliest delivery_date as an estimate.
+ * What is still on its way or left to ship speaks for Delivered
+ * (pg_shipment_address_progress()): the step is the earliest delivery_date
+ * of the addresses that wait for something, as an estimate. With nothing on
+ * its way it is a fact, on the day of the last parcel that arrived; a parcel
+ * returned to the sender is neither.
  *
  * An address whose every parcel is returned to the sender waits for nothing:
  * its delivery_date is no estimate, and it is a returned step instead, the
@@ -2769,9 +2799,8 @@ function pg_shipment_timeline_steps($addresses)
     $delivered_estimate = 0;
     $parcel_count = 0;
     $arrived = 0;
-    $left_to_ship = false;
+    $held_back = false;
     $returned = array();
-    $returned_parcels = 0;
     $others = false;
 
     foreach ((array) $addresses as $address) {
@@ -2781,25 +2810,22 @@ function pg_shipment_timeline_steps($addresses)
         $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
         $lines = isset($address['lines']) ? (array) $address['lines'] : array();
         $is_returned = pg_shipment_parcels_returned($parcels);
+        $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         $shipped_estimate = $earliest($shipped_estimate, $ship_day);
-        if (!$is_returned) {
+        if ($progress['waits']) {
             $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
         }
 
         $parcel_shipped = 0;
         foreach ($parcels as $parcel) {
             $parcel_shipped = $earliest($parcel_shipped, isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0);
-            $parcel_count++;
-            $delivered_at = isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0;
-            if ($delivered_at > 0) {
-                $arrived++;
-                $delivered_last = max($delivered_last, $delivered_at);
-            }
         }
+        $parcel_count += count($parcels);
+        $arrived += $progress['arrived'];
+        $delivered_last = max($delivered_last, $progress['last']);
 
-        $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
-        if ($shipped) {
+        if ($progress['shipped']) {
             $shipped_real = $earliest($shipped_real, ($parcel_shipped > 0) ? $parcel_shipped : $ship_day);
         }
 
@@ -2808,24 +2834,17 @@ function pg_shipment_timeline_steps($addresses)
                 'ts'   => max(array_map(function ($parcel) { return (int) ($parcel['status_at'] ?? 0); }, $parcels)),
                 'name' => (string) ($address['name'] ?? ''),
             );
-            $returned_parcels += count($parcels);
             continue;
         }
         if (!empty($parcels) || !empty($lines)) {
             $others = true;
         }
-
-        if (!$shipped && !empty($lines)) {
-            $left_to_ship = true;
-        }
-        foreach ($lines as $line) {
-            if (!empty($line['show_shipped_quantity']) && (int) $line['quantity'] > (int) $line['shipped_quantity']) {
-                $left_to_ship = true;
-            }
+        if ($progress['held_back']) {
+            $held_back = true;
         }
     }
 
-    $delivered = ($arrived > 0) && ($arrived === $parcel_count - $returned_parcels) && !$left_to_ship;
+    $delivered = ($arrived > 0) && !$held_back;
 
     if (!empty($returned) && !$others) {
         $delivered_estimate = 0;
@@ -2843,6 +2862,63 @@ function pg_shipment_timeline_steps($addresses)
             'parcels'  => $parcel_count,
         ),
         'returned'  => $returned,
+    );
+}
+
+/**
+ * How far the delivery to one address has come. A parcel returned to the
+ * sender neither arrived nor is on its way to the buyer. Left to ship is a
+ * line that keeps a shipped quantity below its own, and an address with lines
+ * that has not been shipped at all; a line that keeps no shipped quantity
+ * went with its address's parcel. Pure.
+ *
+ * @param  array $address as pg_shipment_timeline_steps() takes one
+ * @return array shipped (bool); arrived (parcels) and last, the unix time of
+ *               the last of them; held_back: a parcel is on its way or
+ *               something is left to ship; waits: the checkout's estimate
+ *               still speaks, held back or with no parcel recorded. An address
+ *               whose every parcel is returned waits for nothing.
+ */
+function pg_shipment_address_progress($address)
+{
+    $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
+    $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+    $shipped = !empty($parcels) || (isset($address['shipped_quantity']) && (int) $address['shipped_quantity'] > 0);
+    $arrived = 0;
+    $last = 0;
+    $held_back = !$shipped && !empty($lines);
+
+    foreach ($parcels as $parcel) {
+        if (($parcel['status'] ?? '') === 'returned') {
+            continue;
+        }
+
+        $delivered_at = isset($parcel['delivered_at']) ? (int) $parcel['delivered_at'] : 0;
+
+        if ($delivered_at > 0) {
+            $arrived++;
+            $last = max($last, $delivered_at);
+        } else {
+            $held_back = true;
+        }
+    }
+
+    foreach ($lines as $line) {
+        if (!empty($line['show_shipped_quantity']) && (int) $line['quantity'] > (int) $line['shipped_quantity']) {
+            $held_back = true;
+        }
+    }
+
+    if (pg_shipment_parcels_returned($parcels)) {
+        $held_back = false;
+    }
+
+    return array(
+        'shipped'   => $shipped,
+        'arrived'   => $arrived,
+        'last'      => $last,
+        'held_back' => $held_back,
+        'waits'     => $held_back || empty($parcels),
     );
 }
 
@@ -2909,21 +2985,16 @@ function pg_order_print_addresses(array $ship_tos, array $parcels)
     $loose = array();
 
     foreach (array_values($ship_tos) as $index => $ship_to) {
-        $name = trim(trim((string) ($ship_to['first_name'] ?? '')) . ' ' . trim((string) ($ship_to['last_name'] ?? '')));
+        $name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
         $heading = lang('Shipping Address') . ($several ? ' ' . ($index + 1) : '');
 
         $addresses[(int) $ship_to['id']] = array(
             'heading'    => $heading,
             'line_label' => $several ? $heading . (($name !== '') ? ': ' . $name : '') : '',
-            'lines'      => array_values(array_filter(array(
-                $name,
-                (string) ($ship_to['company'] ?? ''),
-                (string) ($ship_to['address_1'] ?? ''),
-                (string) ($ship_to['address_2'] ?? ''),
-                implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
-                pg_order_view_country($ship_to['country'] ?? ''),
-                (string) ($ship_to['phone_number'] ?? ''),
-            ), 'strlen')),
+            'lines'      => array_merge(
+                pg_address_lines(array('name' => $name, 'country_label' => pg_order_view_country($ship_to['country'] ?? '')) + $ship_to),
+                array_filter(array((string) ($ship_to['phone_number'] ?? '')), 'strlen')
+            ),
             'parcels'    => array(),
         );
     }

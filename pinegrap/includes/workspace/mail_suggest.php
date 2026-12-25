@@ -198,7 +198,7 @@ function ws_mail_suggest_contacts($viewer, $prefix)
     foreach ((array) db_items("SELECT first_name, last_name, email_address FROM contacts
         WHERE email_address <> '' AND (email_address LIKE '" . $like . "' OR first_name LIKE '" . $like . "' OR last_name LIKE '" . $like . "')" . $scope . "
         ORDER BY last_name, first_name, id LIMIT " . WS_MAIL_SUGGEST_MAX) as $row) {
-        $out[] = array('address' => (string) $row['email_address'], 'name' => trim($row['first_name'] . ' ' . $row['last_name']));
+        $out[] = array('address' => (string) $row['email_address'], 'name' => pg_person_name($row['first_name'], $row['last_name']));
     }
 
     return $out;

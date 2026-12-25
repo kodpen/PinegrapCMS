@@ -2462,6 +2462,32 @@ function pg_card_number_cleared($stored, $key = null): string
 }
 
 /**
+ * The card number a checkout writes on its order. With a payment gateway the
+ * card is the gateway's to charge: the last four digits, whether or not
+ * anything was charged. Without one, staff charge the card by hand: the
+ * number sealed, cleared once the order is processed
+ * (pg_order_card_data_clear()), never in clear.
+ *
+ * @param string|null $card_number the digits typed; '' or null for none
+ * @param bool        $gateway     a payment gateway is chosen, or took the payment
+ * @return string
+ */
+function pg_card_number_kept($card_number, $gateway): string
+{
+    $card_number = (string) $card_number;
+
+    if ($card_number === '') {
+        return '';
+    }
+
+    if ($gateway) {
+        return protect_credit_card_number($card_number);
+    }
+
+    return credit_card_encryption_is_available() ? (string) encrypt_credit_card_number($card_number, ENCRYPTION_KEY) : '';
+}
+
+/**
  * Clear an order's card data: the number masked to its last four digits, the
  * security code emptied. Used once the order is processed (exported, cancelled,
  * or the panel's Remove Card Data).
@@ -2839,7 +2865,8 @@ function pg_cart_restore_unavailable($order_item_id)
         }
     }
 
-    $at_location = pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
+    $at_location = pg_bundle_quantity_at($line['product_id'], $location_id)
+        ?? pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
     $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
     $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
         WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
@@ -4010,8 +4037,10 @@ function pg_catalog_variant_set_minor_units($value)
 /**
  * What would stop a variant set from being written, checked before anything
  * is: the product screen's group mode and POST /product-groups/variant-sets
- * meet the same refusals. Needs no database; the API adds its own checks
- * against the rows (names taken, parent, options) before it writes.
+ * meet the same refusals. Needs no database but for the attributes that tell
+ * no variants apart (pg_product_attribute_several_axis_refusal()); the API
+ * adds its own checks against the rows (names taken, parent, options) before
+ * it writes.
  *
  * @param array $data see pg_catalog_variant_set_create()
  * @return array list of array('field' => ..., 'message' => ...); empty when
@@ -4048,6 +4077,12 @@ function pg_catalog_variant_set_check($data)
         }
     }
 
+    $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+    if ($refusal !== '') {
+        $errors[] = array('field' => 'variants', 'message' => $refusal);
+    }
+
     // What the rules give a row is a price too: a factor or a percentage can
     // take a base the column holds past its top, which the session (not
     // strict) would store as 2147483647 without a word.
@@ -4067,6 +4102,30 @@ function pg_catalog_variant_set_check($data)
     }
 
     return $errors;
+}
+
+/**
+ * The attributes a variant set is written with: the ones its group lists
+ * and the ones its rows name. Pure.
+ *
+ * @param array $data see pg_catalog_variant_set_create()
+ * @return int[]
+ */
+function pg_catalog_variant_set_attribute_ids($data)
+{
+    $ids = array();
+
+    foreach ((isset($data['attribute_meta']) && is_array($data['attribute_meta'])) ? $data['attribute_meta'] : array() as $meta) {
+        $ids[] = (is_array($meta) && isset($meta['id'])) ? (int) $meta['id'] : 0;
+    }
+
+    foreach ((isset($data['variants']) && is_array($data['variants'])) ? $data['variants'] : array() as $variant) {
+        foreach ((is_array($variant) && isset($variant['attributes']) && is_array($variant['attributes'])) ? $variant['attributes'] : array() as $pair) {
+            $ids[] = (is_array($pair) && isset($pair['attribute_id'])) ? (int) $pair['attribute_id'] : 0;
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
 }
 
 /**
@@ -4123,7 +4182,7 @@ function pg_catalog_variant_set_priced($variant, $base_cents, $rules)
         $selection[(int) $pair['attribute_id']] = (int) $pair['option_id'];
     }
 
-    return pg_variant_price_compute($base_cents, $rules, $selection);
+    return pg_variant_price_compute($base_cents, $rules, $selection, pg_shop_money_step());
 }
 
 /**
@@ -4338,6 +4397,22 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         $group['user'] = $user_id;
     }
 
+    // Until its products are written nothing tells a set's attributes are
+    // chosen by, so no mark is given meanwhile; one given since the check
+    // above refuses the set.
+    $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+    if ($locked) {
+        pg_product_attribute_several_ids(true);
+        $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+        if ($refusal !== '') {
+            pg_product_attribute_several_unlock();
+
+            return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => array(array('field' => 'variants', 'message' => $refusal)), 'parent_note' => '');
+        }
+    }
+
     $group_id = pg_pb_create_group($group);
 
     $ai_posted   = isset($opts['ai_fields']) ? $opts['ai_fields'] : null;
@@ -4364,6 +4439,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_pb_apply_barcode($product_id, isset($variant['barcode']) ? $variant['barcode'] : '', isset($opts['barcode_auto']) ? $opts['barcode_auto'] : null);
 
         $product_ids[] = $product_id;
+    }
+
+    if ($locked) {
+        pg_product_attribute_several_unlock();
     }
 
     if (!empty($data['price_rules'])) {
@@ -4691,12 +4770,16 @@ function pg_inventory_quantity_too_large($quantity)
  * A result above PG_PRODUCT_PRICE_MAX is refused too ('too_large'), rather
  * than cut by the column to its top.
  *
+ * The result is rounded to the shop currency's smallest unit ($step), so a
+ * yen shop's 10% on 1,999 is 2,199 and never 2,198.90.
+ *
  * @param int|string       $price   products.price, minor units
  * @param int|string       $method  '1' to '4'; any other changes nothing
  * @param int|float|string $value   minor units for '1' and '2' (rounded to whole ones), a percentage for '3' and '4'
+ * @param int              $step    the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  ['price' => int, the new price or the old one when refused, 'refused' => bool, 'too_large' => bool]
  */
-function pg_bulk_price_change($price, $method, $value)
+function pg_bulk_price_change($price, $method, $value, $step = 1)
 {
     $price = (int) $price;
     $method = (string) $method;
@@ -4711,16 +4794,16 @@ function pg_bulk_price_change($price, $method, $value)
     // is bounded before the int cast, which wraps on a 32-bit build.
     switch ($method) {
         case '1':
-            $new = $price - round((float) $value);
+            $new = pg_round_to_step($price - round((float) $value), $step);
             break;
         case '2':
-            $new = $price + round((float) $value);
+            $new = pg_round_to_step($price + round((float) $value), $step);
             break;
         case '3':
-            $new = pg_percent_off($price, (float) $value);
+            $new = pg_percent_off($price, (float) $value, $step);
             break;
         default:
-            $new = pg_percent_off($price, -(float) $value);
+            $new = pg_percent_off($price, -(float) $value, $step);
             break;
     }
 
@@ -5354,15 +5437,20 @@ function pg_percent_of($amount, $percent)
  * zero on the exact figure. The price or shipping cost an offer's percentage
  * leaves. What is left is rounded, as round($amount - $amount * $percent /
  * 100) always did, not the amount less pg_percent_of(): 55% off 6.50 leaves
- * 2.925, so 2.93, not 6.50 - 3.58 = 2.92.
+ * 2.925, so 2.93, not 6.50 - 3.58 = 2.92. With a $step the exact figure is
+ * rounded once, to that unit: 0.5% off 101 yen is 100.495, so 100, where
+ * rounding to hundredths first would make it 101.
  *
  * @param int|float        $amount   minor units, a whole number
  * @param float|int|string $percent
+ * @param int              $step     smallest unit of the result (pg_currency_minor_step())
  * @return int|float  minor units; a float only on a 32-bit build, past PHP_INT_MAX
  */
-function pg_percent_off($amount, $percent)
+function pg_percent_off($amount, $percent, $step = 1)
 {
-    return pg_multiply_units($amount, 100000 - pg_decimal_units($percent, 3), 100000);
+    $step = max(1, (int) $step);
+
+    return pg_multiply_units($amount, 100000 - pg_decimal_units($percent, 3), 100000 * $step) * $step;
 }
 
 /**
@@ -5959,9 +6047,13 @@ function pg_order_charge_shares($gross, $groups)
  * then charged at 9.98: the customer never pays more than the page showed,
  * and the invoice is the payment. A minor unit off is all it ever takes in
  * practice; the first of ten that serves is taken, else the charge stays as
- * it is. Lines without a kept rate leave the charges alone.
+ * it is. Lines without a kept rate leave the charges alone. The shipping of a
+ * recipient who pays no tax beside goods that are taxed holds none
+ * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
+ * is not shared with that recipient's goods, which are all at 0.
  *
- * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool],
+ * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
+ *                         'apart' => int, on the lines of such a recipient alone],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6025,8 +6117,23 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         $groups[$group]['total'] = $totals[$group];
     }
 
+    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
+        return isset($line['apart']);
+    }));
+
     foreach ($charged as $name => $gross) {
         $parts = array();
+        $aside = 0;
+        $every = $groups;
+
+        if (($name === 'shipping') && $apart) {
+            $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
+            $gross -= $aside;
+            $charged[$name] = $gross;
+            $groups = pg_order_charge_groups_without($groups, array_sum(array_map(function ($net) {
+                return max(0, $net['amount']);
+            }, $apart)));
+        }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
             $parts = pg_order_charge_shares($gross - $less, $groups);
@@ -6052,12 +6159,36 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
             }
 
             foreach ($parts as $group => $part) {
-                $groups[$group]['total'] += $part;
+                $every[$group]['total'] += $part;
             }
         }
+
+        $charged[$name] += $aside;
+        $groups = $every;
     }
 
     return $charged;
+}
+
+/**
+ * The rates' groups the shipping is shared by, less the goods at 0 of the
+ * recipients whose shipping holds no tax. Pure.
+ *
+ * @param array $groups rate key => ['rate', 'net', 'total']
+ * @param int   $net    what those goods come to
+ * @return array
+ */
+function pg_order_charge_groups_without(array $groups, $net)
+{
+    if (isset($groups['0.000'])) {
+        $groups['0.000']['net'] -= (int) $net;
+
+        if ($groups['0.000']['net'] <= 0) {
+            unset($groups['0.000']);
+        }
+    }
+
+    return $groups;
 }
 
 /**
@@ -6095,7 +6226,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_discount_order_lines($lines, $order_id), $discount, $charges, pg_order_money_step($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id));
 }
 
 /**
@@ -6143,6 +6274,9 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
  */
 function update_order_item_taxes($ship_to_addresses = array())
 {
+    // The shipping of a recipient who pays no tax follows the same addresses.
+    pg_order_tax_addresses($ship_to_addresses);
+
     // get information from order
     $query = "SELECT
 
@@ -6847,10 +6981,11 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
  * customer, as the offers' "new customer" and "per customer" conditions
  * count them. A member's are the account's orders, the counter sales made to
  * the account's contact and the guest orders given with the account's e-mail
- * address; a guest's are the guest orders given with the same address. A
- * counter sale (type 'local') keeps the operator who rang it up in user_id
- * and its buyer in contact_id, so it is never the operator's own order. ''
- * for nobody in particular. Pure.
+ * address; a guest's are every order whose billing address is the cart's,
+ * whatever account the order carries, counter sales included. A counter sale
+ * (type 'local') keeps the operator who rang it up in user_id and its buyer
+ * in contact_id, so it is never the operator's own order. '' for nobody in
+ * particular. Pure.
  *
  * Addresses are compared folded as pg_referral_fold_email() folds them: the
  * column's collation ignores letter case, the +tag and the Gmail dots are
@@ -6880,7 +7015,7 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
     $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
     if ($folded === '') {
         // Nothing to fold: compared as it is written.
-        $address = "(orders.billing_email_address = '" . e($email) . "')";
+        $address = "(" . pg_email_address_sql('orders.billing_email_address', $email) . ")";
     } else {
         $at = strrpos($folded, '@');
         $local = substr($folded, 0, $at);
@@ -6912,8 +7047,10 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
             . " AND (" . $local_sql . " = '" . e($local) . "')"
             . " AND (SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', -1) IN (" . ($gmail ? "'gmail.com', 'googlemail.com'" : "'" . e($domain) . "'") . "))";
     }
-    $guest_orders = "((orders.user_id = '0') AND " . $address . ")";
-    return ($who === '') ? $guest_orders : "(" . $who . " OR " . $guest_orders . ")";
+    if ($who === '') {
+        return "(" . $address . ")";
+    }
+    return "(" . $who . " OR ((orders.user_id = '0') AND (" . $address . ")))";
 }
 
 // pg_offer_customer_orders_sql() for the shopper in front of us: the signed-in
@@ -10631,9 +10768,12 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
- * Decimal and thousands separators of the site language, read from the
- * translation of the sample figure "1,234.56". A translation that is missing
- * or does not have that shape leaves the software's own separators.
+ * Decimal and thousands separators of the language being written
+ * (pg_page_language()). The panel's are read from the translation of the
+ * sample figure "1,234.56"; a page or an e-mail in another language takes
+ * that language's sample (pg_tr_number_sample()), whether or not the
+ * software has texts for it. A sample that is missing or does not have that
+ * shape leaves the software's own separators.
  *
  * @return array ['decimal' => string, 'thousands' => string]
  */
@@ -10643,15 +10783,16 @@ function pg_number_separators()
 
     // Kept per language: a request can hold another one for a part of it (a
     // customer's e-mail, pg_tr_hold_language()) and go on in its own.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
-    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+    $language = function_exists('pg_page_language') ? pg_page_language() : '';
+    $other = function_exists('pg_tr_active') && (pg_tr_active() || ($language !== pg_software_language_spoken()));
+    $key = $language . ($other ? '|page' : '');
 
     if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
-        // A page served in another language writes figures that language's
-        // way (Settings > Languages and Translation).
-        if ($locale !== '') $sample = $locale;
+        // Settings > Languages and Translation, else the known languages.
+        $own = $other ? pg_tr_number_sample($language) : '';
+        if ($own !== '') $sample = $own;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
@@ -11023,44 +11164,7 @@ function pg_visitor_money_text($base_amount, $symbol = null)
  */
 function pg_parse_amount($value)
 {
-    $value = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
-    $negative = (strpos($value, '-') === 0);
-    $value = preg_replace('/[^0-9.,]/', '', $value);
-    if ($value === '') return 0.0;
-
-    $last_dot   = strrpos($value, '.');
-    $last_comma = strrpos($value, ',');
-
-    if (($last_dot !== false) && ($last_comma !== false)) {
-        $decimal = ($last_dot > $last_comma) ? '.' : ',';
-    } else {
-        $sep = ($last_dot !== false) ? '.' : (($last_comma !== false) ? ',' : '');
-        if ($sep === '') {
-            $decimal = '';
-        } elseif (substr_count($value, $sep) > 1) {
-            $decimal = '';
-        } else {
-            $after = strlen($value) - strrpos($value, $sep) - 1;
-            $before = substr($value, 0, strrpos($value, $sep));
-            if (($after === 3) && preg_match('/^[1-9][0-9]{0,2}$/', $before)) {
-                $s = pg_number_separators();
-                $decimal = ($s['decimal'] === $sep) ? $sep : '';
-            } else {
-                $decimal = $sep;
-            }
-        }
-    }
-
-    if ($decimal === '') {
-        $number = str_replace(array('.', ','), '', $value);
-    } else {
-        $pos = strrpos($value, $decimal);
-        $number = str_replace(array('.', ','), '', substr($value, 0, $pos)) . '.'
-                . str_replace(array('.', ','), '', substr($value, $pos + 1));
-    }
-
-    $number = (float) $number;
-    return $negative ? -$number : $number;
+    return (float) pg_amount_typed_figure($value);
 }
 
 /**
@@ -11164,7 +11268,7 @@ function pg_normalize_amount($value)
 /**
  * What the storefront scripts need to write money the same way: a data
  * attribute value (JSON) with the separators, the visitor's symbol and how
- * many decimals a whole amount prints with (pg_currency_decimals()) in the
+ * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
  *
@@ -11185,12 +11289,12 @@ function pg_money_format_json()
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
-        'decimals'  => pg_currency_decimals($code),
+        'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
-            'decimals' => pg_currency_decimals($base),
+            'decimals' => pg_currency_written_decimals($base),
         ),
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }
@@ -11525,6 +11629,10 @@ function check_inventory($liveform)
     if (pg_cart_checks_wait()) {
         return;
     }
+
+    // A pre-order with a limit first: its lines are on the back order path,
+    // so no stock check below reads them (includes/fn/preorder.php).
+    pg_preorder_cart_check($liveform);
 
     // A cart with a bundle is checked against one stock pool, so a component
     // in a bundle and bought alone counts once (includes/fn/bundles.php).
@@ -12786,7 +12894,7 @@ function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
 {
     $pairs = array();
 
-    foreach ((array) $copy as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($copy) as $attribute_id => $option_id) {
         $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
     }
 
@@ -15634,7 +15742,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
+    $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
@@ -16629,16 +16737,19 @@ function pg_variant_price_rules_owned($rules)
  * @param int   $base_cents the product's price, used unless an option sets it
  * @param array $rules      canonical rules
  * @param array $selection  attribute_id => option_id of the variant
+ * @param int   $step       the shop currency's smallest unit in hundredths (pg_shop_money_step()),
+ *                          for a price a rule changed; the base alone stays as it was sent
  * @return array 'cents' => int, 'clamped' => bool (the rules went below zero),
  *               'too_large' => bool (they went past PG_PRODUCT_PRICE_MAX;
  *               'cents' is then that top, which must not be written)
  */
-function pg_variant_price_compute($base_cents, $rules, $selection)
+function pg_variant_price_compute($base_cents, $rules, $selection, $step = 1)
 {
     $base     = (float) $base_cents;
     $multiply = 1.0;
     $add      = 0.0;
     $percents = array();
+    $applied  = FALSE;
 
     foreach ($rules['attributes'] as $attribute) {
 
@@ -16655,6 +16766,8 @@ function pg_variant_price_compute($base_cents, $rules, $selection)
             if ((int) $option['option_id'] !== $option_id) {
                 continue;
             }
+
+            $applied = TRUE;
 
             if ($attribute['mode'] === 'set') {
                 $base = (float) $option['amount'];
@@ -16682,7 +16795,8 @@ function pg_variant_price_compute($base_cents, $rules, $selection)
     // The inner round() strips floating-point noise before the cent is
     // decided (0.1 * 3 is 0.30000000000000004); the browser does the same
     // with toFixed(6).
-    $rounded = round(round($price, 6));
+    $step    = $applied ? max(1, (int) $step) : 1;
+    $rounded = round(round($price, 6) / $step) * $step;
 
     // Compared as a float before the int cast, which wraps on a 32-bit build.
     if (pg_product_price_too_large($rounded)) {
@@ -16894,14 +17008,23 @@ function pg_products_import_price_cents($value)
  * fifteen digits, as on the product screen (pg_pb_price_above_column_top()).
  * A cell that is not an amount at all is refused with 'too_large' false.
  *
+ * With $comma, the file writes its decimals with a comma
+ * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
+ * 1234, not 1.23.
+ *
  * @param mixed $value
+ * @param bool  $comma
  * @return array  'cents' (int, or null when refused), 'too_large' (bool)
  */
-function pg_products_import_price_read($value)
+function pg_products_import_price_read($value, $comma = false)
 {
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        $value = str_replace('.', '', $value);
+    }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
@@ -16943,6 +17066,33 @@ function pg_products_import_price_read($value)
     return array('cents' => (int) $amount, 'too_large' => false);
 }
 
+/**
+ * Whether the prices of a CSV file are written with a decimal comma: one of
+ * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
+ * Excel saves such a file where the comma is the country's decimal mark, and a
+ * whole price beside them, 1.234, is one thousand two hundred and thirty-four.
+ * A file whose prices show neither, or both, says nothing. Pure.
+ *
+ * @param iterable $cells the file's price cells
+ * @return bool
+ */
+function pg_products_import_comma_prices($cells)
+{
+    $comma = false;
+
+    foreach ($cells as $cell) {
+        $figure = (string) preg_replace('/[^0-9.,]/', '', (string) $cell);
+
+        if (preg_match('/\.\d{1,2}$/D', $figure) || preg_match('/^(?:\d*\.\d{4,}|\d{4,}\.\d+|0\.\d+|[\d,]*,\d{3}\.\d+)$/D', $figure)) {
+            return false;
+        }
+
+        $comma = $comma || (preg_match('/,\d{1,2}$/D', $figure) === 1);
+    }
+
+    return $comma;
+}
+
 // The money cells of one import row, read before the database is touched.
 // $money_positions maps each money column the header has (price,
 // extra_shipping_cost, compare_at_price) to its position. Returns
@@ -16956,7 +17106,9 @@ function pg_products_import_price_read($value)
 // A function of its own because the importer keeps each header column's
 // position in a script variable named <column>_key: a loop there with a
 // variable such as $price_key overwrote the price column's position.
-function pg_products_import_row_prices($row, $money_positions)
+// $comma: the file's prices are written with a decimal comma
+// (pg_products_import_comma_prices()).
+function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
@@ -16969,7 +17121,7 @@ function pg_products_import_row_prices($row, $money_positions)
             continue;
         }
 
-        $read = pg_products_import_price_read($cell);
+        $read = pg_products_import_price_read($cell, $comma);
 
         if ($read['cents'] === null) {
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);

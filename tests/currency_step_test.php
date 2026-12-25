@@ -942,42 +942,55 @@ function test_currency_step_return_of_typed_price()
 	pg_assert_same(0, erp_return_build(array($cheap), array(1 => 0.495), 100)['totals']['grand_total'], '0.49995 yen');
 }
 
-// A part refund typed with a fraction: refused in a currency without
-// decimals, in View Order, on the return, through the API and from the
-// assistant.
+// A return's refund with a fraction: refused in a currency without decimals,
+// on its screen, through the API and from the assistant. View Order asks
+// pg_money_fraction_refusal() itself.
 function test_currency_step_typed_refund()
 {
-	$yen = array('charged_currency' => 'JPY');
-	$refusal = lang('Please enter a valid amount.');
-	pg_assert_same($refusal, pg_order_refund_amount_refusal($yen, 120050, array(716400, 0)), '1,200.50 yen');
-	pg_assert_same('', pg_order_refund_amount_refusal($yen, 120000, array(716400, 0)));
-	pg_assert_same('', pg_order_refund_amount_refusal($yen, 0, array(716400)));
-	pg_assert_same('', pg_order_refund_amount_refusal($yen, 716457, array(716457, 0)), 'an order charged in hundredths before gives its fraction back');
+	require_once(__DIR__ . '/helpers/php_run.php');
+	$offered = pg_return_refund_estimate(array(9 => array('price' => 100050, 'quantity' => 2, 'tax_total' => 0)), array(9 => 1), 0, 100, 0);
+	pg_assert_same(100050, $offered, 'a line in fractions keeps them');
+	$answer = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+		define("PG_API_ENTRY", true);
+		define("BASE_CURRENCY_CODE", "USD");
+		function lang($text) { return is_array($text) ? str_replace(array("{var:1}", "{var:2}"), (array) $text["vars"], $text["string"]) : $text; }
+		function get_currency_name_from_code($code) { return "Japanese Yen"; }
+		function pg_currency_name_and_code($name, $code) { return $name . " (" . $code . ")"; }
+		function pg_return_refund_order_open($status) { return $status === "complete"; }
+		function pg_return_staff_actions($status, $row = null) { return array(); }
+		function pg_return_status_label($status) { return $status; }
+		function pg_return_refund_split($method, $amount, $remaining, $owed = 0) { return ($amount <= $remaining + $owed) ? array("payment" => $amount, "gift_card" => 0) : null; }
+		require $pg_dir . "/includes/fn/order_currency.php";
+		require $pg_dir . "/includes/api/resources/returns.php";
+		$plan = function ($code, $remaining = 716400, $suggested = 100000) {
+			return array("driver" => "", "remaining" => $remaining, "gift_card_owed" => 0, "suggested" => $suggested, "order" => array("charged_currency" => $code, "status" => "complete"));
+		};
+		$ask = function ($plan, $amount) { return pg_return_refund_fraction_refusal($plan, $amount); };
+		$out = array("yen" => $ask($plan("JPY"), 120050), "whole" => $ask($plan("JPY"), 120000), "none" => $ask($plan("JPY"), 0),
+			"old" => $ask($plan("JPY", 716457), 716457), "old lines" => $ask($plan("JPY", 716400, 100050), 100050));
+		foreach (array("USD", "EUR", "KWD", "TRY", "") as $code) { $out["decimals"][] = $ask($plan($code), 120050); }
+		foreach (array("JPY", "USD") as $code) {
+			$checked = api_return_action_check(array("status" => "received"), array("action" => "refund", "amount" => 120050, "method" => "manual"), array("plan" => $plan($code)));
+			$out["api"][] = array($checked["http"], $checked["field"], $checked["message"], $checked["options"]["amount"] ?? null);
+		}
+		// View Return offers this amount itself: one of two pieces at
+		// 1,000.50 yen on an order of 2,001.
+		$checked = api_return_action_check(array("status" => "received"), array("action" => "refund", "amount" => ' . $offered . ', "method" => "manual"), array("plan" => $plan("JPY", 200100, ' . $offered . ')));
+		$out["offered"] = array($checked["message"], $checked["options"]["amount"] ?? null);
+		echo json_encode($out);');
 
-	foreach (array('USD', 'EUR', 'KWD', 'TRY') as $code) {
-		pg_assert_same('', pg_order_refund_amount_refusal(array('charged_currency' => $code), 120050, array(716400, 0)), $code);
+	if ($answer === null) {
+		return;
 	}
 
-	if (!defined('PG_API_ENTRY')) {
-		define('PG_API_ENTRY', true);
-	}
+	$said = 'Amount to refund: Japanese Yen (JPY) has no decimals. Enter a whole amount.';
+	pg_assert_same(array(
+		'yen' => $said, 'whole' => '', 'none' => '', 'old' => '', 'old lines' => '',
+		'decimals' => array('', '', '', '', ''),
+		'api' => array(array(422, 'amount', $said, null), array(200, null, '', 120050)),
+		'offered' => array('', 100050),
+	), $answer);
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
-	$row = array('status' => 'received');
-	$ask = array('action' => 'refund', 'amount' => 120050, 'method' => 'manual');
-	$plan = array('driver' => '', 'remaining' => 716400, 'gift_card_owed' => 0);
-	$checked = api_return_action_check($row, $ask, array('plan' => $plan + array('order' => $yen + array('status' => 'complete'))));
-	pg_assert_same(array(422, 'validation_failed', 'amount', $refusal), array($checked['http'], $checked['code'], $checked['field'], $checked['message']));
-	$checked = api_return_action_check($row, $ask, array('plan' => $plan + array('order' => array('charged_currency' => 'USD', 'status' => 'complete'))));
-	pg_assert_same(120050, $checked['options']['amount'] ?? null, 'dollars keep their cents');
-
-	$callers = array(
-		'view_order.php'                      => 'pg_money_fraction_refusal(lang(\'Refund Amount\'), $refund_cents, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), $remaining_cents)',
-		'includes/fn/returns.php'             => 'pg_order_refund_amount_refusal($plan[\'order\'], $amount, array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
-		'includes/workspace/ai_store_kinds.php' => 'pg_order_refund_amount_refusal($plan[\'order\'], (int) round((float) $values[\'amount\']), array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
-	);
-
-	foreach ($callers as $file => $call) {
-		pg_assert_contains($call, file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
-	}
+	pg_assert_contains('pg_return_refund_fraction_refusal($plan, $amount)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'));
+	pg_assert_contains('pg_return_refund_fraction_refusal($plan, (int) round((float) $values[\'amount\']))', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php'));
 }

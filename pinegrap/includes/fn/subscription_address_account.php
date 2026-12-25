@@ -244,53 +244,83 @@ function pg_subscription_address_account_rows(array $rows, $send_to, $book_url, 
 }
 
 /**
- * The addresses a customer can choose for a subscription: the first order's,
- * then every entry of their address book, also one that cannot be chosen,
- * with the reason.
+ * The addresses that can stand for a subscription: the first order's, then
+ * every entry of the customer's address book, also one that cannot be chosen,
+ * with why. My Account, the panel and the API all offer these.
+ *
+ * @param array      $row     the subscription: id, user_id
+ * @param array      $to      pg_subscription_address_of()
+ * @param array|null $first   the first order's recipient
+ * @param int|null   $user_id pg_subscription_address_check()
+ * @return array list of entry_id (0 for the first order's), current, title,
+ *               line, code (pg_subscription_address_refusal()), change
+ *               (pg_subscription_address_preview(), null for the current one
+ *               and for one that cannot be chosen), address (its row)
+ */
+function pg_subscription_address_options($row, $to, $first, $user_id)
+{
+    $id = (int) $row['id'];
+    $changes = array();
+    // The amount follows the tax of the place: read once for each.
+    $change = function ($entry, $address) use ($id, &$changes) {
+        $place = pg_subscription_address_tax_place($address);
+
+        if (!array_key_exists($place, $changes)) {
+            $changes[$place] = pg_subscription_address_preview($id, $entry);
+        }
+
+        return $changes[$place];
+    };
+    $options = array();
+
+    if (is_array($first) && (pg_subscription_address_line($first) !== '')) {
+        $current = ($to['source'] === 'first_order');
+        $options[] = array('entry_id' => 0, 'current' => $current, 'title' => lang('Address of the first order'),
+            'line' => pg_subscription_address_line($first), 'code' => '', 'change' => $current ? null : $change(null, $first), 'address' => $first);
+    }
+
+    foreach ((array) db_items("SELECT * FROM address_book WHERE (user = '" . (int) $row['user_id'] . "') AND (user > 0) ORDER BY ship_to_name, id") as $entry) {
+        $entry_id = (int) $entry['id'];
+        $code = pg_subscription_address_check($id, $entry_id, $user_id);
+        $current = ($to['entry_id'] === $entry_id);
+        $options[] = array(
+            'entry_id' => $entry_id,
+            'current'  => $current,
+            'title'    => pg_address_book_label($entry),
+            'line'     => pg_subscription_address_line($entry),
+            'code'     => $code,
+            'change'   => (($code === '') && !$current) ? $change($entry, $entry) : null,
+            'address'  => $entry,
+        );
+    }
+
+    return $options;
+}
+
+/**
+ * pg_subscription_address_options() in the words of the customer's form.
  *
  * @param array      $row   a pg_subscription_customer_rows() row
  * @param array      $to    pg_subscription_address_of()
  * @param array|null $first the first order's recipient
  * @param string     $book  the Address Book page, ready for a parameter
  * @param string     $back  the parameter that brings the customer back
- * @return array list of entry_id (0 for the first order's), current, title,
- *               line, refusal, amount, edit_url
+ * @return array list of entry_id, current, title, line, refusal, amount,
+ *               edit_url
  */
 function pg_subscription_address_choices($row, $to, $first, $book, $back)
 {
-    $id = (int) $row['id'];
-    $user_id = (int) $row['user_id'];
-    $amounts = array();
-    // The amount follows the tax of the place: read once for each.
-    $amount = function ($entry, $address) use ($id, $row, &$amounts) {
-        $place = pg_subscription_address_tax_place($address);
-
-        if (!isset($amounts[$place])) {
-            $amounts[$place] = pg_subscription_address_amount_text(pg_subscription_address_preview($id, $entry), (int) $row['amount'], (string) $row['currency']);
-        }
-
-        return $amounts[$place];
-    };
     $choices = array();
 
-    if (is_array($first) && (pg_subscription_address_line($first) !== '')) {
-        $current = ($to['source'] === 'first_order');
-        $choices[] = array('entry_id' => 0, 'current' => $current, 'title' => lang('Address of the first order'),
-            'line' => pg_subscription_address_line($first), 'refusal' => '', 'amount' => $current ? '' : $amount(null, $first), 'edit_url' => '');
-    }
-
-    foreach ((array) db_items("SELECT * FROM address_book WHERE user = '" . $user_id . "' ORDER BY ship_to_name, id") as $entry) {
-        $entry_id = (int) $entry['id'];
-        $code = pg_subscription_address_check($id, $entry_id, $user_id);
-        $current = ($to['entry_id'] === $entry_id);
+    foreach (pg_subscription_address_options($row, $to, $first, (int) $row['user_id']) as $option) {
         $choices[] = array(
-            'entry_id' => $entry_id,
-            'current'  => $current,
-            'title'    => pg_address_book_label($entry),
-            'line'     => pg_subscription_address_line($entry),
-            'refusal'  => ($code !== '') ? pg_subscription_address_customer_refusal_text($code) : '',
-            'amount'   => (($code === '') && !$current) ? $amount($entry, $entry) : '',
-            'edit_url' => ($code === 'incomplete') ? $book . 'id=' . $entry_id . '&' . $back : '',
+            'entry_id' => $option['entry_id'],
+            'current'  => $option['current'],
+            'title'    => $option['title'],
+            'line'     => $option['line'],
+            'refusal'  => ($option['code'] !== '') ? pg_subscription_address_customer_refusal_text($option['code']) : '',
+            'amount'   => pg_subscription_address_amount_text($option['change'], (int) $row['amount'], (string) $row['currency']),
+            'edit_url' => ($option['code'] === 'incomplete') ? $book . 'id=' . $option['entry_id'] . '&' . $back : '',
         );
     }
 
@@ -300,6 +330,23 @@ function pg_subscription_address_choices($row, $to, $first, $book, $back)
 /* ---------------------------------------------------------------------------
    Changing
    --------------------------------------------------------------------------- */
+
+/**
+ * What a choice just written does to the amount: from the notice now written,
+ * else (a paused row) what will be told once charges go on.
+ *
+ * @param int   $id     the subscription
+ * @param int   $amount the amount charged now, minor units
+ * @param array $answer pg_subscription_address_set()
+ * @return array|null amount, date, stays (pg_subscription_address_preview())
+ */
+function pg_subscription_address_set_change($id, $amount, $answer)
+{
+    $notices = !empty($answer['noticed']) ? pg_subscription_price_notices($id) : array();
+
+    return $notices ? pg_subscription_address_change_told((int) $amount, $notices, date('Y-m-d'))
+        : pg_subscription_address_preview($id, pg_subscription_address_entry($id));
+}
 
 /**
  * Takes the address form of a signed-in customer.
@@ -338,14 +385,10 @@ function pg_subscription_address_customer_change($user_id, $id, $entry_id)
     $text = lang('The delivery address of your subscription has been changed.');
 
     $row = db_item("SELECT amount, currency FROM subscriptions WHERE id = '" . (int) $id . "'");
-    $notices = !empty($answer['noticed']) ? pg_subscription_price_notices($id) : array();
 
-    // The words the form had beside the choice: from the notice now written,
-    // else (a paused row) what will be told once charges go on.
+    // The words the form had beside the choice.
     if ($row) {
-        $change = $notices ? pg_subscription_address_change_told((int) $row['amount'], $notices, date('Y-m-d'))
-            : pg_subscription_address_preview($id, pg_subscription_address_entry($id));
-        $text .= ' ' . pg_subscription_address_amount_text($change, (int) $row['amount'], (string) $row['currency']);
+        $text .= ' ' . pg_subscription_address_amount_text(pg_subscription_address_set_change($id, $row['amount'], $answer), (int) $row['amount'], (string) $row['currency']);
     }
 
     return array('done' => true, 'text' => trim($text), 'again' => false);

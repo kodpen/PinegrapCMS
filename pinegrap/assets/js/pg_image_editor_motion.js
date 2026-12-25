@@ -1022,7 +1022,7 @@
         }
 
         if (unit) {
-            this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut);
+            this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut, st);
             g.pgCut = cut;
             return;
         }
@@ -1048,6 +1048,12 @@
             g.pgCut = cut;
         }
 
+        // The masks clipping it lie inside its group: each goes where it
+        // stands itself.
+        if (this.clipMoved && M.clipMasks(this.doc.layers, l).length) {
+            this.clipMoved(g, l, M.motionMatrix(l, st), this.motionNow());
+        }
+
         if (st.draw < 1) {
             Array.prototype.forEach.call(g.querySelectorAll('path, line, polyline, polygon, rect, ellipse, circle'), function (s) {
                 // The eraser's mask (pg_image_editor_draw.js) is not drawn
@@ -1067,10 +1073,12 @@
     // The units of text l in its group g at the playhead: a group per unit
     // holding the text cut to that unit (M.textLayout()'s cut), built anew
     // when fresh, each moved, turned, scaled and faded by its own
-    // M.motionAt() about its middle, as paintUnits() draws a frame.
-    Editor.prototype.motionUnitsGroup = function (g, l, unit, fresh) {
+    // M.motionAt() about its middle, as paintUnits() draws a frame. state:
+    // the group's own, which the masks clipping the text do not move by.
+    Editor.prototype.motionUnitsGroup = function (g, l, unit, fresh, state) {
         var self = this, end = this.motionEnd(), now = this.motionNow(), lay = this.textLayout(l);
         var units = M.motionUnits(lay, unit), fit = Object.assign({}, l, M.textFit(l, lay));
+        var over = (this.clipMoved && state && M.clipMasks(this.doc.layers, l).length) ? M.motionMatrix(l, state) : null;
 
         if (fresh || (g.childNodes.length !== units.length)) {
             g.textContent = '';
@@ -1098,6 +1106,10 @@
                 ug.setAttribute('opacity', String(Math.max(0, st.opacity)));
             } else {
                 ug.removeAttribute('opacity');
+            }
+
+            if (over) {
+                self.clipMoved(ug, l, M.mul(over, M.motionMatrix({ x: p[0], y: p[1] }, st)), now);
             }
         });
     };

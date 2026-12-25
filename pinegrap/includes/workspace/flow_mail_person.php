@@ -267,7 +267,7 @@ function ws_flow_mail_marketing_refusal($email)
     // load on its own; without it the refusal would be skipped silently.
     require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
-    if (!(bool) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $email) . "' AND opt_in = '1' LIMIT 1")) {
+    if (!(bool) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $email) . " AND opt_in = '1' LIMIT 1")) {
         return lang('The person has not agreed to marketing e-mail, so none was sent.');
     }
 

@@ -86,6 +86,8 @@ function db_items($sql)
 	return $found;
 }
 
+require $pg_dir . '/includes/authentication.php';
+require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/fn/sms.php';
 require $pg_dir . '/includes/erp/accounts.php';
 

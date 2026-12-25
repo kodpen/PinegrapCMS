@@ -267,14 +267,15 @@ if (!$_POST) {
                 $sql_products .= "(product_id = '$product_id')";
             }
 
-            // Get all attributes for products in this product group.
+            // Get the attributes the products in this product group are
+            // chosen by; one a product can have several of is no choice.
             $attributes_without_sort_order = db_items(
                 "SELECT
                     DISTINCT(attribute_id) AS id,
                     product_attributes.name
                 FROM products_attributes_xref
                 LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                WHERE $sql_products");
+                WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
             // If at least one attribute was found, then continue to prepare
             // attributes and order them.
@@ -387,8 +388,7 @@ if (!$_POST) {
                             "Default Option":"' . lang('Default Option') . '",
                             "None":"' . lang('None') . '",
                             "Move Up":"' . lang('Move Up') . '",
-                            "Move Down":"' . lang('Move Down') . '",
-                            "Remove":"' . lang('Remove') . '"
+                            "Move Down":"' . lang('Move Down') . '"
                         }
                     });
                 </script>';
@@ -764,6 +764,17 @@ if (!$_POST) {
             exit();
         }
         
+        // An attribute marked since the screen was opened is no choice of a
+        // group any more; drawn again, the form no longer lists it.
+        $several_refusal = pg_product_attribute_several_axis_refusal(pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''));
+
+        if ($several_refusal !== '') {
+            $liveform->mark_error('attributes', h($several_refusal));
+            $liveform->add_fields_to_session();
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
+            exit();
+        }
+
         // A group made a variant set, or a set whose members or attributes
         // change, is held against its members' options before anything is
         // written: two members of one combination or a member short of an
@@ -992,6 +1003,11 @@ if (!$_POST) {
             update_tag_cloud_keywords_for_search_results_page_product_group($search_results_page['page_id'], $search_results_page['product_group_id']);
         }
 
+        // No attribute is marked while the list is written, and one marked
+        // since the check above is left out of it.
+        $several_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+        $several_ids = pg_product_attribute_several_ids(true);
+
         db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
 
         // If there are attributes to save, then save them.
@@ -1001,6 +1017,10 @@ if (!$_POST) {
             $sort_order = 0;
 
             foreach ($attributes as $attribute) {
+                if (in_array((int) $attribute['id'], $several_ids, true)) {
+                    continue;
+                }
+
                 $sort_order++;
                 
                 db(
@@ -1017,15 +1037,25 @@ if (!$_POST) {
             }
         }
 
+        if ($several_locked) {
+            pg_product_attribute_several_unlock();
+        }
+
         // If the status of the product group has changed, then update status
         // for child items.
         if ($status_change !== '') {
 
             require_once(dirname(__FILE__) . '/update_product_group_status.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+            $going_off = ($status_change === 'disabled') ? pg_product_groups_going_off(array($id)) : array();
 
             update_product_group_status(array(
                 'id' => $id,
                 'status' => $status_change));
+
+            // Its products that go on being sold: one sentence for the group.
+            $off_sale_warning = pg_product_off_sale_sentence(pg_products_switched_off_facts_named($going_off));
 
         }
         
@@ -1046,9 +1076,20 @@ if (!$_POST) {
     // The notice goes to the screen the redirect opens.
     $notice_form = pg_redirect_notice_form($location);
 
+    // What goes on being sold has to be seen: a save that would land where no
+    // warning is drawn stays on this screen.
+    if ((($off_sale_warning ?? '') !== '') && !in_array($notice_form, array('view_product_groups', 'view_products', 'edit_product_group'), true)) {
+        $location = $form_url;
+        $notice_form = 'edit_product_group';
+    }
+
     if (($notice_form !== '') && ($product_group_notice !== '')) {
         $notice_liveform = new liveform($notice_form);
         $notice_liveform->add_notice($product_group_notice);
+
+        if (($off_sale_warning ?? '') !== '') {
+            $notice_liveform->add_warning($off_sale_warning);
+        }
     }
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $location);

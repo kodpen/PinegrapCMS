@@ -281,6 +281,10 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // pre-order (its stored date, includes/fn/preorder.php).
                 $preorder_label = pg_preorder_order_line_label($order_item, pg_preorder_today(), pg_order_item_preorder_ready());
 
+                // "Sent when your payment arrives", for a gift card.
+                $gift_cards_waiting = $gift_cards_waiting ?? pg_order_gift_card_waiting_labels($order_id);
+                $preorder_label = pg_order_gift_card_label_with($preorder_label, $gift_cards_waiting, $order_item['id']);
+
                 if ($preorder_label !== '') {
                     $short_description = pg_product_pair_name($short_description, $preorder_label);
                 }
@@ -372,8 +376,8 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                         $output_delivery_date = '';
 
-                        if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                            $output_delivery_date = lang('Immediate');
+                        if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                            $output_delivery_date = $delivery_word;
 
                         } else {
                             $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'));
@@ -499,83 +503,11 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $output_ship_to_name = ' ' . $ship_to_name;
                     }
 
-                    $address = '';
-                    
-                    // if there is a salutation and a last name, then add salutation to address
-                    if (($salutation != '') && ($last_name != '')) {
-                        $address .= $salutation;
-                    }
-                    
-                    // if there is a first name, then add it to address
-                    if ($first_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $first_name;
-                    }
-                    
-                    // if there is a last name, then add it to address
-                    if ($last_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $last_name;
-                    }
-                    
-                    // if the address is not blank, then add a line break
-                    if ($address != '') {
-                        $address .= "\n";
-                    }
-                    
-                    if ($company) {
-                        $address .= $company . ', ';
-                    }
-                    
-                    $address .= $address_1;
-
-                    if ($address_2) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $address_2;
-                    }
-
-                    if ($city) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $city;
-                    }
-                    
-                    if ($state) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $state;
-                    }
-
-                    if ($zip_code) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $zip_code;
-                    }
-
-                    if ($country) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $country;
-                    }
+                    $address = implode("\n", pg_address_lines(array(
+                        'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                        'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                        'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                    ), 'recipient'));
 
                     $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
@@ -650,83 +582,11 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $output_ship_to_name = ' ' . $ship_to_name;
                     }
                     
-                    $address = '';
-                    
-                    // if there is a salutation and a last name, then add salutation to address
-                    if (($salutation != '') && ($last_name != '')) {
-                        $address .= $salutation;
-                    }
-                    
-                    // if there is a first name, then add it to address
-                    if ($first_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $first_name;
-                    }
-                    
-                    // if there is a last name, then add it to address
-                    if ($last_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $last_name;
-                    }
-                    
-                    // if the address is not blank, then add a line break
-                    if ($address != '') {
-                        $address .= "\n";
-                    }
-                    
-                    if ($company) {
-                        $address .= $company . ', ';
-                    }
-                    
-                    $address .= $address_1;
-
-                    if ($address_2) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $address_2;
-                    }
-
-                    if ($city) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $city;
-                    }
-                    
-                    if ($state) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $state;
-                    }
-
-                    if ($zip_code) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $zip_code;
-                    }
-
-                    if ($country) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $country;
-                    }
+                    $address = implode("\n", pg_address_lines(array(
+                        'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                        'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                        'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                    ), 'recipient'));
 
                     $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
@@ -1108,28 +968,12 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .= $custom_field_2_label . ': ' . $custom_field_2 . "\n";
     }
     
-    if ($billing_salutation) {
-        $output_billing_information .= $billing_salutation . ' ' . $billing_first_name . ' ' . $billing_last_name . "\n";
-    } else {
-        $output_billing_information .= $billing_first_name . ' ' . $billing_last_name . "\n";
-    }
-
-    if ($billing_company) {
-        $output_billing_information .= $billing_company . "\n";
-    }
-
-    $output_billing_information .= $billing_address_1 . "\n";
-
-    if ($billing_address_2) {
-        $output_billing_information .= $billing_address_2 . "\n";
-    }
-
-    // The parts the address does not have leave no lone comma behind.
-    $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
-
-    $output_billing_information .=
-        (($billing_city_line !== '') ? $billing_city_line . "\n" : '') .
-        (((string) $billing_country !== '') ? $billing_country . "\n" : '') .
+    $output_billing_information .= implode("\n", pg_address_lines(array(
+        'salutation' => $billing_salutation, 'first_name' => $billing_first_name, 'last_name' => $billing_last_name,
+        'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
+        'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
+        'country' => $billing_country_code, 'country_label' => $billing_country,
+    ), 'receipt')) . "\n" .
         lang('Phone') . ': ' . $billing_phone_number . "\n";
 
     if ($billing_fax_number) {

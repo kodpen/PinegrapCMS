@@ -8,7 +8,7 @@ module: lang
 - A page that only somebody outside the panel opens draws in the language of its address (`pg_lang`) where it has one, otherwise in the site's source language, as the mail that carried the link does ([[reader-language]]). Before, it drew in the panel's language: a German mail opened a Turkish page.
 - `pg_guest_page_language()` (`includes/fn/lang.php`) decides it; the page calls it right after `init.php`, before its first `lang()`. Messages, month names, numbers and the strings handed to the page's script follow.
 
-- Not held but defined (`FRONTEND_LANGUAGE`): a held language counts as a translated page (`pg_tr_active()`) and would rewrite addresses.
+- Not held but defined (`FRONTEND_LANGUAGE`): a held language is for one builder; a page speaks its own to the end of the request.
 - A page opened with `pg_lang` keeps it: its form addresses and redirects go through `pg_tr_script_url()`.
 
 ## Which part of a page stays out of it?
@@ -22,7 +22,7 @@ module: lang
 
 ## What do `lang` and `dir` on `<html>` follow?
 - The same choice: `pg_guest_page_html_attrs()` writes both, `dir="rtl"` for Arabic, Persian and Hebrew.
-- The percent sign follows it too: `erp_percent_text()` asks the language `lang()` answers in.
+- The percent sign follows it too: `erp_percent_text()` asks `pg_page_language()` ([[page-language-figures]]).
 - A page drawn by `output_header_secure()` (jurors, an application's correction, feedback, launch summary, confirmation pages) gets its language there but no `dir` (#19767).
 
 ## Where is the list of these pages?

@@ -670,7 +670,8 @@ function test_record_files_calls_only_its_contract()
 			$calls[strtolower($tokens[$i][1])] = true;
 		}
 	}
-	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql');
+	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql',
+		'pg_duration_unit', 'pg_duration_filter_sql');
 	$foreign = array();
 	foreach (array_keys($calls) as $name) {
 		if (isset($own[$name]) || in_array($name, $allowed, true)) {

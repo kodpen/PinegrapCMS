@@ -565,6 +565,10 @@ if (!$_POST) {
 
     $row_number = 1;
 
+    // A workbook stores its numbers; only a CSV file holds them as its
+    // country writes them.
+    $prices_with_comma = ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions);
+
     // loops through all rows of data in CSV file
     while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
@@ -577,7 +581,7 @@ if (!$_POST) {
             // The row's amounts in minor units. A compare-at price that
             // starts with a minus sign stays out, which leaves the stored one
             // as it is (see below).
-            $row_read = pg_products_import_row_prices($row, $money_positions);
+            $row_read = pg_products_import_row_prices($row, $money_positions, $prices_with_comma);
             $row_prices = $row_read['prices'];
 
             // The row is named by its number among the rows read (the header
@@ -786,6 +790,16 @@ if (!$_POST) {
                 if ($update_existing_products == '1') {
                     if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), $row_2['contact_group_id'], $contact_group_may)) {
                         $rows_contact_group_denied[] = $row_label;
+                        continue;
+                    }
+
+                    // A product a bundle holds is not switched to what a
+                    // bundle cannot sell; the bundles' parts are read once.
+                    $bundle_part_ids = $bundle_part_ids ?? pg_bundle_part_ids();
+                    $bundle_part_refusal = isset($bundle_part_ids[(int) $product_id]) ? pg_bundle_part_refusal($product_id, pg_bundle_part_row_switches($row, $column_names)) : '';
+
+                    if ($bundle_part_refusal !== '') {
+                        $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
                         continue;
                     }
 

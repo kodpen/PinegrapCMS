@@ -530,7 +530,8 @@ function get_catalog_detail($properties) {
                         $sql_products .= "(product_id = '" . $product['id'] . "')";
                     }
 
-                    // Get all attributes for products in this product group.
+                    // Get the attributes the products in this product group are
+                    // chosen by; one a product can have several of is no choice.
                     $product_attributes = db_items(
                         "SELECT
                             product_id,
@@ -540,7 +541,7 @@ function get_catalog_detail($properties) {
                             product_attributes.label
                         FROM products_attributes_xref
                         LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                        WHERE $sql_products");
+                        WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
                     // If at least one attribute was found, then continue to prepare
                     // attributes and order them.
@@ -975,6 +976,7 @@ function get_catalog_detail($properties) {
                     ' . $output_hidden_product_id_field . '
                     ' . $output_hidden_require_cookies_field . '
                     ' . $output_product_attribute_table . '
+                    ' . pg_product_several_page_html($products, $output_product_attribute_table != '') . '
                     <table class="product_selection" style="margin-bottom: 1em">
                         ' . $output_product_row . '
                         ' . $output_recipient_rows . '
@@ -1098,7 +1100,8 @@ function get_catalog_detail($properties) {
                         $sql_products .= "(product_id = '" . $product['id'] . "')";
                     }
 
-                    // Get all attributes for products in this product group.
+                    // Get the attributes the products in this product group are
+                    // chosen by; one a product can have several of is no choice.
                     $product_attributes = db_items(
                         "SELECT
                             product_id,
@@ -1108,7 +1111,7 @@ function get_catalog_detail($properties) {
                             product_attributes.label
                         FROM products_attributes_xref
                         LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                        WHERE $sql_products");
+                        WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
                     // If at least one attribute was found, then continue to prepare
                     // attributes and order them.
@@ -1618,6 +1621,7 @@ function get_catalog_detail($properties) {
             'available_products' => $available_products_exist,
             'form_attributes' => $form_attributes,
             'attributes' => $attributes,
+            'qualities' => pg_product_several_page_html($products, (bool) $attributes),
             'product_row' => $product_row,
             'product_pick_list' => $product_pick_list,
             'recipient' => $recipient,

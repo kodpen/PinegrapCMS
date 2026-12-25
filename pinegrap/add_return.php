@@ -70,13 +70,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // delivery); before the tables exist there are none, and the model refuses.
     $lines = pg_returns_ready() ? pg_return_order_lines($order_id, $ship_to_id) : array();
 
+    $quantities = pg_return_staff_quantities($lines, $_POST);
+    $quantity_errors = pg_return_staff_quantity_errors($lines, $quantities);
+
+    if ($quantity_errors) {
+        // The box is marked, the sentence stands at the top alone: under a box
+        // this narrow it would run to ten lines.
+        foreach ($quantity_errors as $field => $message) {
+            $liveform->mark_error($field, '');
+            $liveform->mark_error('_error_' . $field, h($message));
+        }
+
+        go($back_url);
+    }
+
     $recorded = pg_return_staff_record(
         $order_id,
         $ship_to_id,
-        pg_return_staff_quantities($lines, $_POST),
+        $quantities,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id']));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -259,7 +273,7 @@ if ($order_id <= 0) {
 
         $output_box = ($left > 0)
             ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '</label>'
-                . $liveform->output_field(array('type' => 'number', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'min' => '0', 'max' => (string) $left, 'step' => '1', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
+                . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 
         $output_lines .= '
@@ -269,6 +283,29 @@ if ($order_id <= 0) {
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>
                                 </tr>';
+    }
+
+    // Where a counter sale's goods go: they are here already.
+    $output_stock = '';
+
+    if ($counter) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
+
+        $stock_items = array();
+
+        foreach ($delivery['lines'] as $line) {
+            if ((int) $line['returnable'] > 0) {
+                $stock_items[] = array('order_item_id' => (int) $line['id'], 'quantity' => (int) $line['returnable'], 'name' => (string) $line['name']);
+            }
+        }
+
+        $output_stock = pg_return_stock_short_html(
+            pg_return_stock_lines(array('id' => 0, 'items' => $stock_items)),
+            pg_stock_has_locations() ? pg_stock_locations() : array(),
+            function ($field, $default) use ($liveform) {
+                return $liveform->field_in_session($field) ? (string) $liveform->get_field_value($field) : (string) $default;
+            });
     }
 
     // The customer's timing rule this delivery breaks: a customer could not
@@ -402,6 +439,7 @@ if ($order_id <= 0) {
                         </div>
                     </div>
                 </div>
+                ' . $output_stock . '
                 <div class="card mb-7">
                     <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                         <span>' . h(lang('Reason for the return')) . '</span>

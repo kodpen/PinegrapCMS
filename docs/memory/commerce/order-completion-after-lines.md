@@ -26,4 +26,5 @@ module: order_completion
 Related: commerce/order-completion.md, commerce/order-completion-lines.md
 
 ## Does a lifetime member stay lifetime?
-- Yes (owner, #5058). `pg_order_membership_lifetime($member_id, $end)`: a member id and an end of `''`, `0000-00-00` or NULL. A reward goal and a renewal line (`pg_order_membership_renewal_until()`, read with the member id the contact had before the order) keep `0000-00-00`; a contact without a member id gets the days from today. Before the fix both turned a lifetime membership into today + N days; members already changed stay as they are.
+- Yes (owner, #5058). `pg_order_membership_lifetime($member_id, $end)`: a member id and an end of `''`, `0000-00-00` or NULL. A reward goal and a renewal line (`pg_order_membership_renewal_until()`, read with the member id the contact had before the order) keep `0000-00-00`. Before the fix both turned a lifetime membership into today + N days; members already changed stay as they are.
+- A contact without a member id gets the days from today, also when an old end date is still on it (`pg_order_membership_counted_end()`).

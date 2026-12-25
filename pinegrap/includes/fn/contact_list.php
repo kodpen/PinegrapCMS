@@ -1797,8 +1797,7 @@ function pg_contact_list_rows($user, $filter, $groups, $shows_groups, $contacts)
 }
 
 /**
- * An address as one line: the parts that are filled, a comma before the
- * state, the label in front.
+ * An address as one line in the order of its country, the label in front.
  *
  * @param string $label  'Business' or 'Home', translated
  * @param array  $parts  address_1, address_2, city, state, zip_code, country
@@ -1806,23 +1805,9 @@ function pg_contact_list_rows($user, $filter, $groups, $shows_groups, $contacts)
  */
 function pg_contact_list_address_line($label, $parts)
 {
-    $line = '';
+    $line = implode(', ', pg_address_lines($parts, 'contact'));
 
-    foreach (array('address_1', 'address_2', 'city', 'state', 'zip_code', 'country') as $part) {
-        $value = (string) ($parts[$part] ?? '');
-
-        if ($value === '') {
-            continue;
-        }
-
-        if ($line !== '') {
-            $line .= ($part == 'state') ? ', ' : ' ';
-        }
-
-        $line .= $value;
-    }
-
-    return ($line !== '') ? str_replace('  ', ' ', $label . ': ' . $line) : '';
+    return ($line !== '') ? $label . ': ' . $line : '';
 }
 
 /**

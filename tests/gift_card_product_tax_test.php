@@ -93,8 +93,9 @@ function test_gift_card_product_tax_switch()
 	pg_assert_same(array(false, false), pg_test_gift_card_tax_steps(false, false, array($on, $off)), 'a saved untaxed product too');
 }
 
-// These writers cannot make a gift card product. One that learns to has to
-// ask pg_new_product_defaults() for the box it was sent no value for.
+// A writer that can make a gift card product has to ask
+// pg_new_product_defaults() for the box it was sent no value for. The
+// proposals ask it through ws_ps_new_taxable().
 function test_gift_card_product_tax_writers()
 {
 	foreach (array(
@@ -105,6 +106,11 @@ function test_gift_card_product_tax_writers()
 		'/includes/workspace/quick_edit.php',
 	) as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+
+		if (strpos($source, 'ws_ps_new_taxable(') !== false) {
+			$source .= pg_test_function_source('ws_ps_new_taxable');
+		}
+
 		$makes_cards = (bool) preg_match("/'gift_card'\s*(=>|\])/", $source);
 
 		pg_assert_true(!$makes_cards || (strpos($source, 'pg_new_product_defaults(') !== false), $file);

@@ -13,6 +13,9 @@ module: product_form_uploads
 - The panel order view (interface `backend`) adds an 80 px thumbnail for an image; Print order passes `print` and gets the link alone.
 - A file deleted from Files since, or an answer with `file_id = 0`: the answer's own text, as before.
 
+## In which order do the answers stand?
+- View Order, Print order, the packing slip and the Pack screen: as the form asks them (`pg_pfu_answer_order_sql()`, #20203), a deleted field last. By `form_data.id` alone a paper chosen again stood under the files, as a save writes text answers anew and keeps files. The API keeps the order stored.
+
 ## What does a receipt e-mail carry?
 - The file's name only, no address (U10): while `pg_order_complete_receipt()` renders a copy, `pg_order_receipt_audience()` is `customer` or `store`, and `pg_pfu_order_file_mode()` gives `name`. Covers the plain-text receipt, the classic receipt page and the designed order view mailed as HTML.
 

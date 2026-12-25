@@ -21,10 +21,10 @@ description: The 'unclear' flag of a payment driver's answer, how the iyzico ref
 - Why booked: whichever way the check goes, the books are then right; left unbooked the order kept money "left" for a second refund.
 
 ## Who honours unclear?
-- `pg_return_refund()`, and the checkout with an alert (`payment-unclear-alert.md`). The order screen's refund (view_order.php) only shows the warning and offers the refund again. Stripe's refund is `unclear` unless made, `failed`, `canceled` or refused by Stripe's own error, and sends an Idempotency-Key (`payment-driver-stripe.md`).
+- `pg_return_refund()`, and the checkout with an alert (`payment-unclear-alert.md`). The order screen's refund books nothing, shows the warning and offers the refund again; its Site Log line holds back an API refund (`api/api-refund-through-service.md`). Stripe's refund is `unclear` unless made, `failed`, `canceled` or refused by Stripe's own error, and sends an Idempotency-Key (`payment-driver-stripe.md`).
 
 ## What was the symptom? (#970)
-- A timeout or a 502 reopened the return to `received`; the next click sent a second AmountBaseRefund (three clicks, three requests, one log line).
+- A timeout or a 502 reopened the return to `received`; the next click sent a second AmountBaseRefund.
 
 ## Tests?
 - `tests/payment_unclear_answer_test.php` (stand-in HTTP client returning raw bodies or throwing `\Error` / `RuntimeException`), the screen text never carrying `.php` or the driver's nested sentence.
