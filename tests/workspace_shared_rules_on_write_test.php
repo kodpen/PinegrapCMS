@@ -158,6 +158,8 @@ function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) {}
 function pg_stock_notify_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}
+function pg_calendar_event_orders_reserved($id) { return array(); }
+function pg_calendar_event_orders_kept($name, array $numbers, $user) { return ''; }
 function pg_calendar_event_back_forget($id) { $GLOBALS['asked'][] = 'BACK ' . $id; }
 function pg_calendar_event_waits_saved($id, array $user) { $GLOBALS['asked'][] = 'WAITS ' . $id; $GLOBALS['saver'] = $user; }
 $saver = null;

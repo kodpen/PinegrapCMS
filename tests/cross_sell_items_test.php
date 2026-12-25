@@ -93,7 +93,7 @@ function db_item($sql) {
 }
 function db($sql) {
 	$GLOBALS['queries'][] = $sql;
-	if (strpos($sql, 'FROM products_groups_xref') !== false) return '1';
+	if (strpos($sql, 'FROM products_groups_xref') !== false) return empty($GLOBALS['db']['in_no_group']) ? '1' : '';
 	return '';
 }
 function e($value) { return addslashes((string) $value); }
@@ -231,4 +231,14 @@ function test_cross_sell_with_references()
 	pg_assert_same('', $out[1]['reference_label'], 'none');
 	pg_assert_same('', $out[1]['reference_price']);
 	pg_assert_same($block, $out[1]['price_block_html'], 'the block as it was');
+}
+
+// A product in no product group (the place of an event is sold from the
+// event's page) has no group to leave out: every cart that held one wrote a
+// PHP warning into the error log.
+function test_cross_sell_items_of_a_product_in_no_group()
+{
+	$run = cross_sell_items_run(array('products' => array(array('id' => 3)), 'catalog_detail_page' => array('id' => 5)), array('in_no_group' => true) + cross_sell_items_db());
+	if ($run === null) return;
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : 'runs');
 }

@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $user = validate_user();
@@ -333,6 +334,7 @@ if (!$_POST) {
 
         // Those who reserved, read while the event is still there.
         $reserved_before = pg_calendar_event_notice_before($liveform->get_field_value('id'), $liveform->get_field_value('notify_reserved_delete') == 1);
+        $reserved_orders = pg_calendar_event_orders_reserved($liveform->get_field_value('id'));
         
         // delete calendar event
         $query = "DELETE FROM calendar_events WHERE id = ?";
@@ -367,6 +369,12 @@ if (!$_POST) {
         $liveform_calendars = new liveform('calendars');
         $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Event') )));
         pg_calendar_event_notice_show($liveform_calendars, $reserved_words);
+        $reserved_orders_text = pg_calendar_event_orders_kept($calendar_event_name, $reserved_orders, $_SESSION['sessionusername']);
+
+        if ($reserved_orders_text !== '') {
+            $liveform_calendars->add_warning(h($reserved_orders_text));
+        }
+
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         
         

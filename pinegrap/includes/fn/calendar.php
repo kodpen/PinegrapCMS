@@ -597,6 +597,28 @@ function pg_calendar_occurrence_availability($event, $detail, $user)
     return pg_calendar_availability_icon($open && !pg_shop_off(), $user);
 }
 
+/**
+ * A day as the upcoming list heads it, after the weekday: the month and the
+ * day in the site's order, with the year of a day that is not in this one.
+ *
+ * @param string $date        YYYY-MM-DD
+ * @param string $date_format DATE_FORMAT, 'month_day' or 'day_month'
+ * @param string $year        this year
+ * @return string plain text
+ */
+function pg_calendar_upcoming_day($date, $date_format, $year)
+{
+    $day = strtotime($date);
+    $month = lang(date('F', $day));
+    $other_year = (date('Y', $day) !== (string) $year) ? date('Y', $day) : '';
+
+    if ($date_format === 'month_day') {
+        return $month . ' ' . date('j', $day) . (($other_year !== '') ? ', ' . $other_year : '');
+    }
+
+    return date('j', $day) . ' ' . $month . (($other_year !== '') ? ' ' . $other_year : '');
+}
+
 function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $link, $number_of_upcoming_events = '', $return = 'html', $output_minimal_calendar = false)
 {
     $sql_join = '';
@@ -1222,13 +1244,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $event_counter++;
                     // if event start date is not equal to previous event start date, then open new container for this day
                     if (!isset($events[$key - 1]) || ($event['event_start_date'] != $events[$key - 1]['event_start_date'])) {
-                        // If the date format is month and then day, then use that format.
-                        if (DATE_FORMAT == 'month_day') {
-                            $output_day_and_month = h(lang(date('F', strtotime($event['event_start_date']))) . ' ' . date('j', strtotime($event['event_start_date'])));
-                            // Otherwise the date format is day and then month, so use that format.
-                        } else {
-                            $output_day_and_month = h(date('j', strtotime($event['event_start_date'])) . ' ' . lang(date('F', strtotime($event['event_start_date']))));
-                        }
+                        $output_day_and_month = h(pg_calendar_upcoming_day($event['event_start_date'], DATE_FORMAT, date('Y')));
                         $output_calendar_data .= '<p class="row_' . ($event_counter % 2) . '"><span style="font-weight:bold;">' . h(lang(date('l', strtotime($event['event_start_date'])))) . ', ' . $output_day_and_month . '</span><br>';
                     }
                     $output_calendar_classes = '';
