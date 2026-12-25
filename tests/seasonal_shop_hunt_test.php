@@ -122,8 +122,8 @@ function test_seasonal_shop_report_line_months_without_a_sale()
 	$name = function ($raw, $level) {
 		return ($level === 'month') ? 'M' . $raw : $raw;
 	};
-	$line = function (array $totals, array $levels) use ($name) {
-		list($groups, $names) = pg_report_view_time_groups(seasonal_shop_test_results($totals), $levels, $name);
+	$line = function (array $totals, array $levels, array $period = array(0, 0)) use ($name) {
+		list($groups, $names) = pg_report_view_time_groups(seasonal_shop_test_results($totals), $levels, $name, $period);
 
 		return array_combine($names, array_column($groups, 'total'));
 	};
@@ -134,6 +134,12 @@ function test_seasonal_shop_report_line_months_without_a_sale()
 		$line(array('2028-02-28' => 5, '2028-03-02' => 7), array('year', 'month', 'day')), 'days, a leap day among them');
 	pg_assert_same(array('2024' => 5, '2025' => 0, '2026' => 7), $line(array('2024' => 5, '2026' => 7), array('year')));
 
+	// The period's own months before and after the season are there too.
+	pg_assert_same(array('2027 M07' => 0, '2027 M08' => 0, '2027 M09' => 300, '2027 M10' => 0, '2027 M11' => 0),
+		$line(array('2027-09' => 300), array('year', 'month'), array(mktime(0, 0, 0, 7, 1, 2027), mktime(12, 0, 0, 11, 9, 2027))));
+	pg_assert_same(array('2027 M09' => 300, '2027 M10' => 0),
+		$line(array('2027-09' => 300), array('year', 'month'), array(0, mktime(12, 0, 0, 10, 9, 2027))), 'no first day given');
+
 	// Sorted by the total, or named by the month alone, the groups stay.
 	pg_assert_same(array('2028 M05' => 900, '2027 M09' => 300), $line(array('2028-05' => 900, '2027-09' => 300), array('year', 'month')));
 	pg_assert_same(array('M05' => 1, 'M09' => 2), $line(array('05' => 1, '09' => 2), array('month')));
@@ -141,4 +147,6 @@ function test_seasonal_shop_report_line_months_without_a_sale()
 
 	// Two orders ten years apart do not become a line of thousands of days.
 	pg_assert_same(2, count($line(array('2018-01-01' => 1, '2028-01-01' => 1), array('year', 'month', 'day'))));
+	pg_assert_same(array('2027 M09 01' => 1, '2027 M09 02' => 0, '2027 M09 03' => 1),
+		$line(array('2027-09-01' => 1, '2027-09-03' => 1), array('year', 'month', 'day'), array(mktime(0, 0, 0, 1, 1, 2010), 0)), 'a period too long to draw leaves the gaps filled');
 }
