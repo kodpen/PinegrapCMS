@@ -13294,24 +13294,22 @@ function upgrade_2026_11_0_contact_tax_exemptions() {
 // where the server can, else each copies its table, as 11.0.380 does.
 function upgrade_2026_11_0_erp_fine_prices() {
 
-	$definition = "BIGINT NOT NULL DEFAULT 0";
-
 	$tables = array(
-		'erp_invoice_items' => array('unit_price_fine'),
-		'erp_account_prices' => array('price_fine'),
-		'erp_product_costs' => array('avg_cost_fine', 'last_cost_fine'),
-		'erp_stock_moves' => array('unit_cost_fine'),
+		'erp_invoice_items' => array('unit_price_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_account_prices' => array('price_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_product_costs' => array('avg_cost_fine' => "BIGINT NOT NULL DEFAULT 0", 'last_cost_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_stock_moves' => array('unit_cost_fine' => "BIGINT NOT NULL DEFAULT 0"),
 	);
 
 	foreach ($tables as $table => $columns) {
 
-		if (install_add_columns_instant($table, array_fill_keys($columns, $definition))) {
+		if (install_add_columns_instant($table, $columns)) {
 
 			continue;
 
 		}
 
-		foreach ($columns as $column) {
+		foreach ($columns as $column => $definition) {
 
 			if (install_pass_spent() && !install_column_exists($table, $column)) {
 
