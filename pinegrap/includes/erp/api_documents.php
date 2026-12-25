@@ -1107,6 +1107,9 @@ function erp_api_invoices_return($params)
         api_fail_validation($refusal, 'issue_date');
     }
 
+    // What comes back leaves less to pay: a part payment may cover the rest.
+    erp_api_invoice_cards_gate((int) $invoice['id'], 0, $built['is_full'] ? (int) $invoice['grand_total'] : (int) $built['totals']['grand_total'], 'id');
+
     api_dry_run_stop('created', 'erp_invoice_return', array(
         'invoice_id' => (int) $invoice['id'],
         'issue_date' => $issue_date,
@@ -1205,7 +1208,8 @@ function erp_api_orders_invoice($params)
         api_fail(409, 'order_already_invoiced', lang('This order has already been invoiced.'));
     }
 
-    erp_api_order_invoice_check($order, 'order_id');
+    $total = erp_api_order_invoice_check($order, 'order_id');
+    erp_api_order_invoice_cards_gate((int) $order['id'], $total, 'order_id');
 
     api_dry_run_stop('created', 'erp_invoice', array('order_id' => (int) $order['id'], 'issue_date' => date('Y-m-d')));
 
@@ -1229,6 +1233,24 @@ function erp_api_orders_invoice($params)
 }
 
 /**
+ * Asks api_orders_payment_cards_gate() when the order's invoice would be paid
+ * as it is issued: the gift cards the order was paid with cover it, or it
+ * comes to nothing.
+ *
+ * @param int    $order_id
+ * @param int    $total  erp_api_order_invoice_check()
+ * @param string $field  The parameter named in the refusal
+ * @return void
+ */
+function erp_api_order_invoice_cards_gate($order_id, $total, $field)
+{
+    if (pg_order_gift_cards_caller_closed()
+        && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        api_orders_payment_cards_gate((int) $order_id, $field);
+    }
+}
+
+/**
  * What erp_invoice_from_order() refuses before it writes, asked first so a
  * rehearsal meets it too, and answered 422 at $field. The account itself is
  * only opened by the call, from the customer record, which has to be there.
@@ -1236,7 +1258,7 @@ function erp_api_orders_invoice($params)
  * @param array       $order  The orders row
  * @param string|null $field  The parameter the order came in, null when the
  *                            route named something else (a delivery note)
- * @return void
+ * @return int  The invoice's total, minor units
  */
 function erp_api_order_invoice_check($order, $field = null)
 {
@@ -1306,6 +1328,8 @@ function erp_api_order_invoice_check($order, $field = null)
     if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
         api_fail(422, 'period_locked', $refusal, $field);
     }
+
+    return (int) $built['totals']['grand_total'];
 }
 
 /* ---------------------------------------------------------------------------

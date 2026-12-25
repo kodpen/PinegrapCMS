@@ -143,3 +143,15 @@ function test_order_paid_mail_speaks_the_orders_language()
 	pg_assert_true(($held !== false) && ($held < strpos($source, "'The payment of your order")) && ($held < strpos($source, 'pg_order_money(')));
 	pg_assert_true(strpos($source, '$sent = (bool) email(') > strpos($source, 'pg_order_paid_mail_body('), 'sent after the language is let go');
 }
+
+// The buyer who paid at the till waited for no word of it: recording the
+// money later sends none.
+function test_order_paid_mail_is_silent_for_a_sale_paid_at_the_till()
+{
+	$send = pg_test_function_source('pg_order_paid_mail_send');
+	$silent = strpos($send, "if ((int) (\$order['paid_at'] ?? 0) > 0) {\n                return false;");
+
+	pg_assert_true($silent !== false, 'a stamped counter sale ends there');
+	pg_assert_true(strpos($send, 'pg_order_is_counter_sale($order)') < $silent, 'only a counter sale');
+	pg_assert_true($silent < strpos($send, 'pg_order_paid_mail_amount('), 'before the amount is worked out');
+}

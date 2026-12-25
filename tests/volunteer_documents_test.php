@@ -124,7 +124,11 @@ function test_volunteer_doc_form_is_a_multipart_post_with_the_programme_kinds()
 	pg_assert_contains('<option value="A&lt;b&gt;">A&lt;b&gt;</option>', $html, 'a kind escaped');
 	pg_assert_contains('name="valid_until"', $html, 'the date');
 	pg_assert_contains('type="file"', $html, 'the file');
-	pg_assert_contains('accept=".pdf,.jpg,.jpeg,.png,.webp,', $html, 'the types offered');
+	pg_assert_contains('accept=".pdf,.jpg,.jpeg,.png,.webp"', $html, 'the types offered');
+	pg_assert_contains(' aria-describedby="vo_doc_9_file-takes" data-pg-file-box="', $html, 'the box says its rule');
+	pg_assert_contains('>PDF, JPG, PNG or WebP, up to ', $html, 'the line');
+	pg_assert_contains('Only you and the coordinators can open it.', $html, 'who may open it');
+	pg_assert_contains('pg_file_box_inject($vo_content)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/volunteer.php'), 'the check comes with the page of the link');
 	pg_assert_same('', pg_volunteer_doc_form_html($form, pg_volunteer_page_secure_classes(), array('id' => 9), array()), 'no form when no role needs a document');
 	pg_assert_contains('form-control form-control-sm', pg_volunteer_doc_form_html($form, pg_volunteer_page_site_classes(), array('id' => 9), array('X')), 'the site\'s look in My Account');
 }

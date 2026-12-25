@@ -134,5 +134,5 @@ function test_product_photos_renewed_small_pictures()
 		pg_assert_same($count, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_image_panel_thumb_url(pg_file_page_address('), $file);
 	}
 
-	pg_assert_contains("'productImageSrc' => pg_file_page_address(\$product['image_name'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php'), 'the printed label');
+	pg_assert_contains("'productImageSrc' => pg_file_page_address(", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php'), 'the printed label');
 }

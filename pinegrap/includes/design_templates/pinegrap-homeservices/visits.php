@@ -597,7 +597,7 @@ $visit_widgets = array(
     ),
 
     'my_visits_list' => $visit_list('my_visits', false,
-        lang('No visit bookings yet. Choose a service and a day, and we confirm your visit within a working day.')),
+        lang('No visit requests yet. Choose a service and a day, and we confirm your visit within a working day.')),
 
     'staff_visits_list' => $visit_list('staff_visits', true, lang('No visit bookings yet.')),
 

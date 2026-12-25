@@ -17,7 +17,7 @@
  * An assignment is a record of the Assignments form, sent by a signed-in
  * student from the course's classroom; only its sender and the staff open
  * it (submitter_only). Both carry an office-use-only Status the staff
- * change (Requested, Enrolled, Waitlisted, Declined; Submitted, Needs
+ * change (Requested, Enrolled, Waitlisted, Declined; Sent, Needs
  * revision, Passed); the messages and the feedback under them are the
  * page's comments, mailed to the student and to the school.
  *
@@ -247,7 +247,8 @@ $study_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Statuses'), array(
                             $heading('h2', lang('What the status means'), 'h6 fw-bold mb-2'),
-                            $para(lang('Submitted: waiting for the instructor. Needs revision: read the feedback and send a new version. Passed: well done.'), 'small text-body-secondary mb-0'),
+                            // The words of $assignment_statuses, as the badge writes them.
+                            $para(lang(array('string' => '{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.', 'vars' => $assignment_statuses)), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -619,7 +620,7 @@ $study_widgets = array(
     // The assignment: the course, the work (a link, a file or both) and a
     // note. Name and e-mail come from the student's account. The Status is
     // the instructor's (office use only); every project starts as
-    // Submitted.
+    // Sent.
     'assignment_form' => array(
         'page'   => 'assignment',
         'slug'   => 'form',

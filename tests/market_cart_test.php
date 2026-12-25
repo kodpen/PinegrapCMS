@@ -153,7 +153,7 @@ function test_market_cart_wiring()
 	pg_assert_contains("\$price = pg_market_cart_price(\$product['price'], \$product['id']);", $ecommerce, 'a new line is priced in the market');
 	pg_assert_contains(": pg_market_cart_price(\$order_items[\$key]['product_price'], \$order_items[\$key]['product_id']);", $ecommerce, 'the prices refresh in the market');
 	pg_assert_contains("return pg_market_cart_tiers_for(pg_market_cart(), \$tiers);", $ecommerce, 'the ladder is in the cart currency');
-	pg_assert_same(3, substr_count($ecommerce, 'pg_market_cart_member_prices(pg_erp_member_prices())'), 'member prices at the rate');
+	pg_assert_same(4, substr_count($ecommerce, 'pg_market_cart_member_prices(pg_erp_member_prices())'), 'member prices at the rate');
 
 	foreach (array('shipping.php' => 2, 'shipping_method.php' => 1, 'get_shipping_method.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), '$shipping_cost = pg_market_cart_amount($shipping_cost);'), $file . ': every copy of the shipping formula');

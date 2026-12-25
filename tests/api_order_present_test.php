@@ -243,6 +243,12 @@ function test_api_order_present_the_payment_state()
 	pg_assert_false(strpos(api_order_select(array()), 'paid_at') !== false, 'left out when it does not');
 	pg_assert_same('datetime?', api_order_schema()['payment']['paid_at']);
 	pg_assert_same('boolean?', api_order_schema()['payment']['awaiting_payment']);
+
+	// A counter sale paid at the till whose money is not recorded yet.
+	pg_assert_same(null, $payment['to_record'], 'null on a site without the columns');
+	pg_assert_same(true, api_order_present(array('payment_to_record' => '1') + $row)['payment']['to_record']);
+	pg_assert_same(false, api_order_present(array('payment_to_record' => '0') + $row)['payment']['to_record']);
+	pg_assert_same('boolean?', api_order_schema()['payment']['to_record']);
 }
 
 // GET /orders/{id} lists the lines View Order lists: a line a shopper saved

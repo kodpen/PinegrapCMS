@@ -246,7 +246,7 @@ function test_sms_campaign_screen_uses_the_body_limit()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php');
 
 	pg_assert_contains('pg_sms_campaign_body_limit(', $source);
-	pg_assert_contains('$body_limit)', $source, 'the save check gets the limit');
+	pg_assert_contains(': $start_at, $body_limit,', $source, 'the save check gets the limit');
 	pg_assert_contains('data-pg-sms-limit', $source, 'the counter');
 	pg_assert_true(strpos($source, 'maxlength="\' . (int) pg_sms_max_length()') === false, 'the box is not given the whole layer limit');
 	pg_assert_true(strpos($source, 'maxlength="\' . (int) $body_limit') === false, 'no maxlength: it counts an emoji as two, the counter and the server as one');

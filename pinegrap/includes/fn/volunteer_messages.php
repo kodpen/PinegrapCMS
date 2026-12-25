@@ -439,7 +439,7 @@ function pg_volunteer_document_notices_run($today)
     $coordinators = array();
 
     foreach ((array) db_items("SELECT volunteer_documents.id, volunteer_documents.kind, volunteer_documents.valid_until, volunteer_documents.notice_sent,
-            volunteers.programme_id, contacts.first_name, contacts.last_name, contacts.email_address, volunteer_programmes.name AS programme, volunteer_programmes.coordinators
+            volunteers.programme_id, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address, volunteer_programmes.name AS programme, volunteer_programmes.coordinators
         FROM volunteer_documents
         INNER JOIN volunteers ON volunteers.id = volunteer_documents.volunteer_id
         INNER JOIN volunteer_programmes ON volunteer_programmes.id = volunteers.programme_id
@@ -464,8 +464,7 @@ function pg_volunteer_document_notices_run($today)
         $text = function ($who) use ($row) {
             return pg_volunteer_document_notice_text($row['kind'], get_absolute_time(array('timestamp' => strtotime((string) $row['valid_until']), 'type' => 'date', 'format' => 'plain_text')), $who);
         };
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-        $name = ($name !== '') ? $name : (string) $row['email_address'];
+        $name = _pg_volunteer_row_name($row);
 
         if (validate_email_address((string) $row['email_address'])) {
             _pg_volunteer_mail((string) $row['email_address'], function () use ($text, $row) {

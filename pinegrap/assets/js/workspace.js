@@ -20514,6 +20514,12 @@
                 main.appendChild(self.designNode(message));
             }
 
+            // The pictures, videos and documents an answer made: the cards
+            // of the panel's Assistant (pg_assistant_cards.js).
+            if (message.made && window.pgAssistantCards) {
+                main.appendChild(window.pgAssistantCards.made(message.made));
+            }
+
             // A permission the agent's application lacks: the same card as
             // in the panel's Assistant (pg_assistant_permission.js).
             if (message.permission && window.pgAssistantPermission) {

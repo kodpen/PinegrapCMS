@@ -412,7 +412,7 @@ function pg_tax_zone_form_overlap_box(array $lines)
  * @param string     $status_rows     More Summary rows (pg_tax_zone_form_status_row()), HTML
  * @return string  HTML
  */
-function pg_tax_zone_form_cards($values, $country_options, $state_options, $errors = array(), $status_rows = '')
+function pg_tax_zone_form_cards($values, $country_options, $state_options, $errors = array(), $status_rows = '', $states_hint = '')
 {
     $name = ($values === null) ? '' : (string) ($values['name'] ?? '');
 
@@ -472,7 +472,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                 <div class="card-body pt-0">
                                     <label for="allowed_states" class="form-label">' . lang('States') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple" aria-describedby="allowed_states_help">' . $state_options . '</select>' . pg_fields_script() . '
-                                    <div class="form-text" id="allowed_states_help">' . h(pg_tax_zone_form_states_help()) . '</div>
+                                    <div class="form-text" id="allowed_states_help">' . h(pg_tax_zone_form_states_help()) . '</div>' . $states_hint . '
                                 </div>
                             </div>
                         </div>

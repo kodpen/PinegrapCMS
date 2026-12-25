@@ -13,8 +13,10 @@
 // to refuse a file at the box before anything is sent. Both read the types
 // and the size from the functions the server's own check reads
 // (pg_pfu_rule_extensions() and pg_pfu_size_cap() for a product form,
-// pg_coll_image_types() for a form's image field, pg_upload_limits() for
-// both), so the line never promises what the check refuses. The server's
+// pg_coll_image_types() for a form's image field,
+// pg_review_photo_extensions() for a review's photo, pg_volunteer_doc_types()
+// and pg_volunteer_doc_cap() for a volunteer's document, pg_upload_limits()
+// for all), so the line never promises what the check refuses. The server's
 // check does not depend on anything here.
 //
 // Not in the functions.php manifest: loaded with require_once by the places
@@ -105,6 +107,23 @@ function pg_file_box_for_field($page_id, $field_id)
     $kinds = pg_coll_field_kinds((int) $page_id);
 
     return pg_file_box_for_kind($kinds[(int) $field_id]['kind'] ?? '');
+}
+
+/**
+ * What the attachment box of a comment form takes: a photo on a product
+ * review, else any file, as add_comment.php checks it.
+ *
+ * @param bool       $review the thread is a product's reviews (pg_review_gate_applies())
+ * @param array|null $limits pg_upload_limits()
+ * @return array pg_file_box_takes()
+ */
+function pg_file_box_for_comment($review, $limits = null)
+{
+    if (!is_array($limits)) {
+        $limits = pg_upload_limits();
+    }
+
+    return pg_file_box_takes($review ? pg_review_photo_extensions() : array(), $limits['file_max'] ?? 0, $limits);
 }
 
 /**
@@ -378,10 +397,7 @@ function pg_file_box_is_line($node)
 
 /**
  * The file boxes of a designed form, after pg_cf_apply_field_bindings() has
- * named them by their fields. A line the design holds takes the words of the
- * box nearest to it and stays as it was drawn: styled, moved or hidden. A
- * box without one, as in every form designed before the line was, gets it
- * after it, for this drawing only; the stored design is not changed.
+ * named them by their fields (pg_file_box_draw()).
  *
  * @param array $tree
  * @param array $map pg_cf_field_map()
@@ -396,6 +412,20 @@ function pg_file_box_draw_form(&$tree, $map)
         }
     }
 
+    pg_file_box_draw($tree, $takes);
+}
+
+/**
+ * The file boxes of a design, found by the names they post. A line the design holds takes the words of the
+ * box nearest to it and stays as it was drawn: styled, moved or hidden. A
+ * box without one, as in every form designed before the line was, gets it
+ * after it, for this drawing only; the stored design is not changed.
+ *
+ * @param array $tree
+ * @param array $takes a box's name => pg_file_box_takes()
+ */
+function pg_file_box_draw(&$tree, array $takes)
+{
     // Every box and every line, as paths of child indexes, in document order.
     $boxes = array();
     $lines = array();

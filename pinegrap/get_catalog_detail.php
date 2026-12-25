@@ -103,7 +103,7 @@ function get_catalog_detail($properties) {
                 selection_type,
                 shippable,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder,
                 out_of_stock_message
             FROM products
@@ -304,7 +304,7 @@ function get_catalog_detail($properties) {
                 products.selection_type,
                 products.shippable,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.backorder,
                 products.out_of_stock_message,
                 products.timestamp AS last_modified_timestamp

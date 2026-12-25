@@ -21,7 +21,7 @@ priority: 6
 - Checkout: where the box is not offered, one line tells the customer to send the certificate to the shop.
 
 ## Which steps are there? (claim as `[plan:tax-exemption-certificates] TE1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. TE1 waits for FS1 of `open-version-final-shape` and its turn on the migration file.
+The plan's holder marks lines `free`; a line without the word waits. TE1 waits for its turn on the migration file.
 
 - TE1 (S) The table and the function. The schema step, in `baseline.sql` too, rerun twice; `includes/fn/tax_exemption.php` with the pure rule and its readers; the contact's erasure removes its rows. Red tests first: place, last day, time zone.
 - TE2 (M) after TE1: the contact card's part, and `tax_exemptions` on the API's contact (read and write under the customers permissions). Screen check.

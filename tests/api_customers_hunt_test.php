@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 
 // escape() asks the connection class; without a database it falls back to
 // addslashes() once the class exists.
@@ -180,5 +181,31 @@ function test_api_customers_opt_in_reaches_every_contact_of_the_address()
 		pg_assert_true(($call !== false) && ($stop !== false) && ($call > $stop), $handler . ' passes the opt-in on after the rehearsal stop');
 		pg_assert_true(strpos($source, 'api_customer_opt_in_sent($params)') !== false, $handler . ' passes on only an opt-in that was sent');
 
+	}
+}
+
+// ?phone= finds a number in every spelling the phone search knows, in the
+// three phone columns, and only beside the owner's row rule.
+function test_api_customers_list_finds_a_phone()
+{
+	pg_assert_same('+44 20 7946 0958', api_phone_from_query(' 44 20 7946 0958'), 'a + that was not encoded');
+	pg_assert_same('020 7946 0958', api_phone_from_query('020 7946 0958'), 'as typed');
+	pg_assert_same('+44 20 7946 0958', api_phone_from_query('+44 20 7946 0958 '), 'as typed, encoded');
+
+	foreach (array(' 44 20 7946 0958', '+442079460958', '0044 20 7946 0958', '(020) 7946-0958') as $typed) {
+		pg_assert_same('2079460958', pg_phone_search_national(api_phone_from_query($typed)), $typed);
+	}
+
+	pg_assert_contains("api_phone_from_query(\$raw)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/router.php'), 'read before the blanks at the ends are cut');
+
+	$list = api_customers_hunt_test_source('api_customers_list');
+	pg_assert_contains('$where[] = pg_contact_phone_search_sql($phone);', $list, 'the shared search');
+	pg_assert_true(strpos($list, '$where[] = $owner;') !== false, 'beside the owner\'s rule');
+	pg_assert_contains("if (pg_phone_search_national(\$phone) === '') {", $list, 'a text that is no number is refused');
+
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'customers.list') {
+			pg_assert_true(in_array('phone', array_column($route['params'], 'name'), true), 'the route takes it, and with it the document and the MCP tool');
+		}
 	}
 }

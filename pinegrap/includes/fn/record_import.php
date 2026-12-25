@@ -670,6 +670,11 @@ function pg_record_import_preview($user, $page_id, $path, $options)
 
     unset($_SESSION['software']['liveforms'][PG_RECORD_IMPORT_LIVEFORM]);
 
+    // The file gives a record another e-mail address: the preview says that
+    // the account that sent the record goes on seeing it.
+    $state['address'] = (bool) array_intersect_key($state['fields'], array_flip(array_map('intval',
+        (array) db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (contact_field = 'email_address')"))));
+
     $kept = @fclose($plan);
 
     if (($message === '') && (!$kept || !pg_record_import_state_write($token, $state))) {

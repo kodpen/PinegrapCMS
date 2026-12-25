@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/reservation_spots.php');
@@ -74,13 +75,53 @@ function pg_calendar_event_date_gone_now($event_id, $number)
 }
 
 /**
- * When a message set from an event's start goes, as
- * create_auto_email_campaigns() works it out: the length before or after the
- * start, then on to the profile's time of day in the same direction. Pure.
+ * The event a placed order's line prints, as get_calendar_event() gives it.
+ * Once its date is no longer on the calendar the line says so: after the
+ * time of a date taken out of a series, in place of the name of a deleted
+ * event, of which the order keeps only the id. Pure but for lang().
+ *
+ * @param array|false $event get_calendar_event(), false for a deleted event
+ * @param bool        $gone  pg_calendar_event_date_gone_now()
+ * @return array name (plain text) and date_and_time_range (HTML) at least
+ */
+function pg_calendar_event_order_line_event($event, $gone)
+{
+    $text = lang('This event date is no longer on the calendar.');
+
+    if (!is_array($event)) {
+        return array('name' => $text, 'date_and_time_range' => '');
+    }
+
+    if ($gone) {
+        $event['date_and_time_range'] .= ' - ' . h($text);
+    }
+
+    return $event;
+}
+
+/**
+ * pg_calendar_event_order_line_event() of an order line's event and date.
+ *
+ * @param int $event_id
+ * @param int $number
+ * @return array
+ */
+function pg_calendar_event_order_line($event_id, $number)
+{
+    return pg_calendar_event_order_line_event(
+        pg_calendar_event_reserved((int) $event_id, (int) $number),
+        pg_calendar_event_date_gone_now($event_id, $number)
+    );
+}
+
+/**
+ * When a message set from an event's start or end goes, as
+ * create_auto_email_campaigns() works it out: the length before or after
+ * that moment, then on to the profile's time of day in the same direction. Pure.
  *
  * @param array $profile schedule_period, schedule_length, schedule_unit,
  *                       schedule_time ('00:00:00' for none)
- * @param int   $base    the event's start
+ * @param int   $base    the event's start or end
  * @return int
  */
 function pg_calendar_event_message_start(array $profile, $base)
@@ -106,13 +147,13 @@ function pg_calendar_event_message_start(array $profile, $base)
 
 /**
  * A waiting message's time once its event has moved. One that stands where
- * its profile put it is worked out again from the new start; one a person
+ * its profile put it is worked out again from the new moment; one a person
  * gave another time, or whose profile changed since, moves by as many days
  * as the event did. Pure.
  *
  * @param int   $stored    the message's time
- * @param int   $was       the event's start before
- * @param int   $now_start the event's start now
+ * @param int   $was       the event's start before, or its end, as the profile counts
+ * @param int   $now_start the same moment now
  * @param array $profile
  * @return int
  */
@@ -132,12 +173,12 @@ function pg_calendar_event_message_moved_start($stored, $was, $now_start, array 
 }
 
 /**
- * The messages that wait for an event and are timed from its start, each
- * with the start its date has now. Read before the event is saved and
+ * The messages that wait for an event and are timed from its start or its
+ * end, each with that moment of its date as it is now. Read before the event is saved and
  * handed to pg_calendar_event_messages_follow() after.
  *
  * @param int $event_id
- * @return array email_campaigns rows with their profile's schedule and event_start
+ * @return array email_campaigns rows with their profile's schedule and event_moment
  */
 function pg_calendar_event_messages_waiting($event_id)
 {
@@ -149,47 +190,48 @@ function pg_calendar_event_messages_waiting($event_id)
             email_campaign_profiles.schedule_period,
             email_campaign_profiles.schedule_length,
             email_campaign_profiles.schedule_unit,
-            email_campaign_profiles.schedule_time
+            email_campaign_profiles.schedule_time,
+            email_campaign_profiles.schedule_base
         FROM email_campaigns
         INNER JOIN email_campaign_profiles ON email_campaign_profiles.id = email_campaigns.email_campaign_profile_id
         WHERE
             (email_campaigns.action = 'calendar_event_reserved')
             AND (email_campaigns.action_item_id = '" . (int) $event_id . "')
             AND (email_campaigns.status IN ('ready', 'paused'))
-            AND (email_campaign_profiles.schedule_base = 'calendar_event_start_time')");
+            AND (email_campaign_profiles.schedule_base IN ('calendar_event_start_time', 'calendar_event_end_time'))");
 
     foreach ($rows as $i => $row) {
-        $rows[$i]['event_start'] = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number']);
+        $rows[$i]['event_moment'] = pg_calendar_event_date_moment($event_id, $row['calendar_event_recurrence_number'], $row['schedule_base']);
     }
 
     return $rows;
 }
 
 /**
- * The start of one date of an event as stored now, read once for each of
+ * The start or the end of one date of an event as stored now, read once for each of
  * the messages of a date.
  *
- * @param int  $event_id
- * @param int  $number
- * @param bool $forget   whether to read the event again (it was saved)
+ * @param int    $event_id
+ * @param int    $number
+ * @param string $base     schedule_base: the event's start or its end
+ * @param bool   $forget   whether to read the event again (it was saved)
  * @return int 0 when the event is gone
  */
-function pg_calendar_event_date_start($event_id, $number, $forget = false)
+function pg_calendar_event_date_moment($event_id, $number, $base, $forget = false)
 {
-    static $starts = array();
+    static $events = array();
 
     if ($forget) {
-        $starts = array();
+        $events = array();
     }
 
     $key = (int) $event_id . ':' . (int) $number;
 
-    if (!isset($starts[$key])) {
-        $event = get_calendar_event((int) $event_id, (int) $number);
-        $starts[$key] = is_array($event) ? (int) strtotime((string) $event['start_date_and_time']) : 0;
+    if (!isset($events[$key])) {
+        $events[$key] = get_calendar_event((int) $event_id, (int) $number);
     }
 
-    return $starts[$key];
+    return pg_calendar_event_base_time($events[$key], $base);
 }
 
 /**
@@ -205,10 +247,10 @@ function pg_calendar_event_messages_follow($event_id, array $waiting)
     $forget = true;
 
     foreach ($waiting as $row) {
-        $start = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number'], $forget);
+        $moment = pg_calendar_event_date_moment($event_id, $row['calendar_event_recurrence_number'], $row['schedule_base'], $forget);
         $forget = false;
         $stored = pg_messages_campaign_start_time($row['start_time']);
-        $moved_start = pg_calendar_event_message_moved_start($stored, $row['event_start'], $start, $row);
+        $moved_start = pg_calendar_event_message_moved_start($stored, $row['event_moment'], $moment, $row);
 
         if ($moved_start === $stored) {
             continue;
@@ -231,42 +273,44 @@ function pg_calendar_event_messages_follow($event_id, array $waiting)
 }
 
 /**
- * When a flow's Wait box that counts from the reserved start waits until
- * once its event has moved: its time before the new start, on to its time of
- * day. A moment that has passed while the event is still to come is now, as
- * a waiting campaign goes at once; it leaves a wait alone whose new start
+ * When a flow's Wait box that counts from the reserved start or end waits
+ * until once its event has moved: its time before the new moment, on to its
+ * time of day. A moment that has passed while the event is still to come is now, as
+ * a waiting campaign goes at once; it leaves a wait alone whose new moment
  * has passed too. Null for a box that waits on anything else. Pure but for
  * the site's zone.
  *
  * @param array $config the box's settings
- * @param int   $start  the event's start now
+ * @param int[] $moments the moments that moved: start_at, end_at => unix time now
  * @param int   $now
  * @return int|null unix time
  */
-function pg_calendar_event_flow_wait_moved($config, $start, $now)
+function pg_calendar_event_flow_wait_moved($config, array $moments, $now)
 {
     $config = ws_flow_delay_normalize($config);
 
-    if (($config['mode'] !== 'until') || !preg_match('/^\{\{\s*trigger\.start_at\s*\}\}$/', $config['at'])) {
+    if (($config['mode'] !== 'until') || !preg_match('/^\{\{\s*trigger\.(start_at|end_at)\s*\}\}$/', $config['at'], $match) || !isset($moments[$match[1]])) {
         return null;
     }
 
-    $until = ws_flow_delay_at_time((int) $start - ws_flow_delay_minutes($config) * 60, $config['time']);
+    $moment = (int) $moments[$match[1]];
+
+    $until = ws_flow_delay_at_time($moment - ws_flow_delay_minutes($config) * 60, $config['time']);
 
     if ($until > (int) $now) {
         return $until;
     }
 
-    return ((int) $start > (int) $now) ? (int) $now : null;
+    return ($moment > (int) $now) ? (int) $now : null;
 }
 
 /**
  * Moves the open flow runs a reservation started with the event: the start
- * they carry, which their later boxes write, and a Wait box that counts from
- * it.
+ * and the end they carry, which their later boxes write, and a Wait box that
+ * counts from one of them.
  *
  * @param int $event_id
- * @return int how many runs took the new start
+ * @return int how many runs took a new start or end
  */
 function pg_calendar_event_flow_runs_follow($event_id)
 {
@@ -290,17 +334,27 @@ function pg_calendar_event_flow_runs_follow($event_id)
             continue;
         }
 
-        $start = pg_calendar_event_date_start($event_id, $payload['recurrence_number'] ?? 0, $forget);
-        $forget = false;
-        $start_at = gmdate('Y-m-d\TH:i:s\Z', $start);
+        $moments = array();
 
-        if (($start <= 0) || ((string) ($payload['start_at'] ?? '') === $start_at)) {
+        foreach (array('start_at' => 'calendar_event_start_time', 'end_at' => 'calendar_event_end_time') as $key => $base) {
+            $moment = pg_calendar_event_date_moment($event_id, $payload['recurrence_number'] ?? 0, $base, $forget);
+            $forget = false;
+
+            // A run begun before the event carried its end has none to move.
+            if (($moment > 0) && (($key === 'start_at') || isset($payload[$key])) && ((string) ($payload[$key] ?? '') !== gmdate('Y-m-d\TH:i:s\Z', $moment))) {
+                $moments[$key] = $moment;
+            }
+        }
+
+        if (!$moments) {
             continue;
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-        $context['event_payload']['start_at'] = $start_at;
+        foreach ($moments as $key => $moment) {
+            $context['event_payload'][$key] = gmdate('Y-m-d\TH:i:s\Z', $moment);
+        }
 
         db_q(
             "UPDATE ws_flow_runs SET context = ? WHERE (id = ?) AND (status IN ('running', 'waiting'))",
@@ -315,7 +369,7 @@ function pg_calendar_event_flow_runs_follow($event_id)
             }
 
             $node = ws_flow_graph_node($graph, $step['node_id']);
-            $until = $node ? pg_calendar_event_flow_wait_moved($node['config'] ?? array(), $start, $now) : null;
+            $until = $node ? pg_calendar_event_flow_wait_moved($node['config'] ?? array(), $moments, $now) : null;
 
             if ($until === null) {
                 continue;
@@ -724,10 +778,11 @@ function pg_calendar_event_places_sold($event_id)
  * deleted. Plain text.
  *
  * @param int  $places
- * @param bool $told   whether they are to be told by e-mail
+ * @param bool $told   whether they are to be told
+ * @param bool $texts  whether those without an address are told by text
  * @return string '' when nobody reserved
  */
-function pg_calendar_event_reserved_text($places, $told = false)
+function pg_calendar_event_reserved_text($places, $told = false, $texts = false)
 {
     if ((int) $places <= 0) {
         return '';
@@ -735,7 +790,9 @@ function pg_calendar_event_reserved_text($places, $told = false)
 
     if ($told) {
         return lang(array(
-            'string' => 'Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.',
+            'string' => $texts
+                ? 'Places reserved here: {var:1}. Those who reserved will be told by e-mail, or by text message where their order has no e-mail address. Refund their orders where needed.'
+                : 'Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.',
             'vars'   => array((int) $places)));
     }
 

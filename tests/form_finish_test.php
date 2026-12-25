@@ -140,3 +140,16 @@ function test_form_finish_every_door_keeps_the_status_change()
 		pg_assert_same($count, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_form_status_keep('), $file);
 	}
 }
+
+// A quiz begun on a phone and finished the next day: its sender reads the
+// result, as one sent in one go does.
+function test_form_finish_a_quiz_not_passed_says_so()
+{
+	$done = 'The form has been completed.';
+
+	pg_assert_contains('Your score was 20%', pg_form_finish_message($done, array('quiz' => '1', 'quiz_pass_percentage' => '60', 'quiz_score' => '20')), 'not passed');
+	pg_assert_same($done, pg_form_finish_message($done, array('quiz' => '1', 'quiz_pass_percentage' => '60', 'quiz_score' => '80')), 'passed');
+	pg_assert_same($done, pg_form_finish_message($done, array('quiz' => '1', 'quiz_pass_percentage' => '0', 'quiz_score' => '0')), 'nothing to pass');
+	pg_assert_same($done, pg_form_finish_message($done, array('quiz' => '0', 'quiz_pass_percentage' => '60', 'quiz_score' => '0')), 'no quiz');
+	pg_assert_same($done, pg_form_finish_message($done, null), 'a record that is gone');
+}
