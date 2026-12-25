@@ -263,11 +263,30 @@ function pg_support_request_find($conversation_id, $token)
  * waiting to be sent or one that failed, a mail of somebody else and an
  * answer that went only to somebody else stay with the team.
  *
- * @param array  $item           ws_mail_items row
+ * @param array           $item      ws_mail_items row
+ * @param string|string[] $addresses the customer's address, or each one they
+ *                                   had (pg_support_request_addresses())
+ * @return bool
+ */
+function pg_support_request_item_visible($item, $addresses)
+{
+    foreach ((array) $addresses as $address) {
+        if (pg_support_request_item_of($item, $address)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * pg_support_request_item_visible() for one address (pure).
+ *
+ * @param array  $item
  * @param string $customer_email
  * @return bool
  */
-function pg_support_request_item_visible($item, $customer_email)
+function pg_support_request_item_of($item, $customer_email)
 {
     $customer = mb_strtolower(trim((string) $customer_email));
 
@@ -296,18 +315,25 @@ function pg_support_request_item_visible($item, $customer_email)
  * mails or mails of others cannot push the customer's own off the page.
  * pg_support_request_item_visible() still decides each row.
  *
- * @param array $conversation   id, customer_email
- * @param bool  $has_send_state whether ws_mail_items has send_state
+ * @param array         $conversation   id, customer_email
+ * @param bool          $has_send_state whether ws_mail_items has send_state
+ * @param string[]|null $addresses      pg_support_request_addresses(); null for
+ *                                      customer_email alone
  * @return string
  */
-function pg_support_request_items_where($conversation, $has_send_state)
+function pg_support_request_items_where($conversation, $has_send_state, $addresses = null)
 {
-    $email = e(mb_strtolower(trim((string) ($conversation['customer_email'] ?? ''))));
+    $shown = array();
+
+    foreach (($addresses === null) ? array((string) ($conversation['customer_email'] ?? '')) : (array) $addresses as $address) {
+        $email = e(mb_strtolower(trim((string) $address)));
+        $shown[] = "(direction = 'in' AND LOWER(from_email) = '" . $email . "')
+            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
+            . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0)";
+    }
 
     return "conversation_id = '" . (int) ($conversation['id'] ?? 0) . "'
-        AND ((direction = 'in' AND LOWER(from_email) = '" . $email . "')
-            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
-        . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0))";
+        AND (" . ($shown ? implode("\n            OR ", $shown) : '1 = 0') . ")";
 }
 
 /**
@@ -318,18 +344,20 @@ function pg_support_request_items_where($conversation, $has_send_state)
  */
 function pg_support_request_items($conversation)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
+    $addresses = pg_support_request_addresses($conversation);
     $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
         . ($has_send_state ? ', send_state' : '')
         . (pg_schema_has('ws_mail_items', 'body_html') ? ', body_html' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
-        WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
+        WHERE " . pg_support_request_items_where($conversation, $has_send_state, $addresses) . "
         ORDER BY id DESC
         LIMIT " . PG_SUPPORT_REQUEST_PAGE_ITEMS);
-    $email = (string) $conversation['customer_email'];
 
-    return array_values(array_filter(array_reverse($rows), function ($item) use ($email) {
-        return pg_support_request_item_visible($item, $email);
+    return array_values(array_filter(array_reverse($rows), function ($item) use ($addresses) {
+        return pg_support_request_item_visible($item, $addresses);
     }));
 }
 

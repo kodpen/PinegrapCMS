@@ -229,23 +229,40 @@ function pg_explorer_file_usage_screen_open($screen, $role, $allowed)
 
 // Products and product groups keep every photo but the cover by file name
 // in their gallery tables (Edit Product, Edit Product Group). Each source
-// names the table, the column holding the owner's id, the owner's table and
-// the screen that edits it.
+// names the table, its column of the file's name, the one holding the owner's
+// id, the owner's table and the screen that edits it. The swatch of an
+// attribute's option and a product's picture of an option are kept so too.
 function pg_explorer_file_usage_gallery_sources()
 {
     return array(
         array(
             'xref' => 'products_images_xref',
+            'column' => 'file_name',
             'owner_column' => 'product',
             'owner_table' => 'products',
             'url' => 'edit_product.php?id=',
             'label' => lang('Product Gallery Photos')),
         array(
             'xref' => 'product_groups_images_xref',
+            'column' => 'file_name',
             'owner_column' => 'product_group',
             'owner_table' => 'product_groups',
             'url' => 'edit_product_group.php?id=',
-            'label' => lang('Product Group Gallery Photos')));
+            'label' => lang('Product Group Gallery Photos')),
+        array(
+            'xref' => 'product_attribute_options',
+            'column' => 'image_name',
+            'owner_column' => 'product_attribute_id',
+            'owner_table' => 'product_attributes',
+            'url' => 'edit_product_attribute.php?id=',
+            'label' => lang('Product Attribute Option Pictures')),
+        array(
+            'xref' => 'products_attributes_xref',
+            'column' => 'image_name',
+            'owner_column' => 'product_id',
+            'owner_table' => 'products',
+            'url' => 'edit_product.php?id=',
+            'label' => lang('Product Pictures by Attribute')));
 }
 
 // A column that holds one file name is matched whole: a LIKE would also
@@ -334,6 +351,19 @@ function pg_explorer_file_usage_contact_item($row)
         'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
         'note' => ($email !== $name) ? $email : '',
         'url' => 'edit_contact.php?id=' . (int) $row['id']);
+}
+
+// A version of an order line's proof: the order, the line's name and the
+// version as the note, linked to the line's block on View Order.
+function pg_explorer_file_usage_proof_item($row)
+{
+    $title = pg_product_title_text($row['short_description']);
+    $number = (string) $row['order_number'];
+
+    return array(
+        'name' => '#' . ((($number !== '') && ($number !== '0')) ? $number : (int) $row['order_id']),
+        'note' => trim((($title !== '') ? $title : (string) $row['product_name']) . ' · ' . lang(array('string' => 'Version {var:1}', 'vars' => array((int) $row['version'])))),
+        'url' => 'view_order.php?id=' . (int) $row['order_id'] . '#order_proof_' . (int) $row['order_item_id']);
 }
 
 // The tables of the shared list that hold one record a row, each with where
@@ -802,7 +832,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         // renaming or converting one drops it from the gallery.
         foreach (pg_explorer_file_usage_gallery_sources() as $usage_gallery) {
 
-            if (count($usage_columns($usage_gallery['xref'], array('file_name', $usage_gallery['owner_column']))) < 2) {
+            if (count($usage_columns($usage_gallery['xref'], array($usage_gallery['column'], $usage_gallery['owner_column']))) < 2) {
                 continue;
             }
 
@@ -810,7 +840,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
                 "SELECT DISTINCT " . $usage_gallery['owner_table'] . ".id, " . $usage_gallery['owner_table'] . ".name
                 FROM " . $usage_gallery['xref'] . "
                 INNER JOIN " . $usage_gallery['owner_table'] . " ON " . $usage_gallery['owner_table'] . ".id = " . $usage_gallery['xref'] . "." . $usage_gallery['owner_column'] . "
-                WHERE " . pg_explorer_file_usage_exact_where($usage_gallery['xref'], 'file_name', e($usage_name)) . "
+                WHERE " . pg_explorer_file_usage_exact_where($usage_gallery['xref'], $usage_gallery['column'], e($usage_name)) . "
                 ORDER BY " . $usage_gallery['owner_table'] . ".name
                 LIMIT " . ($usage_cap + 1));
 
@@ -895,6 +925,25 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
             'pg_explorer_file_usage_contact_item',
             function ($row) use ($user) {
                 return validate_contact_access($user, (int) $row['id']);
+            });
+    }
+
+    if ($usage_commerce && (count($usage_columns('order_item_proofs', array('file_id'))) == 1)) {
+        $usage_bound[] = array(
+            lang('Proofs of order lines'),
+            db_q(
+                "SELECT order_item_proofs.order_id, order_item_proofs.order_item_id, order_item_proofs.version, orders.order_number, order_items.product_name, products.short_description
+                FROM order_item_proofs
+                INNER JOIN orders ON orders.id = order_item_proofs.order_id
+                LEFT JOIN order_items ON order_items.id = order_item_proofs.order_item_id
+                LEFT JOIN products ON products.id = order_items.product_id
+                WHERE order_item_proofs.file_id = ?
+                ORDER BY order_item_proofs.id DESC
+                LIMIT " . $usage_window,
+                array($usage_file_id)),
+            'pg_explorer_file_usage_proof_item',
+            function ($row) {
+                return true;
             });
     }
 

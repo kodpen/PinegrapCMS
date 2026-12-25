@@ -36,6 +36,11 @@ function pg_list_run_marks($kind = 'contacts')
         return array();
     }
 
+    // For the products on file before the import, which its own are not.
+    if ($kind === 'products') {
+        return array('products' => (int) db_value("SELECT MAX(id) FROM products"));
+    }
+
     return array(
         'contacts' => (int) db_value("SELECT MAX(id) FROM contacts"),
         'users'    => (int) db_value("SELECT MAX(user_id) FROM user"),
