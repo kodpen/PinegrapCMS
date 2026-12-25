@@ -457,6 +457,9 @@ function erp_pdf_letters_settings_notice()
         $texts[] = defined($name) ? (string) constant($name) : '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $texts[] = pg_organization_phone();
+
     $letters = erp_pdf_letters_own($texts, array_column(erp_settings_documents(), 'current'));
 
     if (!$letters) {

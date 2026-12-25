@@ -94,9 +94,9 @@ function test_company_papers_day_company_in_force()
 	}
 
 	$old = array('name' => 'Alt GmbH', 'address_1' => 'Alte Str. 1', 'address_2' => '', 'city' => 'Hamburg', 'state' => '', 'zip_code' => '20095',
-		'country' => 'DE', 'tax_number' => 'DE111111111', 'tax_office' => '', 'logo' => '');
+		'country' => 'DE', 'phone' => '', 'tax_number' => 'DE111111111', 'tax_office' => '', 'logo' => '');
 	$new = array('name' => 'Neu GmbH', 'address_1' => 'Neue Str. 5', 'address_2' => 'Hof 2', 'city' => 'Berlin', 'state' => '', 'zip_code' => '10115',
-		'country' => 'DE', 'tax_number' => 'DE222222222', 'tax_office' => 'Berlin Mitte', 'logo' => 'neu.png');
+		'country' => 'DE', 'phone' => '', 'tax_number' => 'DE222222222', 'tax_office' => 'Berlin Mitte', 'logo' => 'neu.png');
 
 	pg_assert_same($old, $run[0], 'before the change: what it did not have stays empty');
 	pg_assert_same($new, $run[1], 'from the change on');

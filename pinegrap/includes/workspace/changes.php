@@ -849,6 +849,8 @@ function ws_change_types()
                 'organization_state'      => array('text', 100, lang('Organization State'), 'organization_state'),
                 'organization_zip_code'   => array('text', 10, lang('Organization Zip Code'), 'organization_zip_code'),
                 'organization_country'    => array('text', 100, lang('Organization Country'), 'organization_country'),
+                // Kept in config_text, read by ws_change_setting_record().
+                'organization_phone'      => array('text', 100, lang('Organization Phone'), '__organization_phone'),
                 'date_format'             => array('enum', array('month_day', 'day_month'), lang('Date Format'), 'date_format'),
                 'time_format'             => array('enum', array('twelve_hours', 'twenty_four_hours'), lang('Time Format'), 'time_format'),
                 'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
@@ -8715,8 +8717,8 @@ function ws_change_write_note($viewer, $action, $record, $values)
 
 /**
  * The site's settings as a record of kind setting: the fields of the named
- * list this site keeps, each under its column (a config_text switch under
- * __share_card), and id 1. Nothing else of the settings row is read.
+ * list this site keeps, each under its column (a config_text row under
+ * its name after two underscores), and id 1. Nothing else of the settings row is read.
  *
  * @param int $id
  * @return array|null
