@@ -144,7 +144,7 @@ if ($request === 'search_customers') {
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
         . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
-        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) . local_sale_account_number_or_sql('c.id', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -179,7 +179,7 @@ if ($request === 'search_customers') {
         }
     }
 
-    add_order_json(array('results' => $results));
+    add_order_json(array('results' => $results, 'number' => local_sale_number_held($user, $q)));
 }
 
 // Before the customer is drawn or billed: may the sale still be made to them.
@@ -351,7 +351,8 @@ $page_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_order.php';
 // else only has the till view. The choice is remembered in the browser.
 $default_mode = $can_erp ? 'belge' : 'kasa';
 
-$methods = local_sale_method_labels(local_sale_can_record($user) || !$erp_on);
+$can_record = local_sale_can_record($user);
+$methods = local_sale_method_labels($can_record || !$erp_on);
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
@@ -394,7 +395,8 @@ $config = array(
         'cancel' => lang('Cancel'),
         'change' => lang('Change due'),
         'short' => lang('Short'),
-        'cashShort' => lang('The amount received is {var:1} short of the total. Correct it or split the payment.'),
+        'cashShort' => pg_local_order_cash_short_text('{var:1}', $can_record),
+        'walkinOwes' => lang('No customer is picked: what is left unpaid is written to the walk-in account and names nobody. Pick a customer to record who owes it.'),
         'exact' => lang('Exact'),
         'complete' => lang('Complete the sale'),
         'completing' => lang('Completing…'),

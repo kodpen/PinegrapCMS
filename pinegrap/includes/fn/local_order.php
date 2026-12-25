@@ -754,6 +754,23 @@ function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $tota
 }
 
 /**
+ * What is said when the cash received is short of the total: to split the
+ * payment only where the sale can be split, by an operator whose payments are
+ * recorded in a till. The counter's screen, its check and the API's refusal
+ * say it.
+ *
+ * @param string $amount    the shortfall as text
+ * @param bool   $can_split local_sale_can_record()
+ * @return string
+ */
+function pg_local_order_cash_short_text($amount, $can_split)
+{
+    return $can_split
+        ? lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array($amount)))
+        : lang(array('string' => 'The amount received is {var:1} short of the total. Correct it to complete the sale.', 'vars' => array($amount)));
+}
+
+/**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
  * the total the screen showed, cash received short of the total, and a split
@@ -826,7 +843,7 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     $short = local_sale_cash_short($pay_method_in, pg_local_order_round($input['received'] ?? 0), min($total, pg_cash_rounding($total)));
 
     if ($short > 0) {
-        return local_sale_fail(lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array(local_sale_money_text($short)))), array('field' => 'received', 'level' => 'warning'));
+        return local_sale_fail(pg_local_order_cash_short_text(local_sale_money_text($short), local_sale_can_record($user)), array('field' => 'received', 'level' => 'warning'));
     }
 
     // A split payment is checked before the sale is claimed: a part that
