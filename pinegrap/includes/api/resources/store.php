@@ -407,6 +407,8 @@ function api_store_zone_present($row, $areas = array()) {
 		'item_rate'             => api_money($row['item_rate']),
 		'country_codes'         => isset($areas[$id]['countries']) ? $areas[$id]['countries'] : array(),
 		'states'                => isset($areas[$id]['states']) ? $areas[$id]['states'] : array(),
+		// Whether an enabled shipping method that has not ended ships to it.
+		'served'                => !empty($row['served']),
 		'updated_at'            => api_time($row['timestamp'])
 	);
 
@@ -423,6 +425,7 @@ function api_store_zone_schema() {
 		'item_rate'             => 'integer',
 		'country_codes'         => 'string[]',
 		'states'                => 'StoreState[]',
+		'served'                => 'boolean',
 		'updated_at'            => 'datetime?'
 	);
 
@@ -430,7 +433,9 @@ function api_store_zone_schema() {
 
 function api_store_zones_list($params) {
 
-	$rows = api_rows("SELECT * FROM zones ORDER BY name ASC, id ASC");
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+
+	$rows = api_rows("SELECT zones.*, " . pg_zone_served_sql() . " AS served FROM zones ORDER BY name ASC, id ASC");
 
 	$areas = api_store_zone_areas('zones', array_map(function ($row) { return $row['id']; }, $rows));
 
@@ -888,6 +893,10 @@ function api_store_zone_answer($kind, $id, $status_code = 200) {
 		api_ok(api_store_tax_zone_present($row, api_store_zone_areas('tax_zones', array($id))), $status_code);
 
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+
+	$row['served'] = api_row("SELECT " . pg_zone_served_sql() . " AS served FROM zones WHERE zones.id = '" . (int)$id . "'")['served'] ?? 0;
 
 	api_ok(api_store_zone_present($row, api_store_zone_areas('zones', array($id))), $status_code);
 

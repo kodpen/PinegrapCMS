@@ -10,8 +10,8 @@ module: launch_journey_site
 - It is judged each time from the tables, as the other steps are: made complete it leaves the card and "N of M", and it comes back when the last tax zone or method is deleted. Nothing is stored.
 
 ## What counts as missing?
-- `pg_launch_journey_taxes_shipping_missing()` (pure) gives the facts `tax_zone_missing`, `shipping_method_missing`, `zone_missing`, `zones_empty` and `products_no_zone`. The three about zones, their order and what they open: `no-zone-said-early.md`.
-- The first two are asked with Site Settings › Ecommerce's own queries, `pg_tax_zone_covers_sql()` and `pg_shipping_method_reaches_sql()` (`includes/fn/commerce_settings_fold.php`), so the two never disagree: a zone without a country and a method without a zone count as none. "Rates by the buyer's country" on counts as a tax.
+- `pg_launch_journey_taxes_shipping_missing()` (pure) gives the facts `tax_zone_missing`, `shipping_method_missing`, `zone_missing`, `zones_empty`, `products_no_zone` and `zones_no_method` (names). Those about zones, their order and what they open: `no-zone-said-early.md`.
+- The first two are asked with Site Settings › Ecommerce's own queries, `pg_tax_zone_covers_sql()` and `pg_shipping_method_reaches_sql()` (`includes/fn/commerce_settings_fold.php`), so the two never disagree: a zone without a country, a method without a zone and a method past its end time count as none. "Rates by the buyer's country" on counts as a tax.
 - Not asked: the tax zone while Tax is off or nothing on sale is taxable; the method while Shipping is off or nothing on sale is shipped (downloads, tickets). With no product on sale yet both are asked.
 
 ## How does a shop that needs neither finish it?

@@ -163,6 +163,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'refunds_oldest'    => null,
         'low_stock'         => null,
         'no_zone'           => null,
+        'zone_method'       => null,
         'forms_today'       => null,
         'forms_week'        => null,
         'seo_critical'      => null,
@@ -197,6 +198,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // Products on sale that ship nowhere, by the products list's own rule.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
         $sig['no_zone'] = pg_product_no_zone_on_sale();
+
+        // The zones of goods on sale that no shipping method serves.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $sig['zone_method'] = pg_zone_unserved_on_sale();
 
         // Today against the same stretch of yesterday, which is what makes the
         // number mean something: eleven orders is good news or bad news depending
@@ -680,6 +685,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     foreach (pg_dashboard_brief_no_zone_advice($sig['no_zone']) as $greeting_zone_text) {
         $greeting_options[] = array('tier' => 1, 'topic' => 'no_zone', 'text' => $greeting_zone_text);
+    }
+
+    foreach (pg_dashboard_brief_zone_method_advice($sig['zone_method']) as $greeting_zone_text) {
+        $greeting_options[] = array('tier' => 1, 'topic' => 'zone_method', 'text' => $greeting_zone_text);
     }
 
     if ($has_perf && pg_dashboard_brief_pages_slower($sig['perf_today'], $sig['perf_before'])) {
@@ -2043,6 +2052,37 @@ function pg_dashboard_brief_no_zone_advice($no_zone)
     return array(($count === 1)
         ? lang(array('string' => '{var:1} cannot be shipped to any address until it is given a shipping zone with a country.', 'vars' => $products))
         : lang(array('string' => '{var:1} cannot be shipped to any address until they are given a shipping zone with a country.', 'vars' => $products)));
+}
+
+/**
+ * The greeting's advice about shipping zones no shipping method serves,
+ * escaped: their names, or, for a shop whose methods reach no country at
+ * all, that nothing can be shipped. Both open All Shipping Methods. Pure.
+ *
+ * @param array|null $unserved pg_zone_unserved_on_sale()
+ * @return array one escaped sentence, or none
+ */
+function pg_dashboard_brief_zone_method_advice($unserved)
+{
+    $names = (array) ($unserved['zones'] ?? array());
+
+    if (!$names) {
+        return array();
+    }
+
+    $link = function ($text) {
+        return '<a class="pg-brief-link" href="view_shipping_methods.php">' . h($text) . '</a>';
+    };
+
+    if (empty($unserved['method_set'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.',
+            'vars' => $link(lang('All Shipping Methods')))));
+    }
+
+    return array((count($names) === 1)
+        ? lang(array('string' => 'No shipping method serves the zone {var:1}, so the checkout refuses an address that only it covers.', 'vars' => $link($names[0])))
+        : lang(array('string' => 'No shipping method serves the zones {var:1}, so the checkout refuses an address that only they cover.', 'vars' => $link(pg_zone_names_text($names)))));
 }
 
 /**

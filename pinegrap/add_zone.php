@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -61,7 +62,7 @@ if (!$_POST || $errors) {
     <form name="form" action="add_zone.php" method="post">
         ' . get_token_field() . '
         ' . pg_zone_form_layout(
-            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'])),
+            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'no_method' => pg_product_list_ships())),
             '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
         ) . '
@@ -78,7 +79,7 @@ if (!$_POST || $errors) {
         $rates[$column] = pg_zone_form_rate($_POST[$column] ?? '');
     }
 
-    pg_store_zone_save(0, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id'], $products_given) or output_error('Query failed.');
+    $zone_id = pg_store_zone_save(0, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id'], $products_given) or output_error('Query failed.');
 
     log_activity(lang(array('string'=>'shipping zone ({var:1}) was created','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
 
@@ -94,6 +95,13 @@ if (!$_POST || $errors) {
 
     if ($no_member_notice !== '') {
         (new liveform('view_zones'))->add_warning(h($values['name']) . ': ' . h($no_member_notice));
+    } else {
+        // No method can have been given the new zone yet, so nothing ships there until one is.
+        $no_method_notice = pg_zone_no_method_notice($zone_id);
+
+        if ($no_method_notice !== '') {
+            (new liveform('view_zones'))->add_warning(h($values['name']) . ': ' . h($no_method_notice) . ' <a href="view_shipping_methods.php">' . h(lang('All Shipping Methods')) . '</a>');
+        }
     }
 
     // forward user to view zones screen

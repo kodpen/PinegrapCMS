@@ -564,6 +564,9 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                             </div>';
     }
 
+    // The No country mark comes first; the picker's change swaps the two.
+    $output_no_method = empty($summary['no_method']) ? '' : pg_zone_no_method_mark((int) ($summary['countries'] ?? 0) < 1);
+
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
@@ -598,7 +601,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 <div class="card-body pt-0">
                                     <label for="allowed_countries" class="form-label mt-3">' . lang('Allowed Countries') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple" aria-describedby="zone_member_warning">' . $country_options . '</select>
-                                    ' . pg_zone_form_member_warning((int) ($summary['countries'] ?? 0) > 0) . '
+                                    ' . pg_zone_form_member_warning((int) ($summary['countries'] ?? 0) > 0) . $output_no_method . '
                                 </div>
                             </div>
                             <div class="card mb-7">
@@ -632,6 +635,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 // The warning follows the countries: states alone match no address.
                                 var chosen = $(\'#allowed_countries option:selected\').length;
                                 document.getElementById(\'zone_member_warning\').classList.toggle(\'d-none\', chosen > 0);
+                                $(\'#zone_method_warning\').toggleClass(\'d-none\', chosen < 1);
                             });
                         </script>';
 }

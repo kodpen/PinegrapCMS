@@ -660,13 +660,19 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     if ($field === 'zones') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $unserved = pg_zone_unserved();
+
         if (!isset($quick_edit['zones']) || !pg_shipping_method_quick_zones_write($method, (array) $value, $user_id, $quick_edit['zones']['options'])) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
 
         $method = db_item(pg_shipping_method_list_sql($method_id));
+        $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()));
 
-        return pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        // The list shows it as a toast: the zones no method serves any more.
+        return ($left === '') ? $answer : $answer + array('notice_html' => h($left));
     }
 
     $change = pg_shipping_method_quick_change($method, $field, $value, pg_shipping_method_quick_ready());

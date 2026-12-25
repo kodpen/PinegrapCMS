@@ -179,17 +179,33 @@ function pg_tax_zone_covers_sql()
 }
 
 /**
- * The query that finds one enabled shipping method whose zone lists a
- * country; with none the checkout refuses every order that ships.
+ * The condition of a shipping method that serves its zones: switched on and
+ * not past its end time, as the checkout asks. A start time ahead, business
+ * addresses only or some weekdays still serve: the checkout opens those by
+ * itself, and the shop has set the zone up.
  *
+ * @param string $now SQL of the present time
+ * @return string SQL condition on shipping_methods
+ */
+function pg_shipping_method_serves_where($now = 'NOW()')
+{
+    return "shipping_methods.status = 'enabled' AND shipping_methods.end_time >= " . $now;
+}
+
+/**
+ * The query that finds one shipping method that serves
+ * (pg_shipping_method_serves_where()) a zone with a country; with none the
+ * checkout refuses every order that ships.
+ *
+ * @param string $now SQL of the present time
  * @return string
  */
-function pg_shipping_method_reaches_sql()
+function pg_shipping_method_reaches_sql($now = 'NOW()')
 {
     return "SELECT 1 FROM shipping_methods
         INNER JOIN shipping_methods_zones_xref ON shipping_methods_zones_xref.shipping_method_id = shipping_methods.id
         INNER JOIN zones_countries_xref ON zones_countries_xref.zone_id = shipping_methods_zones_xref.zone_id
-        WHERE shipping_methods.status = 'enabled' LIMIT 1";
+        WHERE " . pg_shipping_method_serves_where($now) . ' LIMIT 1';
 }
 
 /**

@@ -122,7 +122,7 @@ function test_taxes_shipping_missing()
 	pg_assert_same(array(true, false), $missing(array('shippable' => 0)), 'only downloads, tickets or bookings on sale');
 	pg_assert_same(array(false, true), $missing(array('taxable' => 0)), 'nothing on sale is taxed');
 	pg_assert_same(array(false, false), $missing(array('tax_on' => false, 'shippable' => 0)), 'finished with neither');
-	pg_assert_same(array('tax_zone_missing', 'shipping_method_missing', 'zone_missing', 'zones_empty', 'products_no_zone'), array_keys(pg_launch_journey_taxes_shipping_missing(array())), 'the facts');
+	pg_assert_same(array('tax_zone_missing', 'shipping_method_missing', 'zone_missing', 'zones_empty', 'products_no_zone', 'zones_no_method'), array_keys(pg_launch_journey_taxes_shipping_missing(array())), 'the facts');
 }
 
 // Site Settings and the step ask the tables with the same two queries.
