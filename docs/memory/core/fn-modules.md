@@ -968,6 +968,7 @@ description: Generated from the module field of the memory files: each includes/
 - `subscription_address_shop`: [[subscriptions-address-shop]]
 - `subscription_card_move`: [[subscriptions-card-moves-service]]
 - `subscription_card_saved`: [[subscriptions-overview]], [[subscriptions-save-card-checkout]]
+- `subscription_customer_price`: [[subscription-price-rise-hunt]], [[subscriptions-customer-price]]
 - `subscription_own_currency`: [[prices-with-tax-doors]], [[subscriptions-own-currency-tax]]
 - `subscription_renewal`: [[monthly-box-year-hunt]], [[order-campaign-mails-language]], [[order-part-whole-units]], [[pet-shop-hunt]], [[prices-with-tax-doors]], [[shop-off-renewals-wait]], [[subscriber-card-expires-hunt]], [[subscriptions-affiliate-commission]], [[subscriptions-held-renewal]], [[subscriptions-iyzico-replaced-card]], [[subscriptions-mails]], [[subscriptions-market-currency]], [[subscriptions-number-of-payments]], [[subscriptions-overview]], [[subscriptions-price-notice]], [[subscriptions-provider-keys]], [[subscriptions-renewal]], [[subscriptions-renewal-keeps]], [[subscriptions-renewal-not-sent]], [[subscriptions-renewal-tax-rate]], [[subscriptions-unreadable-card]], [[whole-units-renewal-expense-points-refund]]
 - `subscription_renewal_ask`: [[subscriptions-renewal-not-sent]]
