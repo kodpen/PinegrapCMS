@@ -18,8 +18,28 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Whether every reader of a channel could open a change's record.
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+/**
+ * Loads change_open.php, whether every reader of a channel could open a
+ * change's record: read by the functions that ask it and not with the
+ * module, which most requests load without telling a change.
+ */
+function ws_change_open_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+}
+
+/**
+ * The kinds whose record is, or will be, kept in a folder: a page or a file
+ * in its own, a submitted form in that of its form's page, a folder in the
+ * one above it.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_in_folder($type)
+{
+    return in_array((string) $type, array('form', 'record_new', 'page_new', 'form_new', 'file', 'folder'), true);
+}
 
 /**
  * Does an applied proposal's decision leave a kind's values out? A contact's
@@ -459,6 +479,7 @@ function ws_change_place_gated()
  */
 function ws_change_place_reached($viewer, $type, $row)
 {
+    ws_change_open_load();
     $id = (int) $row['record_id'];
     $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
     $named = function ($name) use ($values) {
@@ -603,6 +624,8 @@ function ws_change_sees($viewer, $type, $right, $row)
     // A submitted form has a right and a folder, its form's: both are asked,
     // of one not made yet too.
     if (in_array((string) $type, array('form', 'record_new'), true)) {
+        ws_change_open_load();
+
         return $asker || ws_change_folder_reached($viewer, $type, $row);
     }
 
@@ -814,6 +837,8 @@ function ws_change_decision_numbered($type)
 function ws_change_decision_number_told($type, $record_id, $channel_id, $values = array())
 {
     if (ws_change_decision_kind_alone($type)) {
+        ws_change_open_load();
+
         return in_array((int) $channel_id, ws_change_places($type, null, array('values' => $values)), true)
             || ws_channel_is_assistant_talk(ws_channel((int) $channel_id));
     }
@@ -863,6 +888,8 @@ function ws_change_decision_answer($type, $values, $lines)
  */
 function ws_change_decision_named($viewer, $type, $record, $channel, $change = array())
 {
+    ws_change_open_load();
+
     return ws_ai_pk_own_talk($channel, (int) $viewer['id']) || ws_change_readers_open($type, $record, $channel, $change);
 }
 

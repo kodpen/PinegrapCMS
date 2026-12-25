@@ -110,6 +110,7 @@ namespace {
 	}
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 	require_once(__DIR__ . '/helpers/source_reader.php');
 
 	/**
@@ -135,7 +136,7 @@ namespace {
 			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
 
-			foreach (array_merge($found[1], array('ws_change_decision_named', 'ws_change_sees', 'ws_change_place_reached', 'pg_folder_edit_access')) as $function) {
+			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_place_reached', 'pg_folder_edit_access')) as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
@@ -432,6 +433,18 @@ namespace {
 
 		foreach (array('page' => 'title', 'page_publish' => 'published', 'file' => 'content', 'comment' => 'reply', 'translation' => 'tr') as $type => $name) {
 			pg_assert_same('value', ws_change_decision_says($type, $name, 'update'), $type);
+		}
+	}
+
+	// Not loaded with the module: each function that asks loads it.
+	function test_workspace_change_open_is_loaded_where_it_is_asked()
+	{
+		$code = 'error_reporting(E_ALL & ~E_DEPRECATED); define("PG_FUNCTIONS_DIR", $argv[1]); require PG_FUNCTIONS_DIR . "/includes/workspace/change_names.php";'
+			. ' echo function_exists("ws_change_readers_open") ? "early" : "later"; ws_change_open_load(); echo function_exists("ws_change_readers_open") ? " there" : " missing";';
+		pg_assert_same('later there', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' 2>&1')));
+
+		foreach (array('ws_change_place_reached', 'ws_change_sees', 'ws_change_decision_number_told', 'ws_change_decision_named') as $function) {
+			pg_assert_contains('ws_change_open_load();', pg_test_function_source($function), $function);
 		}
 	}
 

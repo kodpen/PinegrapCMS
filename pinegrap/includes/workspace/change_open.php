@@ -295,19 +295,6 @@ function ws_change_comment_item_shown($item_type, $item_id)
 }
 
 /**
- * The kinds whose record is, or will be, kept in a folder: a page or a file
- * in its own, a submitted form in that of its form's page, a folder in the
- * one above it.
- *
- * @param string $type
- * @return bool
- */
-function ws_change_in_folder($type)
-{
-    return in_array((string) $type, array('form', 'record_new', 'page_new', 'form_new', 'file', 'folder'), true);
-}
-
-/**
  * The folders the record of ws_change_in_folder() lies in, or will once the
  * change is made: a new page waits among the drafts and goes to the folder it
  * names.
