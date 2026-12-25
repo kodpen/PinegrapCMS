@@ -3543,6 +3543,7 @@
     "Not available on this site: the hosting platform runs its CDN.": "Bu sitede kullanılamaz: CDN'i barındırma platformu yönetir.",
     "Not available this time": "Bu kez mümkün değil",
     "Not available: {why}": "Kullanılamıyor: {why}",
+    "Not before this field": "Bu alandan önce olamaz",
     "Not before today": "Bugünden önce olamaz",
     "Not billable": "Faturalanmaz",
     "Not blocked": "Engelli değil",

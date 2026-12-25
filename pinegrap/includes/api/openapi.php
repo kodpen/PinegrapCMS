@@ -1197,6 +1197,7 @@ function api_openapi_objects()
         'FormField'      => 'api_form_field_schema',
         'FormHtmlAllowed' => 'api_form_html_allowed_schema',
         'FormFieldKindTarget' => 'api_form_field_kind_target_schema',
+        'FormFieldNotBefore' => 'api_form_field_not_before_schema',
         'FormFieldUpload' => 'api_form_field_upload_schema',
         'FormSubmission' => 'api_form_submission_schema',
         'FormRecordView' => 'api_form_record_view_schema',

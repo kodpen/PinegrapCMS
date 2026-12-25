@@ -456,6 +456,11 @@ function api_form_field_present($row, $options = array()) {
 	$field['role']        = (isset($row['role']) && ((string)$row['role'] !== '')) ? (string)$row['role'] : null;
 	$field['writable']    = api_form_field_writable($row);
 
+	// "Not before this field": the date field a visitor's answer may not
+	// come before, set by api_form_fields_present(). Staff and the API are
+	// not held to it.
+	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
+
 	return $field;
 
 }
@@ -1163,6 +1168,13 @@ function api_form_fields_present($id) {
 		$key = (int)$field_row['id'];
 
 		$field_row['role'] = isset($roles[$key]) ? $roles[$key] : null;
+
+		$before = pg_cf_not_before_of($field_row, $field_rows);
+
+		$field_row['not_before'] = ($before === null) ? null : array(
+			'field'    => (string)$before['name'],
+			'same_day' => pg_cf_rules_clean($field_row['rules'], (string)$field_row['type'])['not_before']['same_day']
+		);
 
 		if (isset($field_row['kind']) && ($field_row['kind'] === 'reference') && array_key_exists((int)$field_row['child_form_id'], $targets)) {
 
@@ -3740,7 +3752,18 @@ function api_form_field_schema() {
 		'writable'        => array(
 			'create' => 'boolean',
 			'update' => 'boolean'
-		)
+		),
+		'not_before'      => 'FormFieldNotBefore?'
+	);
+
+}
+
+// The rule "Not before this field" of a date field.
+function api_form_field_not_before_schema() {
+
+	return array(
+		'field'    => 'string',
+		'same_day' => 'boolean'
 	);
 
 }
