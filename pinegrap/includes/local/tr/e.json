@@ -1313,6 +1313,7 @@
     "Enter the labels to follow, such as ready.": "İzlenecek etiketleri girin, örneğin ready.",
     "Enter the largest remainder as a whole amount in {var:1}, or 0.": "En büyük kalan tutarı {var:1} cinsinden tam sayı olarak ya da 0 girin.",
     "Enter the largest remainder as an amount in {var:1} with at most two decimals, or 0.": "En büyük kalan tutarı {var:1} cinsinden, en çok iki ondalıkla ya da 0 girin.",
+    "Enter the licence key": "Lisans anahtarını gir",
     "Enter the lock date as a date.": "Kilit tarihini tarih olarak girin.",
     "Enter the mailbox's IMAP server first.": "Önce posta kutusunun IMAP sunucusunu girin.",
     "Enter the mailbox's e-mail address.": "E-posta kutusunun e-posta adresini girin.",
