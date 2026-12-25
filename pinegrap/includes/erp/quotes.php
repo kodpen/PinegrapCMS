@@ -141,7 +141,8 @@ function erp_quote($quote_id)
     $invoice_email = waf_table_has_column('erp_accounts', 'invoice_email') ? 'a.invoice_email' : "''";
 
     $quote = db_item("SELECT q.*, a.title AS account_title, a.email AS account_email, " . $invoice_email . " AS invoice_email,
-            i.status AS invoice_status, i.full_number AS invoice_number
+            i.status AS invoice_status, i.full_number AS invoice_number,
+            i.currency AS invoice_currency, i.grand_total AS invoice_grand_total
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
@@ -204,6 +205,24 @@ function erp_quote_state($quote)
     }
 
     return $status;
+}
+
+/**
+ * How much more the quote comes to than the invoice made from it: lines taken
+ * off the draft, because only a part of the work is finished, are on no
+ * document and the quote makes no second one. Nothing for a quote without a
+ * live invoice, or for one in another currency. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return int  Minor units of the quote's currency, 0 for none
+ */
+function erp_quote_left_unbilled($quote)
+{
+    if ((erp_quote_state($quote) !== 'invoiced') || ((string) ($quote['invoice_currency'] ?? '') !== (string) $quote['currency'])) {
+        return 0;
+    }
+
+    return max(0, (int) $quote['grand_total'] - (int) ($quote['invoice_grand_total'] ?? 0));
 }
 
 /**

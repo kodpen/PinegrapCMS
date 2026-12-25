@@ -120,6 +120,22 @@
 
     /* ------------------------------------------------------------ parsing */
 
+    // erp_amount_long_fraction(): three or more digits behind a mark that
+    // cannot group thousands (0.085) are decimals.
+    function longFraction(digits) {
+        return /[.,][0-9]{3,}$/.test(digits) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(digits);
+    }
+
+    // erp_price_decimals_refusal(): a price that would lose a decimal, which
+    // the server refuses, so its line is not priced.
+    function priceTooFine(raw) {
+        if (!longFraction(String(raw || '').replace(/[^0-9.,]/g, ''))) {
+            return false;
+        }
+        var typed = window.pgTypedAmount(raw, { decimal: decimalMark }) || 0;
+        return Math.abs((typed * 100) - Math.round(typed * 100)) > 0.000001 * Math.max(1, Math.abs(typed));
+    }
+
     // erp_kurus(): both separators in either role; the last separator with at
     // most two digits behind it is the decimal point. Returns whole kurus.
     function parseKurus(raw) {
@@ -133,7 +149,7 @@
             return 0;
         }
         // Three digits behind the site's decimal mark are a fraction there.
-        if (countsThousandths(currentCurrency())) {
+        if (countsThousandths(currentCurrency()) || longFraction(digits)) {
             var typed = Math.floor(Math.round((window.pgTypedAmount(digits, { decimal: decimalMark }) || 0) * 1000) / 10);
             return negative ? -typed : typed;
         }
@@ -573,7 +589,7 @@
             var box = field(row, name);
             return box && !typedOk(box.value);
         });
-        if (refused) {
+        if (refused || (field(row, 'unit_price') && priceTooFine(field(row, 'unit_price').value))) {
             return { lineTotal: 0, discount: 0, net: 0, taxRate: 0, tax2Rate: 0, withholdingRate: 0, isEmpty: true };
         }
 

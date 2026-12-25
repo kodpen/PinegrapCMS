@@ -746,11 +746,12 @@ $st_contact_fields = function ($prefix) use ($row, $col, $field, $input) {
         $col(array($field($prefix . '-phone', lang('Phone'), $input($prefix . '-phone', 'tel', 'phone', 'tel', true, array('contact_field' => 'mobile_phone')))), '6'),
     ), '3');
 };
-// The arrival and departure dates, never before today.
+// The arrival and departure dates, never before today, nor the departure
+// before the arrival.
 $st_date_fields = function ($prefix) use ($row, $col, $field, $input, $st_not_before_today) {
     return $row(array(
         $col(array($field($prefix . '-arrival', lang('Arrival'), $input($prefix . '-arrival', 'date', 'arrival_date', 'off', true, $st_not_before_today))), '6'),
-        $col(array($field($prefix . '-departure', lang('Departure'), $input($prefix . '-departure', 'date', 'departure_date', 'off', true, $st_not_before_today))), '6'),
+        $col(array($field($prefix . '-departure', lang('Departure'), $input($prefix . '-departure', 'date', 'departure_date', 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'arrival_date', 'same_day' => true)))))), '6'),
     ), '3');
 };
 // The end of a form: the consent with the privacy link, the CAPTCHA, the

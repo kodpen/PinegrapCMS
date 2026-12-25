@@ -724,8 +724,9 @@
     //   options.host(box)      the element the popup goes into
     // A date closes a date calendar; with a time row it stays open for it
     // and closes with Done, Escape or a click (focus) outside. Returns
-    // { calendar, set(iso, hhmm), destroy() }; set() moves the calendar to a
-    // date and time without drawing it again.
+    // { calendar, set(iso, hhmm), bound(first, last), destroy() }; bound()
+    // gives the calendar another first and last day; set() moves the
+    // calendar to a date and time without drawing it again.
     function attach(box, options) {
         var o = options || {}, mode = o.mode || 'date', inline = !!o.inline, target = box, wrap = null, offs = [], demand = null, popup = null;
         var iso = shownDate(o.iso);
@@ -867,6 +868,9 @@
                     next.selectedTime = libraryTime(hhmm, timeMode);
                 }
                 calendar.set(next);
+            },
+            bound: function (first, last) {
+                calendar.set({ dateMin: shownDate(first) || FIRST_DAY, dateMax: shownDate(last) || LAST_DAY });
             },
             destroy: function () {
                 offs.forEach(function (off) { off(); });
