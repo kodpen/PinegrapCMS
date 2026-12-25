@@ -139,6 +139,22 @@ function test_returns_without_delivery_notice()
 		pg_return_staff_notice(array('repeat' => false, 'counter' => true, 'undelivered' => true, 'mailed' => null)));
 }
 
+// Tickets that were sent to no address are with the customer: closing their
+// return asks nobody where its goods are.
+function test_returns_without_delivery_tickets_alone()
+{
+	$ticket = returns_without_delivery_test_line(array('tickets' => array(1 => 'valid')));
+	$goods = returns_without_delivery_test_line(array('id' => 8));
+	$state = pg_return_undelivered_state();
+
+	pg_assert_true(pg_return_tickets_alone($state, array($ticket, $ticket)));
+	pg_assert_true(pg_return_tickets_alone(pg_return_counter_state(''), array($ticket)), 'sold at the counter');
+	pg_assert_false(pg_return_tickets_alone($state, array($ticket, $goods)), 'goods handed over beside the ticket');
+	pg_assert_false(pg_return_tickets_alone(array('window' => null), array($ticket)), 'a ticket sent in a parcel');
+	pg_assert_false(pg_return_tickets_alone($state, array()));
+	pg_assert_false(pg_return_tickets_alone(null, array($ticket)));
+}
+
 // functions.php does not load the file, so a visitor's page does not carry
 // it: whoever calls one of its functions loads it first.
 function test_returns_without_delivery_file_is_loaded_where_it_is_called()
