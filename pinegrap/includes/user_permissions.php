@@ -604,7 +604,7 @@ function pg_user_permission_ui($config)
 			'icon'        => 'bi-box-seam',
 			'color'       => '#ffb74d',
 			'title'       => lang('Packing only'),
-			'description' => lang('The Pick waves and Pack screens only, no prices or customer e-mail; the buyer\'s notes for the parcel are shown'),
+			'description' => lang('Only the Pick waves and Pack screens and the packing slip of an address to pack, no prices or customer e-mail; the buyer\'s notes for the parcel are shown'),
 			'panel_lead'  => '',
 			'gate_field'  => 'manage_packing',
 			'gate_value'  => '1',

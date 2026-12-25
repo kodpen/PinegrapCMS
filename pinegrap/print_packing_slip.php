@@ -18,12 +18,27 @@
 
 include('init.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
 $user = validate_user();
-validate_ecommerce_access($user);
+$sees_orders = pg_pick_user_sees_orders($user);
+
+// The "Packing only" right alone prints the slips pg_pack_slip_ids() gives.
+if ($sees_orders || !pg_pick_user_can($user)) {
+    validate_ecommerce_access($user);
+}
 
 // The recipient is one value; one sent as an array (?ship_to_id[]=x) counts
 // as not given: it ended in an error page.
 pg_request_single_values(array('ship_to_id'));
+
+$slip_id = (string) ($_GET['ship_to_id'] ?? '');
+
+// An address whose slip this user may not print answers as one that is not
+// there.
+if (!$sees_orders && (!ctype_digit($slip_id) || !pg_pack_slip_ids($user, array($slip_id)))) {
+    output_error(lang('The recipient could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
 
 // Get ship to info.
 $query =
@@ -103,12 +118,16 @@ foreach (pg_pick_slip_days($ship_to['arrival_date'], $ship_to['delivery_date']) 
 // note asked there is for the person who packs the parcel.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
-$output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
+$output_ship_to_answers = pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows($ship_to['id']), $sees_orders));
+
+// The product form's answers as the Pack screen shows them to the "Packing
+// only" right alone.
+$packer_forms = $sees_orders ? array() : pg_recipient_line_forms(pg_pack_rows_shown(pg_recipient_line_rows($ship_to['id']), false));
 
 // What the buyer wrote with the order: it stands on the slip of each of its
 // recipients, since nothing says which parcel it is about.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
-$output_order_note = pg_order_note_print_html($order['notes'], '<strong>' . h(lang('Buyer\'s note')) . '</strong>', 'slip_note');
+$output_order_note = pg_order_note_print_html(pg_pack_order_note($order['notes'], $sees_orders), '<strong>' . h(lang('Buyer\'s note')) . '</strong>', 'slip_note');
 
 // A slip printed or opened after the order was cancelled must not send it.
 $output_cancelled = pg_pick_order_cancelled($order['status'])
@@ -269,6 +288,13 @@ foreach ($order_items as $order_item) {
     if ($number_of_forms > 0) {
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
+            $output_packer_rows = $sees_orders ? '' : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['forms'][$quantity_number] ?? array());
+
+            // Nothing of this piece is for the packer to read.
+            if (!$sees_orders && $output_packer_rows === '') {
+                continue;
+            }
+
             $output_legend_content = '';
             
             // if there is a form name, then add form name to legend
@@ -292,9 +318,9 @@ foreach ($order_items as $order_item) {
                 '<fieldset class="product_form" style="margin-top: .5em; margin-bottom: .5em">
                     ' . $output_legend . '
                     <table>
-                        ' . ($order_item['form'] == 1
+                        ' . (!$sees_orders ? $output_packer_rows : ($order_item['form'] == 1
                             ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
-                            : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print')) . '
+                            : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print'))) . '
                     </table>
                 </fieldset>';
         }
