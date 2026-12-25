@@ -531,8 +531,30 @@ function pg_consent_log_change($last, $answer)
 }
 
 /**
+ * Whether a confirmation mail was sent after the person's last no and is not
+ * answered yet: the same no, said again, is then an answer to that mail and
+ * is recorded (pg_fs_refused_since() reads it). E-mail only. Pure.
+ *
+ * @param array      $current  pg_consent_log_current() of the person
+ * @param array|null $last     the no recorded last
+ * @return bool
+ */
+function pg_consent_log_mail_waits(array $current, $last)
+{
+    foreach ($current as $key => $row) {
+        if ((strpos((string) $key, 'email:') === 0) && (($row['status'] ?? '') === 'pending')
+            && ((int) ($row['created_at'] ?? 0) >= (int) ($last['created_at'] ?? 0))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The rows a set of answers needs against the person's current answers: one
- * per answer that differs from the last recorded one. Pure.
+ * per answer that differs from the last recorded one, and a no again after a
+ * confirmation mail (pg_consent_log_mail_waits()). Pure.
  *
  * @param array $current  pg_consent_log_current() of the person
  * @param array $answers  "channel:purpose" => bool
@@ -555,6 +577,10 @@ function pg_consent_log_changes(array $current, array $answers)
         }
 
         $status = pg_consent_log_change(isset($current[$key]) ? $current[$key] : null, $answer);
+
+        if (($status === '') && !$answer && ($parts[0] === 'email') && pg_consent_log_mail_waits($current, $current[$key])) {
+            $status = 'refused';
+        }
 
         if ($status !== '') {
             $changes[] = array('channel' => $parts[0], 'purpose' => $parts[1], 'status' => $status);
