@@ -385,8 +385,8 @@ if ((string) $statement['status'] === 'mapping') {
             } elseif ($open_line === (int) $line['id']) {
                 if ($all_accounts === null) {
                     $all_accounts = '';
-                    foreach (erp_accounts(array('status' => 'active')) as $account) {
-                        $all_accounts .= '<option value="' . (int) $account['id'] . '">' . h($account['title']) . '</option>';
+                    foreach (erp_account_list_labels(erp_accounts(array('status' => 'active'))) as $listed_id => $listed_label) {
+                        $all_accounts .= '<option value="' . $listed_id . '">' . h($listed_label) . '</option>';
                     }
                 }
 
