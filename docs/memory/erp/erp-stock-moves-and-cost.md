@@ -18,11 +18,11 @@ description: ERP stock and cost from documents (4.77): which invoices change the
 - A move that undoes another changes the count by no more than that one did: `erp-stock-undo.md`.
 
 ## How is the cost kept?
-- `erp_product_costs`: weighted average `avg_cost` and last purchase price `last_cost` / `last_cost_date`, in the home currency.
-- The average moves only with the purchase side: purchases, returns to the supplier and their cancellations. A sale leaves at the average and does not change it; its move records that cost for the margins.
+- `erp_product_costs`: weighted average `avg_cost` (supplier feed `commerce/supplier-ships-direct-hunt.md`) and last purchase price `last_cost` / `last_cost_date`, in the home currency.
+- The average moves only with the purchase side: purchases, returns to the supplier and their cancellations. A sale leaves at the average; its move records it for margins.
 - Cost = the line's net (line total − discount, no VAT), converted with `erp_to_base()` on a foreign-currency invoice. Stock on hand before the product's first purchase invoice takes that purchase's cost, unless an opening cost was entered for it (`erp-start-mid-year-hunt.md`).
 - The average runs over the quantity on hand (closed locations too, with moves not yet applied) for a tracked product, over everything bought and not returned otherwise.
-- The product's last purchase cancelled takes its cost away (`commerce/consignment-sale-hunt.md`).
+- The product's last purchase cancelled or given back whole takes its cost away: `erp-purchase-undone-cost.md`.
 - The editor prefills a purchase line with the last cost only on a home-currency document (`erp-document-start-currency.md`).
 
 Related: docs/memory/erp/erp-invoice-cancel-and-open-amount.md

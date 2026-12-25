@@ -1372,10 +1372,10 @@ function ws_memory_brief($viewer, $channel)
     $decisions = array();
     $where = "channel_id IN (" . implode(',', $ids) . ") AND kind = 'decision' AND deleted_at = 0";
 
-    foreach ((array) db_items("SELECT channel_id, body, marked_at FROM ws_messages
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, channel_id, body, marked_at FROM ws_messages
         WHERE " . $where . "
         ORDER BY marked_at DESC, id DESC
-        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS) as $row) {
+        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS)) as $row) {
         $decisions[] = array('body' => ws_plain_text($viewer, (string) $row['body']), 'marked_at' => (int) $row['marked_at'], 'channel' => $named($row['channel_id']));
     }
 

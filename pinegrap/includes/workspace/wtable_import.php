@@ -804,8 +804,8 @@ function ws_wtable_import_utf16($bytes)
  */
 function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encoding = '')
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'set' => null);
+    $fail = function ($error, $set = null) {
+        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'set' => $set);
     };
 
     if (!preg_match('/\.(csv|tsv|xlsx|xlsm|xls|ods)$/i', (string) $file_name)) {
@@ -836,7 +836,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encod
     $utf16 = '';
 
     if (pg_csv_picked_set($encoding) === null) {
-        return $fail(pg_csv_open_message('set'));
+        return $fail(pg_csv_open_message('set'), pg_csv_read_state('', 'pick', 'set'));
     }
 
     if (!$spreadsheet && (($head = @file_get_contents($csv, false, null, 0, 2)) !== false)
@@ -870,7 +870,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encod
     if (!$handle) {
         $copy && @unlink($csv);
 
-        return $fail(($set['error'] === 'letters') ? pg_csv_open_message('letters', $set) : lang('The file could not be read.'));
+        return $fail(($set['error'] === 'letters') ? pg_csv_open_message('letters', $set) : lang('The file could not be read.'), $set);
     }
 
     $set = ($utf16 !== '') ? pg_csv_read_state($utf16, 'mark') : ($spreadsheet ? null : $set);

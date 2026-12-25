@@ -624,7 +624,7 @@ function ws_talk_canvas_text($outline)
     $lines[] = ($outline['scope'] === 'selection')
         ? 'Scope: the ' . $outline['chosen'] . ' chosen layer' . (($outline['chosen'] === 1) ? '' : 's') . '; change only these.'
         : 'Scope: the whole canvas; any layer may be changed.';
-    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden], [3D drawing] · fill · text):';
+    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden]' . (array_filter(array_column($outline['layers'], 'drawing3d')) ? ', [3D drawing]' : '') . ' · fill · text):';
 
     foreach ($outline['layers'] as $layer) {
         $line = '- ' . $layer['id'] . ' · ' . $layer['kind'] . ' · "' . $layer['name'] . '" · '
@@ -687,7 +687,25 @@ function ws_talk_canvas_parts($row, $claude = false)
         $claude
             ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas when your answer arrives, each one step the person can undo, and nothing is saved until they press Save. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A new design for this talk is drawn with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas ; POST /workspace/channels/{id}/canvases is for channels, not this talk.'
             : 'To change this canvas, call change_canvas with its operations; they are applied to the open canvas, not to a file. A free photo is found with find_photos and added by its source and id.',
-    ), $picture, ws_talk_canvas_notes_parts($outline));
+    ), $claude ? ws_talk_canvas_drawing_parts($row) : array(), $picture, ws_talk_canvas_notes_parts($outline));
+}
+
+/**
+ * How Claude draws in 3D for the canvas a request was asked from
+ * (canvas_ai_drawing3d.php); nothing while 3D is not offered.
+ *
+ * @param array $row the request
+ * @return string[]
+ */
+function ws_talk_canvas_drawing_parts($row)
+{
+    if (!ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+
+    return ws_canvas_ai_drawing_brief((int) $row['id']);
 }
 
 /**
@@ -1648,6 +1666,12 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 
         if ($refused === '') {
             $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
+        }
+
+        // Calls sent at once are each checked against the file before the other.
+        if (($refused === '') && in_array('drawing3d', array_column($operations, 'type'), true)
+            && (count(array_keys(array_column(array_merge($ops, $operations), 'type'), 'drawing3d', true)) > WS_CANVAS_AI_DRAWINGS)) {
+            $refused = 'An answer places at most ' . WS_CANVAS_AI_DRAWINGS . ' 3D drawings. Nothing was changed.';
         }
 
         if ($refused === '') {

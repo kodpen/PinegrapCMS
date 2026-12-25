@@ -1038,7 +1038,7 @@ function test_lc_view_order_template()
 	pg_assert_same(false, strpos($json, '<?'), 'no PHP');
 	pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form|source)|"_list"|%5E/i', $json), 'no marker left');
 	$sources = array_map(function ($n) { return $n['props']['source'] ?? ''; }, _test_lc_of_type($r['tree'], 'loop_area'));
-	pg_assert_same(array('order.parcels', 'order.items', 'order.offers'), $sources, 'the lists, no main loop');
+	pg_assert_same(array('order.parcels', 'order.items', 'order.offers', 'order.proofs'), $sources, 'the lists, no main loop; the proofs the classic page writes after its layout');
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('has_shipping', 'has_tracking_code', 'has_arrival_date', 'shows_shipped_quantity', 'item_shipped_qty', 'item_event_name',
 		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_gift_card_discount', 'has_installment_charges',

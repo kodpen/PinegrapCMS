@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The document and the work list of a talk's answer, whose handlers and
 // schemas the routes below name (api_claude_talk.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
+// The 3D drawings of an open canvas.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
 // The open screen's fields, read and filled (`fields` of the screen route,
 // `fill` of the answer).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
@@ -49,7 +51,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php')
  */
 function ws_claude_api_routes()
 {
-    return array(
+    // The 3D drawings of an open canvas: api_claude_drawing3d.php.
+    return array_merge(ws_claude_drawing_api_routes(), array(
 
         array(
             'id'          => 'workspace.claude.requests.list',
@@ -384,7 +387,7 @@ function ws_claude_api_routes()
             'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'more_fields' => true, 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer; type drawing3d with drawing, the name of a draft of POST /workspace/claude/requests/{id}/3d-drafts, and cover true for the whole board or x, y, w, at most three an answer; a text, an image or a photo takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
             ),
         ),
 
@@ -462,14 +465,14 @@ function ws_claude_api_routes()
             'returns'     => 'WorkspaceChannelContext',
             'summary'     => 'What a channel is about, in one call',
             'description' => 'The channel\'s summary, its latest decisions and notes, its latest messages (oldest first, tags spelled out) and its open tasks: what to read before answering in the channel. The open tasks need tasks:read; without it open_tasks is empty and left_out names the scope. For a discussion, thread holds the channel it was started in and the message it talks over; it is null for a channel. The application chosen for Claude also reads a channel its owner is not in while a request to Claude asked there is open, as the asker reads it.',
-            'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it.',
+            'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12). The decision of a record\'s change follows the same rule: the fields that changed, no value.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50),
             ),
         ),
 
-    );
+    ));
 }
 
 /**
@@ -496,6 +499,9 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas_steps',
         'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
+        'workspace.claude.requests.drawing_guide',
+        'workspace.claude.requests.drawing_draft',
+        'workspace.claude.requests.drawing_picture',
         'workspace.claude.requests.document',
         'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
@@ -684,7 +690,7 @@ function ws_api_claude_request_present($viewer, $row)
     // A request written as a reply (to one of Claude's answers, say): the
     // message it answers.
     $parent = ($message && ((int) $message['parent_id'] > 0)) ? ws_message($message['parent_id']) : null;
-    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? $parent : null;
+    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($parent))[0] : null;
 
     // A request written in a note (4.110): the line that asked, and the note
     // as it is now, figures worked out, as the context.
@@ -897,7 +903,7 @@ function ws_api_claude_task_present($row)
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
-    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
     $context = $asker ? ws_task_delegation_context($asker, $row) : null;
 
     if (!$context) {
@@ -1226,7 +1232,7 @@ function ws_api_claude_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (!$asker) {
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
@@ -1264,7 +1270,7 @@ function ws_api_claude_talk($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -1294,7 +1300,7 @@ function ws_api_claude_talk_card($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -2258,7 +2264,9 @@ function ws_api_claude_canvas_steps($params)
     ws_talk_work_tool($row, 'change_canvas', $args, $result);
 
     if (isset($result['error'])) {
-        api_fail_validation((string) $result['error'], 'operations');
+        // What it says of 3D drafts names the routes, not Pinegrap AI's tools.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        api_fail_validation(ws_canvas_ai_drawing_routed($result['error'], (int) $row['id']), 'operations');
     }
 
     api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));
@@ -2823,7 +2831,7 @@ function ws_api_assistant_channel_reader($id)
     $channel = ws_channel((int) $id);
 
     $viewer = ($channel && ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel))
-        ? ws_claude_channel_asker($channel)
+        ? ws_api_reader(ws_claude_channel_asker($channel))
         : null;
 
     if (!$viewer) {
@@ -2852,7 +2860,9 @@ function ws_api_channel_context($params)
     $parent = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : null;
     $thread_row = $parent ? ws_thread($channel['id']) : null;
     $about = $thread_row ? ws_message((int) $thread_row['message_id']) : null;
-    $about = ($about && ((int) $about['deleted_at'] === 0)) ? $about : null;
+    $about = ($about && ((int) $about['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($about))[0] : null;
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 
