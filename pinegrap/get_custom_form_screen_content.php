@@ -49,8 +49,15 @@ function get_custom_form_screen_content($properties) {
     $query_add_watcher = (isset($_GET['add_watcher']) && is_string($_GET['add_watcher'])) ? $_GET['add_watcher'] : null;
     $query_add_watcher_page_id = (isset($_GET['add_watcher_page_id']) && is_string($_GET['add_watcher_page_id'])) ? $_GET['add_watcher_page_id'] : '';
 
+    // The payment a form saved for later opened when its sender finished it:
+    // it stands in the form's place until it is paid or left.
+    $payment = (pg_form_payment_pending($current_page_id) !== null) ? pg_form_payment_render($current_page_id, null) : array('kind' => '', 'html' => '');
+
+    if ($payment['kind'] === 'replace') {
+        $output = $payment['html'];
+
     // If save-for-later confirmation should be shown, then show it.
-    if (
+    } else if (
         $save
         and (($_GET[$current_page_id . '_save_confirmation'] ?? '') == 'true')
     ) {
