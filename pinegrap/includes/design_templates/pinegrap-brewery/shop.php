@@ -16,8 +16,8 @@
  * a site without the shop has none of them and no dead link.
  *
  * Beer, glassware and merch are posted, so their products are shippable
- * and the checkout asks for a delivery address. A gift card is sent by
- * e-mail and is not shippable. A tasting ticket gives a ticket with its code
+ * and the checkout asks for a delivery address. A gift card is a
+ * gift card product: its recipient gets the code by e-mail, and it is not shippable. A tasting ticket gives a ticket with its code
  * per place ('gives_tickets', while Tickets is on under Site Settings,
  * Features), used on any evening the taproom is open. A Beer Club term renews the buyer's
  * membership by its days once its order is paid (membership_days) and is
@@ -64,11 +64,25 @@ $shop_products = function ($items, $more, $featured, $keywords) {
     }
     return $out;
 };
+// A gift card ('gift_card') sends the recipient an e-mail with its code when
+// the order completes (_pg_tpl_gift_card_columns()). The e-mail is plain
+// text, so the currency sign is written as a character, not as the entity
+// the setting may hold (&#8378;).
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the brewery'), pg_money_placed('^^amount^^', $card_symbol)),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the brewery.'), pg_money_placed('^^amount^^', $card_symbol)),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our shop, or show it at the taproom bar.'),
+    )),
+);
 $catalog = array(
     'folder'  => 'pinegrap_brewery_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('Beer and glassware are posted within three working days; a gift card is sent by e-mail within one working day, with its code.'),
+        lang('Beer and glassware are posted within three working days; a gift card is sent by e-mail with its code as soon as the order is paid.'),
         lang('A tasting ticket comes by e-mail with its own code: show it at the bar on any evening the taproom is open.'),
         lang('A Beer Club term starts as soon as the order is paid and opens the members\' area when you sign in with the address you bought it with.'),
         $brewery['adults'],
@@ -92,7 +106,7 @@ $catalog = array(
             'parent'      => 'root',
             'title'       => lang('Brewery Gift Cards'),
             'description' => lang('Gift cards for the shop, a tour or a round in the taproom, sent by e-mail.'),
-            'products'    => $shop_products($gift_cards, function ($p) { return array('shippable' => false); }, array(),
+            'products'    => $shop_products($gift_cards, function ($p) use ($card_email) { return array('shippable' => false, 'gift_card' => $card_email); }, array(),
                 lang('gift card, gift, present, voucher')),
         ),
         'tastings'   => array(
@@ -566,7 +580,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Beer and glassware are posted within three working days. A gift card comes by e-mail within one working day, with its code. A tasting ticket\'s code comes in its own e-mail: show it at the bar. A Beer Club term starts once the payment is confirmed: your first case is posted in the first week of the month, and the members\' area opens when you sign in with this address.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Beer and glassware are posted within three working days. A gift card comes by e-mail with its code as soon as the order is paid. A tasting ticket\'s code comes in its own e-mail: show it at the bar. A Beer Club term starts once the payment is confirmed: your first case is posted in the first week of the month, and the members\' area opens when you sign in with this address.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_para($brewery['adults'], 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
             $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),
