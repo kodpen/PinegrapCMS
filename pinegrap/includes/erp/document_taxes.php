@@ -1,0 +1,333 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * ERP - the names of a document's taxes (erp_invoice_tax_parts): GST and QST,
+ * CGST and SGST. This module alone reads and writes the table.
+ *
+ *   erp_order_invoice_taxes()    the parts of an order's invoice lines, by the order's names
+ *   erp_return_line_taxes()      the parts of a returned line, out of its parent line's
+ *   erp_document_tax_parts()     the stored parts of documents, line by line
+ *   erp_document_tax_parts_save(), erp_document_tax_parts_delete()
+ *   erp_document_taxes()         a document's taxes by name, as its papers print them
+ *
+ * The figures stay where they are: a line's tax_total is the tax and its parts
+ * add up to it, on every line of a document that has parts, a line taxed
+ * without a name carrying one with an empty name. A document without rows is
+ * one tax without a name. Nothing here asks for an order behind the document.
+ * What goes to an accounting service or an e-document is never read from here.
+ *
+ * Loaded where it is asked, not with the ERP's bootstrap.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_ERP_ENTRY')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+
+/**
+ * The parts of the lines an order's invoice is written with. A line of goods
+ * takes the names its order line was sold under; a charge has no order line
+ * and takes those of the goods at its rate, by what they come to, as the
+ * order's own charges do (pg_order_charge_tax_parts()). Pure.
+ *
+ * @param array $order_parts  pg_order_tax_parts()
+ * @param array $lines        the lines of erp_order_lines()
+ * @param int   $step         the currency's smallest unit in hundredths
+ * @return array  key in $lines => parts, the taxed lines alone; empty for an order whose tax has no names
+ */
+function erp_order_invoice_taxes(array $order_parts, array $lines, $step = 1)
+{
+    $named = array();
+
+    foreach ($order_parts as $part) {
+        if ($part['order_item_id'] !== null) {
+            $named[(int) $part['order_item_id']][] = $part;
+        }
+    }
+
+    if (!$named) {
+        return array();
+    }
+
+    $taxes = array();
+    $goods = array();
+    $charges = array();
+
+    foreach ($lines as $index => $line) {
+        $tax = (int) $line['tax_total'];
+        $rate = number_format(max(0, (float) $line['tax_rate']), 3, '.', '');
+
+        if (!isset($line['order_item_id'])) {
+            if ($tax !== 0) {
+                $charges[$rate][$index] = $tax;
+            }
+
+            continue;
+        }
+
+        $parts = $named[(int) $line['order_item_id']] ?? array();
+        $goods[] = array('amount' => (int) $line['line_total'] - (int) $line['discount_amount'], 'rate' => $rate, 'parts' => $parts);
+
+        if ($tax !== 0) {
+            $taxes[$index] = pg_tax_parts_share($parts ?: array(array('name' => '', 'rate' => $rate, 'amount' => $tax)), $tax, $step);
+        }
+    }
+
+    foreach ($charges as $rate => $of_rate) {
+        // Named once for the rate, so that the charges together carry what the
+        // order kept for them.
+        $left = pg_order_charge_tax_parts(array($rate => array_sum($of_rate)), $goods, $step)
+            ?: array(array('name' => '', 'rate' => $rate, 'amount' => array_sum($of_rate)));
+        $left = erp_tax_parts_less($left, array());
+
+        foreach ($of_rate as $index => $tax) {
+            $taxes[$index] = pg_tax_parts_share($left, $tax, $step);
+            $left = erp_tax_parts_less($left, $taxes[$index]);
+        }
+    }
+
+    ksort($taxes);
+
+    return $taxes;
+}
+
+/**
+ * Each name's share of the tax a returned line gives back: out of what its
+ * parent line's names still hold after the returns before it, so that parts
+ * given back one by one add up to the line, whatever was cancelled between.
+ * Pure.
+ *
+ * @param array $parts    the parent line's parts
+ * @param array $earlier  the parts of the same line's returns that stand
+ * @param int   $tax      the returned line's tax
+ * @param int   $step
+ * @return array  parts; empty where the parent has none or the line gives back no tax
+ */
+function erp_return_line_taxes(array $parts, array $earlier, $tax, $step = 1)
+{
+    if (!$parts || ((int) $tax === 0)) {
+        return array();
+    }
+
+    $left = erp_tax_parts_less($parts, $earlier);
+
+    // More than is left by name: by what the line was charged.
+    $enough = abs((int) $tax) <= array_sum(array_map('abs', array_column($left, 'amount')));
+
+    return pg_tax_parts_share($enough ? $left : $parts, $tax, $step);
+}
+
+/**
+ * Parts less others of the same position, none below nothing. Pure.
+ *
+ * @param array $parts
+ * @param array $others  their 'position' is the place in $parts
+ * @return array
+ */
+function erp_tax_parts_less(array $parts, array $others)
+{
+    $parts = array_values($parts);
+    $taken = array();
+
+    foreach ($others as $key => $other) {
+        $position = (int) ($other['position'] ?? $key);
+        $taken[$position] = ($taken[$position] ?? 0) + abs((int) $other['amount']);
+    }
+
+    foreach ($parts as $position => $part) {
+        $amount = (int) $part['amount'];
+        $parts[$position]['position'] = $position;
+        $parts[$position]['amount'] = (($amount < 0) ? -1 : 1) * max(0, abs($amount) - ($taken[$position] ?? 0));
+    }
+
+    return $parts;
+}
+
+/**
+ * The parts of documents, line by line in the order they print.
+ *
+ * @param int|int[] $invoice_ids
+ * @return array  invoice id => line id => of ['name', 'rate' => string, 'amount' => int, 'position' => int]; the documents and lines with parts alone
+ */
+function erp_document_tax_parts($invoice_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $invoice_ids));
+    $parts = array();
+
+    if (!$ids || !pg_schema_has('erp_invoice_tax_parts')) {
+        return $parts;
+    }
+
+    foreach ((array) db_items("SELECT p.invoice_id, p.invoice_item_id, p.name, p.rate, p.amount, p.position
+        FROM erp_invoice_tax_parts p
+        LEFT JOIN erp_invoice_items l ON l.id = p.invoice_item_id
+        WHERE p.invoice_id IN (" . implode(', ', $ids) . ")
+        ORDER BY p.invoice_id, l.line_no, p.invoice_item_id, p.position, p.id") as $row) {
+        $parts[(int) $row['invoice_id']][(int) $row['invoice_item_id']][] = array(
+            'name'     => (string) $row['name'],
+            'rate'     => (string) $row['rate'],
+            'amount'   => (int) $row['amount'],
+            'position' => (int) $row['position'],
+        );
+    }
+
+    return $parts;
+}
+
+/**
+ * Whether any document keeps the names of its taxes.
+ *
+ * @return bool
+ */
+function erp_document_taxes_named()
+{
+    return pg_schema_has('erp_invoice_tax_parts') && ((int) db_value("SELECT id FROM erp_invoice_tax_parts LIMIT 1") > 0);
+}
+
+/**
+ * What the returns that stand gave back of a document's lines by name.
+ *
+ * @param int $invoice_id  the document the returns were made from
+ * @return array  its line id => parts
+ */
+function erp_document_tax_parts_returned($invoice_id)
+{
+    $returned = array();
+
+    if (!pg_schema_has('erp_invoice_tax_parts')) {
+        return $returned;
+    }
+
+    foreach ((array) db_items("SELECT l.parent_line_id, p.position, p.amount
+        FROM erp_invoices d
+        INNER JOIN erp_invoice_items l ON l.invoice_id = d.id
+        INNER JOIN erp_invoice_tax_parts p ON p.invoice_item_id = l.id
+        WHERE d.parent_invoice_id = '" . (int) $invoice_id . "' AND d.doc_type = 'return' AND d.status <> 'cancelled'") as $row) {
+        $returned[(int) $row['parent_line_id']][] = array('position' => (int) $row['position'], 'amount' => (int) $row['amount']);
+    }
+
+    return $returned;
+}
+
+/**
+ * Writes the parts of a new document's lines, inside the transaction that
+ * writes the document.
+ *
+ * @param int   $invoice_id
+ * @param array $lines  line id => parts
+ * @return bool  false when the query failed
+ */
+function erp_document_tax_parts_save($invoice_id, array $lines)
+{
+    $rows = array();
+
+    foreach ($lines as $line_id => $parts) {
+        foreach (array_values($parts) as $position => $part) {
+            $rows[] = "('" . (int) $invoice_id . "', '" . (int) $line_id . "', '" . escape((string) $part['name']) . "', '"
+                . escape((string) $part['rate']) . "', '" . (int) $part['amount'] . "', '" . $position . "')";
+        }
+    }
+
+    if (!$rows || !pg_schema_has('erp_invoice_tax_parts')) {
+        return true;
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        if (erp_query("INSERT INTO erp_invoice_tax_parts (invoice_id, invoice_item_id, name, rate, amount, position) VALUES " . implode(', ', $chunk)) === false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Removes a document's parts with its lines: a draft deleted, or saved again
+ * with new lines. A cancelled document keeps them, as it keeps its lines.
+ *
+ * @param int $invoice_id
+ * @return bool  false when the query failed
+ */
+function erp_document_tax_parts_delete($invoice_id)
+{
+    return !pg_schema_has('erp_invoice_tax_parts')
+        || (erp_query("DELETE FROM erp_invoice_tax_parts WHERE invoice_id = '" . (int) $invoice_id . "'") !== false);
+}
+
+/**
+ * A document's taxes by name and rate, in the order its lines first carry
+ * them. Parts that do not come to the document's tax are not printed: the
+ * paper then has its one tax line. Pure.
+ *
+ * @param array $lines      line id => parts, one document of erp_document_tax_parts()
+ * @param int   $tax_total  the document's tax
+ * @return array  of ['name', 'rate' => string, 'amount' => int]
+ */
+function erp_document_taxes(array $lines, $tax_total)
+{
+    $taxes = array();
+
+    foreach ($lines as $parts) {
+        foreach ($parts as $part) {
+            $key = $part['name'] . '/' . $part['rate'];
+            $taxes[$key] = array('name' => $part['name'], 'rate' => $part['rate'], 'amount' => ($taxes[$key]['amount'] ?? 0) + (int) $part['amount']);
+        }
+    }
+
+    return (array_sum(array_column($taxes, 'amount')) === (int) $tax_total) ? array_values($taxes) : array();
+}
+
+/**
+ * A named tax as a person reads it: "GST 5%"; the store's own word for its
+ * tax where the part has no name.
+ *
+ * @param array $part  'name', 'rate'
+ * @return string
+ */
+function erp_document_tax_text(array $part)
+{
+    return (((string) $part['name'] !== '') ? (string) $part['name'] : erp_tax_label('tax')) . ' ' . erp_percent_text($part['rate']);
+}
+
+/**
+ * The rows of a document's totals that stand where its one tax row stood: a
+ * row a name, and the whole tax under them when there are two or more.
+ *
+ * @param array $invoice  'id' and 'tax_total' of its row
+ * @return array  of ['label' => string, 'amount' => int]; empty for a document without names
+ */
+function erp_document_tax_rows(array $invoice)
+{
+    $rows = array();
+
+    foreach (erp_document_taxes(erp_document_tax_parts((int) $invoice['id'])[(int) $invoice['id']] ?? array(), (int) $invoice['tax_total']) as $tax) {
+        $rows[] = array('label' => erp_document_tax_text($tax), 'amount' => $tax['amount']);
+    }
+
+    if (count($rows) > 1) {
+        $rows[] = array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total']);
+    }
+
+    return $rows;
+}
+
+/**
+ * Parts as the API answers them.
+ *
+ * @param array $parts
+ * @return array  of ['name', 'rate' => float, 'amount' => int]
+ */
+function erp_document_taxes_api(array $parts)
+{
+    return array_map(function ($part) {
+        return array('name' => (string) $part['name'], 'rate' => (float) $part['rate'], 'amount' => api_money($part['amount']));
+    }, array_values($parts));
+}

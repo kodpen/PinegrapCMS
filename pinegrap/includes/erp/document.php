@@ -781,7 +781,21 @@ function erp_invoice_document_data($invoice_id, $source = null)
         );
     }
 
+    // The taxes by name, where the document keeps names: a row each, and the
+    // whole tax under them unless one name carries it all.
+    $tax_rows = array();
+
+    if (!is_array($source)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        $tax_rows = erp_document_tax_rows($invoice);
+    }
+
     $totals = array(
+        'taxes' => array_map(function ($row) use ($money) {
+            return array('tax_label' => $row['label'], 'tax_amount' => $money($row['amount']));
+        }, (count($tax_rows) > 1) ? array_slice($tax_rows, 0, -1) : $tax_rows),
+        'has_one_tax' => (count($tax_rows) === 1),
         'subtotal' => $money((int) $invoice['subtotal']),
         'discount_total' => $money((int) $invoice['discount_total']),
         'shipping_total' => $money((int) $invoice['shipping_total']),

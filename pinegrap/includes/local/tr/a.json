@@ -5274,6 +5274,7 @@
     "Accounting documents": "Muhasebe belgeleri",
     "Accounting rules": "Muhasebe kuralları",
     "Accounting takes no entries until its records are converted.": "Muhasebe, kayıtları çevrilene kadar yeni kayıt almaz.",
+    "Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are.": "Muhasebe: siparişten yapılan fatura artık vergilerinin her birini adıyla gösterir. Var olan faturalarınız olduğu gibi kalır.",
     "Accounts": "Cari Hesaplar",
     "Accounts (CSV)": "Cari hesaplar (CSV)",
     "Accounts and sign-in": "Hesaplar ve Giriş",

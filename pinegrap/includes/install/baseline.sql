@@ -2773,6 +2773,18 @@ CREATE TABLE `erp_invoice_recurrences` (
   KEY `idx_source` (`source_invoice_id`),
   KEY `idx_account` (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `erp_invoice_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `invoice_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` bigint(20) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_invoice` (`invoice_id`),
+  KEY `idx_invoice_item` (`invoice_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_invoices` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `direction` enum('sales','purchase') NOT NULL DEFAULT 'sales',

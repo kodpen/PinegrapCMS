@@ -86,7 +86,7 @@ function erp_drawer_facts($pairs)
         }
 
         $output .= '
-        <dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt>
+        <dt class="col-5 mb-3 fw-normal fg-secondary text-break">' . h($label) . '</dt>
         <dd class="col-7 mb-3 text-break">' . $value . '</dd>';
     }
 
@@ -296,6 +296,15 @@ function erp_drawer_invoice($invoice_id)
     $state = $states[$invoice['status']] ?? array($invoice['status'], '');
     $account_title = (trim((string) $invoice['account_title']) !== '') ? (string) $invoice['account_title'] : (string) $invoice['live_account_title'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The taxes by name where the document keeps names, else its one tax.
+    $taxes = array();
+
+    foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+        $taxes[$row['label']] = h(erp_money_out_currency($row['amount'], $currency));
+    }
+
     $output_summary = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
         <span class="h3 mb-0">' . h(erp_money_out_currency((int) $invoice['grand_total'], $currency)) . '</span>
@@ -307,7 +316,7 @@ function erp_drawer_invoice($invoice_id)
         lang('Date') => h(prepare_form_data_for_output((string) $invoice['issue_date'], 'date')),
         lang('Due Date') => ((string) ($invoice['due_date'] ?? '') > '0000-00-00') ? h(prepare_form_data_for_output((string) $invoice['due_date'], 'date')) : '',
         lang('Order') => erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null, 'pg-link-body-emphasis'),
-        erp_tax_label('tax') => h(erp_money_out_currency((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0), $currency)),
+    ) + $taxes + array(
         ((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) => ((int) ($invoice['tax2_total'] ?? 0) !== 0) ? h(erp_money_out_currency((int) $invoice['tax2_total'], $currency)) : '',
         // The VAT above is the whole VAT and the big figure what the account
         // owes, so the part the buyer pays to the tax office is named, as the

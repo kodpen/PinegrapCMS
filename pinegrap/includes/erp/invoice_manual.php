@@ -815,7 +815,10 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
         $ok = erp_query("UPDATE erp_invoices SET invoice_type = " . $type_sql . ", " . $header_sql . " WHERE id = '" . $invoice_id . "'");
 
-        if (($ok === false) || (erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        if (($ok === false) || (erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)
+            || !erp_document_tax_parts_delete($invoice_id)) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);
@@ -1288,7 +1291,10 @@ function erp_invoice_draft_delete($invoice_id)
         return $fail(lang('Only a draft can be deleted. An issued invoice is cancelled instead.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
     if ((erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)
+        || !erp_document_tax_parts_delete($invoice_id)
         || (erp_query("DELETE FROM erp_invoices WHERE id = '" . $invoice_id . "' AND status = 'draft'") === false)
         // A repeat that wrote this draft no longer points at it.
         || (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_ready()

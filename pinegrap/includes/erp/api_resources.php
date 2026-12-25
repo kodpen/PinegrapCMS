@@ -946,9 +946,13 @@ function erp_api_invoice_lines($invoice_ids)
         WHERE l.invoice_id IN (" . implode(',', $invoice_ids) . ")
         ORDER BY l.invoice_id ASC, l.line_no ASC, l.id ASC");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    $taxes = erp_document_tax_parts($invoice_ids);
     $lines = array();
 
     foreach ($rows as $row) {
+        $row['taxes'] = $taxes[(int) $row['invoice_id']][(int) $row['id']] ?? array();
         $lines[(int) $row['invoice_id']][] = erp_api_invoice_line_present($row);
     }
 
@@ -994,6 +998,8 @@ function erp_api_invoice_line_present($row)
         'tax_total' => api_money($row['tax_total']),
         'tax2_rate' => (float) ($row['tax2_rate'] ?? 0),
         'tax2_amount' => api_money($row['tax2_amount'] ?? 0),
+        // The line's tax by name (GST, QST); empty for a document without names.
+        'tax_lines' => empty($row['taxes']) ? array() : erp_document_taxes_api($row['taxes']),
         'vat_exemption_code' => (string) $row['vat_exemption_code'],
         'withholding_rate' => (float) $row['withholding_rate'],
         'withholding_code' => (string) $row['withholding_code'],
@@ -1056,6 +1062,7 @@ function erp_api_invoice_present($row, $lines)
 {
     // A draft is owed by nobody until it is issued.
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
+    $named = array_column($lines, 'tax_lines');
 
     return array(
         'id' => (int) $row['id'],
@@ -1116,6 +1123,8 @@ function erp_api_invoice_present($row, $lines)
             'sent_at' => api_time($row['edoc_sent_at'] ?? 0),
         ),
         'notes' => (string) $row['notes'],
+        // The document's tax by name, its lines' tax_lines added up.
+        'tax_lines' => array_filter($named) ? erp_document_taxes($named, (int) $row['tax_total']) : array(),
         'lines' => $lines,
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
@@ -1180,6 +1189,7 @@ function erp_api_invoice_schema()
             'sent_at' => 'datetime?',
         ),
         'notes' => 'string',
+        'tax_lines' => array(array('name' => 'string', 'rate' => 'number', 'amount' => 'integer')),
         'lines' => array(array(
             'id' => 'integer',
             'line_no' => 'integer',
@@ -1197,6 +1207,7 @@ function erp_api_invoice_schema()
             'tax_total' => 'integer',
             'tax2_rate' => 'number',
             'tax2_amount' => 'integer',
+            'tax_lines' => array(array('name' => 'string', 'rate' => 'number', 'amount' => 'integer')),
             'vat_exemption_code' => 'string',
             'withholding_rate' => 'number',
             'withholding_code' => 'string',

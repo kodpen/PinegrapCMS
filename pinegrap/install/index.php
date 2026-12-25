@@ -9195,6 +9195,7 @@ function get_tables() {
 		'product_bundle_items',
 		'order_item_components',
 		'erp_invoice_item_components',
+		'erp_invoice_tax_parts',
 		'shared_components',
 		'perf_log',
 		'perf_stats',

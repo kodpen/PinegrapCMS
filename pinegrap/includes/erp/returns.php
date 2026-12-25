@@ -990,6 +990,13 @@ function erp_invoice_return($data)
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The names of the sold lines' taxes, and what the returns before this
+    // one gave back of each.
+    $named = erp_document_tax_parts($parent_id)[$parent_id] ?? array();
+    $named_back = $named ? erp_document_tax_parts_returned($parent_id) : array();
+    $line_taxes = array();
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -1023,6 +1030,9 @@ function erp_invoice_return($data)
             return $fail($error);
         }
 
+        $line_taxes[(int) mysqli_insert_id(db::$con)] = erp_return_line_taxes($named[(int) $line['parent_line_id']] ?? array(),
+            $named_back[(int) $line['parent_line_id']] ?? array(), (int) $line['tax_total'], pg_currency_minor_step($currency));
+
         // The parent remembers what has come back, so the same goods cannot be
         // returned twice across two documents.
         $ok = erp_query("UPDATE erp_invoice_items
@@ -1034,6 +1044,12 @@ function erp_invoice_return($data)
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    if (!erp_document_tax_parts_save($return_id, $line_taxes)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // A sale coming back credits the customer; a purchase coming back debits the

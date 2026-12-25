@@ -54,7 +54,10 @@
            .gift_card_total .tax_total .tax2_total .grand_total
            .grand_total_base .withholding_total .tax_inclusive
            .has_discount .has_shipping .has_surcharge .has_gift_card
-           .has_withholding .has_tax2
+           .has_withholding .has_tax2 .has_one_tax
+  totals.taxes (list) .tax_label .tax_amount is a row for each named tax the
+  document keeps (GST 5%, QST 9.975%), empty on one without names. They add up
+  to .tax_total; has_one_tax is set when a single name carries it all.
   label    .invoice_no .invoice_date .due_date .returned_invoice .order_no
            .waybill_no
            .order .currency .exchange_rate .exchange_rate_date .tax_id .account_tax_id
@@ -218,7 +221,8 @@
 <table class="totals">
     <tr><td>{{label.subtotal}}</td><td class="v">{{totals.subtotal}}</td></tr>
     {{#totals.has_discount}}<tr><td>{{label.discount}}</td><td class="v">&minus;{{totals.discount_total}}</td></tr>{{/totals.has_discount}}
-    <tr><td>{{label.vat_total}}</td><td class="v">{{totals.tax_total}}</td></tr>
+    {{#totals.taxes}}<tr><td>{{tax_label}}</td><td class="v">{{tax_amount}}</td></tr>{{/totals.taxes}}
+    {{^totals.has_one_tax}}<tr><td>{{label.vat_total}}</td><td class="v">{{totals.tax_total}}</td></tr>{{/totals.has_one_tax}}
     {{#totals.has_tax2}}<tr><td>{{label.tax2}}</td><td class="v">{{totals.tax2_total}}</td></tr>{{/totals.has_tax2}}
     {{#totals.has_withholding}}<tr><td>{{label.tax_inclusive}}</td><td class="v">{{totals.tax_inclusive}}</td></tr>
     <tr><td>{{label.withholding}}</td><td class="v">&minus;{{totals.withholding_total}}</td></tr>

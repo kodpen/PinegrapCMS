@@ -377,6 +377,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
+	upgrade_2026_11_0_invoice_tax_parts();      // 11.0.NNN
 
 }
 
@@ -13565,5 +13566,30 @@ function upgrade_2026_11_0_form_gives_waiting() {
 	}
 
 	install_note(lang('Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.'));
+
+}
+
+// 11.0.NNN - The named taxes of an ERP document's lines
+// (includes/erp/document_taxes.php): a line's tax by name, as the order it was
+// made from was charged; amount in hundredths, as the document's own figures.
+// An order's shipping and other charges are lines of the invoice, so every row
+// has one. No row is written: a document without one has a single tax without
+// a name, as it had.
+function upgrade_2026_11_0_invoice_tax_parts() {
+
+	install_create_table('erp_invoice_tax_parts', "CREATE TABLE erp_invoice_tax_parts (
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		invoice_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		invoice_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name             VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate             DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount           BIGINT NOT NULL DEFAULT 0,
+		position         INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_invoice (invoice_id),
+		KEY idx_invoice_item (invoice_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are.'));
 
 }

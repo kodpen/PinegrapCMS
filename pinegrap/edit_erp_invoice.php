@@ -1765,6 +1765,17 @@ $output_toolbar = pg_screen_toolbar(array(
         : '',
 ));
 
+// The taxes by name where the document keeps names, else its one tax.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+$output_taxes = '';
+
+foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+    $output_taxes .= '
+                            <div class="d-flex justify-content-between gap-3 py-1">
+                                <span class="text-break">' . h($row['label']) . '</span><b class="text-nowrap">' . $money($row['amount']) . '</b>
+                            </div>';
+}
+
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('invoice', $invoice_id);
@@ -1922,9 +1933,7 @@ pg_page_shell([
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
                             </div>
-                            <div class="d-flex justify-content-between py-1">
-                                <span>' . h(erp_tax_label('tax')) . '</span><b>' . $money((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)) . '</b>
-                            </div>' . (((int) ($invoice['tax2_total'] ?? 0) !== 0) ? '
+                            ' . $output_taxes . (((int) ($invoice['tax2_total'] ?? 0) !== 0) ? '
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) . '</span><b>' . $money((int) $invoice['tax2_total']) . '</b>
                             </div>' : '') . '
