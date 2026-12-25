@@ -17,14 +17,11 @@ module: widgets_express_order, widgets_shipping_address
 ## Which states, in which order?
 - `pg_state_rows()`: `platform/install-region-states-data.md`.
 
-## When is a state required?
-- Where the country has states, as the handlers ask it (`express_order.php`, `submit_order.php`, `billing_information.php`, `shipping_address_and_arrival.php`, `update_address_book.php`). For any other country the text box is shown, may stay empty and its label loses the star: `_pg_sa_state_controls()` when the page is drawn, `pg_sa_state_script()` on a country change.
-- Before #19856 the browser held the checkout back until a buyer in Germany or France typed a state.
-- The zip code box's star and mark follow the country the same way (#20072): "Zip Code *" stood on the form in the Emirates, where none is asked.
-- The billing box's `data-pg-eo-req` mark (required again once "same as my shipping address" is unticked) is taken off with it. Tests: `tests/browser_filled_state_test.php`.
+## When are a state and a zip code required?
+- By the address's country: [[checkout-required-by-country]].
 
 ## What is not changed?
-- The server-drawn rows used when a layout has no address fields: `_eo_render_shipping_section()`'s address part (its list stays off) and `_eo_render_billing_address()` (a text box).
+- The server-drawn rows used when a layout has no address fields: `_eo_render_shipping_section()`'s address part (its list stays off) and `_eo_render_billing_address()` (a text box). Their zip code follows the country (`_eo_zip_star_html()` marks the address for `_eo_state_list_scripts()`); their billing state is always required.
 - The editor's canvas shows the starter's text box; the list is added at render.
 
 ## What else came with it?

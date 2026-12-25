@@ -5405,6 +5405,71 @@ function pg_civ_product_lines_html(array $lines)
     return '<ul>' . $html . '</ul>';
 }
 
+// A list the server fills: the design's own <select> with its classes,
+// attributes and conditions, holding the options of value $token alone
+// (pg_cart_fill_section_box()). $set are the attributes the form is read by;
+// the design's own of these names, and one that would stop the list from
+// posting its one value, are left out.
+function _civ_fill_list(&$node, $token, array $set)
+{
+    $attrs = array();
+    foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
+        $name = (is_array($a) && isset($a['name'])) ? strtolower((string)$a['name']) : '';
+        if ($name === '' || isset($set[$name]) || in_array($name, array('name', 'required', 'disabled', 'multiple', 'form', 'value'), true)) continue;
+        $attrs[] = $a;
+    }
+    foreach ($set as $name => $value) $attrs[] = array('name' => $name, 'value' => $value);
+    $node['props']['_attrs'] = $attrs;
+    // The binding names the list; it is no value to write on the element.
+    unset($node['props']['_bindings']['value']);
+    pg_cart_fill_section_box($node, $token);
+}
+
+/**
+ * The options of the recipient list. The prompt at the top is disabled, so it
+ * is read in the open list and cannot be chosen; the first recipient is the
+ * one chosen. The entry for a new name says "+ Add new recipient" and keeps
+ * the value catalog_detail.php knows it by. Pure.
+ *
+ * @param array $options get_recipient_options()
+ * @return string '' without a recipient
+ */
+function pg_civ_recipient_options_html(array $options)
+{
+    $html = '';
+    $chosen = false;
+    foreach ($options as $value => $label) {
+        $value = (string)$value;
+        if ($value === '' && (string)$label === '') continue;
+        if ($value === lang('- add name below -')) {
+            $html .= '<option value="' . h($value) . '" data-pg-recipient-add="1">' . h(lang('+ Add new recipient')) . '</option>';
+            continue;
+        }
+        $html .= '<option value="' . h($value) . '"' . ($chosen ? '' : ' selected') . '>' . h((string)$label) . '</option>';
+        $chosen = true;
+    }
+    return ($html === '') ? '' : '<option value="" disabled>' . h(lang('Select recipient...')) . '</option>' . $html;
+}
+
+// The script that shows the box for a new recipient's name while the list's
+// "+ Add new recipient" is chosen, and empties it for any other. Once a page.
+function _civ_recipient_script()
+{
+    return '<script>(function(){'
+        . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
+        . 'document.addEventListener("change",function(e){'
+        .   'var t=e.target;'
+        .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
+        .   'var f=t.form||t.closest("form");if(!f)return;'
+        .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
+        .   'var opt=t.options[t.selectedIndex];'
+        .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
+        .   'inp.style.display=addPicked?"":"none";'
+        .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
+        . '});'
+        . '})();</script>';
+}
+
 // The options of a group's product pick list: product id => its line as
 // plain text, $selected the product shown.
 function pg_civ_product_choice_options(array $choices, $selected)
@@ -5587,18 +5652,13 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $attrs[] = array('name' => 'form', 'value' => (string)$context['search_form_id']);
         $node['props']['_attrs'] = $attrs;
     }
-    // The pick list of a group's products keeps its "Show only when".
+    // The pick list of a group's products. Not `required`: one of its options
+    // is always chosen, and a node that holds a required control is drawn
+    // whatever its conditions say (pg_sw_cond_holds_required()).
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'product_choice') {
-        $cls = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $id  = isset($node['props']['id']) ? (string)$node['props']['id'] : '';
-        $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '<select name="product_id" required'
-            . ($id !== '' ? ' id="' . h($id) . '"' : '') . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-            . '>^^__product_choice_options^^</select>') + $shown_if;
-        $node['children'] = array();
+        _civ_fill_list($node, '__product_choice_options', array('name' => 'product_id'));
         return;
     }
 
@@ -5646,7 +5706,7 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     // ── Input: recipient_name (free-form new recipient) ─────────────────────
     // The new-recipient input is HIDDEN by default — only revealed when the
     // user picks "+ Yeni alıcı ekle" from the recipient_select dropdown. The
-    // companion JS (emitted with the select) toggles `display` based on the
+    // companion JS (_civ_recipient_script()) toggles `display` based on the
     // sibling select's value. Marker `data-pg-recipient-input` is the hookup
     // anchor; `style="display:none"` is the initial state so SSR matches the
     // first JS pass without flicker.
@@ -5690,92 +5750,20 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     }
 
     // ── Semantic <select>: recipient_select (existing recipients dropdown) ──
-    // Replace the node IN PLACE with a custom_html content node carrying the
-    // full select markup. UX:
-    //   • Placeholder option ("Alıcı seçin...") sits at the top of the
-    //     dropdown but is `disabled` so the visitor can't fall back to it
-    //     after picking. It is NOT selected — the first real option
-    //     (typically "kendim") is the default. So the closed select shows
-    //     "kendim", and the dropdown opens with the prompt visible at top.
-    //   • Sentinel "- add name below -" relabeled to "+ Yeni alıcı ekle"
-    //     for clarity. The VALUE stays "- add name below -" so
-    //     catalog_detail.php's existing branch keeps recognizing it.
-    //   • Companion JS toggles the linked recipient_name input visibility
-    //     based on the chosen option (hidden by default; appears when "+ Yeni
-    //     alıcı ekle" is picked, and auto-focused for fast typing).
-    // Avoids having to teach _render_tree_node about <option> children with
-    // dynamic values.
+    // Filled with pg_civ_recipient_options_html(). Not `required`: the prompt
+    // is disabled, so the list always has a value. The caption above it is an
+    // element of the design's own, so the list carries its name: the one the
+    // design gives it, else "Recipient".
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'recipient_select') {
-        $cls      = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $opts     = (isset($context['recipient_options']) && is_array($context['recipient_options']))
-                        ? $context['recipient_options'] : array();
-        // Sentinel value the catalog_detail.php redirect logic checks against.
-        $add_sentinel = lang('- add name below -');
-        // Disabled placeholder at top — visible only when the dropdown is
-        // open. Not `selected`, so the FIRST REAL option below it is the
-        // active default value when the page first paints.
-        $optsHtml = '<option value="" disabled>'
-                  . h(lang('Select recipient...')) . '</option>';
-        $is_first_real = true;
-        foreach ($opts as $val => $label) {
-            $val_s   = (string)$val;
-            $label_s = (string)$label;
-            if ($val_s === '' && $label_s === '') continue; // skip legacy blank
-            if ($val_s === $add_sentinel) {
-                $optsHtml .= '<option value="' . h($val_s) . '" data-pg-recipient-add="1">'
-                           . h(lang('+ Add new recipient')) . '</option>';
-            } else {
-                // `selected` on the first real entry so the dropdown opens
-                // with a sane default rather than the placeholder text.
-                $sel = $is_first_real ? ' selected' : '';
-                $optsHtml .= '<option value="' . h($val_s) . '"' . $sel . '>' . h($label_s) . '</option>';
-                $is_first_real = false;
-            }
-        }
-        // `required` left off — the placeholder is disabled, so the field
-        // always has a non-empty value (the first real option). `required`
-        // would only ever block the visitor needlessly.
-        // The caption above the list is an element of the design's own, so the
-        // list carries its name: the one the design gives it, else
-        // "Recipient".
-        $sel_name = ' aria-label="' . h(lang('Recipient')) . '"';
+        $named = false;
         foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
             if (is_array($a) && isset($a['name'], $a['value']) && in_array($a['name'], array('aria-label', 'aria-labelledby'), true)
-                && trim((string)$a['value']) !== '') {
-                $sel_name = ' ' . $a['name'] . '="' . h((string)$a['value']) . '"';
-            }
+                && trim((string)$a['value']) !== '') $named = true;
         }
-        $selectHtml = '<select name="ship_to" data-pg-recipient-select="1"' . $sel_name
-                    . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-                    . '>' . $optsHtml . '</select>';
-        // Companion JS (idempotent — safe to emit per render). Wires every
-        // [data-pg-recipient-select] in the page to the nearest
-        // [data-pg-recipient-input] inside the same form. Toggles `display`
-        // on change. Auto-focuses the input when "+ Yeni alıcı ekle" picked.
-        // The script uses a global init flag so multiple recipient widgets on
-        // one page only register the listener once.
-        $selectHtml .= '<script>(function(){'
-                     . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
-                     . 'document.addEventListener("change",function(e){'
-                     .   'var t=e.target;'
-                     .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
-                     .   'var f=t.form||t.closest("form");if(!f)return;'
-                     .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
-                     .   'var opt=t.options[t.selectedIndex];'
-                     .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
-                     .   'inp.style.display=addPicked?"":"none";'
-                     .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
-                     . '});'
-                     . '})();</script>';
-        // Mutate the node into a custom_html content. _render_tree_node emits
-        // the html prop verbatim for this contentType, so the original CSS
-        // class etc. still apply.
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => $selectHtml);
-        $node['children'] = array();
-        // No recursion below — node is now a leaf.
+        _civ_fill_list($node, '__recipient_options_inner_html', array('name' => 'ship_to', 'data-pg-recipient-select' => '1')
+            + ($named ? array() : array('aria-label' => lang('Recipient'))));
         return;
     }
 
@@ -6497,7 +6485,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'default_quantity'       => $_civ_default,
             'max_quantity'           => $_civ_max,
             'multi_recipient_active' => $_civ_multi_recip,
-            'recipient_options'      => $_civ_recip_opts,
             'gallery'                => $_civ_gallery,
             // The favourite heart, as in the listing.
             'wishlist_ready'         => pg_wishlist_ready(),
@@ -7311,6 +7298,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__product_line'           => '',
             '__product_lines_html'     => '',
             '__product_choice_options' => '',
+            '__recipient_options_inner_html' => '',
             '__add_button_label'       => '',
             '__back_url'               => '',
             '__back_label'             => '',
@@ -7662,6 +7650,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // product.related list): set below from the rows read.
             '__has_related'          => '',
         ) + _civ_layout_values($p, $_civ_products, $cfg, $_civ_back_url, $currency_symbol) + array(
+            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array()),
             // A classic layout's sidebar: the keywords as searches, the
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '',
@@ -7872,7 +7861,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 
     // A sold-out product with nothing else to pick: Add to Cart is drawn
     // disabled. While a variant can be bought the variant script switches it.
-    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || strpos($_civ_html, '<select name="product_id"') !== false)) {
+    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $_civ_html) === 1)) {
         $_civ_html = pg_civ_submits_disabled($_civ_html);
     }
 
@@ -7984,6 +7973,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . $_civ_hidden
          . $_civ_html
          . $_civ_variant_script
+         . ((strpos($_civ_html, ' data-pg-recipient-select="1"') !== false) ? _civ_recipient_script() : '')
          . _pg_qty_stepper_inline_js()
          . '</form>'
          . $_civ_notify_html

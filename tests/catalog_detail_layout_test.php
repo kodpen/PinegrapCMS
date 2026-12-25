@@ -84,7 +84,7 @@ function test_catalog_detail_converted_plain_product()
 function test_catalog_detail_converted_group()
 {
 	$html = _test_cdl_html(1002, pg_civ_layout_flags(true, 0, 3, false, ''));
-	pg_assert_true((bool)preg_match('/<select name="product_id" required id="product_id">\^\^__product_choice_options\^\^<\/select>/', $html), 'the pick list');
+	pg_assert_true((bool)preg_match('/<select id="product_id"[^>]* name="product_id">\s*\^\^__product_choice_options\^\^\s*<\/select>/', $html), 'the pick list');
 	pg_assert_false(strpos($html, '^^__product_line^^') !== false, 'not the one product\'s row');
 	pg_assert_false(strpos($html, 'name="ship_to"') !== false, 'one recipient');
 	$html = _test_cdl_html(1002, pg_civ_layout_flags(false, 0, 3, false, '/shop'));

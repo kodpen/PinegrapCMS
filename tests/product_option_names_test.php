@@ -114,8 +114,8 @@ function product_option_names_test_recipient($attrs)
 		'type'  => 'semantic',
 		'props' => array('tag' => 'select', 'cssClass' => 'form-select', '_attrs' => $attrs, '_bindings' => array('value' => 'recipient_select')),
 	);
-	_apply_catalog_item_view_bindings($node, array('recipient_options' => array('myself' => 'myself')));
-	pg_assert_same(1, preg_match('/^<select [^>]*>/', $node['props']['html'], $m));
+	_apply_catalog_item_view_bindings($node, array());
+	pg_assert_same(1, preg_match('/<select [^>]*>/', _render_tree_node($node, 0, 0), $m));
 
 	return $m[0];
 }

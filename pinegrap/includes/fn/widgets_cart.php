@@ -4559,7 +4559,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             . '</form>'
             . $eo_modal_fallback
             . $widget_js
-            . _eo_state_list_scripts($form_id)
+            . _eo_state_list_scripts($form_id, $designed_body)
             . '</div>';
         // Whether the tree drew the terms box, for submit_order.php.
         pg_checkout_terms_note($_eo_page_id, $form_html);
@@ -4622,6 +4622,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // Terms modal — outside the form so Bootstrap backdrop works.
         . _eo_render_terms_modal_html($cfg)
         . $widget_js
+        . _eo_state_list_scripts($form_id, $shipping_html . $billing_html)
         . '</div>';
 
     pg_checkout_terms_note($_eo_page_id, $form_html);
