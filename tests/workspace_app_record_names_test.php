@@ -131,6 +131,11 @@ function test_workspace_app_record_names_search()
 		pg_assert_same($told, in_array($id, $run['narrow']['found'][$query]['messages'], true), $query . ' among the messages');
 	}
 
+	// A channel's own search and the search box hand the words asked for on.
+	foreach (array('ws_message_search' => 'use ($viewer, $channel_id, $query)', 'ws_palette_search' => 'use ($viewer, $where, $channel_id, $query)') as $function => $code) {
+		pg_assert_contains($code, pg_test_function_source($function), $function);
+	}
+
 	pg_assert_same(array(3), $run['products']['found']['Newname']['decisions'], 'with the scope');
 	pg_assert_same(array(), $run['products']['found']['Friends']['decisions']);
 }

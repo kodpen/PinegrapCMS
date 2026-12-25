@@ -3763,7 +3763,7 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id, $query) {
         return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit, $query);
     });
     $channels = array_column($visible, '_channel', 'channel_id');
