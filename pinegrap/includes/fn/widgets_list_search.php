@@ -4,8 +4,9 @@
  *
  * The search box of a form data list beside the form's own fields: the
  * columns of the record itself a list may name in search_fields (the
- * reference code, the record's number, the sender, the order's number), and
- * how the typed text is read for each.
+ * reference code, the record's number, the sender, the order's number), how
+ * the typed text is read for each, and the titles of the records its
+ * Reference fields name.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -277,6 +278,115 @@ function pg_sw_list_search_record_sql($columns, $query)
     }
 
     return $sql;
+}
+
+/**
+ * The Reference fields among the fields a list searches, each with the form
+ * it points into, that form's title field and the condition its records are
+ * told by. A form with no title field has nothing to search. Pure but for
+ * the callables.
+ *
+ * @param int[]    $field_ids the fields the list searches for this visitor
+ * @param array    $kinds     pg_coll_field_kinds() of the list's form
+ * @param callable $title_of  form page id => id of its title field, 0 for none
+ * @param callable $shown_of  form page id => the condition on `forms` that
+ *                            holds its records to those the visitor is
+ *                            shown, null for all
+ * @return array[] rows of field, form, title, shown
+ */
+function pg_sw_list_search_reference_fields($field_ids, $kinds, $title_of, $shown_of)
+{
+    $references = array();
+    foreach ($field_ids as $field_id) {
+        $kind = isset($kinds[$field_id]) ? $kinds[$field_id] : array('kind' => '', 'reference_page_id' => 0);
+        $form = (int)$kind['reference_page_id'];
+        if ($kind['kind'] !== 'reference' || $form <= 0) continue;
+        $title = (int)call_user_func($title_of, $form);
+        if ($title <= 0) continue;
+        $references[] = array('field' => (int)$field_id, 'form' => $form, 'title' => $title, 'shown' => call_user_func($shown_of, $form));
+    }
+
+    return $references;
+}
+
+/**
+ * pg_sw_list_search_reference_fields() for the visitor of this request, who
+ * searches the titles the page would print for them
+ * (pg_reference_told_names()).
+ *
+ * @param int   $custom_form_page_id the list's form
+ * @param int[] $field_ids           the fields the list searches
+ * @return array[]
+ */
+function pg_sw_list_search_visitor_references($custom_form_page_id, $field_ids)
+{
+    return pg_sw_list_search_reference_fields($field_ids, pg_coll_field_kinds($custom_form_page_id), function ($form) {
+        return (int)db_value(
+            "SELECT id FROM form_fields
+             WHERE page_id = '" . (int)$form . "' AND rss_field = 'title' AND office_use_only = 0
+             LIMIT 1");
+    }, function ($form) {
+        return pg_sw_can_edit_submitted_forms($form) ? null : pg_reference_shown_sql($form);
+    });
+}
+
+/**
+ * The queries that give the ids of the records whose Reference field names a
+ * record with the typed title, one a field. The titles are read first and
+ * the answers found by their code, so the index on form_data.data serves.
+ * Pure.
+ *
+ * @param array[] $references pg_sw_list_search_reference_fields()
+ * @param string  $found      the condition that finds the text in title_q.data
+ * @return string[]
+ */
+function pg_sw_list_search_reference_sql($references, $found)
+{
+    $sql = array();
+    foreach ($references as $reference) {
+        $named = array();
+        // An answer holds the record's code or its address name.
+        foreach (array('reference_code', 'address_name') as $column) {
+            $named[] = "SELECT forms.$column AS code FROM form_data title_q
+                        INNER JOIN forms ON forms.id = title_q.form_id
+                        WHERE title_q.form_field_id = '" . (int)$reference['title'] . "'
+                          AND $found
+                          AND forms.page_id = '" . (int)$reference['form'] . "'
+                          AND forms.complete = 1
+                          AND forms.$column != ''" . (($reference['shown'] !== null) ? ' AND ' . $reference['shown'] : '');
+        }
+        $sql[] = "SELECT fd_r.form_id AS id FROM (" . implode(' UNION ', $named) . ") named_q
+                  INNER JOIN form_data fd_r ON fd_r.data = named_q.code
+                  WHERE fd_r.form_field_id = '" . (int)$reference['field'] . "'";
+    }
+
+    return $sql;
+}
+
+/**
+ * The condition of the form's fields, the record's columns and the titles
+ * its references name as one set of ids: the server builds it once, while an
+ * OR beside an EXISTS reads the fields again for every record. Pure.
+ *
+ * @param int      $custom_form_page_id the list's form
+ * @param string   $field_ids           the searched fields, joined by commas
+ * @param string   $found               the condition on fd_q.data
+ * @param string[] $record_or           conditions on `forms`, may be empty
+ * @param string[] $selects             queries that give record ids as `id`
+ * @return string
+ */
+function pg_sw_list_search_union_sql($custom_form_page_id, $field_ids, $found, $record_or, $selects)
+{
+    $parts = array("SELECT fd_q.form_id AS id FROM form_data fd_q
+                     WHERE fd_q.form_field_id IN ($field_ids)
+                       AND $found");
+    if ($record_or) {
+        $parts[] = "SELECT forms.id FROM forms
+                     WHERE forms.page_id = '" . (int)$custom_form_page_id . "'
+                       AND (" . implode(' OR ', $record_or) . ")";
+    }
+
+    return "forms.id IN (SELECT found_q.id FROM (" . implode(' UNION ', array_merge($parts, $selects)) . ") found_q)";
 }
 
 /**
