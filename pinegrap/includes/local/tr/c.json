@@ -3885,6 +3885,7 @@
     "Commercials, brand films, music videos and documentaries we have made, with the credits of each film.": "Yaptığımız reklam filmleri, marka filmleri, müzik videoları ve belgeseller; her filmin künyesiyle.",
     "Commercials, brand films, music videos, documentaries, corporate and event films, and post-production.": "Reklam filmleri, marka filmleri, müzik videoları, belgeseller, kurumsal ve etkinlik filmleri ile post prodüksiyon.",
     "Commission": "Komisyon",
+    "Commission ({var:1}) was paid before the shop moved to another base currency. It is not Paid any more, so its amount was converted from {var:2} to {var:3}.": "Komisyon ({var:1}) mağaza başka bir ana para birimine geçmeden önce ödenmişti. Artık Ödenmiş durumunda olmadığı için tutarı {var:2} iken {var:3} olarak çevrildi.",
     "Commission ({var:1}) was set to {var:2} in the Workspace.": "Komisyon ({var:1}) Çalışma Alanında {var:2} olarak ayarlandı.",
     "Commission ({var:1}) was set to {var:2} through the API by the application {var:3} (key {var:4}).": "Komisyon ({var:1}) {var:3} uygulaması tarafından API üzerinden {var:2} durumuna alındı (anahtar {var:4}).",
     "Commission Rate": "Komisyon Oranı",
