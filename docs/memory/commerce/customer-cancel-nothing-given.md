@@ -17,17 +17,17 @@ module: customer_order_cancel
 | `used` | a ticket was used at the door on any date, or money was taken from a gift card of the order |
 | `begun` | an event of the order has begun, paid or not |
 | `delivered` | paid, and a line was given with the payment: a file or folder, a start page, membership days, a gift card, or a product with an E-mail Page |
-| `shipped` | a tracking number, as `_order_has_shipped()` |
+| `label_ready` | a bought label whose parcel has not left; staff cancel the label and the order (architect, 2026-12-25, #20664) |
+| `shipped` | a parcel that left (`units-to-send.md`) |
 | `handed_over` | a line marked shipped without a parcel, or goods of a counter sale (`orders.type` `local`) |
 
 - "Delivered" is open while the order is unpaid, and for a pre-ordered file whose day has not come. No download is recorded or asked. A right of withdrawal is a statement to the shop, never this button.
 - "Begun" is read in the site's time zone, which event times are written in. An all-day event begins with its day; a line with its own date by that date; a series sharing its places by its first date still in the calendar. An event since deleted closes nothing by its time, but a ticket of it used at the door does.
-- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` `false` lifts `shipped` and `handed_over` alone.
+- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` `false` lifts `label_ready`, `shipped` and `handed_over` alone.
 
 ## What if the answer rests on something that is gone?
-- Architect (2026-12-25): what could not be read never refunds by itself. The customer may still cancel, but `unread` is true and the refund is staff's: `refund_status` `manual_required`, whatever `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` says. The Site Log names the refund to make and says to check first.
-- `unread`: a line's event is deleted or has no readable day; a paid line's product is deleted; no lines; a line sells the product of a booking's deposit or a form's fee and no booking or form names the order (cancelled bookings go after 400 days, Audit trail lines with their years). Such a product sold alone is refunded by staff too.
-- A deleted booking service changes nothing: the booking names the order.
+- Architect (2026-12-25): what could not be read never refunds by itself. The customer may still cancel, but `unread` is true and the refund is staff's: `refund_status` `manual_required`, whatever `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` says. The Site Log names the refund to make.
+- `unread`: a line's event is deleted or has no readable day; a paid line's product is deleted; no lines; a line sells the product of a booking's deposit or a form's fee and no booking or form names the order (cancelled bookings go after 400 days, Audit trail lines with their years). One sold alone too.
 
 ## What does the customer see?
 - One sentence per reason (`pg_customer_order_cancel_text()`), the same on the page and in the refusal. It stands in `__cancel_status` as long as the reason does; a layout with a cancel form and no `__cancel_status` gets it above the widget.

@@ -7,7 +7,8 @@ module: shipping
 ## Which day did a parcel with a label bought here leave?
 - The day of the carrier's first report on it. `pg_shipment_record()` (`includes/fn/shipping.php`) moves `shipping_tracking_numbers.shipped_at` from the purchase to `status_at` when the parcel's status leaves `created`, never to a time before the label was made.
 - A label alone is no parcel that left (`units-to-send.md`), so until that report the moment in `shipped_at` is only when the label was bought.
-- The invoice's day of dispatch, the customer's timeline, the API's `shipped_at` and the delivery scorecard read the column, so they follow.
+- The invoice's day of dispatch and the delivery scorecard read the column, so they follow.
+- The customer's timeline, the API's and the webhooks' `parcels[].shipped_at` and the guest's parcel lookup give no time (null) before that report, unless units of the address were marked as shipped (`pg_shipment_rows_told()`). Before, they gave the purchase as the day it was sent.
 
 ## Which parcels keep their time?
 - One whose `shipped_at` is no longer its `created_at`: a ship date typed by staff said when it left (`order-changed-by-shop-hunt.md`), or an earlier report did. A delivery taken back and reported again does not move it either.

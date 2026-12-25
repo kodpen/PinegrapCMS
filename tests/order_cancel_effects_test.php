@@ -105,22 +105,46 @@ function test_order_cancel_effects_payment_lines()
 	pg_assert_same('The payment was already refunded in full. Cancelling the order does not touch it.', _order_cancel_effects_text($done, 'payment'), 'refunded in full');
 }
 
+// A bought label whose parcel is still here is named with a way to it: the
+// cancel leaves it.
+function test_order_cancel_effects_name_the_bought_labels()
+{
+	$one = array(array('text' => '1Z999', 'href' => '#shipment-labels-7'));
+	$effect = function ($labels) {
+		foreach (pg_order_cancel_effects(array('labels' => $labels)) as $effect) {
+			if ($effect['key'] === 'label') {
+				return $effect;
+			}
+		}
+		return null;
+	};
+
+	pg_assert_same(null, $effect(array()), 'no label, no line');
+	pg_assert_same('A shipping label was bought for this order. Cancel it with the carrier.', $effect($one)['text']['string']);
+	pg_assert_same($one, $effect($one)['links']);
+	pg_assert_same('Shipping labels were bought for this order. Cancel them with the carrier.', $effect(array_merge($one, $one))['text']['string']);
+
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
+	pg_assert_contains("pg_order_parcels_left(\$cancel_order_id)['label']", $source, 'the box asks the one rule');
+	pg_assert_contains("id=\"shipment-labels-' . (int) \$ship_to_id", $source, 'the link has its target');
+}
+
 // The cancel box's "Put the stock back" switch: shown only when the cancel
-// would put units back, on unless the order has a tracking number.
+// would put units back, on unless a parcel of the order left.
 function test_order_cancel_stock_switch_shown_and_default()
 {
 	pg_assert_same(null, pg_order_cancel_stock_switch(0, false, false), 'nothing to put back: no switch');
 	pg_assert_same(null, pg_order_cancel_stock_switch(-2, false, false), 'never a negative count');
 
 	$switch = pg_order_cancel_stock_switch(3, false, false);
-	pg_assert_same(true, $switch['on'], 'no tracking number: on');
+	pg_assert_same(true, $switch['on'], 'nothing left: on');
 	pg_assert_same(3, $switch['units'], 'the units');
 	pg_assert_same('{var:1} units go back to the stock.', $switch['line']['string'], 'the count line');
 	pg_assert_same(array(3), $switch['line']['vars'], 'the count');
 	pg_assert_same(null, $switch['counter'], 'not a counter sale: no counter line');
 
 	$switch = pg_order_cancel_stock_switch(3, true, false);
-	pg_assert_same(false, $switch['on'], 'a tracking number: off');
+	pg_assert_same(false, $switch['on'], 'a parcel left: off');
 
 	$switch = pg_order_cancel_stock_switch(1, false, false);
 	pg_assert_same('1 unit goes back to the stock.', $switch['line']['string'], 'one unit');
@@ -129,7 +153,7 @@ function test_order_cancel_stock_switch_shown_and_default()
 function test_order_cancel_stock_switch_counter_sale()
 {
 	$switch = pg_order_cancel_stock_switch(2, false, true);
-	pg_assert_same(true, $switch['on'], 'a counter sale has no tracking number: on');
+	pg_assert_same(true, $switch['on'], 'a counter sale has no parcel: on');
 	pg_assert_same('The goods are expected back at the counter.', $switch['counter']['string'], 'the counter line');
 }
 

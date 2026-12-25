@@ -10863,6 +10863,16 @@
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
             changeCards: changeCards,
+            pageCard: function (message) {
+                return window.PGWsPageCard.card(message, featureHelpers(), { replace: function () {} });
+            },
+            // The open task read and drawn again in place, the words being
+            // written on it carried over; a file that joined it shows.
+            freshTask: function (taskId) {
+                if (window.PGWsTaskRead && taskDrawer.page) {
+                    window.PGWsTaskRead.again(taskDrawer, taskId, '');
+                }
+            },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
         };
     }

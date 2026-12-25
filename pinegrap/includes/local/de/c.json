@@ -663,6 +663,7 @@
     "Cancelling": "Wird storniert",
     "Cancelling a paid expense needs the right to the tills.": "Das Stornieren einer bezahlten Ausgabe erfordert das Recht für die Kassen.",
     "Cancelling subscription {var:1} with its order met an error: {var:2}": "Beim Kündigen des Abonnements {var:1} mit seiner Bestellung trat ein Fehler auf: {var:2}",
+    "Cancelling the order leaves staff a payment to refund by hand": "Nach der Stornierung muss das Personal die Zahlung von Hand erstatten",
     "Cancelling this order:": "Beim Stornieren dieser Bestellung:",
     "Cancelling tries to refund the payment and e-mails the customer.": "Beim Stornieren wird versucht, die Zahlung zu erstatten, und der Kunde erhält eine E-Mail.",
     "Candidate": "Kandidat",
