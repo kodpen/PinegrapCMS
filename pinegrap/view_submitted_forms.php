@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_link_search.php');
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn.
@@ -241,15 +242,6 @@ if (($_GET['summary'] ?? '') === 'cards') {
 // What every link of the toolbar carries on the Summary tab, so a filter
 // or a period changed there keeps it open.
 $summary_query = ($summary_view ? '&view=summary' : '') . '&list_tab=' . urlencode($list_tab);
-
-$date_type_last_modified_selected = '';
-$date_type_submitted_selected = '';
-
-if (($_SESSION['software']['forms']['view_submitted_forms']['date_type'] ?? '') == 'last modified') {
-    $date_type_last_modified_selected = ' selected="selected"';
-} else {
-    $date_type_submitted_selected = ' selected="selected"';
-}
 
 // find the oldest date type timestamp (this will be used later in a couple of places)
 $query = "SELECT MIN($date_type_column) FROM forms";
@@ -679,6 +671,20 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
+    // Two filters only a link sets, each a chip that takes it off: the words
+    // a link searched the list for ('query'), and the dates read by when a
+    // form was submitted ('date_type'), not by its last change. They stand on
+    // a line of their own: on a phone the toolbar's filters are a row that
+    // scrolls sideways, where a chip is out of sight.
+    $link_search = pg_submitted_form_list_value($list_state, 'query');
+    $link_search_off = 'view_submitted_forms.php?query=' . $summary_query;
+    $output_link_filters = pg_list_link_search_chip($link_search, $link_search_off);
+
+    if ($date_type_column === 'submitted_timestamp') {
+        $output_link_filters .= pg_list_link_chip('calendar-check', lang('By submission date'),
+            lang('Filter the dates by the last change again'), 'view_submitted_forms.php?date_type=last+modified' . $summary_query);
+    }
+
     // The question names the contacts the selected forms made and, on a site
     // with Record rows fields, the rows that go too: the selection is counted
     // by delete_submitted_forms.php (rows_count) as the button is pressed, which
@@ -904,7 +910,9 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $may_design = pg_designer_is_full($user);
     $output_create_button = pg_submitted_form_create_button($may_design, $output_add_submitted_form_url);
 
-    if (!pg_submitted_form_live_forms($custom_forms)) {
+    if ($link_search !== '') {
+        $list_source['empty'] = pg_list_link_search_empty($link_search, $link_search_off);
+    } elseif (!pg_submitted_form_live_forms($custom_forms)) {
         $list_source['empty'] = pg_submitted_form_list_no_form_empty($may_design);
     } else {
         $list_source['empty'] = pg_submitted_form_list_older_empty(
@@ -1060,6 +1068,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                     ), $output_date_range_time, '', ($summary_view ? array('view' => 'summary') : array()) + array('list_tab' => $list_tab)),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
+                ' . (($output_link_filters !== '') ? '<div class="d-flex flex-wrap gap-2 mb-4">' . $output_link_filters . '</div>' : '') . '
                 ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view, $list_tab) : '') . '
                 ' . ($summary_view ? '
                 <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards&amp;list_tab=' . h(urlencode($list_tab)) . '" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
