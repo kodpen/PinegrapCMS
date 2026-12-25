@@ -536,6 +536,14 @@ function pg_cf_load_page_fields($page_id)
             $kind_by_field[(int)$k['id']] = array((string)$k['collection_kind'], (int)$k['reference_page_id']);
         }
     }
+    $rules_by_field = array();
+    if (pg_schema_has('form_fields', 'rules')) {
+        foreach ((array)db_items(
+            "SELECT id, rules FROM form_fields
+             WHERE page_id = '$page_id' AND form_type = 'custom' AND rules IS NOT NULL") as $u) {
+            $rules_by_field[(int)$u['id']] = (string)$u['rules'];
+        }
+    }
     $translate_by_field = array();
     if (pg_schema_has('form_fields', 'translate_values')) {
         foreach ((array)db_items(
@@ -618,6 +626,7 @@ function pg_cf_load_page_fields($page_id)
             'information'     => (string)$r['information'],
             'regex'           => isset($validation_by_field[$id]) ? $validation_by_field[$id]['regex'] : '',
             'regex_message'   => isset($validation_by_field[$id]) ? $validation_by_field[$id]['message'] : '',
+            'rules'           => pg_cf_visitor_rules(isset($rules_by_field[$id]) ? $rules_by_field[$id] : '', (string)$r['type']),
             'options'         => isset($options_by_field[$id]) ? $options_by_field[$id] : array(),
         );
     }
@@ -2950,7 +2959,8 @@ function pg_cf_match_option($value, array $option_values)
  * values: a consent box is never ticked from a link).
  *
  * A radio or check-box group keeps only a value one of its boxes carries
- * (pg_cf_match_option()). A pick list is matched later, in
+ * (pg_cf_match_option()); the boxes of a reference are drawn from the records
+ * later, so its value is matched there. A pick list is matched later, in
  * pg_cf_apply_field_bindings(), against the options it actually draws.
  *
  * @param array $controls _pg_cf_controls() of the widget tree, names as drawn
@@ -2988,7 +2998,8 @@ function pg_cf_url_prefill_values($controls, $map, $request)
             $option_value = (string)$option['value'];
             if ($option_value !== '' && !in_array($option_value, $options, true)) $options[] = $option_value;
         }
-        if (in_array('check box', $types, true) && count($options) < 2) continue;
+        $reference = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', $types[0]) === 'reference';
+        if (in_array('check box', $types, true) && count($options) < 2 && !$reference) continue;
 
         $max = 1000;
         $maxlength = isset($row['maxlength']) ? (int)$row['maxlength'] : 0;
@@ -2998,7 +3009,7 @@ function pg_cf_url_prefill_values($controls, $map, $request)
         $value = pg_cf_url_prefill_value($request, $name, $multiline, $max);
         if ($value === '') continue;
 
-        if (in_array('radio button', $types, true) || in_array('check box', $types, true)) {
+        if (!$reference && (in_array('radio button', $types, true) || in_array('check box', $types, true))) {
             $value = pg_cf_match_option($value, $options);
             if ($value === '') continue;
         }
@@ -3276,6 +3287,101 @@ function pg_cf_link_labels(&$tree)
 }
 
 /**
+ * Give every hint to the control it stands under.
+ *
+ * A hint is a text with the class `form-text` beside a control. Seen, it
+ * belongs to the field; a screen reader reads it with the field only when the
+ * control names it in aria-describedby, which a design seldom writes. The
+ * control is the one the hint's element holds; over several, a fieldset (a
+ * radio group, a table question) takes the hint itself, and any other element
+ * is left alone: whose hint it is would be a guess. A hint without an id gets
+ * one, a control keeps what it named before. After pg_cf_link_labels(), when
+ * the ids are final.
+ */
+function pg_cf_link_hints(&$tree)
+{
+    $class_of = function ($n) {
+        return ' ' . (is_array($n) ? trim((string) ($n['props']['cssClass'] ?? '')) : '') . ' ';
+    };
+    $id_of = function ($n, $attrs) {
+        $id = trim((string) ($n['props']['id'] ?? ''));
+
+        return ($id !== '') ? $id : trim((string) ($attrs['id'] ?? ''));
+    };
+    // The controls an element holds, as paths of child indexes from it.
+    $controls = function ($node, $path) use (&$controls) {
+        $tag = ((($node['type'] ?? '') === 'semantic') && isset($node['props']['tag'])) ? strtolower((string) $node['props']['tag']) : '';
+
+        if (in_array($tag, array('input', 'select', 'textarea'), true)) {
+            $type = strtolower((string) (_pg_cf_node_attrs($node)['type'] ?? ''));
+
+            return in_array($type, array('hidden', 'submit', 'reset', 'button', 'image'), true) ? array() : array($path);
+        }
+
+        $out = array();
+
+        foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+            if (is_array($child)) $out = array_merge($out, $controls($child, array_merge($path, array($i))));
+        }
+
+        return $out;
+    };
+    $describe = function (&$node, $ids) {
+        $named = preg_split('/\s+/', trim((string) (_pg_cf_node_attrs($node)['aria-describedby'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+        $all = array_merge($named, array_diff($ids, $named));
+
+        if ($all !== $named) _pg_form_node_set_attr($node, 'aria-describedby', implode(' ', $all));
+    };
+    $walk = function (&$node) use (&$walk, $class_of, $id_of, $controls, $describe) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+
+        $hints = array();
+        foreach ($node['children'] as $i => $child) {
+            if (strpos($class_of($child), ' form-text ') !== false) $hints[] = $i;
+        }
+
+        if ($hints) {
+            $found = $controls($node, array());
+            $group = (($node['type'] ?? '') === 'semantic') && (strtolower((string) ($node['props']['tag'] ?? '')) === 'fieldset');
+            $base = '';
+
+            if (count($found) === 1) {
+                $control = &_pg_form_node_at($node, $found[0]);
+                $base = $id_of($control, _pg_cf_node_attrs($control));
+            } elseif ((count($found) > 1) && $group) {
+                $control = &$node;
+                $first = &_pg_form_node_at($node, $found[0]);
+                $base = $id_of($first, _pg_cf_node_attrs($first));
+                unset($first);
+            }
+
+            if ($base !== '') {
+                $ids = array();
+
+                foreach ($hints as $n => $i) {
+                    $id = $id_of($node['children'][$i], _pg_cf_node_attrs($node['children'][$i]));
+
+                    if ($id === '') {
+                        $id = $base . '-hint' . (($n > 0) ? '-' . ($n + 1) : '');
+                        $node['children'][$i]['props']['id'] = $id;
+                    }
+
+                    $ids[] = $id;
+                }
+
+                $describe($control, $ids);
+            }
+
+            unset($control);
+        }
+
+        foreach ($node['children'] as &$child) { $walk($child); }
+        unset($child);
+    };
+    $walk($tree);
+}
+
+/**
  * Resolve every control of a designed form against the page's field rows.
  *
  * custom_form.php addresses fields by their numeric row id ($_POST[<id>]), so
@@ -3401,6 +3507,12 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             $cf_rules = pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']);
             if (isset($cf_rules['min_date']) && $input_type === 'date') {
                 $set_attr($tree['props']['_attrs'], 'min', pg_cf_rules_today());
+            }
+            // "Not before this field": the script moves `min` with that field.
+            if (isset($cf_rules['not_before']) && in_array($input_type, array('date', 'datetime-local'), true)) {
+                foreach (pg_cf_not_before_attrs($row, $map) as $cf_attr => $cf_val) {
+                    $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
+                }
             }
             // A rule in the first shape keeps the first attributes; a rule
             // of conditions is one JSON attribute (pg_cf_rule_attrs()).
@@ -3551,7 +3663,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
     }
 
     if (isset($tree['children']) && is_array($tree['children'])) {
-        $tree['children'] = pg_cf_reference_choice_nodes($tree['children'], $map);
+        $tree['children'] = pg_cf_reference_choice_nodes(pg_cf_reference_sign_in_nodes($tree['children'], $map), $map);
 
         // Office-use-only fields never appear on the public form. Dropping
         // just the input would leave its label and an empty Bootstrap block
@@ -3599,7 +3711,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 }
                 if (!$skip) $kept[] = $child;
             }
-            $tree['children'] = $kept;
+            // Its help text goes too; a rows editor drawn in the control's place
+            // keeps the one written for it.
+            $tree['children'] = pg_cf_drop_field_hints($kept, array_filter($drop_ids, function ($d) {
+                return $d['html'] === '';
+            }));
             if (empty($tree['children']) && isset($tree['type']) && $tree['type'] === 'semantic') {
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
@@ -3625,12 +3741,48 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
 }
 
 /**
+ * The children of an element whose controls were taken out, without the
+ * help texts of those controls: an element the control names in
+ * aria-describedby or whose id is the control's with "-help", and every
+ * Bootstrap help text (class form-text) once nothing else is left there.
+ * Pure.
+ *
+ * @param array $children what is left of the element's children
+ * @param array $dropped  the controls taken out: rows with `node` and `id`
+ * @return array
+ */
+function pg_cf_drop_field_hints($children, $dropped)
+{
+    if (!$dropped) return $children;
+    $ids = array();
+    foreach ($dropped as $d) {
+        $attrs = _pg_cf_node_attrs($d['node']);
+        $named = isset($attrs['aria-describedby']) ? (string)$attrs['aria-describedby'] : '';
+        foreach (preg_split('/\s+/', $named, -1, PREG_SPLIT_NO_EMPTY) as $id) $ids[$id] = true;
+        if ($d['id'] !== '') $ids[$d['id'] . '-help'] = true;
+    }
+    $kept = array();
+    $only_help = true;
+    foreach ($children as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $attrs = $props ? _pg_cf_node_attrs($child) : array();
+        $id = (string)(isset($props['id']) && $props['id'] !== '' ? $props['id'] : (isset($attrs['id']) ? $attrs['id'] : ''));
+        if ($id !== '' && isset($ids[$id])) continue;
+        $kept[] = $child;
+        $class = isset($props['cssClass']) ? ' ' . $props['cssClass'] . ' ' : '';
+        if (strpos($class, ' form-text ') === false) $only_help = false;
+    }
+    return $only_help ? array() : $kept;
+}
+
+/**
  * The choices a reference, product or page field's control offers
  * (pg_coll_kind_options()), or null when its choices stay the drawn ones:
  * the field has none of those kinds, or the form a reference points into
  * is gone. A reference offers the records the site shows the visitor
- * (pg_reference_visitor_options()). The row's reference_options, when given,
- * stand for that read.
+ * (pg_reference_visitor_options()), and the one the field starts with
+ * (reference_asked, pg_cf_reference_ask()). The row's reference_options, when
+ * given, stand for that read.
  *
  * @param array $row form_fields row (pg_cf_field_map())
  * @return array|null value => label
@@ -3640,8 +3792,73 @@ function pg_cf_reference_choices_for($row)
     $kind = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '');
     $field = array('kind' => $kind, 'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0);
     if (isset($row['reference_options']) && is_array($row['reference_options'])) $field['options'] = $row['reference_options'];
-    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id']);
+    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id'], array(), isset($row['reference_asked']) ? $row['reference_asked'] : array());
     return pg_coll_kind_options($field);
+}
+
+/**
+ * $map with the value each reference field starts with (what was typed before
+ * a refusal, or an address gives) as reference_asked, so a record older than
+ * the list is drawn when the visitor may choose it.
+ *
+ * @param array       $map        pg_cf_field_map()
+ * @param object|null $lf         the form's liveform
+ * @param array       $url_values pg_cf_url_prefill_values()
+ * @return array
+ */
+function pg_cf_reference_ask($map, $lf, $url_values)
+{
+    foreach ((array)$map as $key => $row) {
+        if (pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '') !== 'reference') continue;
+        $map[$key]['reference_asked'] = pg_cf_field_initial_value($row, $lf, 0, isset($url_values[$key]) ? $url_values[$key] : '');
+    }
+    return $map;
+}
+
+/**
+ * The sign-in line of a reference field that has nothing to offer, as a list
+ * of one node, or an empty list (pg_reference_sign_in_hint()). A field for
+ * the office is not drawn for a visitor; choices given with the row name no
+ * site to sign in to.
+ *
+ * @param array $row     form_fields row (pg_cf_field_map())
+ * @param array $choices what the field offers
+ * @return array
+ */
+function pg_cf_reference_sign_in_node($row, $choices)
+{
+    $html = (!empty($row['office_use_only']) || isset($row['reference_options'])) ? '' : pg_reference_sign_in_hint((int)$row['reference_page_id'], $choices);
+    return ($html === '') ? array() : array(array('type' => 'content', 'children' => array(),
+        'props' => array('contentType' => 'custom_html', 'html' => $html)));
+}
+
+/**
+ * The children of one element with the sign-in line after each reference
+ * pick list or text box that has nothing to offer; a radio button or check
+ * box group gets it where its options would be
+ * (pg_cf_reference_choice_nodes()).
+ *
+ * @param array $children
+ * @param array $map pg_cf_field_map()
+ * @return array
+ */
+function pg_cf_reference_sign_in_nodes($children, $map)
+{
+    $out = array();
+    foreach ($children as $child) {
+        $out[] = $child;
+        $tag = (is_array($child) && isset($child['type']) && $child['type'] === 'semantic' && isset($child['props']['tag']))
+            ? strtolower((string)$child['props']['tag']) : '';
+        if ($tag !== 'select' && $tag !== 'input') continue;
+        $attrs = _pg_cf_node_attrs($child);
+        if (in_array(isset($attrs['type']) ? strtolower($attrs['type']) : '', array('radio', 'checkbox'), true)) continue;
+        $key = mb_strtolower(pg_cf_clean_field_name(isset($attrs['name']) ? $attrs['name'] : ''), 'UTF-8');
+        if ($key === '' || !isset($map[$key]['type']) || !in_array((string)$map[$key]['type'], array('pick list', 'text box'), true)
+            || empty($map[$key]['reference_page_id'])
+            || pg_coll_field_kind(isset($map[$key]['collection_kind']) ? $map[$key]['collection_kind'] : '', (string)$map[$key]['type']) !== 'reference') continue;
+        foreach (pg_cf_reference_sign_in_node($map[$key], (array)pg_cf_reference_choices_for($map[$key])) as $node) $out[] = $node;
+    }
+    return $out;
 }
 
 /**
@@ -3651,9 +3868,10 @@ function pg_cf_reference_choices_for($row)
  * the box and the label right after it) is repeated once per record, in
  * place of every option the designer drew; the box carries the record's
  * code, its label the record's label, and each box an id of its own the
- * label points at. A group whose form has no records keeps no option: a
+ * label points at. A group with nothing to offer keeps no option: a
  * drawn value is not a record and the server refuses it
- * (pg_coll_check_field()). Name, checked state and the rest are settled
+ * (pg_coll_check_field()); the sign-in line stands in its place where a
+ * sign-in could give one (pg_cf_reference_sign_in_node()). Name, checked state and the rest are settled
  * by pg_cf_apply_field_bindings() afterwards.
  *
  * @param array $children
@@ -3739,6 +3957,7 @@ function pg_cf_reference_choice_nodes($children, $map)
                 $new[] = $node;
             }
         }
+        if (!$choices) $new = pg_cf_reference_sign_in_node($map[$key], $choices);
         $replace[$first['from']] = $new;
         foreach ($found as $unit) {
             for ($j = $unit['from']; $j <= $unit['to']; $j++) $skip[$j] = true;
@@ -3877,6 +4096,9 @@ function pg_cf_validation_script()
          . 'if(v.valueMissing){if(t==="checkbox"&&cs.length===1)return M.box;if(l)return put(M.required,l);'
          . 'return(t==="radio"||t==="checkbox")?M.choose:M.fill;}'
          . 'if(v.typeMismatch&&t==="email")return l?put(M.email,l):M.emailBare;'
+         // A date before the one in the field it may not come before; one
+         // before today as well keeps the browser's own words.
+         . 'if(v.rangeUnderflow&&c.pgNotBefore&&!(c.pgFirstMin&&c.value<c.pgFirstMin))return c.pgNotBefore;'
          . 'return c.validationMessage||M.fill;};'
          // The text a control names in aria-describedby, the server's
          // included; a new one goes where the server puts it: after the
@@ -3990,6 +4212,16 @@ function pg_cf_validation_script()
          . 'var r=ruleOf(c,"data-pg-required"),skip=function(o){return o.disabled;};'
          . 'var sync=function(){c.required=R.ruleHolds(r,answersOf(r,skip))===true;};'
          . 'form.addEventListener("change",sync);form.addEventListener("input",sync);sync();rules.push(sync);});'
+         // A date that may not come before another field's: its first day
+         // follows that field, and is the drawn one again while that field
+         // is empty or hidden.
+         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-not-before]"),function(c){'
+         . 'var first=c.getAttribute("min")||"";c.pgFirstMin=first;'
+         . 'var sync=function(){var v=valsOf(c.getAttribute("data-pg-not-before"),function(o){return o.disabled;})[0]||"",'
+         . 'm=R.firstDay(v,c.getAttribute("data-pg-not-before-same")!=="0",c.type==="datetime-local",first);'
+         . 'c.pgNotBefore=(m!==first)?c.getAttribute("data-pg-not-before-text"):"";'
+         . 'if((c.getAttribute("min")||"")===m)return;if(m){c.setAttribute("min",m);}else{c.removeAttribute("min");}};'
+         . 'form.addEventListener("change",sync);form.addEventListener("input",sync);sync();rules.push(sync);});'
          // After the rules above, so a field shown or required by this
          // change is read as it now is.
          . 'var again=function(){check(null,true);};form.addEventListener("input",again);form.addEventListener("change",again);'
@@ -4049,8 +4281,9 @@ function pg_cf_validation_messages()
 
 /**
  * A field's visitor rules (form_fields.rules) in their one shape: an array
- * with `min_date` => 'today' (a date control only), and `required_when`
- * and/or `shown_when`. Anything else is dropped; no rule is an empty array.
+ * with `min_date` => 'today' (a date control only), `not_before` (a date, or
+ * a date and time, pg_cf_not_before_clean()), and `required_when` and/or
+ * `shown_when`. Anything else is dropped; no rule is an empty array.
  *
  * A rule is array('join' => 'all'|'any', 'conds' => array(...)) with one to
  * three conditions array('field' => <other field's name>, 'op' => one of
@@ -4078,6 +4311,9 @@ function pg_cf_rules_clean($rules, $type = '')
     if (isset($rules['min_date']) && $rules['min_date'] === 'today' && ($type === '' || $type === 'date')) {
         $out['min_date'] = 'today';
     }
+    // The other date of the form this one may not come before.
+    $not_before = isset($rules['not_before']) ? pg_cf_not_before_clean($rules['not_before'], $type) : null;
+    if ($not_before !== null) $out['not_before'] = $not_before;
     // `required_when` and `shown_when` share one shape.
     foreach (array('required_when', 'shown_when') as $kind) {
         if (!isset($rules[$kind]) || !is_array($rules[$kind])) continue;
@@ -4492,7 +4728,7 @@ function pg_cf_rule_answers_match($answers, $value)
 
 /**
  * Which visitor rule a field's value breaks: '' (none), 'hidden',
- * 'min_date' or 'required'.
+ * 'min_date', 'not_before' or 'required'.
  *
  * $shown answers the fields `shown_when` names: array('by_field' => ...)
  * from pg_cf_rule_answers(), or the one named field's value (a rule of one
@@ -4506,9 +4742,11 @@ function pg_cf_rule_answers_match($answers, $value)
  * as $shown does. A date before $today is refused whenever it is given; an
  * empty value is the required check's business, and a value that is no ISO
  * date the type check's. `required_when` holds only for a submission
- * ($submit), as a field's own `required` does.
+ * ($submit), as a field's own `required` does. $before is the answer of the
+ * field `not_before` names (pg_cf_not_before_day()), '' when it has none;
+ * $value is then given in the same form.
  */
-function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = null)
+function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = null, $before = '')
 {
     $rules = is_array($rules) ? $rules : array();
     if (isset($rules['shown_when']) && pg_cf_rule_verdict_holds($rules['shown_when'], $shown) === false) {
@@ -4522,6 +4760,10 @@ function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = nu
         && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)$value)) === 1
         && strcmp(trim((string)$value), (string)$today) < 0) {
         return 'min_date';
+    }
+
+    if (isset($rules['not_before']) && !is_array($value) && pg_cf_not_before_broken($rules['not_before'], trim((string)$value), $before)) {
+        return 'not_before';
     }
 
     if ($submit && $empty && isset($rules['required_when'])
@@ -4617,32 +4859,52 @@ function pg_cf_rule_value($liveform, $row)
 /**
  * Checks a field's visitor rules on a site submission (custom_form.php),
  * after its type checks, and marks the error on the liveform: the field's own
- * message when it has one, otherwise the standard refusal. Staff paths (the
- * panel edit, the API, MCP) never call this: the rules are about what a
- * visitor may send, and staff may record a past booking.
+ * message when it has one, otherwise the standard refusal. A visitor's edit
+ * on a record page is held to them too
+ * (pg_submitted_form_check_visitor_rules()). Staff paths (the panel edit, the
+ * API, MCP) never call this: the rules are about what a visitor may send, and
+ * staff may record a past booking.
  *
  * @param object $liveform
  * @param array  $field    the field's row, with `rules`
  * @param array  $fields   every field row of the form
  * @param bool   $submit   false when the visitor saves for later
+ * @param callable|null $value_of a field row => its answer; null reads the
+ *                         post (pg_cf_rule_value())
  */
-function pg_cf_check_rules($liveform, $field, $fields, $submit)
+function pg_cf_check_rules($liveform, $field, $fields, $submit, $value_of = null)
 {
     $rules = pg_cf_rules_clean(isset($field['rules']) ? $field['rules'] : '', (string)$field['type']);
     if (empty($rules) || $liveform->check_field_error($field['id'])) return;
 
-    $value = pg_cf_rule_value($liveform, $field);
+    if ($value_of === null) {
+        $value_of = function ($row) use ($liveform) {
+            return pg_cf_rule_value($liveform, $row);
+        };
+    }
+
+    $value = call_user_func($value_of, $field);
     if ((string)$field['type'] === 'date' && is_string($value) && trim($value) !== '') {
         $value = prepare_form_data_for_input($value, 'date');
     }
+    // The date this one may not come before. A hidden field has no answer,
+    // and one refused already is not compared with.
+    $earlier = isset($rules['not_before']) ? pg_cf_not_before_of($field, $fields) : null;
+    $before  = '';
+    if ($earlier !== null && !$liveform->check_field_error($earlier['id'])) {
+        $before = pg_cf_not_before_day(call_user_func($value_of, $earlier), (string)$earlier['type']);
+        if ($before !== '' && (string)$field['type'] === 'date and time') $value = pg_cf_not_before_day($value, 'date and time');
+    }
     $other = isset($rules['required_when'])
-        ? pg_cf_rule_answers($rules['required_when'], $fields, function ($row) use ($liveform) {
-            return pg_cf_rule_value($liveform, $row);
-        })
+        ? pg_cf_rule_answers($rules['required_when'], $fields, $value_of)
         : null;
 
-    $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit);
+    $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit, null, $before);
     if ($verdict === '') return;
+    if ($verdict === 'not_before') {
+        $liveform->mark_error($field['id'], pg_cf_not_before_message($field, $earlier, $rules['not_before']));
+        return;
+    }
 
     $label   = h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
     $message = isset($field['validation_message']) ? trim((string)$field['validation_message']) : '';
@@ -5271,11 +5533,13 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     $roles_taken = array();
     // The "Other" option a group ends with: field key => the option's text.
     $others = array();
+    // The fields whose box holds a month or a week, stored as a date.
+    $not_a_day = array();
     // $with: the rules of the field groups and the step around the node,
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
-    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, $labels, $by_input, $skip, $tag_of, $page_id) {
+    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5384,11 +5648,12 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         'information'     => '',
                         'regex'           => $pattern,
                         'regex_message'   => $cf['validation_message'],
-                        // "Not before today" is for a day picker, not a
+                        // The rules on a day are for a day picker, not a
                         // month or week control that is stored as a date.
                         'rules'           => pg_cf_rules_clean(_pg_cf_rules_with($cf['rules'], $with), ($type === 'date' && $it !== 'date') ? 'month' : $type),
                         'options'         => array(),
                     );
+                    if ($type === 'date' && $it !== 'date') $not_a_day[] = $key;
                     // A <select> carries its answers as <option> children.
                     if ($tag === 'select' && !empty($n['children']) && is_array($n['children'])) {
                         foreach ($n['children'] as $o) {
@@ -5447,6 +5712,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     foreach ($others as $key => $other_label) {
         $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
     }
+    $out = pg_cf_not_before_settle($out, $not_a_day);
     // A star rating's answers are its numbers, whatever the markup holds.
     foreach ($out as $key => $control) {
         $out[$key] = pg_cf_kind_options($control);

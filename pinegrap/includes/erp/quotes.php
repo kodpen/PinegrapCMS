@@ -140,8 +140,9 @@ function erp_quote($quote_id)
 
     $invoice_email = waf_table_has_column('erp_accounts', 'invoice_email') ? 'a.invoice_email' : "''";
 
-    $quote = db_item("SELECT q.*, a.title AS account_title, a.email AS account_email, " . $invoice_email . " AS invoice_email,
-            i.status AS invoice_status, i.full_number AS invoice_number
+    $quote = db_item("SELECT q.*, a.title AS account_title, a.is_person AS account_is_person, a.email AS account_email, " . $invoice_email . " AS invoice_email,
+            i.status AS invoice_status, i.full_number AS invoice_number,
+            i.currency AS invoice_currency, i.grand_total AS invoice_grand_total
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
@@ -204,6 +205,37 @@ function erp_quote_state($quote)
     }
 
     return $status;
+}
+
+/**
+ * The name the signature card opens with: the customer's when the account is
+ * a person. A firm does not sign, one of its people does, and the name is
+ * sealed with the signature, so a firm's is left to be typed. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return string  '' when nobody is known
+ */
+function erp_quote_signer_default($quote)
+{
+    return ((int) ($quote['account_is_person'] ?? 0) === 1) ? trim((string) ($quote['account_title'] ?? '')) : '';
+}
+
+/**
+ * How much more the quote comes to than the invoice made from it: lines taken
+ * off the draft, because only a part of the work is finished, are on no
+ * document and the quote makes no second one. Nothing for a quote without a
+ * live invoice, or for one in another currency. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return int  Minor units of the quote's currency, 0 for none
+ */
+function erp_quote_left_unbilled($quote)
+{
+    if ((erp_quote_state($quote) !== 'invoiced') || ((string) ($quote['invoice_currency'] ?? '') !== (string) $quote['currency'])) {
+        return 0;
+    }
+
+    return max(0, (int) $quote['grand_total'] - (int) ($quote['invoice_grand_total'] ?? 0));
 }
 
 /**
@@ -516,9 +548,12 @@ function erp_quote_status_refusal($quote, $to)
  * @param int    $quote_id
  * @param string $to       open | accepted | rejected | cancelled
  * @param int    $user_id
+ * @param string|null $customer_note  What the customer wrote declining the
+ *                         quote through its link ('' for nothing); null for
+ *                         a move of staff
  * @return array ['success' => bool, 'error' => string]
  */
-function erp_quote_set_status($quote_id, $to, $user_id)
+function erp_quote_set_status($quote_id, $to, $user_id, $customer_note = null)
 {
     $quote = erp_quote($quote_id);
 
@@ -566,10 +601,18 @@ function erp_quote_set_status($quote_id, $to, $user_id)
         return array('success' => false, 'error' => ($refusal !== '') ? $refusal : lang('The quote cannot be moved to that status.'));
     }
 
+    if ($to === 'rejected') {
+        erp_event_quote((int) $quote['id'], 'erp.quote.rejected', array(
+            'answered_by' => ($customer_note !== null) ? 'customer' : 'staff',
+            'note' => (string) $customer_note,
+        ));
+
+        return array('success' => true, 'error' => '');
+    }
+
     $events = array(
         'open' => 'erp.quote.reopened',
         'accepted' => 'erp.quote.accepted',
-        'rejected' => 'erp.quote.rejected',
         'cancelled' => 'erp.quote.cancelled',
     );
     erp_event_quote((int) $quote['id'], $events[$to]);

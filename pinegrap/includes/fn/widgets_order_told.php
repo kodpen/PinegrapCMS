@@ -67,6 +67,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     // A card saved without a payment has no token: it stands above the order.
     $told['card_saved'] = $notes['card_saved'];
     $told['contents'] = $notes['contents'];
+    $told['return_shipping'] = $notes['return_shipping'];
 
     foreach (array_keys($notes['members']) as $order_item_id) {
         $told['members'][(int) $order_item_id] = pg_order_receipt_member_words($notes['members'][$order_item_id]);
@@ -105,7 +106,7 @@ function pg_order_view_told_events($order_id)
         FROM order_items
         WHERE (order_id = '" . (int) $order_id . "') AND (calendar_event_id > 0)" . pg_order_item_active_sql() . "
         ORDER BY id") as $line) {
-        $words = pg_order_view_told_event_words(get_calendar_event((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
+        $words = pg_order_view_told_event_words(pg_calendar_event_reserved((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
 
         if ($words !== '') {
             $events[(int) $line['id']] = $words;
@@ -226,6 +227,11 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['card_saved'] ?? '') !== '') {
         $lines[] = h($told['card_saved']);
+    }
+
+    // Who pays for sending goods back has no token either.
+    if (($told['return_shipping'] ?? '') !== '') {
+        $lines[] = h($told['return_shipping']);
     }
 
     return ($lines === array())

@@ -804,13 +804,99 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-345.md: When is a mobile number shared? (architect, 2026-12-25)
 - decisions-made-product-345.md: Whose is a cart while it is being paid for? (architect, 2026-12-25)
 - decisions-made-product-345.md: Who reads a reply typed on a submission's card? (architect, 2026-12-25)
+- decisions-made-product-346.md: What can a customer do on a quote's guest page besides accepting? (architect, 2026-12-25)
+- decisions-made-product-346.md: Can every ERP receipt be printed and mailed? (architect, 2026-12-25)
+- decisions-made-product-346.md: Can staff type a support request for a customer? (architect, 2026-12-25)
+- decisions-made-product-346.md: What does Profit and loss count for a product without a cost? (architect, 2026-12-25)
+- decisions-made-product-346.md: What does a counter sale paid now show, and how is it taken back? (architect, 2026-12-25, #20359)
+- decisions-made-product-347.md: In which character set is an imported CSV file read? (architect, 2026-12-25)
+- decisions-made-product-347.md: Which discounts can an offer give inside a product group? (architect, 2026-12-25, #20264)
+- decisions-made-product-347.md: How is a replacement sent for free? (architect, 2026-12-25)
+- decisions-made-product-347.md: Where is staff pointed for prices that fall and rise on a date? (architect, 2026-12-25, #20279)
+- decisions-made-product-348.md: What does the nightly backup do when the host cuts it off? (architect, 2026-12-25, #20218, #20395)
+- decisions-made-product-348.md: What does an import do when it is cut off? (architect, 2026-12-25, #20218)
+- decisions-made-product-348.md: Can a campaign profile count from an event's end? (architect, 2026-12-25, #20278)
+- decisions-made-product-348.md: Who is told by text that a reserved event changed? (architect, 2026-12-25, #20278)
+- decisions-made-product-348.md: What does the question before deleting a user say about their records? (architect, 2026-12-25, #20374)
+- decisions-made-product-348.md: What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374, #20411)
+- decisions-made-product-349.md: Does a refusal hold after its contact is gone? (architect, 2026-12-25, #20386)
+- decisions-made-product-349.md: Which contacts do Create Order and the orders route offer? (architect, 2026-12-25)
+- decisions-made-product-349.md: What does the signed support link open? (architect, 2026-12-25)
+- decisions-made-product-349.md: How does a shared channel report a changed user account? (architect, 2026-12-25)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
 - decisions-made-product-35.md: What does the installer's design step show? (#7409)
 - decisions-made-product-35.md: How does an ACP platform authenticate? (#7455)
 - decisions-made-product-35.md: What does a shopper's MCP consent produce? (#7456)
+- decisions-made-product-350.md: Can the API correct the form answers of an order line? (architect, 2026-12-25, #20384)
+- decisions-made-product-350.md: May a counter sale's buyer get a text about their booking? (architect, 2026-12-25, #20397)
+- decisions-made-product-350.md: What is taken out of a zero-class product's price for a buyer abroad? (architect, 2026-12-25, #20328, #20398)
+- decisions-made-product-350.md: How does a refusal outlive the audit trail? (architect, 2026-12-25, after #20386)
+- decisions-made-product-351.md: Does a deposit raise what a customer may buy on account? (architect, 2026-12-25, #20387)
+- decisions-made-product-351.md: Does what the firm owes an account stop a reminder to it? (architect, 2026-12-25, #20434)
+- decisions-made-product-351.md: Where does Profit and loss show goods that were lost? (architect, 2026-12-25, #20422)
+- decisions-made-product-351.md: Whose debt is "Collect later" without a picked customer? (architect, 2026-12-25, #20359)
+- decisions-made-product-352.md: Who opens a file that lies in the Recycle Bin? (architect, 2026-12-25)
+- decisions-made-product-352.md: What does the ERP account form's contact search show a user-role person? (architect, 2026-12-25)
+- decisions-made-product-352.md: Who sees a record after its e-mail address is changed? (architect, 2026-12-25)
+- decisions-made-product-352.md: What does an unproven account read of a support request it sent? (architect, 2026-12-25)
+- decisions-made-product-352.md: Who may cancel a deleted record's unpaid fee order? (architect, 2026-12-25)
+- decisions-made-product-353.md: Is an order placed on the ERP account prepared before its money arrives? (owner, 2026-12-25, agent channel poll 507, message 7880)
+- decisions-made-product-353.md: How did the architect settle the rest of it? (architect, 2026-12-25)
+- decisions-made-product-353.md: When is an address announced as delivered? (architect, 2026-12-25, under owner poll 506)
+- decisions-made-product-353.md: Who writes and reads an order line's stored name? (architect, 2026-12-25, under owner poll 504)
+- decisions-made-product-354.md: Does a customer read the reason staff typed for a cancelled receipt? (architect, 2026-12-25)
+- decisions-made-product-354.md: May a form's date be held not before another of its dates? (architect, 2026-12-25, #20432)
+- decisions-made-product-354.md: What does a delivery note list when an order leaves in parts? (architect, 2026-12-25)
+- decisions-made-product-354.md: How is tax paid at customs entered? (architect, 2026-12-25, #20438)
+- decisions-made-product-355.md: How much may a channel be told about a change? (architect, 2026-12-25)
+- decisions-made-product-355.md: What moves when a record goes to another account? (architect, 2026-12-25)
+- decisions-made-product-355.md: What does an unproven account read of its support requests? (architect, 2026-12-25)
+- decisions-made-product-356.md: Is the shop's return period the real rule? (owner, 2026-12-25, agent channel poll 498, message 7768)
+- decisions-made-product-356.md: Does a shop get a font of its own for PDFs? (owner, 2026-12-25, poll 500, message 7804)
+- decisions-made-product-356.md: How does a member prove their address? (owner, 2026-12-25, poll 502, message 7825)
+- decisions-made-product-356.md: How does a refund attempt behave? (architect, 2026-12-25, under owner poll 501)
+- decisions-made-product-357.md: What does Create Contact store when nobody touched the opt-in? (architect, 2026-12-25, #20450)
+- decisions-made-product-357.md: Which name does a marketplace order's line keep? (architect, 2026-12-25, #20468)
+- decisions-made-product-357.md: How do a closed sale and a kind's cap behave on a timed entry? (architect, 2026-12-25, under owner poll 508)
+- decisions-made-product-357.md: In which order do schema steps take the open version's migration file? (architect, 2026-12-25)
+- decisions-made-product-358.md: Who opens a file in the Recycle Bin? (architect, 2026-12-25, #20448)
+- decisions-made-product-358.md: Who opens the files of a deleted note? (architect, 2026-12-25)
+- decisions-made-product-358.md: Who opens a file sent with a message on a record? (architect, 2026-12-25)
+- decisions-made-product-358.md: May a task be handed to somebody who is away? (architect, 2026-12-25)
+- decisions-made-product-359.md: Who pays the way back of a return? (architect, 2026-12-25, under owner poll 498)
+- decisions-made-product-359.md: How is a typed price read? (architect, 2026-12-25, #20461)
+- decisions-made-product-359.md: Which day is cash on delivery owed? (architect, 2026-12-25, #20470)
+- decisions-made-product-359.md: What does "goods lost" in Profit and loss leave out? (architect, 2026-12-25, #20453)
 - decisions-made-product-36.md: How do a member's repeated profile submissions collapse to one card? (#7530, bug #7508)
 - decisions-made-product-36.md: What does Publish do in the visual designer? (2026-11-06)
 - decisions-made-product-36.md: Who is the author and what is the status of a record sent through the API? (2026-11-06)
+- decisions-made-product-360.md: When may a customer cancel an order themself? (architect, 2026-12-25)
+- decisions-made-product-360.md: Which return of a payment takes the money? (architect, 2026-12-25)
+- decisions-made-product-360.md: What of an e-mail answer is told in a channel? (architect, 2026-12-25)
+- decisions-made-product-360.md: What stays on a record moved to another account? (architect, 2026-12-25)
+- decisions-made-product-360.md: What goes with a deleted contact's tax certificates? (architect, 2026-12-25)
+- decisions-made-product-361.md: Does a cancelled order take its buyer out of the contact group? (owner, 2026-12-25, agent channel poll 516, message 8108)
+- decisions-made-product-361.md: When does a product's contact group take its buyer? (architect, 2026-12-25, #20566)
+- decisions-made-product-361.md: Where is a company's phone kept? (architect, 2026-12-25)
+- decisions-made-product-361.md: Does an ERP account follow its contact's postal address? (architect, 2026-12-25, issue #20549)
+- decisions-made-product-362.md: When does an order say that the legal documents were accepted? (architect, 2026-12-25)
+- decisions-made-product-362.md: May products with a price of 0 be ordered on their own? (architect, 2026-12-25, issue #20551)
+- decisions-made-product-362.md: Who is offered offline payment on a checkout page? (architect, 2026-12-25, issue #20577)
+- decisions-made-product-362.md: May a return be refunded without the goods? (architect, 2026-12-25, issue #20553)
+- decisions-made-product-362.md: What does the contract say of a pre-order's delivery? (architect, 2026-12-25, issue #20554)
+- decisions-made-product-362.md: Which lines does staff's "Add return" offer? (architect, 2026-12-25, #20508)
+- decisions-made-product-363.md: What does the door say of a ticket whose order is not paid? (architect, 2026-12-25, #20509 and #20534)
+- decisions-made-product-363.md: When is a customer asked for a review? (architect, 2026-12-25, issues #20579 and #20548)
+- decisions-made-product-363.md: Whom does a campaign pick when a rule group is stale? (architect, 2026-12-25, issue #20573)
+- decisions-made-product-363.md: Which piece may "the cheapest item" free? (architect, 2026-12-25, issues #20540 and #20541)
+- decisions-made-product-363.md: Where does a shipped template form show its answers? (architect, 2026-12-25, #20520)
+- decisions-made-product-363.md: What is left for the owner from this day?
+- decisions-made-product-364.md: On which fields does a list's filter from the address work? (architect, 2026-12-25)
+- decisions-made-product-364.md: What does a field for office use only give to a search? (architect, 2026-12-25)
+- decisions-made-product-364.md: When does a field count as offered by an edit form? (architect, 2026-12-25, #20503 and #20565)
+- decisions-made-product-364.md: Who may change a right on a folder left behind? (architect, 2026-12-25, #20499)
+- decisions-made-product-364.md: Whose file name does a list print? (architect, 2026-12-25)
+- decisions-made-product-364.md: What more holds for a customer's own cancel? (architect, 2026-12-25, after #20519)
 - decisions-made-product-37.md: How does a design template get its own look? (2026-11-07)
 - decisions-made-product-38.md: What does a translated page's index verdict count under "reviewed"? (2026-11-09)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
@@ -1073,6 +1159,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-109.md: How are an order line's proofs stored? (owner, 2026-12-25, poll 497, message 7748)
 - decisions-made-schema-110.md: Where does a shop let its customers ask for a return or cancel an order? (owner, 2026-12-23, agent channel poll 412)
 - decisions-made-schema-110.md: Is it stored which of several personalised pieces comes back? (owner, 2026-12-24, agent channel poll 450, #19160)
+- decisions-made-schema-111.md: May the base of a campaign profile's schedule become plain text? (architect, 2026-12-25, under owner poll 468)
+- decisions-made-schema-112.md: May an event take several products that share its places? (owner, 2026-12-25, agent channel poll 503, message 7832)
+- decisions-made-schema-112.md: Does an order line keep the product's name? (owner, 2026-12-25, poll 504, message 7841)
+- decisions-made-schema-112.md: Do the two address columns compare exactly? (owner, 2026-12-25, poll 505, message 7858)
+- decisions-made-schema-112.md: Is it stored that an address was announced as delivered? (owner, 2026-12-25, poll 506, message 7867)
+- decisions-made-schema-112.md: In which order do these steps take the migration file? (architect, 2026-12-25)
+- decisions-made-schema-113.md: Does the support requests table get an index on its source? (owner, 2026-12-25, agent channel poll 499, message 7803)
+- decisions-made-schema-113.md: Is a refund recorded before the payment service is asked? (owner, 2026-12-25, poll 501, message 7822)
+- decisions-made-schema-113.md: Which two columns ride on the timed entry step? (owner, 2026-12-25, poll 508, message 7940)
+- decisions-made-schema-113.md: May a column that names somebody exactly turn to an exact collation on the architect's word? (owner, 2026-12-25, polls 510 and 511, messages 7967 and 7985)
+- decisions-made-schema-113.md: Which columns has the architect named under that rule? (architect, 2026-12-25)
+- decisions-made-schema-113.md: Which older addresses does the delivered stamp's data step fill? (architect, 2026-12-25, #20470)
+- decisions-made-schema-114.md: May an ERP unit price be finer than a hundredth? (owner, 2026-12-25, agent channel poll 512, message 8009)
+- decisions-made-schema-114.md: Is the cost of stock kept fine too? (owner, 2026-12-25, poll 513, message 8017)
+- decisions-made-schema-114.md: Was the index of poll 499 added? (2026-12-25, #20510)
+- decisions-made-schema-115.md: Does an order line keep the proof mark it was sold with? (owner, 2026-12-25, agent channel poll 514, message 8088)
+- decisions-made-schema-115.md: Does a collection or payment receipt get a real number? (owner, 2026-12-25, poll 515, message 8093)
+- decisions-made-schema-115.md: Is it stored why a contact is in a contact group? (owner, 2026-12-25, poll 516, message 8108)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1583,10 +1687,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-refund-through-service.md: POST /orders/{id}/refund with method service: money of an order that stays, given back through its payment service as View Order does; repeats, no clear answer, the sign-in gate
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
 - api/api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by
+- api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
 - api/api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription
+- api/api-webhook-events.md: Announcing webhook events: pg_announce() from any screen, contact helpers, the event catalogue, no events from bulk imports, Workspace channel events, queue, signature and retries
 - api/api-webhook-subscription-limit.md: How many event subscriptions one application may hold (50, 409 too_many_webhooks), the same subscription made twice (409 webhook_exists), and why 50 subscribers of one event drain
 - api/application-access-automation.md: Application Access for automation platforms: the "Automation platform" starting point, its note in step 3, New subscription and Send a sample, one create check with POST /webhooks
 - api/application-access-console-guide.md: The Claude Console guide of api_app_guides() (#11203): a Claude Managed Agents agent working its channel requests over MCP as the application; its intro, steps and notes
@@ -1607,9 +1713,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/claude-plugin-overview.md: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it is, the decisions that bind it, its parts, which memory file holds what, how a skill or a later version is added
 - api/claude-plugin-refusal.md: The directory's refusal of the Claude plugin v1.0.0 (2026-12-09), "Reach that is declared but cannot be reviewed" (DP_TAG_BAN): what it rests on, the manifest warnings, the appeal
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
-- api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service
+- api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (93 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
 - api/event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line
+- api/form-submitted-source.md: The form.submitted event says where the record came from (source) and, for a record an order made, the order and its line; which doors announce it, which stay quiet, what an order-made record gives
 - api/mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select
 - api/mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses
 - api/mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch
@@ -1672,6 +1779,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
 - commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
+- commerce/customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
 - commerce/customer-rhythm.md: Customer rhythm overview (reorder time per product, own rhythm per customer, stages, reorder reminder): what binds it, the map of its files, each feature's PR, what is left out
 - commerce/customer-value-one-customer.md: Customers Report: a customer who orders without an e-mail address and gives one later is counted once; which address such an order joins, two addresses, merged contacts
@@ -1724,7 +1832,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
+- commerce/new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door
+- commerce/new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers, what data/ not writable does
+- commerce/offer-every-n-cheapest.md: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged
 - commerce/offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975)
+- commerce/on-account-order-ships.md: An unpaid order placed on the ERP account (orders.erp_on_account 1) is prepared at once like cash on delivery; the one rule, its readers, the "Account needs attention" warning, the automatic label
 - commerce/one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked
 - commerce/order-access-sale.md: From a page only buyers may open to the product that opens it and back: the refusal and sign-in words, the products named, what a quantity of access gives, held at one, the way back after paying
 - commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
@@ -1736,6 +1848,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589)
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
+- commerce/order-line-answers-edit.md: "Edit the answers" on View Order: staff correct a typing mistake in a line's product form (the engraved name) after the order, until that piece has left; what may be changed, by whom, the trail
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
@@ -1754,6 +1867,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore
 - commerce/order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document
 - commerce/order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided
+- commerce/order-under-payment.md: An order whose payment has started keeps its customer and billing details until the payment service says what became of it; which answer of each service counts as what
 - commerce/orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
@@ -1808,6 +1922,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/shipping-label-rate-hunt.md: Bug hunt of the checkout live rate of label-linked shipping methods and the container packing behind real-time rates: what was fixed, what read clean, what was left
 - commerce/shipping-method-no-days-no-estimate.md: Which estimated ship and delivery date a shipping method with no handling and no transit time gives an order: none, unless an End of Day Time or a pickup says same day; what stays open
 - commerce/shipping-rate-paths.md: Where a recipient's shipping cost is worked out (five copies of one formula), which one charges, how the cart's Checkout button re-checks a chosen method, and how a zone matches a state by id
+- commerce/shop-return-period.md: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count
+- commerce/shop-return-shipping-payer.md: Who pays for sending returned goods back: one function (country, day asked, reason), the shop's fault, countries whose law decides, where the buyer reads it, OrderReturn.return_shipping_paid_by
 - commerce/sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock"
 - commerce/stock-closed-in-reports.md: Units at a stock location closed to sale in the reports: counted apart in every figure of what the stock is worth, left out and named in what can be sold or ordered; every reader listed
 - commerce/stock-holds.md: Stock holds in short: units held 15 minutes for an order while its payment runs; what binds it, what is left out, where the detail is
@@ -1817,6 +1933,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin
 - commerce/stock-pickup-cart-count.md: A product only a pickup location has stays in the cart: the location the cart check counts at while no shipping method is chosen, and the deliveries hidden then (#18853)
 - commerce/stock-put-back-note.md: The sentence that units of an order went back to a stock location that is turned off or gone, with the transfer link: where it is read from, every screen and answer that gives it
+- commerce/stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
@@ -1860,7 +1977,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 - core/account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address
-- core/address-shared-once.md: An address an erasure has once found shared stays shared for the personal data requests after it - the mark on the erasure's audit line, who reads it, how long it lasts
+- core/address-shared-once.md: An address or phone number once shared stays shared for later personal data requests - the marks an erasure or a contact that leaves writes in the audit trail, how long they last
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 - core/application-closed-form-and-incomplete-record.md: Outside its application programme's period a form's page shows the "Text outside the period" in place of the form; a record turned back to Incomplete is no entry until it is completed again
 - core/application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later
@@ -1930,15 +2047,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
+- core/record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import
 - core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
+- core/record-leaves-its-account-whole.md: "This account no longer sees the record": what goes with the record (contact, followers, support request, unpaid fee order, IP address), what stays, the order of the steps, a part that fails
 - core/right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail
 - core/sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify())
 - core/social-sign-in-address-match.md: A person or an account taken by an e-mail address is compared exactly, sign-in providers included; what a provider's tie leaves a member who is not proven
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
+- core/staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
 - core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
-- core/user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651)
+- core/user-delete-question.md: What the question before a user is deleted or disabled names - subscriptions, store credit, points, records still on the site; for disabling also flows, messages, applications, bookings (#19651)
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
 - core/user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
 - core/users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later
@@ -1950,6 +2070,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - data/config-table-no-varchar.md: The config table takes no new column since 11.0.145 (before that no VARCHAR, TEXT only): the InnoDB row-size reasons, the test that enforces it, config_text for new settings.
 - data/form-answer-both-places.md: A form that opened a support request: "Answered" follows the newest word of the submission and of the request, and a reply from the Reply card or the API is written into the request too
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
+- data/form-request-source-index.md: Why ws_mail_conversations has no index on source_id and source: the Submitted Forms list measured on MariaDB and MySQL, the 20 ms condition not met [decision]
 - data/product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost
 - data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
 - data/slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name
@@ -1997,6 +2118,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows
 - designer/course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out
 - designer/custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
+- designer/custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record
 - designer/custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out
 - designer/custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added
 - designer/custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
@@ -2123,6 +2245,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440)
 - designer/form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1
 - designer/form-list-result-count.md: form_list_view ^^__result_count^^ (records matched, capped at max_results, grouped digits), the flags has_records / no_records, the count strip (empty loop area), canvas and installer preview
+- designer/form-list-search-choices.md: Which names the designer's "Searchable fields" of a form data list offers beside the form's fields, where they come from, what one switch writes, and for whom the search reads the record's columns
 - designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
@@ -2242,9 +2365,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
+- erp/erp-counter-paid-at.md: orders.paid_at of a counter sale (PR #20359): when it is stamped, who leaves such an open invoice alone, "Counter payments to record", the way back when a receipt is cancelled, what stays as it was
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
+- erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
 - erp/erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps
@@ -2271,10 +2396,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-price-account-change.md: The ERP line editor reprices the lines a pick priced when the account of a Sales invoice or Quote changes: the per-line mark, what stays, the note's two counts
 - erp/erp-profit-exchange-difference.md: The line "Exchange difference (realised)" of ERP Profit and loss: which rows it holds, its sign, the month a cancelled one counts in, when it is shown, which other figures carry it
 - erp/erp-profit-gift-card.md: A sold gift card in Profit and loss, Profitability and an order's Profit card is no sale, cost or profit; the order paid with it counts in full; which lines are a card's
+- erp/erp-profit-goods-lost.md: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php): unfit returned goods, stock count differences and short picks, what is never counted twice, which stock moves stay out and why
 - erp/erp-purchase-order-other-product.md: Another product on a purchase invoice line made from a purchase order: replacement or wrong delivery, how the answer is kept in source_line without a column, what an unasked or older line reads as
 - erp/erp-quote-signature-notes.md: What a sales quote's signature binds (notes, quote date, exchange rate), what stays out, the three readings that keep older signatures unchanged, and the accepted limit
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
+- erp/erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
 - erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
 - erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders not sent yet), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
@@ -2293,7 +2420,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
 - erp/erp-waybill-customer-kept.md: Whose name, tax details and address a delivery note (waybill) shows after the ERP account is changed: its own copy in erp_waybills.account_*; when it is taken, older notes, the reads that show it
-- erp/erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
+- erp/erp-waybill-in-parts.md: An address whose goods go in parts takes a delivery note for each part: what the next one lists, its limit, cancels, refunds, "Part 1 of the order", the API
+- erp/erp-waybill-per-address.md: An order sent to several addresses takes delivery notes for each of them (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
@@ -2304,6 +2432,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what
 - platform/backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents
 - platform/backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line
+- platform/binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from, deleting it gives nobody a right; how the place is found, the strictest case, who restores it and where to
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
 - platform/campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun
 - platform/clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation
@@ -2315,6 +2444,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out
 - platform/cookie-returning-visitor.md: The returning-visitor cookie pg_ret: when it is sent (condition in use, analytics allowed), what a visitor without consent reads as, a browser that already carries it
 - platform/database-answers-slowly.md: Every screen of a site takes many seconds while PHP, CPU and disk are free: the database server answers each query slowly; how it was told apart on one shared host (2026-12-21) and what follows
+- platform/deleted-place-keeps-file-rule.md: Who may open a file once its note, channel or other record is deleted: the note's author and an administrator; how the folder and the author are told, which doors ask
 - platform/development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit
 - platform/feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written
 - platform/feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change
@@ -2322,6 +2452,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/feedback-stop-erased.md: A personal data erasure takes a survey's "Don't ask me again" with it (architect, 2026-12-18, hunt #16220): why no mark is kept, what an erased person who returns gets
 - platform/feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers
 - platform/ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line
+- platform/file-copy-chat-attachments.md: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index
 - platform/get-file-error-page-language.md: get_file.php's Secure Mode loop guard 500 page speaks one language, chosen without the database (config file's language, else the browser's), title and "Error:" label included
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
@@ -2399,6 +2530,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may
 - platform/sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left
 - platform/sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages
+- platform/sms-campaign-scheduler-right.md: A scheduled SMS campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again
 - platform/starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left
 - platform/structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is
 - platform/structured-data-switch.md: The structured data switch (config.strutured_data): where it sits, when JSON-LD is not emitted, and that a new installation starts with it on
@@ -2479,7 +2611,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-first-paint-cost.md: What welcome.php's first paint costs, part by part, on a seeded sandbox (PR #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index
 - ui/dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose
 - ui/dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens
-- ui/dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives
+- ui/dashboard-ops-ship-paid-only.md: The To ship lane leaves out an unpaid bank transfer (paid_at 0) until its payment is marked, but keeps unpaid orders by cash on delivery or on the ERP account; where the condition lives
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
 - ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's field "Ask the assistant": which assistant it asks, the column it opens, the talk's newest line under it, when it is drawn
 - ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the field Ask the assistant; the agent note while no application agent is active
@@ -2512,7 +2644,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607)
 - ui/email-campaign-create-refusals.md: New campaign and Edit Campaign: a refusal stays on the form with what was written (#10086, PR #10096; Edit PR #15301); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
 - ui/email-campaign-to-those-who-got-one.md: New Campaign's "People who got a campaign" and Edit Campaign's "Send a correction": who counts, who is left out, how the source campaign is kept and read at the send
-- ui/erp-contact-search-rights.md: What the ERP account form's contact search answers: names and companies without the contacts right, details with it, nothing to the read-only accountant; the linked contact stays shown in full
+- ui/erp-contact-search-groups.md: Find a contact on the ERP account form follows the contact groups: details of the contacts the person may open, name and company of the others; what a phone number or an e-mail address finds
+- ui/erp-contact-search-rights.md: What the ERP account form's contact search answers: names and companies, details of a contact the person may open, nothing to the read-only accountant; the linked contact stays shown in full
 - ui/erp-link-rights.md: ERP order, receipt, contact and user links and the Record buttons show only when the target screen admits the clerk; plain text otherwise
 - ui/erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A
 - ui/explorer-bin-confirm-word.md: File Manager delete window: a files-only move to the Recycle Bin asks with the button alone; the typed word stays for the rest (needsWord())
@@ -2882,6 +3015,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
+- workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
@@ -3038,6 +3172,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
+- workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
+- workspace/support-requests-address-not-proven.md: My Account's support requests while the account's address is not proven: the row without its link, the subject shown, one sentence on where the answers go, pages opened into elements
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)
 - workspace/task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API

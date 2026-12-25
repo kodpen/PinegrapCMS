@@ -70,7 +70,7 @@ function ws_flow_quick_areas()
             'event:order.delivered', 'event:order.cancelled', 'event:order.packed', 'event:order.pack_short', 'event:order.return.requested', 'event:order.return.approved', 'event:order.return.received',
             'event:order.return.refunded', 'event:marketplace.order.imported', 'event:shipment.problem', 'event:shipment.problem_resolved', 'no_order')),
         'carts'         => $area(lang('Cart and quotes'), 'bi-cart3', 'site', array('event:cart_quote.created', 'event:cart_quote.ordered',
-            'event:erp.quote.accepted', 'event:erp.quote.rejected')),
+            'event:erp.quote.accepted', 'event:erp.quote.rejected', 'event:erp.quote.change_requested')),
         'forms'         => $area(lang('Forms'), 'bi-ui-checks', 'site', array('event:form.submitted', 'event:form.paid',
             'event:application.scored', 'event:application.decided')),
         'customers'     => $area(lang('Customers'), 'bi-people', 'site', array('event:customer.created', 'event:customer.updated',
@@ -185,7 +185,8 @@ function ws_flow_quick_start($key, $events, $kinds)
 
     foreach ($outputs as $output) {
         if ($output['key'] !== 'event') {
-            $fields[] = array('key' => 'trigger.' . $output['key'], 'type' => $output['type'], 'label' => $output['label']);
+            $fields[] = array('key' => 'trigger.' . $output['key'], 'type' => $output['type'], 'label' => $output['label'])
+                + (isset($output['values']) ? array('values' => $output['values']) : array());
         }
     }
 
@@ -302,9 +303,9 @@ function ws_flow_quick_recipes($fill)
         // Asking for a review is commercial mail: it goes only to a customer
         // who agreed to it (ws_flow_mail_marketing_refusal()).
         $recipe('thank_then_review', lang('Thank, then ask for a review'), 'bi-envelope-heart', array('event:order.created'), array(
-            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{record_title}}. We will let you know when it is on its way.')),
+            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{trigger.order_number}}. We will let you know when it is on its way.')),
             $wait(7),
-            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{record_title}}. We would be glad if you told others about it in a review.'), 'marketing'),
+            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.'), 'marketing'),
         )),
         $recipe('task_and_tell', lang('Open a task, let me know'), 'bi-check2-square', array('record'), array(
             $task(lang('Handle {{record_title}}'), 1, 'normal'),
@@ -318,7 +319,7 @@ function ws_flow_quick_recipes($fill)
                 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48)),
             array('kind' => 'change', 'config' => array('record' => 'order', 'action' => 'update', 'id' => '{{trigger.record_id}}',
                 'fields' => array('status' => ''))),
-            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{record_title}} and are preparing it now.')),
+            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{trigger.order_number}} and are preparing it now.')),
         )),
         $recipe('form_reply', lang('Confirm to the sender, open a task'), 'bi-ui-checks', array('event:form.submitted'), array(
             $mail(lang('We received your message'), lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.')),

@@ -183,12 +183,14 @@ function ws_flow_condition_problems($config, $name)
             return (($rule['from'] === '') || ($rule['to'] === '')) ? array(lang(array('string' => 'The box {var:1} needs the hours it holds in.', 'vars' => $name))) : array();
 
         case 'metric':
-            return ($rule['metric'] === '') ? array(lang(array('string' => 'The box {var:1} needs the count it looks at.', 'vars' => $name))) : array();
+            return ($rule['metric'] === '')
+                ? array(lang(array('string' => 'The box {var:1} needs the count it looks at.', 'vars' => $name)))
+                : ws_flow_condition_money_problems($rule, $name);
 
         case 'record':
             return (($rule['record'] === '') || ((int) $rule['id'] <= 0) || ($rule['field'] === ''))
                 ? array(lang(array('string' => 'The box {var:1} needs the record and the field it looks at.', 'vars' => $name)))
-                : array();
+                : ws_flow_condition_money_problems($rule, $name);
 
         case 'value':
             if ($rule['ref'] === '') {
@@ -214,6 +216,46 @@ function ws_flow_condition_problems($config, $name)
     }
 
     return array();
+}
+
+/**
+ * Whether a condition compares money: a count kept in money, or a record's
+ * amount.
+ *
+ * @param array $rule ws_flow_condition_normalize()'s rule
+ * @return bool
+ */
+function ws_flow_condition_money($rule)
+{
+    if (($rule['type'] ?? '') === 'metric') {
+        $metrics = function_exists('ws_scheduled_metrics') ? ws_scheduled_metrics() : array();
+
+        return ($metrics[$rule['metric'] ?? '']['kind'] ?? '') === 'money';
+    }
+
+    $types = (($rule['type'] ?? '') === 'record') && function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array();
+
+    return ($types[$rule['record'] ?? '']['fields'][$rule['field'] ?? ''][0] ?? '') === 'money';
+}
+
+/**
+ * What a money condition cannot be compared with: an amount with a third
+ * decimal in a currency counted in thousandths, which the canvas keeps as it
+ * was typed. Any other amount of a record is in minor units, with no decimals.
+ *
+ * @param array  $rule
+ * @param string $name the box's name
+ * @return string[]
+ */
+function ws_flow_condition_money_problems($rule, $name)
+{
+    if (!pg_currency_thousandths(pg_shop_currency_code()) || !ws_flow_condition_money($rule)) {
+        return array();
+    }
+
+    $refusal = pg_money_thousandth_refusal($name, $rule['value'] ?? '', pg_shop_currency_code());
+
+    return ($refusal === '') ? array() : array($refusal);
 }
 
 /**
@@ -260,6 +302,13 @@ function ws_flow_condition_check($viewer, $config)
     if ($rule['type'] === 'metric') {
         $number = ws_flow_condition_count_number($rule['value'] ?? '');
         $rule['value'] = is_numeric($number) ? (float) $number : $number;
+
+        // A flow published before a third decimal was refused runs on with
+        // the amount it compared with; publishing names it
+        // (ws_flow_condition_money_problems()).
+        if (is_float($rule['value']) && pg_currency_thousandths(pg_shop_currency_code()) && ws_flow_condition_money($rule)) {
+            $rule['value'] = round($rule['value'] * 100) / 100;
+        }
     }
 
     return ws_scheduled_rule_input($viewer, $rule);
@@ -571,6 +620,11 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         if ($same !== null) {
             $holds = ($op === 'eq') ? ($holds || $same) : (($op === 'neq') ? ($holds && !$same) : $holds);
         }
+
+        // One of a few values (where a record came from) is said by its label.
+        $labels = ws_flow_condition_value_labels((string) $rule['ref'], $graph);
+        $current = (string) ($labels[$current] ?? $current);
+        $shown = in_array($op, array('eq', 'neq'), true) ? (string) ($labels[$shown] ?? $shown) : $shown;
     }
 
     $said = trim(ws_flow_condition_value_name((string) $rule['ref'], $graph) . ' ' . (ws_scheduled_operators()[$op] ?? $op) . ' ' . $shown);
@@ -579,6 +633,35 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         : lang(array('string' => 'The condition did not hold: {var:1} (it was "{var:2}").', 'vars' => array($said, $current)));
 
     return array('holds' => $holds, 'text' => $text);
+}
+
+/**
+ * The labels of a value of the start that is one of a few (values of
+ * ws_flow_event_outputs()); none for any other value. Pure.
+ *
+ * @param string $ref   {{trigger.<field>}} or any other reference
+ * @param array  $graph
+ * @return array value => label
+ */
+function ws_flow_condition_value_labels($ref, $graph)
+{
+    if (!function_exists('ws_flow_event_outputs') || (preg_match('/^\{\{trigger\.([a-z_][a-z0-9_]{0,31})\}\}$/', trim((string) $ref), $match) !== 1)) {
+        return array();
+    }
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if ((string) ($node['kind'] ?? '') !== 'event') {
+            continue;
+        }
+
+        foreach ((array) (ws_flow_event_outputs()[(string) ($node['config']['event'] ?? '')] ?? array()) as $output) {
+            if ($output['key'] === $match[1]) {
+                return (array) ($output['values'] ?? array());
+            }
+        }
+    }
+
+    return array();
 }
 
 /**

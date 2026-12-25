@@ -383,7 +383,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $number = $typed ? array('reachable' => ($phone !== ''), 'already' => false, 'waiting' => 0) : null;
 
     if (($email !== '') && ($product_id > 0)) {
-        $product = db_item("SELECT enabled, inventory, inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
@@ -759,7 +759,7 @@ function pg_stock_notify_send($product_id, $plan = null)
  */
 function pg_stock_notify_send_product($product_id)
 {
-    return db_item("SELECT name, short_description, address_name, enabled, inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+    return db_item("SELECT name, short_description, address_name, enabled, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
 }
 
 /**
@@ -937,7 +937,7 @@ function pg_stock_notify_pass_products_sql($limit)
         INNER JOIN products ON products.id = stock_notify.product_id
         WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)
             AND (products.enabled = '1')
-            AND ((products.inventory <> '1') OR (products.inventory_quantity > 0))
+            AND ((products.inventory <> '1') OR (" . pg_stock_web_sql('products', 'public') . " > 0))
         GROUP BY stock_notify.product_id
         ORDER BY MIN(stock_notify.id)
         LIMIT " . max(1, (int) $limit);
@@ -1583,14 +1583,72 @@ function pg_stock_notify_event_when(array $event, $shared)
 }
 
 /**
+ * An event date's address on the site, as the calendars link it. Pure.
+ *
+ * @param string $base_url   scheme, host and path of the site
+ * @param string $page_name  the event page's name
+ * @param int    $event_id
+ * @param int    $occurrence the date's number, 0 the first
+ * @return string '' without a page
+ */
+function pg_stock_notify_event_url($base_url, $page_name, $event_id, $occurrence)
+{
+    $page_name = trim((string) $page_name);
+
+    if (($page_name === '') || ((int) $event_id <= 0)) {
+        return '';
+    }
+
+    return rtrim((string) $base_url, '/') . '/' . encode_url_path($page_name) . '?id=' . (int) $event_id
+        . (((int) $occurrence > 0) ? '&recurrence_number=' . (int) $occurrence : '');
+}
+
+/**
+ * The name of the page that shows an event: the first designed page whose
+ * calendar event widget holds one of its calendars, else the first page of
+ * the legacy type that does. A page in the Recycle Bin or behind a sign-in
+ * the reader may not have is passed over: whoever freed the place is not who
+ * reads the mail.
+ *
+ * @param int $event_id
+ * @return string '' for none
+ */
+function pg_stock_notify_event_page_name($event_id)
+{
+    $event_id = (int) $event_id;
+    $open = function ($folder_id) {
+        return in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
+    };
+
+    foreach (pg_sw_widget_pages('calendar_event_view') as $page) {
+        if ($open((int) $page['page_folder']) && pg_sw_calendar_event_page_allows((int) $page['page_id'], $event_id)) {
+            return (string) $page['page_name'];
+        }
+    }
+
+    $legacy = db_items(
+        "SELECT DISTINCT page.page_id, page.page_name, page.page_folder
+        FROM page
+        INNER JOIN calendar_event_views_calendars_xref AS shown ON shown.page_id = page.page_id
+        INNER JOIN calendar_events_calendars_xref AS held ON held.calendar_id = shown.calendar_id
+        WHERE (page.page_type = 'calendar event view')
+            AND (held.calendar_event_id = '" . $event_id . "')" . pg_designer_not_binned_sql('page.page_folder') . "
+        ORDER BY page.page_id");
+    $page = pg_sw_first_viewable_page(is_array($legacy) ? array_values($legacy) : array(), $open);
+
+    return ($page === null) ? '' : (string) $page['page_name'];
+}
+
+/**
  * The mail of a freed place: its subject (text) and HTML body.
  *
  * @param string $name the event's name
  * @param string $when the date as the visitor reads it
- * @param string $url  the site's address, '' for none
+ * @param string $url  the event page's address, or the site's, '' for none
+ * @param bool   $page whether $url is the event's page
  * @return array subject, body
  */
-function pg_stock_notify_event_mail($name, $when, $url)
+function pg_stock_notify_event_mail($name, $when, $url, $page = false)
 {
     $name = trim(preg_replace('/[\r\n]+/', ' ', (string) $name));
     $when = trim(preg_replace('/[\r\n]+/', ' ', (string) $when));
@@ -1600,7 +1658,7 @@ function pg_stock_notify_event_mail($name, $when, $url)
         . '<p>' . h(lang('No place is held for you: it goes to whoever orders first.')) . '</p>';
 
     if ((string) $url !== '') {
-        $body .= '<p><a href="' . h($url) . '">' . h(lang('Visit the site')) . '</a></p>';
+        $body .= '<p><a href="' . h($url) . '">' . h($page ? lang('View the event') : lang('Visit the site')) . '</a></p>';
     }
 
     $body .= '<p>' . h(lang('You asked to be told once, so we will not write about this date again.')) . '</p>';
@@ -1666,7 +1724,12 @@ function pg_stock_notify_event_send($event_id, $date)
     $mail = pg_stock_notify_in_source_language(function () use ($event_id, $date, $shared, $event) {
         $named = $shared ? $event : get_calendar_event($event_id, $date);
 
-        return pg_stock_notify_event_mail((string) $event['name'], pg_stock_notify_event_when((array) $named, $shared), URL_SCHEME . HOSTNAME_SETTING . PATH);
+        $site = URL_SCHEME . HOSTNAME_SETTING . PATH;
+        // A series that shares its places is read on its last date.
+        $occurrence = pg_stock_notify_event_read_occurrence((array) $event, $date);
+        $url = ($shared && pg_calendar_event_date_gone_now($event_id, $occurrence)) ? '' : pg_stock_notify_event_url($site, pg_stock_notify_event_page_name($event_id), $event_id, $occurrence);
+
+        return pg_stock_notify_event_mail((string) $event['name'], pg_stock_notify_event_when((array) $named, $shared), ($url !== '') ? $url : $site, $url !== '');
     });
     $mailed = array();
     $sent = 0;

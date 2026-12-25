@@ -72,7 +72,8 @@ function pg_campaign_job_stood_still($runs, $now, $stale_after)
  * Whether a message about a calendar event comes too late to be sent: its
  * time was before the event's start and the event has begun. One set for the
  * start or after it is never too late, nor is one counted from the
- * reservation, which says nothing about the event being ahead. Pure.
+ * reservation, which says nothing about the event being ahead, or from the
+ * event's end. Pure.
  *
  * @param int    $start        the message's own time
  * @param int    $event_start  the start of the reserved occurrence, 0 unknown
@@ -82,7 +83,7 @@ function pg_campaign_job_stood_still($runs, $now, $stale_after)
  */
 function pg_campaign_event_begun($start, $event_start, $now, $base = '')
 {
-    if (((int) $start <= 0) || ((int) $event_start <= 0) || ((string) $base === 'action')) {
+    if (((int) $start <= 0) || ((int) $event_start <= 0) || in_array((string) $base, array('action', 'calendar_event_end_time'), true)) {
         return false;
     }
 
@@ -417,11 +418,22 @@ function pg_sms_campaigns_hold_late($now, $log_user)
         }
 
         $held++;
-        $counts = array('sent' => 0, 'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])));
-        pg_campaign_held_tell('sms', (int) $campaign['id'], (string) $campaign['name'], (int) $campaign['created_by'], (int) $now - (int) $campaign['start_at'], $counts, $log_user);
+        pg_campaign_held_tell('sms', (int) $campaign['id'], (string) $campaign['name'], (int) $campaign['created_by'], (int) $now - (int) $campaign['start_at'], pg_sms_campaign_hold_counts($campaign['id']), $log_user);
     }
 
     return $held;
+}
+
+/**
+ * How many numbers a held SMS campaign waits to go to. It is queued whole, so
+ * none has got it.
+ *
+ * @param int $campaign_id
+ * @return array sent, waiting
+ */
+function pg_sms_campaign_hold_counts($campaign_id)
+{
+    return array('sent' => 0, 'waiting' => count(pg_sms_campaign_audience((int) $campaign_id)));
 }
 
 /**
@@ -430,7 +442,8 @@ function pg_sms_campaigns_hold_late($now, $log_user)
  *
  * @param array $campaign  id, status, start_at
  * @param int   $now
- * @return array|null late (seconds), sent, waiting
+ * @return array|null late (seconds), sent, waiting; reason in place of late
+ *                    for one held for its scheduler's right
  */
 function pg_sms_campaign_held($campaign, $now)
 {
@@ -438,11 +451,10 @@ function pg_sms_campaign_held($campaign, $now)
         return null;
     }
 
-    return array(
-        'late'    => max(0, (int) $now - (int) $campaign['start_at']),
-        'sent'    => 0,
-        'waiting' => count(pg_sms_campaign_audience((int) $campaign['id'])),
-    );
+    $reason = pg_campaign_held_reason('sms', $campaign['id'], $campaign['status']);
+
+    return (($reason !== '') ? array('reason' => $reason) : array('late' => max(0, (int) $now - (int) $campaign['start_at'])))
+        + pg_sms_campaign_hold_counts($campaign['id']);
 }
 
 /**
@@ -471,7 +483,7 @@ function pg_sms_campaign_held_answer($id, $answer, $user_id, $now)
         return false;
     }
 
-    pg_campaign_held_bell_clear('sms', $id);
+    pg_campaign_held_clear('sms', $id);
 
     return true;
 }
@@ -513,9 +525,10 @@ function pg_email_campaign_held_bells_prune()
  * @param int    $id
  * @param array  $held    late or reason, sent, waiting
  * @param bool   $may_send whether the reader may send it
+ * @param string $channel  'email' or 'sms'
  * @return string
  */
-function pg_campaign_held_card($action, $id, $held, $may_send = true)
+function pg_campaign_held_card($action, $id, $held, $may_send = true, $channel = 'email')
 {
     $text = isset($held['reason'])
         ? lang('This campaign is on hold and does not go out by itself.') . ' ' . pg_email_campaign_held_text($held['reason'])
@@ -528,7 +541,7 @@ function pg_campaign_held_card($action, $id, $held, $may_send = true)
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <div class="flex-grow-1">
                 <p>' . h($text) . '</p>' . ($may_send ? '' : '
-                <p>' . h(pg_email_campaign_sender_refused_text()) . '</p>') . '
+                <p>' . h(pg_email_campaign_sender_refused_text($channel)) . '</p>') . '
                 <div class="d-flex flex-wrap gap-2">' . ($may_send ? '
                     <button type="submit" name="held_answer" value="send" class="pg-button pg-button-fill"><i class="bi bi-send me-1" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>' : '') . '
                     <button type="submit" name="held_answer" value="cancel" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>
@@ -565,7 +578,7 @@ function pg_email_campaign_close_begun($campaign, $now, $log_user)
     $key = (int) $campaign['action_item_id'] . ':' . (int) $campaign['calendar_event_recurrence_number'];
 
     if (!array_key_exists($key, $events)) {
-        $events[$key] = get_calendar_event((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
+        $events[$key] = pg_calendar_event_reserved((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
     }
 
     $event = $events[$key];

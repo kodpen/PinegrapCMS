@@ -144,6 +144,23 @@ function pg_organization_address_html($address, $country)
 }
 
 /**
+ * The organization's address as a mail's footer writes it in a country with
+ * an order of its own; null where the footer keeps its own text.
+ *
+ * @param array $organization address_1, address_2, city, state, zip_code,
+ *                            country as they were typed
+ * @return string[]|null plain text
+ */
+function pg_organization_address_footer_lines($organization)
+{
+    if (!pg_organization_address_given($organization) || !pg_address_order_differs($organization)) {
+        return null;
+    }
+
+    return pg_address_lines(array('name' => '', 'company' => '') + $organization);
+}
+
+/**
  * What the owner reads about an address nobody typed, '' for a typed one.
  *
  * @param string|null $state pg_organization_address_state()
@@ -156,4 +173,49 @@ function pg_organization_address_line($state)
     }
 
     return ($state === 'sample') ? lang('The organization\'s address is still the sample one') : '';
+}
+
+/**
+ * What an invoice about to be issued would lack of its seller. A store that
+ * charges no tax may have no tax number, so only an invoice with tax misses
+ * it. Pure.
+ *
+ * @param array|null $address pg_organization_address(), null when not known
+ * @param string     $number  the seller's tax number
+ * @param int        $tax     the tax on the order, in minor units
+ * @return string[] address, number
+ */
+function pg_invoice_seller_gaps($address, $number, $tax)
+{
+    $gaps = array();
+
+    if (is_array($address) && (pg_organization_address_state($address) !== 'typed')) {
+        $gaps[] = 'address';
+    }
+
+    if (((int) $tax !== 0) && (trim((string) $number) === '')) {
+        $gaps[] = 'number';
+    }
+
+    return $gaps;
+}
+
+/**
+ * The sentence that says pg_invoice_seller_gaps() before the invoice is
+ * issued; '' without a gap.
+ *
+ * @param string[] $gaps
+ * @return string
+ */
+function pg_invoice_seller_gaps_text(array $gaps)
+{
+    if (count($gaps) > 1) {
+        return lang('The invoice would show neither your address nor your tax number, and an issued invoice cannot take them later.');
+    }
+
+    if ($gaps === array('address')) {
+        return lang('The invoice would not show your address, and an issued invoice cannot take it later.');
+    }
+
+    return ($gaps === array('number')) ? lang('The invoice would not show your tax number, and an issued invoice cannot take it later.') : '';
 }

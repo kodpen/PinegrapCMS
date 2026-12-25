@@ -726,6 +726,11 @@ function pg_feedback_job_run($now)
             continue;
         }
 
+        // The person's account was disabled since the send.
+        if (pg_feedback_person_disabled($row)) {
+            continue;
+        }
+
         // The record as the send looked at it: a booking no longer done, an
         // order cancelled, a conversation opened again, a void ticket.
         $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
@@ -825,6 +830,10 @@ function pg_feedback_send_due(array $row, $now, $sender)
         return $cancel();
     }
 
+    if (pg_feedback_person_disabled($row)) {
+        return $cancel();
+    }
+
     // Claimed first, so two overlapping passes never both send.
     db("UPDATE feedback_responses SET status = " . PG_FEEDBACK_SENT . ", sent_at = '" . (int) $now . "' WHERE (id = '" . (int) $row['id'] . "') AND (status = " . PG_FEEDBACK_QUEUED . ")");
 
@@ -845,6 +854,34 @@ function pg_feedback_send_due(array $row, $now, $sender)
     }
 
     return 'sent';
+}
+
+/**
+ * Whether the person a survey goes to has disabled accounts only, so is not
+ * asked: by the address it goes to, or for a number by the address of its
+ * contact. A person without an account is asked
+ * (pg_comment_address_disabled()).
+ *
+ * @param array         $row      a feedback_responses row
+ * @param callable|null $contact  function (int $contact_id): string, its address
+ * @param callable      $accounts as pg_comment_mail_accounts()
+ * @return bool
+ */
+function pg_feedback_person_disabled(array $row, $contact = null, $accounts = 'pg_comment_mail_accounts')
+{
+    $address = (string) $row['recipient'];
+
+    if (strpos($address, '@') === false) {
+        if ((int) $row['contact_id'] < 1) {
+            return false;
+        }
+
+        $address = ($contact !== null)
+            ? (string) call_user_func($contact, (int) $row['contact_id'])
+            : (string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $row['contact_id'] . "'");
+    }
+
+    return ($address !== '') && pg_comment_address_disabled($address, call_user_func($accounts, array(), array($address)));
 }
 
 /**
@@ -990,7 +1027,7 @@ function pg_feedback_periodic_page($channel, $since, $after)
     );
 
     if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE bookings.email = contacts.email_address AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
+        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE " . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . " AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
     }
 
     if (function_exists('pg_course_ready') && pg_course_ready()) {

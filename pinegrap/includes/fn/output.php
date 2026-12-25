@@ -273,10 +273,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         // The shipping cut-off rows of the arrival date form.
         'Shipping Method' => lang('Shipping Method'),
         'Cut-off Date & Time' => lang('Cut-off Date & Time'),
-        'X (mm)' => lang('X (mm)'),
-        'Y (mm)' => lang('Y (mm)'),
-        'W (mm)' => lang('W (mm)'),
-        'H (mm)' => lang('H (mm)'),
+        'Left (mm)' => lang('Left (mm)'),
+        'Top (mm)' => lang('Top (mm)'),
         'Font size' => lang('Font size'),
         'Color' => lang('Color'),
         'Align' => lang('Align'),
@@ -5806,6 +5804,7 @@ function output_menu($properties = false)
             break;
         case 'view_orders.php':
         case 'view_order.php':
+        case 'edit_order_answers.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
         case 'view_parasut_inbox.php':
@@ -5905,6 +5904,7 @@ function output_menu($properties = false)
         case 'edit_country.php':
         case 'view_states.php':
         case 'add_state.php':
+        case 'add_country_states.php':
         case 'edit_state.php':
             $active_menu = 15;
             break;

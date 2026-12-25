@@ -1892,7 +1892,14 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('Name the people with @.'));
     }
 
-    $result = ws_task_update($viewer, $task, array('assignees' => array_values(array_unique(array_merge(ws_task_assignee_ids($task_id), $people)))));
+    $people = array_values(array_unique(array_merge(ws_task_assignee_ids($task_id), $people)));
+    $refusal = ws_task_handover_refusal($viewer, $task, $people);
+
+    if ($refusal !== '') {
+        return array('type' => 'error', 'error' => $refusal);
+    }
+
+    $result = ws_task_update($viewer, $task, array('assignees' => $people));
 
     if (!$result['ok']) {
         return array('type' => 'error', 'error' => $result['error']);
@@ -2042,6 +2049,12 @@ function ws_command_run_postpone($viewer, $channel, $rest)
 
     if (array_key_exists('start_date', $data) && ($data['start_date'] === null)) {
         unset($data['start_date']);
+    }
+
+    $refusal = ws_task_handover_refusal($viewer, array_merge($task, $data), ws_task_assignee_ids($task_id));
+
+    if ($refusal !== '') {
+        return array('type' => 'error', 'error' => $refusal);
     }
 
     $result = ws_task_update($viewer, $task, $data);
@@ -2530,8 +2543,7 @@ function ws_command_task($viewer, $channel, $text, $options)
         return array('type' => 'error', 'error' => lang('You may only give tasks to yourself or to the people in the departments you lead.'));
     }
 
-    $check = ws_assignment_check($viewer, $parsed, $parsed['assignees']);
-    $may_override = ($viewer['board'] || ($viewer['role'] < 3) || !empty(array_intersect(ws_lead_departments($viewer['id']), array($parsed['department_id']))));
+    $check = ws_task_handover($viewer, $parsed, $parsed['assignees']);
 
     // Shown back unless confirmed; a clash with somebody's leave is shown
     // back again until it is explicitly overridden.
@@ -2560,13 +2572,13 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'labels_html' => ws_command_task_labels_html($parsed),
             ),
             'check'         => $check,
-            'may_override'  => $may_override,
+            'may_override'  => $check['may_override'],
             'assignees'     => $parsed['assignees'],
         );
     }
 
-    if ($check['hard'] && !$may_override) {
-        return array('type' => 'error', 'error' => lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'));
+    if ($check['refusal'] !== '') {
+        return array('type' => 'error', 'error' => $check['refusal']);
     }
 
     $data = array(
@@ -5317,7 +5329,7 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = lang('kind:id, such as contact:12');
+            $hint = ws_wtable_link_hint($options);
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }

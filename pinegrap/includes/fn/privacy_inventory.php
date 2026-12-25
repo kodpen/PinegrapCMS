@@ -177,6 +177,8 @@ function pg_privacy_inventory()
             'purpose' => 'Contact group memberships', 'ground' => 'legitimate_interest', 'retention' => 'passive_contact', 'person' => $contact),
         'opt_in' => array('categories' => array('contact'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Mailing list subscriptions', 'ground' => 'consent', 'retention' => 'passive_contact', 'person' => $contact),
+        'contact_tax_exemptions' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Tax exemption certificates', 'ground' => 'legal_obligation', 'retention' => 'passive_contact', 'person' => $contact),
         'address_book' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Saved addresses of an account', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('user', 'int')),
         'user_passkeys' => $sign_in + array('purpose' => 'Passkeys'),
@@ -258,6 +260,10 @@ function pg_privacy_inventory()
             'purpose' => 'Quotes', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
         'erp_waybills' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Waybills', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_cash_transactions' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Receipts and payments', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_cheques' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Cheques and notes', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_document_mails' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'E-mails sent with accounting documents', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('to_address', 'text')),
 
@@ -361,7 +367,7 @@ function pg_privacy_inventory()
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
             'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention',
-            'note' => 'When an erasure leaves records of a shared address out, the audit trail keeps a mark made from the address, not the address itself, so that later requests about it ask again who is meant.'),
+            'note' => 'When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.'),
 
         // Visitor records and request logs: an IP address with no person
         // the erasure finds, removed by their own periods.

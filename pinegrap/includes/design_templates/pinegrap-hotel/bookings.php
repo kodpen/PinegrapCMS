@@ -261,6 +261,7 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $guest_n
     $items = array(
         $item('bi-calendar-range', lang('Stay'), $stay_dates()),
         $item('bi-people', lang('Adults'), array($span('2', '', lang('Adults'), $bind('adults')))),
+        $item('bi-balloon', lang('Children'), array($span(lang('Children') . ': ', '', lang('Label')), $span('1', '', lang('Children'), $bind('children')))),
         $item('bi-cup-hot', lang('Board plan'), array($span($sample_plan, '', lang('Board plan'), $bind('plan')))),
     );
     if ($staff) {
@@ -368,9 +369,9 @@ $booking_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'room', 'plan', 'offer', 'status', 'reference_code'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'arrival_date', 'departure_date', 'room', 'plan', 'offer', 'status', 'reference_code'),
             'search_width'   => 'half',
-            'search_label'   => lang('Search by guest, e-mail, room, board, offer or status...'),
+            'search_label'   => lang('Search by guest, e-mail, date, room, offer or status...'),
         );
     } else {
         $config += array(
@@ -412,7 +413,7 @@ $booking_widgets = array(
             $form_step(1, lang('Your stay')),
             $row(array(
                 $col(array($field('ht-bk-arrival', lang('Arrival'), $input('ht-bk-arrival', 'date', 'arrival_date', 'off', true, $not_before_today))), '6'),
-                $col(array($field('ht-bk-departure', lang('Departure'), $input('ht-bk-departure', 'date', 'departure_date', 'off', true, $not_before_today))), '6'),
+                $col(array($field('ht-bk-departure', lang('Departure'), $input('ht-bk-departure', 'date', 'departure_date', 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'arrival_date', 'same_day' => false)))))), '6'),
                 $col(array($field('ht-bk-adults', lang('Adults'), $guest_count('ht-bk-adults', 'adults', 1, 4, 2))), '6'),
                 $col(array($field('ht-bk-children', lang('Children'), $guest_count('ht-bk-children', 'children', 0, 3, 0), 'mb-3',
                     lang('Under twelve; tell us their ages in your wishes.'))), '6'),

@@ -146,16 +146,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'refund') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 
-        $cents = pg_return_amount_cents(isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '');
+        $refund_asked = pg_return_refund_plan($return);
+        $refund_currency = ($refund_asked !== null) ? pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE) : '';
+        $refund_typed = isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '';
+        $cents = pg_return_amount_cents($refund_typed, $refund_currency);
 
         if ($cents < 0) {
             $refuse('refund_amount', lang('Enter the amount to refund, such as 120 or 120.50.'));
         }
 
-        $refund_asked = pg_return_refund_plan($return);
-
         if ($refund_asked !== null) {
-            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE), $refund_asked['suggested']);
+            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, $refund_currency, $refund_asked['suggested'], $refund_typed);
 
             if ($fraction !== '') {
                 $refuse('refund_amount', $fraction);
@@ -326,9 +327,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------------------
 
 $order = db_item(
-    "SELECT id, order_number, status, payment_method, order_date, user_id, contact_id,
+    "SELECT id, order_number, status, (total + gift_card_discount) AS order_money, payment_method, order_date, user_id, contact_id,
         billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
-        . (pg_order_charged_ready() ? ', charged_currency' : '') . "
+        . (pg_order_charged_ready() ? ', charged_currency' : '')
+        . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '') . ", refunded_amount
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -785,6 +787,13 @@ $window = $state ? $state['window'] : null;
 $requested_day = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '';
 $timing = pg_return_timing($window, $requested_day);
 $output_window = '';
+// Who the customer was told pays for sending the goods back.
+$shipping_payer = pg_return_shipping_of($return, $window)['payer'];
+$output_shipping_payer = ($shipping_payer === '') ? '' : '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Return shipping')) . ':</span>
+                            <span class="col text-end">' . h(($shipping_payer === 'shop') ? lang('The shop pays') : lang('The customer pays')) . '</span>
+                        </div>';
 
 if (!empty($state['counter'])) {
     $output_window = '
@@ -797,7 +806,11 @@ if (!empty($state['counter'])) {
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['delivered'])) . '</span>
-                        </div>
+                        </div>' . (($timing['legal_deadline'] !== '') ? '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Legal period ends')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($timing['legal_deadline'])) . '</span>
+                        </div>' : '') . '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return period ends')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['deadline'])) . '</span>
@@ -813,7 +826,7 @@ if (!empty($state['counter'])) {
                         <p class="small fg-secondary mb-0">' . h(lang('No delivery date is known for this delivery, so the return period cannot be worked out.')) . '</p>';
 }
 
-$refund_due = pg_return_refund_due($return, $order ? (string) $order['status'] : '');
+$refund_due = pg_return_refund_due($return, $order ? (string) $order['status'] : '', $order ? $order['order_money'] : null);
 
 // The refund the return keeps (11.0.34), once it was refunded: how much, how
 // it was made, the reference and a warning when the payment service gave no
@@ -829,7 +842,9 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
     if (($refund_method === 'manual') && ((int) $return['refund_amount'] === 0)) {
         $output_refund = '
                         <div class="mt-5 small">
-                            <p class="mb-1">' . h(lang('Marked as refunded: the money went back from the order screen.')) . '</p>
+                            <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
+                                ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
+                                : lang('Marked as refunded: the money went back from the order screen.')) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
@@ -1092,7 +1107,7 @@ echo
                         ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . '
                         ' . (($state && ($state['ship_to']['name'] !== '')) ? '<div class="fw-semibold mb-3">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($state['ship_to']['name'])))) . '</div>' : '') . '
                         ' . (($output_parcels !== '') ? '<ul class="ps-5 mb-3">' . $output_parcels . '</ul>' : '') . '
-                        ' . $output_window . '
+                        ' . $output_window . $output_shipping_payer . '
                     </div>
                 </div>
             </div>

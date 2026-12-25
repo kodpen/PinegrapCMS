@@ -261,7 +261,7 @@ function pg_order_export_line_tax($order_id, $item_id)
     if ($cache['order_id'] !== $order_id) {
         $cache = array('order_id' => $order_id, 'taxes' => array());
 
-        $order = db_item("SELECT id, status, discount, tax, order_date" . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $order_id . "'");
+        $order = db_item("SELECT id, status, discount, tax, order_date" . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ", prices_include_tax" : "") . " FROM orders WHERE id = '" . $order_id . "'");
         $with_rate = pg_schema_has('order_items', 'tax_rate');
         $order_day = date('Y-m-d', (int) ($order['order_date'] ?? 0));
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
@@ -285,7 +285,7 @@ function pg_order_export_line_tax($order_id, $item_id)
 
         $cache['taxes'] = is_array($order)
             ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'],
-                pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')))
+                pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')), $order['prices_include_tax'] ?? 0)
             : array_map(function ($line) { return $line['tax']; }, $lines);
     }
 
@@ -1011,7 +1011,8 @@ function pg_order_line_returned_sql($line = 'l')
  *
  * @param array $rows       the list's rows (id, status, total, payment_method,
  *                          paid_at, refunded_amount, erp_on_account,
- *                          gift_card_short)
+ *                          gift_card_short, refund_status and
+ *                          pg_order_refund_cards_select_sql())
  * @param bool  $paid_known whether orders.paid_at exists
  * @param string $today     Y-m-d
  * @return array order id => array('payment' => pill|null, 'shipping' => pill|null, 'items' => first line row|null)
@@ -1052,7 +1053,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         $row['part_payment'] = $parts[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
-            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'])
+            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
             : null;
         $states[$id] = array(
             'payment' => ($owed !== null) ? $owed : $pills['payment'],
@@ -1269,17 +1270,34 @@ function pg_order_list_quick_value($value)
 }
 
 /**
+ * The condition that an order was placed on the customer's ERP account ("Put
+ * it on my account" at the checkout). It asks how this order was placed, not
+ * whether its customer has an account: their order by bank transfer is none.
+ *
+ * @param bool $known orders.erp_on_account exists (before 2026.4.10 no order
+ *                    is on the account)
+ * @return string
+ */
+function pg_order_on_account_sql($known)
+{
+    return $known ? '(orders.erp_on_account = 1)' : '(0 = 1)';
+}
+
+/**
  * The condition that an order's payment has not arrived and the shop's work
  * waits for it: orders.paid_at still 0, except on an order with nothing to
  * pay (total 0: free, discounted or covered by gift cards), whose paid_at is
  * never set, on a cash-on-delivery order (pg_order_is_cod_sql()), which is
- * paid at the door, and on a bank transfer order from before the store
- * recorded payments (pg_transfer_payment_unknown_sql()). The one rule behind
+ * paid at the door, on an order put on the customer's ERP account
+ * (pg_order_on_account_sql()), which the account pays by its due date, and on
+ * a bank transfer order from before the store recorded payments (pg_transfer_payment_unknown_sql()). The one rule behind
  * the Operations Desk's To ship lane, the pick waves, Pack and the orders
  * list's To ship; each adds which payment methods it asks about.
  *
  * @param bool $cod_on           pg_cod_event_on()
- * @param bool $on_account_known orders.erp_on_account exists
+ * @param bool $on_account_known orders.erp_on_account exists; false with
+ *                               $cod_on false asks whether the order is unpaid,
+ *                               whoever waits for it
  * @return string conditions joined by AND, to stand inside parentheses
  */
 function pg_order_payment_waits_sql($cod_on, $on_account_known)
@@ -1287,6 +1305,7 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
     $unknown = pg_transfer_payment_unknown_sql();
 
     return "(orders.paid_at = 0) AND (orders.total > 0)" . ($cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '')
+        . ($on_account_known ? ' AND NOT ' . pg_order_on_account_sql(true) : '')
         . (($unknown !== '') ? ' AND NOT ' . $unknown : '');
 }
 
@@ -1309,8 +1328,9 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * under Shipped, and the code 'returned', which no quick filter offers, keeps
  * the orders whose pill reads Returned to sender.
  *
- * An unpaid cash-on-delivery order is both awaiting payment, as its badge
- * says, and to ship (pg_order_payment_waits_sql()).
+ * An unpaid cash-on-delivery order, and one put on the ERP account, is both
+ * awaiting payment, as its badge says, and to ship
+ * (pg_order_payment_waits_sql()).
  *
  * An address with only advance orders, whose products are not out yet, is not
  * to ship: the pick waves and the automatic label leave it out by the same

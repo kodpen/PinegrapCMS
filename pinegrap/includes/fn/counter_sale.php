@@ -34,6 +34,24 @@ function pg_order_is_counter_sale($order)
 }
 
 /**
+ * The SQL condition of a counter sale paid at the till whose ERP invoice is
+ * still open: the store has yet to record the money. '' on a site without
+ * the columns.
+ *
+ * @return string over the orders table
+ */
+function pg_counter_sale_to_record_sql()
+{
+    if (!pg_schema_has('orders', 'type') || !pg_schema_has('orders', 'paid_at') || !pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_invoices')) {
+        return '';
+    }
+
+    return "((orders.type = 'local') AND (orders.paid_at > 0) AND (orders.status IN ('complete', 'exported')) AND EXISTS (
+        SELECT 1 FROM erp_invoices
+        WHERE (erp_invoices.id = orders.erp_invoice_id) AND (erp_invoices.status IN ('issued', 'partially_paid'))))";
+}
+
+/**
  * The SQL condition that leaves counter sales out of a query on orders,
  * led by AND; '' on a site without orders.type.
  *
@@ -125,15 +143,17 @@ function pg_counter_sale_received(array $order_ids)
  * @param int    $received minor units, pg_counter_sale_received()
  * @param int    $total    minor units
  * @param string $status   orders.status
+ * @param bool   $paid_now paid at the till (orders.paid_at), recorded or not
  * @return array|null [translated text, tone], null when nothing is owed
  */
-function pg_counter_sale_payment_pill($received, $total, $status)
+function pg_counter_sale_payment_pill($received, $total, $status, $paid_now = false)
 {
     $payment = pg_order_view_counter_payment(array(
         'erp' => true,
         'receipts' => ((int) $received > 0) ? array(array('amount' => (int) $received)) : array(),
         'total' => (int) $total,
         'cancelled' => ((string) $status === 'cancelled'),
+        'paid_now' => (bool) $paid_now,
     ));
 
     return is_array($payment['pill']) ? array(lang($payment['pill'][0]), $payment['pill'][1]) : null;

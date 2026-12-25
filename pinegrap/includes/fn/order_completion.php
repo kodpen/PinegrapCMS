@@ -2713,9 +2713,10 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         'calendar_event_recurrence_number' => $recurrence_number,
         'contact_id' => $contact_id));
 
-    $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
+    $reserved = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
 
-    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : ''));
+    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
+        is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));
 
     return $take;
 }
@@ -2723,8 +2724,8 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 /**
  * What calendar_event.reserved carries for an order line that reserved an
  * event: the event's id as id, the repeat, the spots taken, the order and
- * start_at, the reserved repeat's start (ISO UTC, null when unknown). Pure
- * but for the site's zone the start is written in.
+ * start_at and end_at, the reserved repeat's start and end (ISO UTC, null
+ * when unknown). Pure but for the site's zone the two are written in.
  *
  * @param array  $line       calendar_event_id, recurrence_number, quantity,
  *                           order_item_id
@@ -2732,11 +2733,13 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
  * @param array  $order      order_id, order_number
  * @param string $start      the repeat's start, Y-m-d H:i:s in the site's
  *                           zone (get_calendar_event()), '' for none
+ * @param string $end        its end (pg_calendar_event_base_time()), the same way
  * @return array
  */
-function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '')
+function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '', $end = '')
 {
     $start_at = ((string) $start !== '') ? strtotime((string) $start) : false;
+    $end_at = ((string) $end !== '') ? strtotime((string) $end) : false;
 
     return array(
         'id'                => (int) $line['calendar_event_id'],
@@ -2747,6 +2750,7 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
         'order_number'      => (int) ($order['order_number'] ?? 0),
         'contact_id'        => ((int) $contact_id > 0) ? (int) $contact_id : null,
         'start_at'          => ($start_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $start_at) : null,
+        'end_at'            => ($end_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $end_at) : null,
     );
 }
 
@@ -3344,7 +3348,7 @@ function pg_gift_card_line_quantity_error()
  *
  * @param array $product products row: name, short_description, gift_card,
  *                       form, form_quantity_type, selection_type, and for a
- *                       $reader maximum_quantity, inventory,
+ *                       $reader id, maximum_quantity, inventory,
  *                       inventory_quantity, backorder
  * @param int    $quantity the quantity the line would hold
  * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
@@ -3387,9 +3391,12 @@ function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
         return '';
     }
 
+    // The counter counts its own location from the total
+    // (pg_product_form_smaller_limit()), not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $product = db_item(
-        "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
-            products.selection_type, products.maximum_quantity, products.inventory, products.inventory_quantity, products.backorder
+        "SELECT products.id, products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
+            products.selection_type, products.maximum_quantity, products.inventory, " . $stock . " AS inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");
@@ -3476,6 +3483,22 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
     }
 
     return pg_return_add_days($start, (int) $validity_days);
+}
+
+/**
+ * A gift card's value as its e-mail writes it (^^amount^^): without a sign,
+ * and without its decimals when they are all 0.
+ *
+ * @param int $value minor units of the shop's own currency
+ * @return string
+ */
+function pg_gift_card_mail_amount($value)
+{
+    $value = (int) $value;
+
+    return ($value % 100 === 0)
+        ? pg_format_number($value / 100, 0)
+        : pg_format_number($value / 100, max(2, pg_money_decimals($value / 100, pg_shop_currency_code())));
 }
 
 /**
@@ -3617,12 +3640,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             'data' => output_gift_card_code($code),
             'type' => '');
 
-        // We remove ".00" (",00") from the end of the value if it exists.
-        $gift_card_separators = pg_number_separators();
-
         $fields[] = array(
             'name' => 'amount',
-            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($value / 100, 2)),
+            'data' => pg_gift_card_mail_amount($value),
             'type' => '');
 
         $fields[] = array(
@@ -3983,7 +4003,8 @@ function pg_order_line_fill_field_values($content, array $variable_fields, $prod
  * the line's "where" value (variables filled from the order and the unit's
  * product form), and writes the product's update fields into it. A field
  * whose value is ^^quantity^^ adds the line's quantity to a number already
- * there.
+ * there. The record was submitted before, so nothing is announced and no
+ * campaign starts.
  *
  * @param array      $line            product_id, quantity, submit_form_update,
  *                                    submit_form_update_where_field, _where_value,
@@ -4271,11 +4292,12 @@ function pg_order_form_admin_addresses(array $option_addresses, $to)
  * product's custom form page with the product's create fields (variables
  * filled from the order and the unit's product form), then sends the page's
  * submitter e-mail (to the billing address and the watcher) and
- * administrator e-mail, and starts the page's custom_form_submitted
- * campaigns. Its tracking and affiliate codes, referrer and IP address come
+ * administrator e-mail, starts the page's custom_form_submitted campaigns
+ * and announces form.submitted. Its tracking and affiliate codes, referrer and IP address come
  * from the order row, so the visitor's request is not needed.
  *
- * @param array      $line            product_id, submit_form_custom_form_page_id
+ * @param array      $line            product_id, submit_form_custom_form_page_id,
+ *                                    order_item_id
  * @param array      $order           id, user_id, contact_id, billing_email_address
  * @param array      $variable_fields pg_order_line_variable_fields()
  * @param array|null $product_form    the unit's product form fields, null for none
@@ -4319,7 +4341,8 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
     $billing_email_address = $order['billing_email_address'];
 
-    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], generate_form_reference_code(), pg_order_form_origin($order['id']));
+    $reference_code = (string) generate_form_reference_code();
+    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);
@@ -4506,6 +4529,20 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
         'action' => 'custom_form_submitted',
         'action_item_id' => $page_id,
         'contact_id' => $order['contact_id']));
+
+    // Announced as a sent form is (custom_form.php), once for the record
+    // made: a flow, a webhook or a satisfaction survey waiting for the form
+    // hears of it, and source lets them leave an order's records out.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $submitted_form_id,
+        'form_id'        => $page_id,
+        'form_name'      => (string) $custom_form_page['form_name'],
+        'reference_code' => $reference_code,
+        'contact_id'     => ((int) $order['contact_id'] > 0) ? (int) $order['contact_id'] : null,
+        'source'         => 'order',
+        'order_id'       => (int) $order['id'],
+        'order_item_id'  => (int) ($line['order_item_id'] ?? 0),
+    ));
 
     return (int) $submitted_form_id;
 }
@@ -5052,6 +5089,19 @@ function pg_order_rights_orders_sql($user_id)
     return ($contact_id > 0)
         ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "')))"
         : $site;
+}
+
+/**
+ * The SQL condition on orders matching the account's order history, as My
+ * Account lists it and the storefront API answers it: the orders whose rights
+ * are the account's, placed ones only.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_order_history_sql($user_id)
+{
+    return "(" . pg_order_rights_orders_sql($user_id) . " AND (orders.status IN ('complete', 'exported', 'cancelled')))";
 }
 
 /**

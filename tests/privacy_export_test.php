@@ -26,7 +26,7 @@ function test_privacy_export_sections_are_pinned()
 	pg_assert_same(
 		array(
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'push_subscriptions', 'site_push',
-			'contact', 'contact_groups', 'address_book',
+			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
@@ -651,7 +651,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($sent[2]) ? $sent[2] : '',
 		'sent columns'
 	);
-	pg_assert_contains("pg_privacy_address_where('whatsapp_outbox', 'recipient', \$phones, \$meant)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_outbox', 'recipient', \$phones, \$number_meant)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($sent[1]) ? $sent[1] : '', 'sent by contact');
 
 	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp_received\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_inbox /', $source, $received), 'one read of whatsapp_inbox');
@@ -660,7 +660,7 @@ function test_privacy_export_whatsapp_messages()
 		isset($received[2]) ? $received[2] : '',
 		'received columns'
 	);
-	pg_assert_contains("pg_privacy_address_where('whatsapp_inbox', 'from_number', \$phones, \$meant)", isset($received[1]) ? $received[1] : '', 'received by number');
+	pg_assert_contains("pg_privacy_address_where('whatsapp_inbox', 'from_number', \$phones, \$number_meant)", isset($received[1]) ? $received[1] : '', 'received by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($received[1]) ? $received[1] : '', 'received by contact');
 }
 

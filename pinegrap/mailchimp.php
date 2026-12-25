@@ -218,7 +218,7 @@ function mailchimp_sync_products() {
             image_name,
             address_name,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE timestamp >= mailchimp_sync_timestamp");
@@ -289,7 +289,7 @@ function mailchimp_sync_products() {
                 products.image_name,
                 products.price,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                 products.backorder
             FROM products_groups_xref
             LEFT JOIN products ON products.id = products_groups_xref.product

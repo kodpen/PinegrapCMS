@@ -260,6 +260,28 @@ function pg_record_import_key_ok($field)
 }
 
 /**
+ * The fields by their label as plain text; the name follows where two have
+ * the same label, and stands alone where there is none. Pure.
+ *
+ * @param array $fields id => pg_record_import_fields() row
+ * @return array id => text, not escaped
+ */
+function pg_record_import_key_labels($fields)
+{
+    $labels = array_map(function ($field) {
+        return pg_submitted_form_import_label_text($field['label']);
+    }, $fields);
+    $uses = array_count_values($labels);
+
+    foreach ($labels as $id => $label) {
+        $name = (string) $fields[$id]['name'];
+        $labels[$id] = ($label === '') ? $name : ($label . (($uses[$label] > 1) ? ' (' . $name . ')' : ''));
+    }
+
+    return $labels;
+}
+
+/**
  * What a person may pick to name a record: 'reference_code' first, then the
  * fields that can, as key => label.
  *
@@ -268,15 +290,7 @@ function pg_record_import_key_ok($field)
  */
 function pg_record_import_key_options($page_id)
 {
-    $options = array('reference_code' => lang('Reference Code'));
-
-    foreach (pg_record_import_fields($page_id) as $id => $field) {
-        if (pg_record_import_key_ok($field)) {
-            $options[$id] = pg_submitted_form_field_caption($field);
-        }
-    }
-
-    return $options;
+    return array('reference_code' => lang('Reference Code')) + pg_record_import_key_labels(array_filter(pg_record_import_fields($page_id), 'pg_record_import_key_ok'));
 }
 
 /**
@@ -432,15 +446,16 @@ function pg_record_import_records($ids)
 /**
  * What a cell means for a field that holds $stored. A cell that reads as the
  * export writes the stored answer changes nothing, whatever the answer is;
- * so does an empty one unless $empty is given. Pure but for lang().
+ * so does an empty one unless $empty is given. Pure but for lang() and $code_of.
  *
  * @param string $cell
  * @param array  $field  type, wysiwyg, multiple, kind, options, name, label
  * @param array  $stored the stored values, strings
  * @param bool   $empty  an empty cell empties the field
+ * @param callable|null $code_of pg_submitted_form_import_values()
  * @return array 'state' => 'same' | 'new' | 'refused', 'values' => list, 'reason'
  */
-function pg_record_import_cell($cell, $field, $stored, $empty)
+function pg_record_import_cell($cell, $field, $stored, $empty, $code_of = null)
 {
     $plain = function ($text) {
         return trim(str_replace(array("\r\n", "\r"), "\n", (string) $text));
@@ -459,7 +474,7 @@ function pg_record_import_cell($cell, $field, $stored, $empty)
         return array('state' => 'new', 'values' => array(''), 'reason' => '');
     }
 
-    $read = pg_submitted_form_import_values($text, $field);
+    $read = pg_submitted_form_import_values($text, $field, $code_of);
 
     if ($read['problem'] === '') {
         $values = array_values(array_filter(array_map($plain, $read['values']), 'strlen'));
@@ -568,7 +583,7 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
         // Looked up one by one: the screen's list of choices ends at 500.
         if (in_array($field['kind'], array('reference', 'product', 'page'), true)) {
             foreach (array_filter(array_map('trim', explode(',', implode(',', $values))), 'strlen') as $code) {
-                if (!pg_submitted_form_import_choice_exists($field, $code)) {
+                if (pg_submitted_form_import_choice_code($field, $code) === null) {
                     $liveform->mark_error($id, h(pg_record_import_value_reason($field, $code, 'choice')));
                     break;
                 }
@@ -648,7 +663,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'offset'  => 0,
         'hashes'  => array(),
         'done'    => array('changed' => 0, 'added' => 0, 'skipped' => 0),
-        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'files' => array(), 'seconds' => array()),
+        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'double' => array(), 'files' => array(), 'seconds' => array()),
     );
 
     // Counts an entry of the plan and writes it.
@@ -669,6 +684,11 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         : pg_record_import_read_file($form, $path, $options, $state, $add);
 
     unset($_SESSION['software']['liveforms'][PG_RECORD_IMPORT_LIVEFORM]);
+
+    // The file gives a record another e-mail address: the preview says that
+    // the account that sent the record goes on seeing it.
+    $state['address'] = (bool) array_intersect_key($state['fields'], array_flip(array_map('intval',
+        (array) db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (contact_field = 'email_address')"))));
 
     $kept = @fclose($plan);
 
@@ -736,7 +756,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         }
     }
 
-    foreach (array('unknown', 'repeated', 'rows') as $list) {
+    foreach (array('unknown', 'double', 'repeated', 'rows') as $list) {
         $state['headings'][$list] = $map[$list];
     }
 
@@ -748,13 +768,14 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     if ($key_column === null) {
         fclose($handle);
 
-        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])));
+        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])))
+            . ($map['double'] ? ' ' . implode(' ', pg_submitted_form_import_notes(array('double' => $map['double']))) : '');
     }
 
     if (!$mapped) {
         fclose($handle);
 
-        return lang('A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.');
+        return implode(' ', array_merge(array(lang('The file has no column that can be corrected beside the one that names the records. A heading is the name of a field, or its label as the form shows it.')), pg_submitted_form_import_notes($state['headings'])));
     }
 
     // First pass: how often the file has each key, and where first.
@@ -763,7 +784,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $seen = array();
     $line = $first_line;
 
-    while ($row = pg_submitted_form_import_row($handle, $separator)) {
+    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
         $key = '=' . pg_record_import_key($row[$key_column] ?? '', $key_field);
         $seen[$key] = isset($seen[$key]) ? array($seen[$key][0], $line) : array($line, 0);
         $line += pg_csv_row_lines($row);
@@ -794,7 +815,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     do {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator, count($columns)))) {
             $at = $line;
             $line += pg_csv_row_lines($row);
 
@@ -900,7 +921,12 @@ function pg_record_import_plan_line($context, $item, $record)
         }
 
         $stored = array_column($record['values'][$id] ?? array(), 0);
-        $cell = pg_record_import_cell($item['row'][$column], $context['fields'][$id], $stored, $context['empty']);
+        $field = $context['fields'][$id];
+        // A code that names nothing goes on as written: the check below
+        // refuses it by name.
+        $cell = pg_record_import_cell($item['row'][$column], $field, $stored, $context['empty'], function ($code) use ($field) {
+            return pg_submitted_form_import_choice_code($field, $code) ?? $code;
+        });
 
         if ($cell['state'] === 'refused') {
             return array('left', array('reason' => $cell['reason']));
@@ -1137,7 +1163,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
         foreach ($fields as $id => $field) {
             if (in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
-                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array());
+                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array(), false);
                 $fields[$id]['options'] = $map['fields'][0]['options'] ?? array();
             }
         }

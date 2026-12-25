@@ -796,11 +796,12 @@ function bs6_site_functions()
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
+		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
 		'includes/fn/custom_form_steps.php' => array('_pg_cf_steps_progress_html', '_pg_cf_steps_nav_html', 'pg_cf_steps_script'),
 		'includes/fn/design_themes.php' => array('pg_design_looks'),
 		'includes/fn/designer_messages.php' => array('pg_messages_alert_html'),
-		'includes/fn/form_payment_step.php' => array('pg_form_payment_render', 'pg_form_payment_retry_html', 'pg_form_payment_step_html'),
+		'includes/fn/form_payment_step.php' => array('pg_form_payment_discard_html', 'pg_form_payment_gone_html', 'pg_form_payment_render', 'pg_form_payment_retry_html', 'pg_form_payment_step_html'),
 		'includes/fn/membership.php' => array('pg_membership_account_note', 'pg_membership_account_note_html'),
 		'includes/fn/order_access_account.php' => array('pg_order_access_checkout_line_html'),
 		'includes/fn/order_page_facts.php' => array('pg_order_page_state_html'),

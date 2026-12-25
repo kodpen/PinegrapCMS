@@ -1735,11 +1735,14 @@
             return;
         }
 
+        // Kept here: it reports once more after an embedded drawing is gone.
+        var strip = ui.strip;
+
         new window.IntersectionObserver(function (entries) {
             var last = entries[entries.length - 1];
 
-            ui.strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
-        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(ui.strip);
+            strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
+        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(strip);
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
@@ -7163,7 +7166,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null, values: item.values || null });
             }
         };
 
@@ -15264,12 +15267,17 @@
 
     // The comparisons a value takes: a task field those of a workflow table
     // column of its type (ws_wtable_where_type_operators()) a value rule
-    // keeps, any other value its type's.
+    // keeps, one of a few values a text's without "contains", any other
+    // value its type's.
     function valueOps(value) {
         if (value && value.column) {
             var all = VALUE_OPS.number.concat(['contains']);
 
             return (stepLists().where.types[value.column.type] || ['eq']).filter(function (op) { return all.indexOf(op) !== -1; });
+        }
+
+        if (value && value.values) {
+            return VALUE_OPS.text.filter(function (op) { return op !== 'contains'; });
         }
 
         return VALUE_OPS[(value && (value.type === 'number')) ? 'number' : 'text'];
@@ -15376,6 +15384,11 @@
                 rule.value = (values[rule.ref].column.type === 'checkbox') ? '1' : '';
             }
 
+            // One of a few values: what was typed for another value goes.
+            if (values[rule.ref] && values[rule.ref].values && !values[rule.ref].values[rule.value]) {
+                rule.value = '';
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -15392,6 +15405,13 @@
             if ((rule.op !== 'empty') && (rule.op !== 'not_empty')) {
                 conditionFieldValue(box, node, rule, picked.column);
             }
+
+            return;
+        }
+
+        // One of a few values is picked by its label, as a record's status is.
+        if (picked && picked.values) {
+            conditionCompare(box, node, rule, choices, { kind: 'enum', values: Object.keys(picked.values), labels: picked.values });
 
             return;
         }
@@ -15798,6 +15818,8 @@
             input.type = 'text';
             input.value = t('fl_change_answers');
             input.disabled = true;
+        } else if ((meta.kind === 'money') && meta.thousandths) {
+            input = dinarInput(value, onChange, meta.thousandths);
         } else if (meta.kind === 'money') {
             input = el('input', 'pg-input pg-input-sm');
             input.type = 'number';
@@ -15810,6 +15832,50 @@
         } else {
             input = textInput((value === null || value === undefined) ? '' : String(value), (meta.kind === 'long') ? 20000 : 4000, onChange, meta.kind === 'long');
         }
+
+        return input;
+    }
+
+    // An amount in a currency counted in thousandths: a text box, as a number
+    // box drops the site's decimal comma. "1.250" is kept as 125; a third
+    // decimal other than 0 is kept as it was typed, marked in the box with the
+    // sentence that tells the limit, and refused by name when the flow is
+    // published (ws_flow_condition_money_problems(), ws_change_value()).
+    function dinarInput(value, onChange, thousandths) {
+        var kept = (value === null || value === undefined) ? '' : String(value);
+        var input = el('input', 'pg-input pg-input-sm');
+        var note = el('div', 'pg-field-help pg-field-error', thousandths.note);
+
+        note.setAttribute('role', 'alert');
+
+        function mark() {
+            var number = siteNumber(input.value);
+            var refused = (input.value.trim() !== '') && ((number === null) || /\.\d{3,}$/.test(number));
+
+            input.classList.toggle('is-invalid', refused);
+            input.setAttribute('aria-invalid', refused ? 'true' : 'false');
+
+            if (!refused && note.parentNode) {
+                note.parentNode.removeChild(note);
+            } else if (refused && input.parentNode && !note.parentNode) {
+                input.parentNode.insertBefore(note, input.nextSibling);
+            }
+
+            return refused;
+        }
+
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.autocomplete = 'off';
+        input.value = /^\d+$/.test(kept) ? siteShown((parseInt(kept, 10) / 100).toFixed(3)) : kept;
+        input.addEventListener('input', function () {
+            var number = siteNumber(input.value);
+
+            // Letters keep nothing, as in the box of any other currency.
+            onChange((number === null) ? '' : (mark() ? input.value.trim() : Math.round(Number(number) * 100)));
+            mark();
+        });
+        mark();
 
         return input;
     }

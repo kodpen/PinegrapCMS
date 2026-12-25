@@ -115,16 +115,17 @@ function pg_explorer_bulk_price_value($method, $value)
 // Why the figure typed for a bulk price change is refused, or '' when it is
 // taken. $value is what the reader made of it (pg_explorer_bulk_price_value(),
 // pg_products_mass_price_value()); $method is the word or the number of either
-// screen. An amount in a currency without decimals must be whole; a
-// percentage may have a fraction. Plain text.
-function pg_products_mass_price_refusal($method, $value)
+// screen, $typed the text of the box. An amount in a currency without decimals
+// must be whole, one in a currency counted in thousandths has no third
+// decimal; a percentage may have a fraction. Plain text.
+function pg_products_mass_price_refusal($method, $value, $typed = null)
 {
     if ($value === null) {
         return lang('Enter an amount for the price change.');
     }
 
     return in_array((string) $method, array('1', '2', 'increase', 'decrease'), true)
-        ? pg_money_fraction_refusal(lang('Amount'), round((float) $value), pg_shop_currency_code())
+        ? pg_money_fraction_refusal(lang('Amount'), round((float) $value), pg_shop_currency_code(), null, $typed)
         : '';
 }
 
@@ -149,7 +150,7 @@ function pg_products_mass_price_note($method, $value)
 
         $amount = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number((float) $value, $places))));
     } else {
-        $amount = pg_order_log_currency_symbol() . pg_money_figure(((float) $value) / 100, pg_shop_currency_code());
+        $amount = pg_money_placed(pg_money_figure(((float) $value) / 100, pg_shop_currency_code()), pg_order_log_currency_symbol());
     }
 
     return (strpos($method, 'increase') === 0)
@@ -542,9 +543,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     if ($bulk_price_method !== '') {
 
+        $bulk_price_typed = $bulk_price_value;
         $bulk_price_value = pg_explorer_bulk_price_value($bulk_price_method, $bulk_price_value);
 
-        $bulk_price_refusal = pg_products_mass_price_refusal($bulk_price_method, $bulk_price_value);
+        $bulk_price_refusal = pg_products_mass_price_refusal($bulk_price_method, $bulk_price_value, $bulk_price_typed);
 
         if ($bulk_price_refusal !== '') {
             respond(array('status' => 'error', 'message' => $bulk_price_refusal));

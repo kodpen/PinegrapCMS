@@ -360,6 +360,23 @@ function api_customers_list($params) {
 
 	}
 
+	if (isset($params['phone']) && (trim((string)$params['phone']) !== '')) {
+
+		$phone = (string)$params['phone'];
+
+		// An empty list would read as "no such customer".
+		if (pg_phone_search_national($phone) === '') {
+
+			api_fail_validation(lang('Give a phone number of at least seven digits.'), 'phone');
+
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
+		$where[] = pg_contact_phone_search_sql($phone);
+
+	}
+
 	$search = api_customer_search_sql(isset($params['search']) ? $params['search'] : '', pg_list_search_turkish_charset());
 
 	if ($search !== '') {
@@ -602,8 +619,8 @@ function api_wishlist_item_schema() {
 }
 
 // A customer's consent record (consent_log, includes/fn/privacy.php): the rows
-// of the contact and of the accounts linked to it, newest first, cursor paged
-// by row. Cookie notice answers are left out; ip and user_agent stay on the
+// of the contact and of the accounts linked to it, newest first by the time of
+// the answer, cursor paged by that time and the row. Cookie notice answers are left out; ip and user_agent stay on the
 // site.
 function api_customers_consents($params) {
 
@@ -612,6 +629,8 @@ function api_customers_consents($params) {
 	api_customer_reachable_or_fail($id, 'contacts.id');
 
 	$before = 0;
+
+	$before_at = 0;
 
 	if (isset($params['cursor']) && $params['cursor'] !== '') {
 
@@ -625,11 +644,13 @@ function api_customers_consents($params) {
 
 		$before = (int)$cursor['i'];
 
+		$before_at = (int)$cursor['v'];
+
 	}
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
-	$rows = pg_consent_log_ready() ? api_rows(api_customer_consents_sql($id, $before, $limit + 1)) : array();
+	$rows = pg_consent_log_ready() ? api_rows(api_customer_consents_sql($id, $before, $limit + 1, $before_at)) : array();
 
 	$next = null;
 
@@ -639,7 +660,7 @@ function api_customers_consents($params) {
 
 		$last = end($rows);
 
-		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
+		$next = api_cursor_encode((int)$last['created_at'], (int)$last['id']);
 
 	}
 
@@ -656,9 +677,11 @@ function api_customers_consents($params) {
 }
 
 // The page of a contact's consent rows: its own and its accounts'
-// (user.user_contact), newest first, before the row $before (0 for the first
-// page).
-function api_customer_consents_sql($contact_id, $before, $rows) {
+// (user.user_contact), newest first, before the row $before answered at
+// $before_at (0 for the first page). The order is the one the answer in force is
+// read by (pg_consent_log_current()): a row may be written later with an earlier
+// time.
+function api_customer_consents_sql($contact_id, $before, $rows, $before_at = 0) {
 
 	$contact_id = (int)$contact_id;
 
@@ -667,8 +690,8 @@ function api_customer_consents_sql($contact_id, $before, $rows) {
 		WHERE ((contact_id = '" . $contact_id . "')
 				OR ((user_id > 0) AND user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "')))
 			AND (channel <> 'cookie')"
-		. (((int)$before > 0) ? " AND (id < '" . (int)$before . "')" : '') . "
-		ORDER BY id DESC
+		. (((int)$before > 0) ? " AND ((created_at < '" . (int)$before_at . "') OR ((created_at = '" . (int)$before_at . "') AND (id < '" . (int)$before . "')))" : '') . "
+		ORDER BY created_at DESC, id DESC
 		LIMIT " . max(1, (int)$rows);
 
 }
@@ -1386,6 +1409,22 @@ function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
 
 }
 
+// Keeps the opt-in an application sent in the consent log, with the address
+// (includes/fn/consent_staff.php). Nothing when none was sent ($opt_in null).
+function api_customer_log_opt_in($contact_id, $email, $opt_in) {
+
+	if ($opt_in === null) {
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+
+	pg_consent_log_staff($contact_id, $email, $opt_in === '1');
+
+}
+
 function api_customers_create($params) {
 
 	$app = api_current_app();
@@ -1438,11 +1477,13 @@ function api_customers_create($params) {
 
 	// An address without an opt_in: one its contacts opted out stays so. The
 	// 0 the customer itself starts with is no opt-out.
+	$refused = false;
+
 	if (!$asked && isset($params['email'])) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-		pg_email_keep_opt_out($id, (string)$params['email'], false, false);
+		$refused = pg_email_keep_opt_out($id, (string)$params['email'], false, false, false);
 
 	}
 
@@ -1481,6 +1522,13 @@ function api_customers_create($params) {
 		'id'    => $id,
 		'email' => isset($params['email']) ? trim((string)$params['email']) : ''
 	), array('listeners' => false));
+
+	// The answer goes to the consent log, whose event follows the customer's.
+	if ($asked || $refused) {
+
+		api_customer_log_opt_in($id, isset($params['email']) ? $params['email'] : '', $asked ? api_customer_opt_in_sent($params) : '0');
+
+	}
 
 	api_ok(api_customer_present($row), 201);
 
@@ -1568,9 +1616,13 @@ function api_customers_update($params) {
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
 
+	pg_contact_left_behind(array($id => $audit_before));
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
+
+	api_customer_log_opt_in($id, $email, api_customer_opt_in_sent($params));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
@@ -1646,6 +1698,8 @@ function api_customers_delete($params) {
 	api_exec("DELETE FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	pg_audit_record('delete', 'contacts', $id, $audit_before);
+
+	pg_contact_left_behind(array($id => $audit_before));
 
 	api_exec("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . $id . "'");
 

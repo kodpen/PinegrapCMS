@@ -74,7 +74,7 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                     AND (products.enabled = '1')
                     AND ((products.inventory <> '1')
                         OR (products.backorder = '1')
-                        OR (products.inventory_quantity >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
+                        OR (" . pg_stock_web_sql('products', 'public') . " >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
                 LIMIT 1)";
 }
@@ -418,7 +418,8 @@ function pg_cart_recovery_left_cart($order_id, $contact_id, $now)
             FROM orders
             WHERE
                 (orders.contact_id = ?)
-                AND (orders.status = 'incomplete')" . (pg_schema_has('orders', 'type') ? "
+                AND (orders.status = 'incomplete')
+                AND " . pg_cart_started_sql() . (pg_schema_has('orders', 'type') ? "
                 AND (orders.type <> 'local')" : '') . "
                 AND EXISTS (
                     SELECT 1 FROM order_items

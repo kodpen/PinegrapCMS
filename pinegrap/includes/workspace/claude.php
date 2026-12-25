@@ -1757,13 +1757,11 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     // The same clash check a task drawer makes: leave is a hard stop unless
     // the acceptor may overrule it.
-    $check = ws_assignment_check($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
+    $refusal = ws_task_handover_refusal($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
         'due_date' => ($due !== '') ? $due : null, 'estimate_minutes' => 0, 'department_id' => 0), $people);
 
-    $may_override = $viewer['board'] || ((int) $viewer['role'] < 3);
-
-    if ($check['hard'] && !$may_override) {
-        return array('ok' => false, 'error' => lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'), 'task_id' => 0);
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'task_id' => 0);
     }
 
     // Claimed before the task is opened: of two presses at once (or an
@@ -2199,15 +2197,16 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
-      Asked for a picture in the person's talk with you, or for a picture
-      element in the Page Design Studio, draw it with
+      Asked for a picture in the person's talk with you or in a channel, or for
+      a picture element in the Page Design Studio, draw it with
       POST /workspace/claude/requests/{id}/picture (a file or a background
       colour, with text and shapes over it). In a talk it is saved in the
-      talk's own folder and shown under your answer; for a record, name its
+      talk's own folder and shown under your answer; in a channel it is saved in
+      the channel's own folder, and your answer says so; for a record, name its
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
-      Asked in the person's talk with you for a document (a report, a letter,
+      Asked in the person's talk with you or in a channel for a document (a report, a letter,
       a list, a plan), write it with POST /workspace/claude/requests/{id}/document
       (title, text in Markdown): it stands as its own card under your answer,
       which says in one short sentence what you wrote. In a talk, name the
@@ -2428,9 +2427,11 @@ Work through the queue:
       A request may come from a person's note instead of a channel: then "note" is
       set (note.title, note.body, the whole note as written, formulas shown with
       their values) and channel.id is 0. Read the note, not a channel, as the
-      context; message.text is the line of the note that asked. Answer with text
-      only - no tasks, no changes: your answer is written into the note under that
-      line, so write it as part of the note, without addressing anybody.
+      context; message.text is the line of the note that asked. Your answer is
+      written into the note under that line, so write it as part of the note,
+      without addressing anybody. "tasks" and "changes" go with it as above; they
+      wait in the person's own talk with you, and the site adds a line with the
+      link under your answer, so write neither a link nor a button.
       A request may come from a task instead: then "task" is set and channel.id is
       0. Somebody handed the task to you, or asked you about it in a note of the
       task; the people on the task stay responsible for it. message.text is what
@@ -2444,8 +2445,8 @@ Work through the queue:
       note on it (task_note; the task is this one when task_id is left out), a
       note of the Workspace (note) or any other record - goes into "changes" as
       above. It waits on the task until the person who asked applies it with
-      one click or sets it aside. Propose no "tasks" and no change to a
-      channel's summary or to many records at once. In the text say what you
+      one click or sets it aside, and so do the "tasks" you propose. Propose
+      no change to a channel's summary. In the text say what you
       did, what you found, what you propose and what you need from them. The
       answer is shown on the task, to the person who asked.
       A request about a page of a visual design has design.page_id set. With

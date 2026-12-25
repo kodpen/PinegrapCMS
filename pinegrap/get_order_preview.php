@@ -272,7 +272,7 @@ function get_order_preview_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -381,7 +381,7 @@ function get_order_preview_content($properties) {
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -423,8 +423,8 @@ function get_order_preview_content($properties) {
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
                     
-                    // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule fieldset
-                    if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                    // if the line's payment schedule is to be told, then output recurring schedule fieldset
+                    if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
                             $output_recurring_number_of_payments = '[no limit]';
@@ -452,7 +452,7 @@ function get_order_preview_content($properties) {
                                     <table>
                                         <tr>
                                             <td>' . h(lang('Frequency')) . ':</td>
-                                            <td>' . h($recurring_payment_period) . '</td>
+                                            <td>' . h(lang($recurring_payment_period)) . '</td>
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . ':</td>
@@ -733,7 +733,7 @@ function get_order_preview_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h($recurring_payment_period) . '</td>
+                                <td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
@@ -2215,7 +2215,7 @@ function get_order_preview_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -2257,9 +2257,8 @@ function get_order_preview_content($properties) {
 
                     $item['recurring_schedule'] = false;
 
-                    // If this is a recurring item and the schedule is editable
-                    // by the customer, then remember that.
-                    if ($item['recurring'] and $item['recurring_schedule_editable_by_customer']) {
+                    // If the line's payment schedule is to be told, then remember that.
+                    if (pg_order_view_schedule_told($item['recurring'], $item['recurring_schedule_editable_by_customer'], $item['recurring_number_of_payments'])) {
                         $item['recurring_schedule'] = true;
                     }
 
@@ -2338,7 +2337,7 @@ function get_order_preview_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.

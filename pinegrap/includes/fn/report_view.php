@@ -148,7 +148,7 @@ function pg_report_view_figure($label, $text, $icon, $tint, $note = '', $tone = 
  * percent sign) at the start or the end is drawn smaller than the number,
  * as assets/js/pg_report_view.js figureValue() does. Pure.
  *
- * @param string $text "₺12.632,91", "-1.250,00 TL", "45.23%", "7"
+ * @param string $text "₺12.632,91", "-1.250,00 TL", "€ -5,00", "45.23%", "7"
  * @return string HTML, escaped
  */
 function pg_report_figure_value_html($text)
@@ -156,7 +156,7 @@ function pg_report_figure_value_html($text)
     $text = (string) $text;
     $space = '[\s\x{00A0}\x{202F}]';
 
-    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
+    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(-?\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
         return h($match[1]) . '<small>' . h($match[2]) . '</small>' . h($match[3]);
     }
 
@@ -755,15 +755,15 @@ function pg_report_view_country_names()
 
 /**
  * The ERP profit report's chart over more than one month: a line of the net
- * sales by month with the costs and expenses (cost of goods, costs from
- * purchase invoices, expenses) dashed beside it, the net profit of the month
- * in its tip (all from the By month table). The line draws from zero up, so
+ * sales by month with the costs and expenses (cost of goods, goods lost,
+ * costs from purchase invoices, expenses) dashed beside it, the net profit of
+ * the month in its tip (all from the By month table). The line draws from zero up, so
  * a month below zero is drawn at zero; its tip says the real figure. Null
  * for one month or when every month is empty. Pure.
  *
  * @param array    $months erp_profit_report()['months']: month => figures
- *                         'revenue', 'cogs', 'purchase_costs', 'expenses',
- *                         'net'
+ *                         'revenue', 'cogs', 'goods_lost', 'purchase_costs',
+ *                         'expenses', 'net'
  * @param array    $names  month => its name
  * @param callable $money  minor units => text
  * @return array|null
@@ -784,7 +784,7 @@ function pg_report_view_profit_chart($months, $names, $money)
 
     foreach ($months as $month => $figures) {
         $revenue = (int) ($figures['revenue'] ?? 0);
-        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
+        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['goods_lost'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
         $net = (int) ($figures['net'] ?? 0);
         $name = (string) ($names[$month] ?? $month);
         $any = $any || ($revenue !== 0) || ($costs !== 0);

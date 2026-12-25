@@ -243,6 +243,15 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             continue;
         }
 
+        // A review request or an abandoned cart reminder to a disabled account
+        // is dropped, as in the job.
+        if (pg_email_campaign_account_disabled($action, $email_recipient['email_address'])) {
+
+            db("DELETE FROM email_recipients WHERE id = '" . (int) $email_recipient['id'] . "'");
+
+            continue;
+        }
+
         // An address that bounced or complained gets nothing, whatever the
         // purpose (includes/fn/mail_bounces.php); the finish counts it.
         if (pg_email_campaign_skip_suppressed($email_recipient['id'], $email_recipient['email_address'], $retry_ready, $claim_token)) {
@@ -348,7 +357,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
             // If this email campaign was created due to a calendar event being reserved, then add fields for that.
             if ($action == 'calendar_event_reserved') {
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
 
                 // Add field for calendar event date and time range.
                 $fields[] = array(
@@ -398,74 +407,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             // If this is a commercial email, then prepare organization and email preferences info.
             if ($purpose == 'commercial') {
 
-                $organization = '';
-
-                // if there is an organization name, then add it to the organization
-                if (ORGANIZATION_NAME != '') {
-                    $organization .= ORGANIZATION_NAME;
-                }
-
-                // if there is an organization address 1, then add it to the organization
-                if (ORGANIZATION_ADDRESS_1 != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-
-                    $organization .= ORGANIZATION_ADDRESS_1;
-                }
-
-                // if there is an organization address 2, then add it to the organization
-                if (ORGANIZATION_ADDRESS_2 != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_ADDRESS_2;
-                }
-
-                // if there is an organization city, then add it to the organization
-                if (ORGANIZATION_CITY != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_CITY;
-                }
-
-                // if there is an organization state, then add it to the organization
-                if (ORGANIZATION_STATE != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_STATE;
-                }
-
-                // if there is an organization zip code, then add it to the organization
-                if (ORGANIZATION_ZIP_CODE != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_ZIP_CODE;
-                }
-
-                // The country alone is no address, so it follows only one
-                // that has another part.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-                if (ORGANIZATION_COUNTRY != '' && pg_organization_address_given(pg_organization_address())) {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_COUNTRY;
-                }
+                $organization = pg_mail_organization_line(pg_mail_organization());
 
                 $body .=
                 "\n" .

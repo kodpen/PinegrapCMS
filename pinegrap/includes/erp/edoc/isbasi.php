@@ -2713,6 +2713,7 @@ function erp_edoc_isbasi_unit_name($code)
     $map = array(
         'C62' => 'Adet', 'KGM' => 'Kg', 'GRM' => 'Gr', 'MTR' => 'Metre', 'MTK' => 'm2', 'LTR' => 'Litre',
         'HUR' => 'Saat', 'DAY' => 'Gün', 'MON' => 'Ay', 'SET' => 'Set', 'PA' => 'Paket', 'BX' => 'Kutu',
+        'TNE' => 'Ton', 'MTQ' => 'm3', 'KWH' => 'kWh',
     );
 
     return $map[strtoupper((string) $code)] ?? 'Adet';

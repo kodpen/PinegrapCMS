@@ -1043,7 +1043,13 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 }
             }
 
-            $out[$name] = array(
+            // "1.250" is one and a quarter dinars in the box
+            // (ws_quick_edit_field_meta()).
+            $thousandths = (($field[0] === 'money') && pg_currency_thousandths(pg_shop_currency_code()))
+                ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
+                : array();
+
+            $out[$name] = $thousandths + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.
@@ -1330,6 +1336,24 @@ function ws_scheduled_count_number($typed, $money)
 }
 
 /**
+ * Why the sum a count of money is compared with is refused: a third decimal in
+ * a currency counted in thousandths. An int or a float is a number already
+ * read, so its point is the decimal mark whatever the site writes. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @return string  '' when it can be kept
+ */
+function ws_scheduled_money_refusal($label, $typed)
+{
+    if (is_float($typed)) {
+        $typed = str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(sprintf('%.8F', $typed), '0'), '.'));
+    }
+
+    return is_string($typed) ? pg_money_thousandth_refusal($label, $typed, pg_shop_currency_code()) : '';
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1581,6 +1605,13 @@ function ws_scheduled_rule_input($viewer, $rule)
             if ($value === null) {
                 return $fail(lang('The number the count is compared with is too large.'));
             }
+
+            $fraction = ($metric['kind'] === 'money') ? ws_scheduled_money_refusal($metric['label'], $rule['value'] ?? '') : '';
+
+            if ($fraction !== '') {
+                return $fail($fraction);
+            }
+
             $param = max(0, (int) ($rule['param'] ?? 0));
 
             if (($metric['scope'] === 'channel') && ($param > 0)) {
@@ -2173,6 +2204,10 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
 
             if ($verb === 'update') {
                 $allowed = ws_change_fields_for($types[$record_type], 'update');
+
+                // Who goes on seeing a submitted form is a person's answer,
+                // given with the address they change.
+                unset($allowed['remove_sender']);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
@@ -5747,32 +5782,29 @@ function ws_scheduled_start_text($name, $delay, $due)
  * @param string     $action_name the scheduled action's name
  * @param string     $label       ws_assist_up_record_label()
  * @param bool       $named       ws_change_decision_named()
+ * @param bool       $own         whether the channel is the person's own talk
+ *                                (ws_ai_pk_own_talk())
  * @return array body (the channel's message), text (the run's sentence, which
  *               is read as plain text too: a tag goes by its number)
  */
-function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named)
+function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named, $own = false)
 {
     $kind = $types[$type];
     $numbered = $kind['label'] . ' #' . (int) $record_id;
 
-    if ((string) $action === 'delete') {
-        $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-        $name = ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+    // A name the change gives is a value too.
+    $name = ws_change_said_name($kind, $type, $action, $named ? $values : array(), $record, $record_id, $label, $named, $own);
 
+    if ((string) $action === 'delete') {
         return array(
             'body' => lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array($name, $action_name))),
             'text' => lang(array('string' => '{var:1} deleted', 'vars' => $name)),
         );
     }
 
-    if ($named) {
-        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true)['lines'];
-    } else {
-        // A name the change gives is a value too.
-        $name = ws_change_decision_name($kind, $type, '', $record_id);
-        $lines = ws_change_decision_changed($kind, $type, $fields);
-    }
+    $lines = $named
+        ? ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines']
+        : ws_change_decision_changed($kind, $type, $fields);
 
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
     $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));
@@ -5885,7 +5917,8 @@ function ws_scheduled_change($viewer, $row, $action)
     // flow's box, which has no channel (ws_step_result_shown()).
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
-        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel));
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel),
+            ws_ai_pk_own_talk($channel, (int) $viewer['id']));
         $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
         $text = $said['text'];
         $text .= $beside;

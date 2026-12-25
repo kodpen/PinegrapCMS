@@ -564,6 +564,56 @@ function erp_invoice_source_direction_check($invoice, $direction)
 }
 
 /**
+ * What the screen says when a purchase invoice carries a supplier's number
+ * that another document of the same account carries: the same paper typed
+ * twice is owed, and paid, twice. A word and no refusal, as a supplier may
+ * begin its numbers anew. Pure.
+ *
+ * @param string $number the supplier's invoice number
+ * @param array  $other  full_number of the other document, '' for a draft
+ * @param string $url    where the other document opens
+ * @return string  HTML
+ */
+function erp_supplier_invoice_twice_text($number, $other, $url)
+{
+    $name = '<a href="' . h($url) . '">' . h(((string) $other['full_number'] !== '') ? (string) $other['full_number'] : lang('Draft')) . '</a>';
+
+    return lang(array('string' => 'The supplier\'s invoice number {var:1} is on another invoice of this account too: {var:2}. Check that the same invoice is not recorded twice.', 'vars' => array(h((string) $number), $name)));
+}
+
+/**
+ * erp_supplier_invoice_twice_text() of a stored purchase invoice, found by
+ * the account and the number as the incoming e-invoices find theirs
+ * (erp_edoc_inbox_proposal()).
+ *
+ * @param int $invoice_id
+ * @return string  HTML, '' when the number stands alone
+ */
+function erp_supplier_invoice_twice_warning($invoice_id)
+{
+    $invoice = db_item("SELECT id, account_id, supplier_invoice_no FROM erp_invoices
+        WHERE id = '" . (int) $invoice_id . "' AND direction = 'purchase' AND doc_type = 'invoice' AND supplier_invoice_no <> ''");
+
+    if (!is_array($invoice)) {
+        return '';
+    }
+
+    $other = db_item("SELECT id, full_number, status FROM erp_invoices
+        WHERE direction = 'purchase' AND doc_type = 'invoice' AND account_id = '" . (int) $invoice['account_id'] . "'
+          AND supplier_invoice_no = '" . escape((string) $invoice['supplier_invoice_no']) . "'
+          AND id <> '" . (int) $invoice['id'] . "' AND status <> 'cancelled'
+        ORDER BY (status = 'draft'), id LIMIT 1");
+
+    if (!is_array($other)) {
+        return '';
+    }
+
+    $url = (((string) $other['status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $other['id'];
+
+    return erp_supplier_invoice_twice_text($invoice['supplier_invoice_no'], $other, $url);
+}
+
+/**
  * What a draft holds, as one digest: the header fields and the lines its form
  * writes. What the save works out itself (the totals, the copy of the
  * account) and the rows' ids are left out, so a save that changes nothing

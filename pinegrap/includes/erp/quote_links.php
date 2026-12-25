@@ -6,7 +6,8 @@
  * 11.0.64).
  *
  * A customer without an account opens a quote by link (erp_quote.php), reads
- * it and accepts it with a drawn signature. Only the SHA-256 of the link's
+ * it and accepts it with a drawn signature, declines it or asks for a change
+ * (includes/erp/quote_answers.php). Only the SHA-256 of the link's
  * token is kept, with its first six characters as a hint; the token itself
  * is shown once, on the quote screen or in the e-mail it goes out in.
  *
@@ -119,6 +120,8 @@ function erp_quote_link_expired_text($date)
  *   revoked   a newer link replaced it, or staff took it back
  *   used      the customer accepted through it, and the quote still
  *             stands accepted or invoiced
+ *   declined  the customer declined the quote through it, and it still
+ *             stands rejected
  *   expired   past the end of the quote's valid until day
  *   accepted  the quote was accepted another way
  *   closed    the quote was changed after the customer signed it, or is
@@ -149,9 +152,16 @@ function erp_quote_link_state(array $link, array $quote, $now)
     // A used link says "accepted" only while the quote stands accepted, or
     // went on to an invoice from there; a quote cancelled or rejected since
     // reads as closed, as the page would otherwise thank the customer for an
-    // acceptance the quote no longer carries.
+    // acceptance the quote no longer carries. An acceptance leaves a
+    // signature: a used link without one was used to decline.
     if ((int) ($link['used_at'] ?? 0) > 0) {
-        return in_array(erp_quote_state($quote), array('accepted', 'invoiced'), true) ? 'used' : 'closed';
+        $now_state = erp_quote_state($quote);
+
+        if (($now_state === 'rejected') && empty($quote['signed'])) {
+            return 'declined';
+        }
+
+        return in_array($now_state, array('accepted', 'invoiced'), true) ? 'used' : 'closed';
     }
 
     $expires = erp_quote_link_runs_until($quote);

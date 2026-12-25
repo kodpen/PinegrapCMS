@@ -26,7 +26,7 @@ function workspace_guest_shared_hunt_test_function($file, $name)
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
-	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
+	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^\n]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
 	}
 

@@ -7600,6 +7600,13 @@ body.pg-code-field-open {
   .erp-paper-head {
     display: block !important;
   }
+  /* The reason staff typed is the screen's; the sheet names the document. */
+  .erp-paper .erp-paper-off {
+    display: none !important;
+  }
+  .erp-paper .erp-paper-words {
+    display: inline !important;
+  }
   .erp-paper-line {
     display: flex;
     justify-content: space-between;
@@ -12022,12 +12029,15 @@ button.no-popover:focus-visible {
    scan (.is-refused, two seconds, pack.js); each line is a card, a full one
    turns green (.is-full) and sinks to the end. */
 .pg-pack { max-width: 44rem; margin: 0 auto; }
+.pg-title-section.pg-pack-recipient { max-width: 44rem; margin: 0 auto 12px; }
 .pg-pack-scan-row { display: flex; gap: 8px; align-items: center; }
 .pg-pack-code { flex: 1; min-width: 0; min-height: 48px; }
 .pg-pack-scan.is-refused .pg-pack-code { border-color: var(--pg-tone-rose); background: color-mix(in srgb, var(--pg-tone-rose) 12%, transparent); }
 .pg-pack-scan.is-refused .pg-field-help { color: var(--pg-tone-rose); }
 .pg-pack-video { width: 100%; margin-top: 8px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
 .pg-pack-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A person and a firm: a long name wraps in its button. */
+.pg-pack-choices > .pg-button { max-width: 100%; height: auto; min-height: 34px; padding-block: 7px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
 .pg-pack-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .pg-pack-line { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 .pg-pack-line .pg-list-row-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -12036,6 +12046,9 @@ button.no-popover:focus-visible {
 .pg-pack-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .pg-pack-done { margin: 12px 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .pg-pack-done > li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+/* Long words wrap beside their mark: the icon never stands on a line alone. */
+.pg-pack-done > li > .bi { flex: none; }
+.pg-pack-done > li > .bi + span { max-width: calc(100% - 1em - 8px); overflow-wrap: anywhere; }
 .pg-pack-ok { color: var(--pg-tone-teal); }
 .pg-pack-warn { color: var(--pg-tone-amber); }
 .pg-pack-short { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -14985,7 +14998,8 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-sale-pay { display: flex; flex-direction: column; gap: .85rem; }
 .pg-sale-methods {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: .4rem;
 }
 .pg-sale-method {
@@ -32548,6 +32562,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-change-held {
   color: var(--pg-fg-2);
 }
+/* A variant set's variants stand on the card, not on a sheet of their own. */
+.ws-change-fields .ws-change-matrix {
+  --bs-card-bg: transparent;
+}
 .ws-change-fields .ws-change-to .ws-chip {
   margin: 0 .2rem .2rem 0;
   font-weight: 500;
@@ -37238,6 +37256,11 @@ a.ws-tag-card-head:focus-visible span {
 .ws-approval-record-meta {
   font-size: .72rem;
   color: var(--pg-fg-2);
+}
+.ws-approval-change {
+  margin-bottom: .45rem;
+  font-size: var(--pg-text-base);
+  overflow-wrap: anywhere;
 }
 .ws-approval-people {
   display: grid;
@@ -43578,6 +43601,11 @@ select.pg-input {
   --bs-control-select-bg: var(--pg-select-chevron);
   --bs-control-select-bg-dark: var(--pg-select-chevron);
 }
+/* A list that is always open has nothing to unfold: Bootstrap draws the
+   chevron over its rows. */
+select.form-control:is([multiple], [size]:not([size="1"])) {
+  background-image: none;
+}
 /* A list that is always open (multiple, size above 1) shows its rows: the
    field's fixed height would cut it to one line, and it has no chevron. */
 select.pg-input:is([multiple], [size]:not([size="1"])) {
@@ -46078,6 +46106,7 @@ textarea.pg-campaign-text {
 }
 .pg-messages-channel > .pg-card-inner-row {
   flex: 1;
+  min-width: 0;
 }
 .pg-messages-channel:hover {
   background: var(--pg-hover);
@@ -46092,11 +46121,25 @@ textarea.pg-campaign-text {
     grid-auto-rows: auto;
   }
 }
+/* The state goes under a name it does not fit beside, and a state longer than
+   the card breaks inside its pill. */
 .pg-messages-channel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
+}
+.pg-messages-channel-head > .pg-list-row-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pg-messages-channel-head > .pg-pill {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Sends: the figures and the queue's state line above the list, a row's
    channel as its tile beside the name. */

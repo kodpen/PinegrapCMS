@@ -17,7 +17,7 @@ description: A task whole in one proposal (AA4): checklist, labels, column, due 
 - With a new description the ticks follow their items by words (`ws_checks_places()`); an item the new text leaves out is refused.
 
 ## Who may, and is a half written?
-- `ws_task_whole_new()` and `ws_task_whole_next()` check every part with the applier's rights, when proposed and when applied; somebody on leave is refused as on the screen (`ws_may_override()`, access.php).
+- `ws_task_whole_new()` and `ws_task_whole_next()` check every part with the applier's rights, when proposed and when applied; somebody on leave is refused as on the screen (`task-handover-away.md`).
 - A part that fails after the others takes a new task to the bin and puts a changed one back.
 - A bulk card of tasks goes through the same functions a row at a time (`assistant-bulk-work.md`); `ws_task_whole_create()` / `ws_task_whole_update()` both answer `undo`.
 

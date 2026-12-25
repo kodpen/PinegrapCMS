@@ -655,15 +655,9 @@
         if (h && one) {
             this.drag = { kind: (h === 'rot') ? 'rotate' : ((BOX_HANDLES.indexOf(h) >= 0) ? 'resize' : 'handle'), h: h, start: M.clone(one) };
         } else {
-            // A closed shape without a fill is hit on its line; a press inside
-            // it takes it too where no other layer lies. A finger keeps a
-            // selected layer as far as its reach (M.touchReach()), so a
-            // small layer moves by a drag anywhere on it.
-            hit = hit || M.hitLayer(this.doc, p[0], p[1], 4 / this.view.k, layerHit, this.pickedReach(e)) || M.hitLayer(this.doc, p[0], p[1], 0, function (l) {
-                var rings = M.layerRings(l);
-
-                return !!rings && M.insideRings(p, rings);
-            });
+            // A finger keeps a selected layer as far as its reach
+            // (M.touchReach()), so a small layer moves by a drag anywhere on it.
+            hit = hit || this.pressHit(p, 4 / this.view.k, this.pickedReach(e));
 
             if (!hit) {
                 // An empty spot: a drag draws a box that selects the layers it
@@ -700,6 +694,18 @@
         } catch (err) {
             // The pointer is already gone.
         }
+    };
+
+    // The layer a press at p (document px) takes: M.hitLayer() with each
+    // type's own test, then, where no other layer lies, a closed shape
+    // without a fill pressed inside its line. moment: as M.hitLayer() takes
+    // it, the layers where they show at the playhead (keyHit()).
+    Editor.prototype.pressHit = function (p, slack, picked, moment) {
+        return M.hitLayer(this.doc, p[0], p[1], slack, layerHit, picked, moment) || M.hitLayer(this.doc, p[0], p[1], function (l) { return Math.min((typeof slack === 'function') ? slack(l) : slack, 0); }, function (l, own, s, q) {
+            var rings = M.layerRings(l);
+
+            return !!rings && M.insideRings(q, rings);
+        }, null, moment);
     };
 
     // The selection and how far, in document px, a press e keeps it, as
@@ -1599,6 +1605,11 @@
         });
     };
 
+    // The name of a layer's icon in its row.
+    Editor.prototype.layerIcon = function (l) {
+        return LAYER_ICONS[l.type] || 'draw';
+    };
+
     // A layer's row, indented by its depth in the groups: a press on its
     // name selects it alone (Shift adds or takes it out). mask: a clipping
     // mask, marked after its name.
@@ -1609,7 +1620,7 @@
                 // The tool stays: one that does not select shows the
                 // handles while Ctrl or Cmd is held.
                 self.select(e.shiftKey ? ((on ? self.sel.filter(function (id) { return id !== l.id; }) : self.sel.concat([l.id]))) : [l.id]);
-            } }, [X.icon(LAYER_ICONS[l.type] || 'draw'), el('span', { text: self.layerName(l) })].concat(mask ? [this.clipMaskMark()] : [], this.followMark(l))),
+            } }, [X.icon(self.layerIcon(l)), el('span', { text: self.layerName(l) })].concat(mask ? [this.clipMaskMark()] : [], this.followMark(l))),
             this.flagButton([l.id], 'hidden', [t('hide'), t('show')], ['eye', 'eyeoff']),
             this.flagButton([l.id], 'locked', [t('lock'), t('unlock')], ['unlock', 'lock'])
         ]);

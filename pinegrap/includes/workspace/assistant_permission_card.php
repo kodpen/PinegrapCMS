@@ -75,9 +75,10 @@ function ws_ai_permission_codes($result)
 
 /**
  * How a request can be asked again: 'message' (a line of a channel or a
- * talk), 'page' (asked in the Studio), '' for one that cannot, which keeps
- * no card. Another agent, an MCP server's tools, a note, a task and a job of
- * the Assist screen are such: an outside server's words never raise a card.
+ * talk), 'page' (asked in the Studio), 'task', 'note', '' for one that
+ * cannot, which keeps no card. Another agent, an MCP server's tools and a
+ * job of the Assist screen are such: an outside server's words never raise a
+ * card.
  * Pure.
  *
  * @param array $row ws_ai_requests
@@ -89,14 +90,16 @@ function ws_ai_permission_origin($row)
         return '';
     }
 
-    foreach (array('note_id', 'task_id', 'mcp_server_id', 'assist_job_id') as $other) {
+    foreach (array('mcp_server_id', 'assist_job_id') as $other) {
         if ((int) ($row[$other] ?? 0) > 0) {
             return '';
         }
     }
 
-    if ((int) ($row['page_id'] ?? 0) > 0) {
-        return 'page';
+    foreach (array('note', 'task', 'page') as $place) {
+        if ((int) ($row[$place . '_id'] ?? 0) > 0) {
+            return $place;
+        }
     }
 
     return (((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0)) ? 'message' : '';
@@ -167,7 +170,8 @@ function ws_ai_permission_merge($kept, $scopes, $app_id, $agent, $now)
  */
 function ws_ai_permission_keep($row, $scopes, $by = '')
 {
-    if (empty($scopes) || (ws_ai_permission_origin($row) === '')) {
+    // A note's card stands in the asker's talk (assistant_task_note.php).
+    if (empty($scopes) || (ws_ai_permission_origin($row) === '') || !ws_ai_request_proposes($row, ws_ai_viewer((int) $row['requested_by']))) {
         return false;
     }
 
@@ -195,11 +199,12 @@ function ws_ai_permission_keep($row, $scopes, $by = '')
 /**
  * What the assistant is told once a card asks for the permission. Pure.
  *
+ * @param bool $note asked in a note, whose card stands in the asker's talk
  * @return string
  */
-function ws_ai_permission_note()
+function ws_ai_permission_note($note = false)
 {
-    return 'A card under your answer asks a person for this permission and asks the request again once it is given: say in one sentence that the permission is missing and the card asks for it, and name no settings screen.';
+    return 'A card ' . ($note ? 'in the talk of the person who asked' : 'under your answer') . ' asks a person for this permission and asks the request again once it is given: say in one sentence that the permission is missing and the card asks for it, and name no settings screen.';
 }
 
 /**
@@ -216,7 +221,7 @@ function ws_ai_permission_stop($row, $result)
     $scopes = ws_ai_permission_codes($result);
 
     if ($scopes && ws_ai_permission_keep($row, $scopes)) {
-        $result['card'] = ws_ai_permission_note();
+        $result['card'] = ws_ai_permission_note(ws_ai_permission_origin($row) === 'note');
     }
 
     return $result;
@@ -306,6 +311,10 @@ function ws_ai_permission_sentence($state, $kept = array())
 {
     switch ($state) {
         case 'given':
+            if (((int) ($kept['again'] ?? 0) > 0) && !empty($kept['note'])) {
+                return lang('The permission was given and the request was asked again. Open the note for its answer.');
+            }
+
             return ((int) ($kept['again'] ?? 0) > 0)
                 ? lang('The permission was given and the request was asked again.')
                 : lang('The permission was given. Write the request again.');
@@ -472,7 +481,8 @@ function ws_ai_permission_of($card_id)
 
 /**
  * Whether a person may see a request's card: a reader of its channel (a
- * talk has one), or, asked in no channel, the person who asked it.
+ * talk has one), whoever may see its task, or, asked in the Studio or in a
+ * note, the person who asked it.
  *
  * @param array      $viewer
  * @param array      $row
@@ -481,6 +491,10 @@ function ws_ai_permission_of($card_id)
  */
 function ws_ai_permission_visible($viewer, $row, $channel)
 {
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        return (bool) ws_can_see_task($viewer, ws_task((int) $row['task_id']));
+    }
+
     return ((int) $row['channel_id'] > 0)
         ? (is_array($channel) && ws_can_read_channel($viewer, $channel))
         : ((int) $row['requested_by'] === (int) $viewer['id']);
@@ -584,6 +598,8 @@ function ws_ai_permission_give($user, $card_id)
         $kept['given_by'] = (int) $viewer['id'];
         $kept['given_at'] = time();
         $kept['again'] = ws_ai_permission_ask_again($row);
+        // A note's answer is written by the screen that has it open.
+        $kept['note'] = (ws_ai_permission_origin($row) === 'note');
 
         ws_talk_work_file_change($id, function ($file) use ($kept) {
             $file['permission'] = $kept;
@@ -619,6 +635,19 @@ function ws_ai_permission_ask_again($row)
         if (!ws_design_ai() || empty(pg_design_ai_editor_config($asker)['enabled']) || !pg_design_ai_page((int) $row['page_id'])) {
             return 0;
         }
+    } elseif ($origin === 'task') {
+        // One run at a time: one begun meanwhile is told of nothing here.
+        $task = ws_task((int) $row['task_id']);
+
+        if (!$task || !ws_task_delegation_run_check($asker, $task, $agent)['ok']) {
+            return 0;
+        }
+    } elseif ($origin === 'note') {
+        $note = ws_note_for($asker, (int) $row['note_id'], 'edit');
+
+        if (!$note || ws_note_locked_by_owner($note)) {
+            return 0;
+        }
     } elseif (!$channel || !ws_can_post_channel($asker, $channel)
         || !(($agent === 'claude') ? ws_claude_channel_allowed($channel) : ws_ai_channel_allowed($channel))) {
         return 0;
@@ -632,6 +661,15 @@ function ws_ai_permission_ask_again($row)
         return $waiting;
     }
 
+    if ($origin === 'note') {
+        $waiting = (int) db_value("SELECT id FROM ws_ai_requests WHERE note_id = '" . (int) $row['note_id'] . "' AND note_text = '" . e($row['note_text']) . "'"
+            . ws_ai_agent_where($agent) . " AND status IN ('queued', 'sent', 'running') ORDER BY id DESC LIMIT 1");
+
+        if ($waiting > 0) {
+            return $waiting;
+        }
+    }
+
     $values = array(
         'channel_id'   => (int) $row['channel_id'],
         'message_id'   => (int) $row['message_id'],
@@ -640,7 +678,7 @@ function ws_ai_permission_ask_again($row)
         'created_at'   => time(),
     );
 
-    foreach (array('agent', 'note_text', 'page_id', 'node_id', 'design_base') as $column) {
+    foreach (array('agent', 'note_id', 'task_id', 'note_text', 'page_id', 'node_id', 'design_base') as $column) {
         if (isset($row[$column])) {
             $values[$column] = (string) $row[$column];
         }

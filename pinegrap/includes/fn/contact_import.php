@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import_consent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -623,7 +625,9 @@ function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept
 
 /**
  * Opts out the other contacts of an address the file says no for, as the
- * contact form and the API do, with their audit lines.
+ * contact form and the API do, with their audit lines. A no uploaded for a
+ * contact on file is staff's answer and kept as such (source panel); it is
+ * announced to nobody, an import being a bulk path.
  *
  * @param string $address
  * @param int    $contact_id the contact the row made, 0 for none
@@ -649,17 +653,46 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
         $ids[] = (int) $row['id'];
     }
 
-    if (!$ids) {
-        return $ids;
+    if ($ids) {
+        $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+
+        db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
+
+        pg_audit_record_many('update', 'contacts', $before);
     }
 
-    $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+    $made = array_merge(array((int) $contact_id), array_map('intval', $unaudited));
+    $on_file = (int) db_value("SELECT id FROM contacts WHERE (" . pg_email_address_sql('email_address', $address) . ") AND (id NOT IN (" . implode(', ', $made) . ")) ORDER BY id LIMIT 1");
 
-    db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
-
-    pg_audit_record_many('update', 'contacts', $before);
+    if ($on_file > 0) {
+        pg_consent_log_staff($on_file, $address, false, array('source' => 'panel', 'announce' => false));
+    }
 
     return $ids;
+}
+
+/**
+ * A row's opt-in as the new contact takes it: a yes for an address that
+ * refused before, also through a contact that is gone, comes in as a no
+ * (pg_marketing_refused_before()). Nobody answered here, so no consent row is
+ * written for it. Asked before the contact is written.
+ *
+ * @param array  $row_opt_in pg_contact_import_row_opt_in()
+ * @param string $address
+ * @param bool   $has_column the file has an Opt In column
+ * @return array the same with 'held': whether the yes was not taken
+ */
+function pg_contact_import_hold_refusal(array $row_opt_in, $address, $has_column)
+{
+    $row_opt_in['held'] = ($row_opt_in['values']['opt_in'] === '1')
+        && ((string) $address !== '')
+        && pg_marketing_refused_before($address, 'email', $has_column);
+
+    if ($row_opt_in['held']) {
+        $row_opt_in['values']['opt_in'] = '0';
+    }
+
+    return $row_opt_in;
 }
 
 /**
@@ -927,10 +960,13 @@ function pg_contact_import_update($contact_id, array $values, $refused, $user_id
     $email = $values['email_address'] ?? '';
 
     if (!$refused && pg_email_given($before['email_address'], $email)) {
-        pg_email_keep_opt_out($contact_id, $email);
+        if (pg_email_keep_opt_out($contact_id, $email, false, true, false)) {
+            pg_consent_log_staff($contact_id, $email, false, array('source' => 'panel', 'announce' => false));
+        }
     }
 
     pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+    pg_contact_left_behind(array($contact_id => $audit_before));
 
     $after = pg_contact_import_stored($contact_id);
     pg_email_move_waiting_mail($before['email_address'], $after['email_address']);

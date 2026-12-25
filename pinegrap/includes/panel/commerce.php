@@ -69,7 +69,7 @@ if (!defined('PG_PANEL_ACTIONS')) {
  * @param array|null       $detail pg_payment_iyzico_installment_detail()
  * @param string|int|float $price  the total to pay, numeric
  * @param int|string       $limit  the most installments the store allows
- * @param string           $symbol put before each amount
+ * @param string           $symbol put beside each amount (pg_money_placed())
  * @return array monthly<word>, total<word>, <word>_supported, <word>_inst_increase
  */
 function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
@@ -80,10 +80,10 @@ function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
         $amounts = $detail['prices'][$number] ?? array(null, null);
         $supported = ($number <= (int) $limit) && is_numeric($amounts[0]) && is_numeric($amounts[1]) && ($amounts[0] > 0);
 
-        $options['monthly' . $word] = $supported ? $symbol . $amounts[0] : '0';
-        $options['total' . $word] = $supported ? $symbol . $amounts[1] : '0';
+        $options['monthly' . $word] = $supported ? pg_money_placed($amounts[0], $symbol) : '0';
+        $options['total' . $word] = $supported ? pg_money_placed($amounts[1], $symbol) : '0';
         $options[$word . '_supported'] = $supported ? '1' : '0';
-        $options[$word . '_inst_increase'] = $supported ? $symbol . ($amounts[1] - $price) : '0';
+        $options[$word . '_inst_increase'] = $supported ? pg_money_placed($amounts[1] - $price, $symbol) : '0';
     }
 
     return $options;
@@ -704,6 +704,8 @@ function pg_panel_get_product($request, $action)
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
     $product['price_block_html']         = pg_shown_price_block($_pg_shown['list'], $_pg_shown['price'], $_pg_curr);
+    // "Tax included", which the page writes after either of the two.
+    $product['price_tax_note']           = pg_tax_note_html($_pg_pid);
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;

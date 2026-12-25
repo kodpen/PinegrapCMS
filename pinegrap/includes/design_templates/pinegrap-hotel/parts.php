@@ -743,7 +743,7 @@ $room_card = function ($sample_key = 'superior') use ($el, $para, $span, $link, 
 // A board plan's card (the rates page and the room page): the name, what
 // it adds to the rate, a line, what it holds and a link that opens the
 // booking request with the plan chosen.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
+$plan_card = function ($key, $extra = array()) use ($el, $heading, $para, $link, $col, $check_list, $icon_tile, $rate_plans, $plan_price, $query) {
     $p = $rate_plans[$key];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Plan Card'), array(
@@ -753,7 +753,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list
                 $para($plan_price($key), 'pht-price fw-semibold mb-2'),
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto'),
+                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto', array(), $extra),
             )),
         )),
     ), '6', '4');

@@ -23,9 +23,9 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 ## Clusters
 
 - `ad-conversions-*`: 13 files; start at `ad-conversions.md`.
-- `agent-guide-*`: 11 files; start at `agent-guide-overview.md`.
+- `agent-guide-*`: 12 files; start at `agent-guide-overview.md`.
 - `api-connected-*`: 8 files.
-- `api-customer-*`: 7 files.
+- `api-customer-*`: 8 files.
 - `api-device-*`: 6 files.
 - `api-form-*`: 9 files.
 - `api-mcp-*`: 6 files.

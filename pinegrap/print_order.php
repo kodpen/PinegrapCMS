@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
@@ -97,6 +98,8 @@ $order_money = pg_order_money_symbol($row);
 $order_amount = function ($amount) use ($order_money) {
     return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
+// Where the order's prices hold their tax it is said, not added.
+$order_tax_text = pg_order_tax_words($row['prices_include_tax'] ?? 0, $row['tax'], $order_amount($tax));
 
 // A cash payment rounded to a coin: what the ERP's receipts hold, or, with no
 // ERP to keep it, what the till says as the sale is printed (cash=1).
@@ -166,6 +169,7 @@ $contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 // coming. paid_at exists from 2026.4.4 on; without it the unpaid state is off.
 $order_on_account = !empty($row['erp_on_account']);
 $order_awaiting_payment = isset($row['paid_at']) && pg_order_awaiting_payment($row);
+$order_paid_at_till = ((int) ($row['paid_at'] ?? 0) > 0);
 $order_payment_pending = $order_awaiting_payment && pg_order_payment_pending($row);
 $order_cancelled_at = isset($row['cancelled_at']) ? (int) $row['cancelled_at'] : 0;
 $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) $row['cancellation_reason']) : '';
@@ -927,7 +931,7 @@ if ($ship_to_exists == true) {
             
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                 
                 $short_description .=
                     '<p>
@@ -1321,7 +1325,7 @@ if ($ship_to_exists == true) {
         
         // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
         if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-            $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+            $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
             
             $short_description .=
                 '<p>
@@ -1615,11 +1619,14 @@ $billing_address_inline = pg_rtl_isolate(h(implode(', ', pg_address_lines(array(
     'zip_code' => $billing_zip_code, 'country' => $billing_country, 'country_label' => pg_order_view_country($billing_country),
 ), 'print'))));
 
-// The header's payment block: method, offer and reference codes, currency.
-// The codes print for a free order too, where the offer code made it free.
+// The header's payment block: method, offer code, applied offers, reference
+// code, currency. The codes and offers print for a free order too, where the
+// offer code made it free.
+$order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
 $output_print_payment =
     ($payment_method ? '<div><strong>' . ($order_on_account ? lang('Put on account') : lang(h($payment_method))) . '</strong></div>' : '') .
-    ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . '</div>' : '') .
+    ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . ($order_offers['typed'] ? ' (' . h(lang('Applied')) . ')' : '') . '</div>' : '') .
+    ($order_offers['names'] ? '<div style="overflow-wrap:anywhere">' . h((count($order_offers['names']) > 1) ? lang('Applied Offers') : lang('Applied Offer')) . ': ' . implode('; ', array_map(function ($name) { return pg_rtl_isolate(h($name)); }, $order_offers['names'])) . '</div>' : '') .
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
     (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
 
@@ -1633,6 +1640,7 @@ if (((string) $order_type === 'local') && ($status != 'incomplete')) {
         'receipts' => $counter_receipts,
         'total' => $total_cents,
         'cancelled' => ($status == 'cancelled'),
+        'paid_now' => $order_paid_at_till,
     ));
     $output_print_payment = pg_order_print_counter_payment(
         $counter_payment,
@@ -1830,7 +1838,7 @@ td, th { text-align: right; }
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
         <tr><td style="padding:.15em .5em">' . lang('Subtotal') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($subtotal) . '</td></tr>
         ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($discount)) . '</td></tr>' : '') . '
-        ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($tax) . '</td></tr>' : '') . '
+        ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_tax_text . '</td></tr>' : '') . '
         ' . ($shipping > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Shipping') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($shipping) . '</td></tr>' : '') . '
         ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</td></tr>' : '') . '
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '

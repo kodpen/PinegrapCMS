@@ -84,6 +84,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The currency every amount of the order is in: the one it is kept
 		// and charged in, the base currency for an order without one.
 		'currency' => pg_order_amount_currency($row, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
+		// Whether the lines' prices hold their tax, as the order was placed:
+		// totals.tax is then a part of totals.total and not added to it. Null
+		// on a site without the column (2026.11.0).
+		'prices_include_tax' => array_key_exists('prices_include_tax', $row) ? ((int)$row['prices_include_tax'] === 1) : null,
 		'totals' => array(),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
@@ -102,7 +106,11 @@ function api_order_present($row, $items = null, $shipments = null) {
 			// unpaid, as View Order's payment pill tells it.
 			// Both null on a site without the column (2026.4.4).
 			'paid_at'          => array_key_exists('paid_at', $row) ? api_time($row['paid_at']) : null,
-			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null
+			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null,
+			// A counter sale the buyer paid at the till whose money the store
+			// has yet to record on its ERP invoice ("Payment to record" on
+			// View Order); null on a site without the columns.
+			'to_record'        => isset($row['payment_to_record']) ? ((int)$row['payment_to_record'] === 1) : null
 		),
 		'offer_code' => $row['special_offer_code'],
 		// The number of instalments the card was charged in: 1 (or 0 on an
@@ -359,7 +367,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
 
 }
 
@@ -386,6 +394,16 @@ function api_order_select($present = null, $more = '') {
 	// The charged currency arrives with 2026.11.0; without it every order
 	// is in the base currency.
 	$charged = ($present === null) ? pg_order_charged_ready() : in_array('charged_currency', $present, true);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
+	$to_record = ($present === null) ? pg_counter_sale_to_record_sql() : '';
+
+	if ($to_record !== '') {
+
+		$state .= $to_record . ' AS payment_to_record, ';
+
+	}
 
 	return "SELECT orders.id, orders.order_number, orders.order_date, orders.last_modified_timestamp, orders.status,
 			" . $state . ($charged ? 'orders.charged_currency, ' : '') . "orders.contact_id,
@@ -2007,7 +2025,7 @@ function api_return_stock_moves_present($changes) {
 // it, otherwise the text given). reason_label is null for a code this version
 // has no name for. refund is api_order_return_refund_present()'s, withdrawal
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
-// withdrawal windows, prepared once per request by api_order_return_windows().
+// return windows, prepared once per request by api_order_return_windows().
 function api_order_return_present($row, $reasons = null, $windows = array()) {
 
 	if ($reasons === null) {
@@ -2062,7 +2080,10 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		// /returns?modified_since= walks; null before the step adds it.
 		'modified_at'     => api_time(isset($row['updated_at']) ? $row['updated_at'] : 0),
 		'refund'          => api_order_return_refund_present($row),
-		'withdrawal'      => api_order_return_withdrawal_present($row, $windows)
+		'withdrawal'      => api_order_return_withdrawal_present($row, $windows),
+		// Who pays for sending the goods back, as the customer is told it:
+		// shop, customer, or null while nothing is told.
+		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows)
 	);
 
 }
@@ -2070,7 +2091,7 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 // Whether a return came in time, as the panel's side column shows it
 // (pg_return_timing()): the day its delivery was delivered, or is taken to
 // have been (delivered_estimated: worked out from the ship date or the
-// expected delivery date), the last day of the withdrawal period, and whether
+// expected delivery date), the last day of the return period, and whether
 // the request was made by then. Read from the delivery as it is known today,
 // so a delivery date learned later moves the deadline and can change the
 // answer. null when no date is known for the delivery, when the delivery is
@@ -2100,7 +2121,22 @@ function api_order_return_withdrawal_present($row, $windows) {
 
 }
 
-// The withdrawal window of each delivery the returns name, read once per
+// Who pays for sending a return's goods back (pg_return_shipping_of()): shop,
+// customer, or null while the shop has not saved its return settings, on a
+// counter sale, and when no day is known for the delivery and it depends on it.
+function api_order_return_shipping_present($row, $windows) {
+
+	$ship_to_id = (int)$row['ship_to_id'];
+
+	$window = (is_array($windows) && isset($windows[$ship_to_id])) ? $windows[$ship_to_id] : null;
+
+	$payer = pg_return_shipping_of($row, $window)['payer'];
+
+	return ($payer !== '') ? $payer : null;
+
+}
+
+// The return window of each delivery the returns name, read once per
 // delivery (pg_return_delivery_state() as of today), so a page of an order's
 // returns asks for each delivery once. ship_to_id => pg_return_window(), or
 // null when the delivery has no date or is gone.
@@ -2342,7 +2378,7 @@ function api_orders_returns_refuse($result, $ship_to) {
 // Recorded the way My Account records a customer's request
 // (pg_return_create()), with source api and the application's owner as the
 // person who asked. By default a request recorded for the shop skips the
-// customer's timing rules, as a staff member's does: the withdrawal period,
+// customer's timing rules, as a staff member's does: the return period,
 // that the goods have left, that a delivery date is known. Staff decide on
 // the panel, which shows whether the request came in time (and so does the
 // answer's withdrawal); a delivery not yet sent is normally cancelled
@@ -2536,7 +2572,8 @@ function api_order_return_schema() {
 		'closed_at'       => 'datetime?',
 		'modified_at'     => 'datetime?',
 		'refund'          => 'OrderReturnRefund?',
-		'withdrawal'      => 'OrderReturnWithdrawal?'
+		'withdrawal'      => 'OrderReturnWithdrawal?',
+		'return_shipping_paid_by' => 'string?'
 	);
 
 }
@@ -2612,6 +2649,7 @@ function api_order_schema() {
 			'country' => 'string?'
 		),
 		'currency' => 'string',
+		'prices_include_tax' => 'boolean?',
 		'totals' => array(
 			'subtotal'  => 'integer',
 			'discount'  => 'integer',
@@ -2628,7 +2666,8 @@ function api_order_schema() {
 			'paid_with'      => 'string',
 			'provider'       => 'string',
 			'paid_at'          => 'datetime?',
-			'awaiting_payment' => 'boolean?'
+			'awaiting_payment' => 'boolean?',
+			'to_record'        => 'boolean?'
 		),
 		'offer_code' => 'string',
 		'payment_installment' => 'integer',

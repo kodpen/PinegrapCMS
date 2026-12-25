@@ -125,7 +125,7 @@ function test_calendar_event_notice_one_message_an_address()
 	pg_assert_same(array(5, 7), $found['people'][0]['orders']);
 	pg_assert_same(array(1, 2), array_keys($found['people'][0]['changes']));
 	pg_assert_same('tr', $found['people'][0]['language'], 'the newest order speaks');
-	pg_assert_same(1, $found['unreachable'], 'an order without an address is counted');
+	pg_assert_same(array(9), array_column($found['unreachable'], 'order_id'), 'an order without an address is counted');
 }
 
 function test_calendar_event_notice_mail_words()
@@ -156,6 +156,24 @@ function test_calendar_event_notice_mail_words()
 	$hidden = $mail(calendar_event_notice_test_side(array('start_date_and_time' => '2030-03-04 11:00:00'), $quiet), calendar_event_notice_test_side(array(), $quiet));
 	pg_assert_contains('10:00', $hidden['body'], 'hidden times show when they are all that changed');
 	pg_assert_contains('11:00', $hidden['body']);
+}
+
+function test_calendar_event_notice_mail_names_what_stands_there_now()
+{
+	$was = calendar_event_notice_test_side();
+	$mail = function ($after) use ($was) {
+		$change = pg_calendar_event_notice_change($was, $after, 1, strtotime('2030-03-10 00:00:00'));
+
+		return pg_calendar_event_notice_mail($was['name'], array(1 => $change), $was, $after, array(), 'https://example.com/', 'j/n/Y', 'H:i');
+	};
+	$replaced = $mail(calendar_event_notice_test_side(array(), array('name' => "Tide &\nTime", 'place' => 'Hall B')));
+
+	pg_assert_contains('New time or place: Choir evening', $replaced['subject'], 'the name they reserved');
+	pg_assert_same(1, preg_match('~Before:<br>Choir evening<br[ /]*>.*Hall A</p>.*Now:</strong><br>Tide &amp; Time<br[ /]*>.*Hall B</p>~su', $replaced['body']), 'both names, each on its side');
+
+	$moved = $mail(calendar_event_notice_test_side(array(), array('place' => 'Hall B')));
+	pg_assert_same(1, substr_count($moved['body'], 'Choir evening'), 'the same name is said once');
+	pg_assert_false(strpos($mail(calendar_event_notice_test_side(null, array('name' => '')))['body'], 'Now'), 'a deleted event has no new name');
 }
 
 function test_calendar_event_notice_long_series_is_a_range()
@@ -196,7 +214,7 @@ function test_calendar_event_notice_switch_at_every_place()
 	pg_assert_true(strpos($edit, 'pg_calendar_event_notice_before(') < strpos($edit, 'DELETE FROM calendar_events WHERE'), 'read before the event is gone');
 	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_before(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'));
 	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_remove_question(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove asks first');
-	pg_assert_same(2, substr_count($api, "!empty(\$params['notify_reserved'])"));
+	pg_assert_same(4, substr_count($api, "!empty(\$params['notify_reserved'])"), 'the change and the delete ask, and answer the counts to who asked');
 	pg_assert_false(strpos($card, 'pg_calendar_event_notice'), 'a change card tells nobody');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');

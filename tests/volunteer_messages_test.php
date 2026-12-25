@@ -96,7 +96,7 @@ function test_volunteer_sms_text()
 function test_volunteer_call_hint()
 {
 	pg_assert_same(lang('Calls are off: choose a channel under Set-up, Calls and reminders.'), pg_volunteer_call_hint(3, false, true));
-	pg_assert_same(lang('Nobody to ask: every role is full, the shift is not within the call days, or everyone who fits was asked.'), pg_volunteer_call_hint(0, true, true));
+	pg_assert_same(lang('Nobody to ask: every role is full, the shift is not within the call days, everyone who fits was asked, or none of the channels reaches them.'), pg_volunteer_call_hint(0, true, true));
 	pg_assert_same(lang(array('string' => 'Calls go out between 09:00 and 20:00: the {var:1} volunteers who fit are asked then without a press.', 'vars' => array(2))), pg_volunteer_call_hint(2, true, false));
 	pg_assert_same(lang(array('string' => 'Asks {var:1} volunteers who fit, each by the channel they chose.', 'vars' => array(2))), pg_volunteer_call_hint(2, true, true));
 }

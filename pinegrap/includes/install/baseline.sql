@@ -1484,6 +1484,19 @@ CREATE TABLE `contact_scores` (
   KEY `idx_hot_interest` (`hot`,`interest`),
   KEY `idx_touched` (`touched_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `contact_tax_exemptions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `contact_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `country` varchar(50) NOT NULL DEFAULT '',
+  `state` varchar(50) NOT NULL DEFAULT '',
+  `certificate_number` varchar(100) NOT NULL DEFAULT '',
+  `valid_until` date DEFAULT NULL,
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_contact` (`contact_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `contacts` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `first_name` varchar(50) DEFAULT NULL,
@@ -2151,7 +2164,7 @@ CREATE TABLE `email_campaign_profiles` (
   `schedule_length` int(10) unsigned NOT NULL DEFAULT 0,
   `schedule_unit` enum('days','hours') NOT NULL DEFAULT 'days',
   `schedule_period` enum('before','after') NOT NULL DEFAULT 'before',
-  `schedule_base` enum('action','calendar_event_start_time') NOT NULL DEFAULT 'action',
+  `schedule_base` varchar(40) NOT NULL DEFAULT 'action',
   `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4549,6 +4562,18 @@ CREATE TABLE `order_returns` (
   KEY `idx_status` (`status`,`requested_at`),
   KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned DEFAULT NULL,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `orders` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `billing_first_name` varchar(50) DEFAULT NULL,
@@ -6285,6 +6310,15 @@ CREATE TABLE `target_options` (
   KEY `product_id` (`product_id`),
   KEY `trigger_form_field_id` (`trigger_form_field_id`),
   KEY `trigger_option_id` (`trigger_option_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `tax_zone_taxes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `tax_zone_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) unsigned NOT NULL DEFAULT 0.000,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_tax_zone` (`tax_zone_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `tax_zones` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

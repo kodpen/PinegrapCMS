@@ -89,9 +89,9 @@ $sc_matchday = function ($head, $buttons, $trigger, $id, $topics)
                 $sc_outcome($l['outcome']),
             )),
             $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-3 tpl-large-wrap', lang('Score Line'), array(
-                $span('{{site_name}}', 'fw-semibold', lang('Team Name')),
+                $span($l['venue'] === 'home' ? '{{site_name}}' : $opponents[$l['opponent']], 'fw-semibold', lang('Team Name')),
                 $span($l['score'], 'fs-2 pg-sc-score', lang('Match Score')),
-                $span($opponents[$l['opponent']], 'fw-semibold text-end', lang('Team Name')),
+                $span($l['venue'] === 'home' ? $opponents[$l['opponent']] : '{{site_name}}', 'fw-semibold text-end', lang('Team Name')),
             )),
             $para($l['report'], 'small text-body-secondary mb-3'),
             $link(lang('All results'), '{{page:results}}', 'link-primary fw-semibold mt-auto'),

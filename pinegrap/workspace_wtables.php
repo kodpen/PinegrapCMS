@@ -415,7 +415,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // A file read and kept, its columns shown for confirmation. With
             // message, the sheet of a channel's file its preview window
             // showed ("Save as data"): a new table then belongs to that
-            // channel.
+            // channel, and encoding is the character set picked above a
+            // .csv's sheet.
             $file = $_FILES['file'] ?? null;
             $message_id = (int) $field('message');
             $append = ($table !== null);
@@ -432,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $back = $append ? $table_url : $self_url;
             } else {
                 $read = ($message_id > 0)
-                    ? ws_wtable_import_message_read($viewer, $message_id, (int) $field('sheet'), ws_wtable_limits()['rows'] + 1)
+                    ? ws_wtable_import_message_read($viewer, $message_id, (int) $field('sheet'), ws_wtable_limits()['rows'] + 1, $field('encoding'))
                     : ws_wtable_import_file_table($file['tmp_name'], pg_basename((string) $file['name']), ws_wtable_limits()['rows'] + 1) + array('name' => pg_basename((string) $file['name']), 'channel_id' => 0);
 
                 if (!$read['ok']) {
@@ -919,7 +920,8 @@ if ($kept) {
                 ? lang(array('string' => '{var:1} rows from the note “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file'])))
                 : lang(array('string' => '{var:1} rows from “{var:2}”', 'vars' => array(count($kept['rows']), $kept['file'])))) . '</h2></div>
         <div class="card-body">
-            ' . ($kept['more'] ? '<div class="alert theme-warning small py-3">' . h(lang(array('string' => 'The file has more rows than a table holds: only the first {var:1} are read.', 'vars' => ws_wtable_limits()['rows']))) . '</div>' : '') . '
+            ' . ($kept['more'] ? '<div class="alert theme-warning small py-3">' . h(lang(array('string' => 'The file has more rows than a table holds: only the first {var:1} are read.', 'vars' => ws_wtable_limits()['rows']))) . '</div>' : '') . (($read_as = pg_csv_read_text($kept['set'])) !== '' ? '
+            <p class="small mb-2" id="ws-wt-import-set"><i class="bi bi-fonts me-1" aria-hidden="true"></i>' . h($read_as) . '</p>' : '') . '
             <p class="small fg-secondary">' . h($kept['note'] ? ($table
                 ? lang('Each column of the note\'s table fills the table column of its name; choose another, or leave it out. Rows the table refuses are listed afterwards.')
                 : lang('Each column of the note\'s table becomes a column of the new table, in the type its values suggest. Change a name or type, or leave a column out.')) : ($table
@@ -1676,7 +1678,7 @@ if (!$table) {
                             : null;
                         $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
                             . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
-                        $hint = lang('kind:id, such as contact:12');
+                        $hint = ws_wtable_link_hint($options);
                     }
             }
 

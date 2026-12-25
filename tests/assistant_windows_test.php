@@ -69,7 +69,7 @@ function assistant_windows_load()
 		'ws_ai_channel_request_words'  => 'return "";',
 	);
 
-	foreach (array('ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
+	foreach (array('ws_ai_request_proposes', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
 		'ws_scheduled_draft_ready', 'pg_file_versions_ready', 'ws_assistant_writer', 'pg_design_ai_ready', 'pg_design_ai_user_may', 'ws_design_ai', 'ws_ai_vision',
 		'ws_bulk_ready', 'ws_voice_speech_ready', 'ws_change_allowed', 'ws_personal_plans_ready', 'ws_ai_screen_watching', 'ws_ai_feedback_shown', 'ws_ai_channel_asked',
 		'ws_ai_loop_channel_allowed', 'ws_can_read_channel', 'ws_report_ai_erp_on') as $yes) {
@@ -395,7 +395,9 @@ function test_assistant_windows_claude()
 		// ws_api_claude_talk_request() refuses the Studio, a note and a task.
 		if (strpos($sources[$id], 'ws_api_claude_talk_request(') !== false) {
 			$open_canvas = strpos($sources[$id], "'not_canvas'") !== false;
-			pg_assert_same($open_canvas ? array('canvas') : array('talk', 'canvas'), $route['kinds'], $id . ' is served in these windows');
+			// Its last argument lets a channel's request through.
+			$in_talk = (preg_match("/ws_api_claude_talk_request\\([^;]*, true\\);/", $sources[$id]) === 1) ? array('talk', 'canvas', 'channel') : array('talk', 'canvas');
+			pg_assert_same($open_canvas ? array('canvas') : $in_talk, $route['kinds'], $id . ' is served in these windows');
 		}
 	}
 }

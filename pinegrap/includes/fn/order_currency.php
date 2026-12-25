@@ -163,7 +163,104 @@ function pg_money_figure($amount, $code)
         $amount = round(is_numeric($amount) ? (float) $amount : 0.0, 2);
     }
 
+    // Before PHP 8.0 number_format() writes -0.004 as "-0.00".
+    if (is_numeric($amount) && (round((float) $amount, 2) == 0)) {
+        $amount = 0.0;
+    }
+
     return pg_format_number($amount, pg_money_decimals($amount, $code));
+}
+
+/**
+ * The site's choice of Settings > Languages > "Currency sign": '' for the
+ * place the language writes it in, 'before' or 'after' for one place in
+ * every language.
+ *
+ * @return string '' | 'before' | 'after'
+ */
+function pg_money_sign_choice()
+{
+    $choice = function_exists('pg_config_text') ? pg_config_text('currency_sign') : '';
+
+    return in_array($choice, array('before', 'after'), true) ? $choice : '';
+}
+
+/**
+ * A language's pattern under the site's choice. A language that writes the
+ * sign on the chosen side already keeps its own way (its space); another one
+ * gets the plain form of that side. A space never wraps. Pure.
+ *
+ * @param string $pattern pg_tr_known_languages()'s last column
+ * @param string $choice  pg_money_sign_choice()
+ * @return string "-¤1", "-1 ¤", "¤ -1" ...
+ */
+function pg_money_sign_pattern_of($pattern, $choice)
+{
+    $after = (strpos($pattern, '¤') > strpos($pattern, '1'));
+
+    if (($choice === 'before') && $after) {
+        $pattern = '-¤1';
+    } elseif (($choice === 'after') && !$after) {
+        $pattern = '-1 ¤';
+    }
+
+    return str_replace(' ', "\u{00A0}", $pattern);
+}
+
+/**
+ * Where the minus, the currency sign (¤) and the figure (1) stand in the
+ * language being written (pg_page_language()): the page's, the e-mail's, else
+ * the panel's. A language not on the list has the sign in front.
+ *
+ * @return string
+ */
+function pg_money_sign_pattern()
+{
+    static $kept = array();
+
+    $language = function_exists('pg_page_language') ? pg_page_language() : 'en';
+
+    if (!isset($kept[$language])) {
+        if (!function_exists('pg_tr_known_languages')) {
+            require_once(dirname(__DIR__) . '/translate/store.php');
+        }
+
+        $known = pg_tr_known_languages();
+        $kept[$language] = pg_money_sign_pattern_of($known[$language][6] ?? '-¤1', pg_money_sign_choice());
+    }
+
+    return $kept[$language];
+}
+
+/**
+ * A figure with its currency sign where the language writes it: the one place
+ * that puts the two together (software_place_money() and pgMoneyPlaced() are
+ * its twins in the scripts). A currency code stays after the figure in every
+ * language.
+ *
+ * @param string $figure  without its minus (pg_money_figure())
+ * @param string $symbol  as stored or decoded, as the caller needs it; '' for
+ *                        an amount named by its code alone
+ * @param string $suffix  written after both, " USD"
+ * @param string $sign    '' | '-' | '+'
+ * @param string|null $pattern null = pg_money_sign_pattern()
+ * @return string
+ */
+function pg_money_placed($figure, $symbol, $suffix = '', $sign = '', $pattern = null)
+{
+    if ((string) $symbol === '') {
+        return $sign . $figure . $suffix;
+    }
+
+    $pattern = ($pattern === null) ? pg_money_sign_pattern() : $pattern;
+
+    // A symbol stored with a blank of its own ("CHF ") brings it only where
+    // the language writes the sign right before the figure.
+    if ($pattern !== '-¤1') {
+        $symbol = trim((string) $symbol);
+    }
+
+    return strtr($pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
 }
 
 /**
@@ -418,6 +515,12 @@ function pg_money_fraction_sentence($label, $code)
 function pg_money_cell_refusal($label, $cell, $code)
 {
     $cell = is_scalar($cell) ? trim((string) $cell) : '';
+
+    // A workbook writes what a formula gave with all its digits
+    // (0.30000000000000004), or as a power: neither is a third decimal.
+    if (preg_match('/^\d+(\.\d+)?[eE][+-]?\d+$|^\d+\.\d{9,}$/', $cell) && is_finite((float) $cell)) {
+        $cell = sprintf('%.8F', (float) $cell);
+    }
 
     if (preg_match('/^\d+\.\d+$/', $cell)) {
         $cell = str_replace('.', pg_number_separators()['decimal'], $cell);

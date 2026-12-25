@@ -170,14 +170,15 @@ function pg_consent_log_sources()
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'unsubscribe',  // the link in an e-mail
-        'panel',        // recorded by staff (a paper form, a phone call)
+        'panel',        // set by staff on the contact (consent_staff.php)
         'import',       // brought in with a contact list
-        'api',          // an application through the external API
+        'api',          // set by an application on the customer (consent_staff.php)
         'iys',          // pulled back from İYS
         'form',         // a custom form: a double opt-in group or a field bound to the e-mail opt-in
         'complaint',    // a spam complaint reported back for a message (includes/fn/mail_bounces.php)
         'message',      // a stop word in a customer's SMS (includes/fn/sms_inbox.php)
         'notify',       // the site's "Notify me" block (site_push.php)
+        'erasure',      // an erasure of personal data the person asked for (consent_staff.php)
     );
 }
 
@@ -281,7 +282,8 @@ function pg_consent_log_ready()
  * them, empty when unknown, for an event that did not come from this request
  * (an import, an İYS pull).
  *
- * @param array $event  see pg_consent_log_row()
+ * @param array $event  see pg_consent_log_row(), and announce: false on a bulk
+ *                      path, which sends no customer.consent_changed
  * @return int  the new row's id, 0 when nothing was written
  */
 function pg_consent_log_record(array $event)
@@ -307,7 +309,7 @@ function pg_consent_log_record(array $event)
 
     $id = (int) mysqli_insert_id(db::$con);
 
-    if (function_exists('pg_announce_consent_changed')) {
+    if (($event['announce'] ?? true) && function_exists('pg_announce_consent_changed')) {
         pg_announce_consent_changed($id, $row);
     }
 
@@ -980,6 +982,16 @@ function pg_privacy_erase_tables()
             'account_state'      => '',
             'account_postcode'   => '',
         )),
+        // The copy of the name and tax number. The amount, the till, the date
+        // and the account stay: they are the books.
+        'erp_cash_transactions' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
+        'erp_cheques' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
         // the person too loses only their address
@@ -1209,6 +1221,8 @@ function pg_privacy_erase_tables()
         'user_mfa_recovery'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'user_mfa'                     => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'auth_tokens'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The tax exemption certificates kept on the contact.
+        'contact_tax_exemptions'       => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'opt_in'                       => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'contacts_contact_groups_xref' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         // A workflow table row keeps its place in its owner's table; only the
@@ -1393,6 +1407,8 @@ function pg_privacy_erase_labels()
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_cash_transactions'        => lang('Receipts and payments'),
+        'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
@@ -1462,6 +1478,7 @@ function pg_privacy_erase_labels()
         'user_mfa_recovery'            => lang('Recovery codes'),
         'user_mfa'                     => lang('Two-step verification'),
         'auth_tokens'                  => lang('Sign-in sessions'),
+        'contact_tax_exemptions'       => lang('Tax exemption certificates'),
         'opt_in'                       => lang('Opt-in answers'),
         'contacts_contact_groups_xref' => lang('Contact groups'),
         'ws_wtable_cells'              => lang('Data table cells naming the person'),
@@ -1492,6 +1509,14 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
     $meant = isset($scope['meant']) ? $scope['meant'] : null;
 
     foreach ($find as $column => $key) {
+        // A phone number goes by a tick of its own (pg_privacy_number_meant()).
+        if (isset($scope['number_meant']) && in_array($key, array('phones', 'feedback_hashes'), true)) {
+            $conditions[] = ($table === '') ? '' : (($key === 'phones')
+                ? pg_privacy_address_where($table, $column, $scope['phones'], $scope['number_meant'])
+                : pg_privacy_feedback_where($scope['emails'], $scope['phones'], $meant, $scope['number_meant']));
+            continue;
+        }
+
         if (is_array($meant)) {
             if (isset($scope['own'][$key])) {
                 $conditions[] = ($table === '') ? '' : pg_privacy_address_where($table, $column, (array) $scope[$key], array('own' => $scope['own'][$key]) + $meant);
@@ -1582,6 +1607,42 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The orders that name the person: their contact, or their address on the
+ * bill. An order only their account placed is left out, as a counter sale
+ * they rang up carries it too.
+ *
+ * @param array $scope contact_ids, emails, meant (pg_privacy_erase_scope())
+ * @return string SQL condition over orders, '' when nothing can match
+ */
+function pg_privacy_erase_named_orders_where(array $scope)
+{
+    return pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+}
+
+/**
+ * The person's orders. A counter sale keeps the cashier in user_id and its
+ * buyer in contact_id, so the person's account finds only the orders it
+ * placed itself.
+ *
+ * @param array $scope  contact_ids, user_ids, emails; with a shared address
+ *                      also meant and own
+ * @return int[]
+ */
+function pg_privacy_erase_order_ids(array $scope)
+{
+    $mine = pg_privacy_erase_named_orders_where($scope);
+    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
+
+    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
+        $by_user = "(" . $by_user . " AND (type <> 'local'))";
+    }
+
+    $where = _pg_privacy_export_any(array($mine, $by_user));
+
+    return ($where !== '') ? _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where)) : array();
+}
+
+/**
  * Everything an erasure works on: the person as pg_privacy_export_find()
  * puts them together, their person tokens and mobile numbers, and the ids
  * of the records tied to them. ERP accounts are the person's only when
@@ -1659,20 +1720,7 @@ function pg_privacy_erase_scope(array $found)
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
     }
 
-    // A counter sale keeps the cashier in user_id and its buyer in contact_id,
-    // so the person's account finds only the orders it placed itself.
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
-    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
-
-    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
-        $by_user = "(" . $by_user . " AND (type <> 'local'))";
-    }
-
-    $where = _pg_privacy_export_any(array($mine, $by_user));
-
-    if ($where !== '') {
-        $scope['order_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where));
-    }
+    $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
 
     // Form submissions are the person's by their contact, or when their
     // account sent them from the site for nobody else
@@ -1728,6 +1776,7 @@ function pg_privacy_erase_scope(array $found)
     // the shared walk-in account of counter sales.
     if (pg_schema_has('erp_accounts', 'is_person')) {
         $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
+        $mine = pg_privacy_erase_named_orders_where($scope);
 
         if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
@@ -1801,10 +1850,8 @@ function pg_privacy_erase_scope(array $found)
 
     $scope['phones'] = pg_privacy_export_phones($rows);
 
-    if (is_array($meant)) {
-        $scope['own']['phones'] = pg_privacy_people_own($scope['phones'], $meant['others_phones']);
-        $scope['own']['feedback_hashes'] = pg_feedback_person_hashes(array_merge($meant['own'], $scope['own']['phones']));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    $scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
 
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
@@ -2523,7 +2570,9 @@ function pg_privacy_erase_audit_fields()
             'user_password_hint' => '',
             'user_google_id'     => '',
         ),
-        'order'        => $tables['orders']['fields'],
+        // With the order's own columns, the product form answers corrected on
+        // View Order (pg_order_line_answers_audit()).
+        'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
         'contact'      => array(
             'salutation'         => '',
@@ -2582,7 +2631,7 @@ function pg_privacy_erase_erp_audit_fields()
         'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
         'invoice' => $tables['erp_invoices']['fields'],
         'waybill' => $tables['erp_waybills']['fields'],
-        'quote'   => array('signer_name' => '{name}'),
+        'quote'   => array('signer_name' => '{name}', 'note' => ''),
     );
 }
 
@@ -2841,12 +2890,26 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['left'] = pg_privacy_address_left();
     $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
 
+    // The records of a shared number, left out without their tick: the line
+    // counts them, the screens say them beside the tick.
+    $left = $result['left'];
+
+    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
+        $left += $found['number']['left'];
+        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
+    }
+
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $result['left'], $marks), '');
+
+        // Asking to be erased is a no to marketing. Written once the engine
+        // is through the consent log, or it would work on these rows too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_erasure($scope, $marks);
+        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
     return $result;
@@ -3016,7 +3079,8 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
 /**
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
- * and no name. With records of a shared address left out also how many
+ * and no name. A person with several addresses has the tokens of the rest
+ * under others. With records of a shared address left out also how many
  * (left) and the marks of those addresses: pg_privacy_address_kept() reads
  * them. Pure.
  *
@@ -3038,6 +3102,10 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
 
     foreach ($tables as $table => $done) {
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
+    }
+
+    if (count($scope['tokens']) > 1) {
+        $entry['others'] = array_values(array_slice($scope['tokens'], 1));
     }
 
     return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
@@ -3211,12 +3279,19 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
         pg_submitted_form_mails_drop($form_ids);
     }
 
+    // Their unpaid fee orders go with them, and nobody is e-mailed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read($form_ids);
+
     foreach ($form_ids as $form_id) {
         pg_sfv_delete_views('submitted_form_id', $form_id);
         pg_comment_delete_record_thread($form_id);
     }
 
     _pg_privacy_erase_write('forms', $where, $fields, $name);
+
+    pg_form_fee_delete_apply($fees);
+    pg_form_fee_delete_results();
 }
 
 /**

@@ -25,7 +25,7 @@ module: product_several_options
 - Designer: the list `product.attributes` gives one row for a marked attribute (`pg_product_several_fold_rows()`), on the product page, on cards and for a picked variant.
 - Classic page: `pg_product_several_page_html()`. Of a set, what all variants share is always shown; the rest when its variant is chosen (`data-pg-quality-of`, `frontend.src.js` and its twin `frontend.min.js`), or after the product's name where one list picks the product.
 - A custom layout prints it with `<?=$qualities ?>`; the default template and the sample site's layouts have it. A layout saved before does not, until the line is added; converted to a widget, the line is reported as left out where the shop has a marked attribute.
-- The barcode label on Edit Product leaves marked attributes out.
+- The barcode label leaves marked attributes out, on Edit Product and on the products list (`docs/memory/commerce/barcode-label-data.md`).
 
 ## How does the filter work with it?
 - The catalogue listing asks EXISTS for each chosen option and groups by product: a product with three options is found by each, listed once and counted once, paging included. The options carry no counts.

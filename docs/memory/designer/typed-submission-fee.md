@@ -8,7 +8,7 @@ module: typed_submission_fee
 - "Save and Complete" on Add Submitted Form writes the fee order at once, completed and unpaid, with the method Offline Payment, whatever the form or the store offers a visitor. "Record an offline payment" on the record then records the cash; there is one way to record a payment and no "Paid in cash" tick (architect, choice 1 of the issue).
 - Before, the record got no order: its Payment cell was empty, the Unpaid filter left it out and nothing could record the money.
 - The Summary card names the fee before the save, in the shop's base currency; a fee taken from a field says so with its bounds.
-- No order is written for a form without a fee, a product priced 0, a typed 0, a record saved for later (until it is completed: `custom-form-payment-step.md`), or while Commerce is off.
+- No order is written for a form without a fee, a product priced 0, a typed 0, answers whose rules hide the amount's field, a record saved for later (until it is completed: `custom-form-payment-step.md`), or while Commerce is off.
 - A typed amount left empty, unreadable or outside the bounds is refused on its field, as on the site; a missing payment method never is.
 
 ## Who is the order for?
@@ -17,7 +17,7 @@ module: typed_submission_fee
 
 ## What waits, and what is sent?
 - The form's e-mails, its WhatsApp message and its support request wait until the payment is recorded (`pg_form_payment_mark_paid()`, `custom-form-mails.md`), and then go whatever "Send notification e-mails" said at the save: the record keeps no such choice.
-- "Send notification e-mails", off by default, decides here only about the receipt of the fee's order.
+- "Send notification e-mails", off by default, decides here about the receipt of the fee's order and about `form.submitted`, announced at once (`api/form-submitted-source.md`).
 
 ## Which other ways in write no fee order?
 - The API's and the Workspace assistant's create, a record made in the Page Design Studio and "Convert Complete" on Edit Submitted Form write none. Import Submitted Forms and the content import write none either: they bring in history.

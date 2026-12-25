@@ -368,6 +368,11 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
+	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
+	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_named_taxes();            // 11.0.386
 
 }
 
@@ -13106,5 +13111,299 @@ function upgrade_2026_11_0_returns_choices() {
 	}
 
 	install_note(lang('Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.'));
+
+}
+
+// 11.0.382 - The fixed prices of the markets start their price history
+// (includes/fn/price_history.php): one 'initial' row on the channel
+// market:<market id> for each fixed price whose product has no row there yet,
+// stamped with the time of the upgrade, as 11.0.2 does for the base price.
+// The row is what pg_price_history_market_queue() writes: the market's
+// currency, the shop's own when it names none, and whole units in one without
+// decimals. A price left behind by a market or a product that is gone and a
+// price not above 0 (none, pg_market_prices_changes()) get no row; a product
+// in the Recycle Bin does.
+//
+// Written market by market in slices of the primary key (market_id,
+// product_id). It pauses once the time is spent and this pass has written
+// something, so every pass moves on; the place is kept for the passes of one
+// request, and a new request reads past the finished slices without writing.
+function upgrade_2026_11_0_market_price_history() {
+
+	static $market_id = 0;
+	static $after = 0;
+	static $started = 0;
+
+	foreach (array('product_price_history', 'markets', 'market_prices') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped('product_price_history: no ' . $table . ' table, no fixed price to record');
+
+			return;
+
+		}
+
+	}
+
+	$written = 0;
+
+	foreach ((array) db_items("SELECT id, currency_code FROM markets WHERE id >= '" . $market_id . "' ORDER BY id") as $market) {
+
+		if ((int) $market['id'] !== $market_id) {
+
+			$market_id = (int) $market['id'];
+			$after = 0;
+
+		}
+
+		$currency = pg_price_history_currency_code($market['currency_code']);
+
+		if ($currency === '') {
+
+			$currency = pg_price_history_currency();
+
+		}
+
+		// ROUND() of an exact decimal rounds a half away from zero, as
+		// pg_round_to_step() does.
+		$step = (int) pg_currency_minor_step($currency);
+		$price = ($step > 1) ? "ROUND(market_prices.price / " . $step . ".0) * " . $step : "market_prices.price";
+
+		$last = (int) db_value("SELECT MAX(product_id) FROM market_prices WHERE market_id = '" . $market_id . "'");
+
+		while ($after < $last) {
+
+			if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The fixed prices of the markets are starting their price history: market {var:1}, up to product {var:2}', 'vars' => array($market_id, $after))));
+
+			}
+
+			$to = (int) db_value("SELECT product_id FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id > '" . $after . "' ORDER BY product_id LIMIT 4999, 1");
+
+			if ($to === 0) {
+
+				$to = $last;
+
+			}
+
+			db("INSERT INTO product_price_history (product_id, channel, price, currency, changed_at, source)
+				SELECT market_prices.product_id, 'market:" . $market_id . "', " . $price . ", '" . $currency . "', '" . time() . "', 'initial'
+				FROM market_prices
+				INNER JOIN products ON products.id = market_prices.product_id
+				WHERE
+					(market_prices.market_id = '" . $market_id . "')
+					AND (market_prices.product_id > '" . $after . "')
+					AND (market_prices.product_id <= '" . $to . "')
+					AND (market_prices.price > 0)
+					AND NOT EXISTS (
+						SELECT 1
+						FROM product_price_history AS history
+						WHERE (history.product_id = market_prices.product_id) AND (history.channel = 'market:" . $market_id . "')
+					)");
+
+			$rows = max(0, (int) mysqli_affected_rows(db::$con));
+
+			$written += $rows;
+			$started += $rows;
+			$after = $to;
+
+		}
+
+	}
+
+	if ($started === 0) {
+
+		install_skipped('product_price_history: every fixed price of a market already has a price history');
+
+		return;
+
+	}
+
+	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
+
+	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// 11.0.383 - What a campaign profile's schedule counts from is plain text:
+// email_campaign_profiles.schedule_base, VARCHAR(40) with the default it had.
+// The bases are the list of pg_email_campaign_profile_schedule_bases(), which
+// the form, the import and the API check, so a new base needs no step. No row
+// is written and the column keeps its collation. The change copies the table,
+// so a spent pass leaves it to the next one. A column that is not an ENUM is
+// left alone.
+function upgrade_2026_11_0_campaign_base_text() {
+
+	$base = install_table_exists('email_campaign_profiles') ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name('email_campaign_profiles') . " WHERE Field = 'schedule_base'") : null;
+
+	if (!upgrade_2026_11_0_action_is_enum($base)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'email_campaign_profiles.schedule_base VARCHAR')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'email_campaign_profiles.schedule_base')));
+
+	}
+
+	$collation = (string) ($base['Collation'] ?? '');
+
+	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
+		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+		. " NOT NULL DEFAULT 'action'");
+
+}
+
+// 11.0.384 - A contact's tax exemption certificates: contact_tax_exemptions,
+// read by pg_contact_tax_exempt() alone (includes/fn/tax_exemption.php). An
+// empty country holds everywhere, an empty state in the whole country;
+// valid_until is the last day it holds, NULL for no end. The table starts
+// empty, and a contact without a row is taxed as before.
+function upgrade_2026_11_0_contact_tax_exemptions() {
+
+	install_create_table('contact_tax_exemptions', "CREATE TABLE contact_tax_exemptions (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		country            VARCHAR(50) NOT NULL DEFAULT '',
+		state              VARCHAR(50) NOT NULL DEFAULT '',
+		certificate_number VARCHAR(100) NOT NULL DEFAULT '',
+		valid_until        DATE NULL DEFAULT NULL,
+		note               VARCHAR(255) NOT NULL DEFAULT '',
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		created_user_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_contact (contact_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - A marketing refusal belongs to the address and is kept in the
+// consent log, whoever wrote it down: the answers staff and applications set on
+// contacts and the erasures of personal data that only the audit trail holds go
+// into consent_log once, each with its own time (includes/fn/consent_trail.php).
+// What is written from this version on goes there at once. No schema change and
+// nothing is announced.
+//
+// The trail is read by its primary key, 5,000 lines at a time. The config_text
+// row consent_from_trail keeps the last line read, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun reads nothing.
+function upgrade_2026_11_0_consent_from_trail() {
+
+	foreach (array('consent_log', 'audit_log', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'consent_from_trail'");
+
+	// Without the site's key no address has a token.
+	if (($place === 'done') || (pg_privacy_person_token('a@example.com') === '')) {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+		return;
+
+	}
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('consent_from_trail', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	static $written = 0;
+
+	$after = (int) $place;
+	$last = (int) db_value("SELECT MAX(id) FROM audit_log");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Consent log: the marketing answers of the audit trail are being copied, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$rows = pg_consent_trail_copy($after, $to);
+
+		if (($rows === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$written += $rows;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($written > 0) {
+
+		install_ran(lang(array('string' => 'Consent log: {var:1} marketing answers copied from the audit trail', 'vars' => $written)));
+
+	} else {
+
+		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+	}
+
+}
+
+// 11.0.386 - The named taxes of a tax zone and what an order was charged under
+// each name (includes/fn/tax_parts.php).
+// tax_zone_taxes: the taxes of one zone in the order they print;
+// tax_zones.tax_rate stays their sum. order_tax_parts: a line's tax, or with
+// order_item_id NULL that of the order's charges, by name, as it was named the
+// day it was sold; amount in hundredths, below zero where tax is given back.
+// No row is written: a zone and an order without one are a single tax without
+// a name, as they were.
+function upgrade_2026_11_0_named_taxes() {
+
+	install_create_table('tax_zone_taxes', "CREATE TABLE tax_zone_taxes (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		tax_zone_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate         DECIMAL(6,3) UNSIGNED NOT NULL DEFAULT 0.000,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_tax_zone (tax_zone_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_tax_parts', "CREATE TABLE order_tax_parts (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED DEFAULT NULL,
+		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount         INT NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
 
 }

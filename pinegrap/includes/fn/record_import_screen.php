@@ -491,18 +491,19 @@ function pg_record_import_screen_preview_notes($state)
 {
     // A restore file's plan has no columns.
     $names = array_map('pg_csv_headings_text', $state['headings']);
-    $notes = array();
+    $notes = pg_submitted_form_import_notes($state['headings']);
 
     foreach (array(
-        'unknown'  => lang(array('string' => 'These columns name no field of the form and were left out: {var:1}', 'vars' => array($names['unknown']))),
-        'repeated' => lang(array('string' => 'These columns name a field an earlier column already fills and were left out: {var:1}', 'vars' => array($names['repeated']))),
-        'rows'     => lang(array('string' => 'These columns fill a rows field and were left out, so no record takes over another record\'s rows: {var:1}', 'vars' => array($names['rows']))),
-        'files'    => lang(array('string' => 'These columns fill a file upload field and were left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
+        'files'    => lang(array('string' => 'These columns fill a file upload field and are left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
         'seconds'  => lang(array('string' => 'These fields keep hours and minutes, so the seconds in the file are left out: {var:1}. Use a Text Box field for a finish time or a duration.', 'vars' => array($names['seconds']))),
     ) as $list => $sentence) {
         if ($names[$list] !== '') {
             $notes[] = $sentence;
         }
+    }
+
+    if (!empty($state['address'])) {
+        $notes[] = lang('The file changes the e-mail address of records. The accounts that sent those records go on seeing them; that is changed on the record itself, together with its address.');
     }
 
     return (($state['restore'] !== '') ? '

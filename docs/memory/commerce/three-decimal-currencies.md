@@ -28,8 +28,8 @@ module: order_currency
 ## Where is the limit told?
 - On the currency screen under the code, and in the setup's summary when the country's currency is one of the seven (`pg_currency_thousandths_note()`).
 
-## What does not refuse a third decimal yet?
-- The product import and the market price import (they round), the refund boxes of an order and a return, Edit Products (bulk), minimum orders, form payments, credit points and the amounts in a Workspace flow's steps (they round; a return's box refuses "1.250" too): issue #20308. The counter sale's empty amount boxes still show 0.00 as their hint (`includes/local_sale.php`).
+## Which doors beside the panel's forms refuse it?
+- Files, refunds, bulk changes, form fees, reward points, flows and supplier feeds: [[three-decimal-typed-doors]] (PR #20368, issue #20308).
 
 ## Tests?
 - `tests/three_decimal_currencies_test.php`: a shop in Kuwait and one in Tunisia (French, decimal comma), and a lira shop that is told nothing.

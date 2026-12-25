@@ -1314,7 +1314,7 @@ function erp_bank_statement_match_again($statement, $line_id = 0)
  */
 function erp_bank_statement_lines($statement_id)
 {
-    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, a.title AS account_title,
+    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, " . erp_account_copy_select('erp_cash_transactions', 't', 'a') . ",
             (l.cash_id > 0 AND EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = l.cash_id)) AS cash_cancelled
         FROM erp_bank_statement_lines l
         LEFT JOIN erp_cash_transactions t ON t.id = l.cash_id
@@ -1412,10 +1412,12 @@ function erp_bank_line_names($description, $title)
 
 /**
  * The account a bank line's words name: one whose tax number (at least ten
- * digits) stands in them as a whole run of digits, failing that the one with
- * the longest name in them (erp_bank_line_names()). Two accounts with that
- * tax number, or two with the longest name, name none: "Record the suggested
- * lines" would put the money on whichever came first.
+ * digits, or eight characters with a letter among them, as ATU12345675)
+ * stands in them as a whole run, failing that the one with the longest name in
+ * them (erp_bank_line_names()). Two accounts with that tax number, or two with
+ * the longest name, name none: "Record the suggested lines" would put the
+ * money on whichever came first. A passive account counts among them, so its
+ * money never goes to an active one of the same name, but is never the answer.
  *
  * Before, the line's digits were joined before the tax number was looked
  * for, so a ten-digit number matched inside an eleven-digit one or across an
@@ -1423,7 +1425,7 @@ function erp_bank_line_names($description, $title)
  * "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret".
  *
  * @param string $words     The line's description
- * @param array  $accounts  rows: id, title, tax_number
+ * @param array  $accounts  rows: id, title, tax_number, status (active when left out)
  * @return array ['account_id' => int (0 for none), 'by' => tax | name | '']
  */
 function erp_bank_line_account($words, $accounts)
@@ -1436,18 +1438,27 @@ function erp_bank_line_account($words, $accounts)
 
     preg_match_all('/\d+/', $words, $runs);
     $runs = array_flip($runs[0]);
+    preg_match_all('/[A-Z0-9]+/', strtoupper($words), $mixed_runs);
+    $mixed_runs = array_flip($mixed_runs[0]);
     $taxed = array();
+    $passive = array();
 
     foreach ((array) $accounts as $account) {
         $tax = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
+        $mixed = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
 
-        if ((strlen($tax) >= 10) && isset($runs[$tax])) {
+        if (($account['status'] ?? 'active') !== 'active') {
+            $passive[(int) $account['id']] = true;
+        }
+
+        if (((strlen($tax) >= 10) && isset($runs[$tax]))
+            || ((strlen($mixed) >= 8) && preg_match('/[A-Z]/', $mixed) && isset($mixed_runs[$mixed]))) {
             $taxed[(int) $account['id']] = true;
         }
     }
 
     if ($taxed) {
-        return (count($taxed) === 1) ? array('account_id' => (int) key($taxed), 'by' => 'tax') : array('account_id' => 0, 'by' => '');
+        return ((count($taxed) === 1) && !isset($passive[key($taxed)])) ? array('account_id' => (int) key($taxed), 'by' => 'tax') : array('account_id' => 0, 'by' => '');
     }
 
     $longest = 0;
@@ -1470,7 +1481,7 @@ function erp_bank_line_account($words, $accounts)
         }
     }
 
-    return (count($named) === 1) ? array('account_id' => (int) key($named), 'by' => 'name') : array('account_id' => 0, 'by' => '');
+    return ((count($named) === 1) && !isset($passive[key($named)])) ? array('account_id' => (int) key($named), 'by' => 'name') : array('account_id' => 0, 'by' => '');
 }
 
 /**
@@ -1487,7 +1498,7 @@ function erp_bank_line_suggestion($line)
     static $till_currencies = array();
 
     if ($accounts === null) {
-        $accounts = (array) db_items("SELECT id, title, tax_number FROM erp_accounts WHERE status = 'active'");
+        $accounts = (array) db_items("SELECT id, title, tax_number, status FROM erp_accounts");
     }
 
     $words = (string) $line['description'];

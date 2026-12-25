@@ -84,7 +84,7 @@
     // percent sign) is drawn smaller than the number beside it.
     function figureValue(text) {
         var box = el("dd", "pg-report-fig-value");
-        var first = /^(-?)([^\d\s.,-]+)\s?(\d[\d.,\s]*)$/.exec(text);
+        var first = /^(-?)([^\d\s.,-]+)\s?(-?\d[\d.,\s]*)$/.exec(text);
         var last = first ? null : /^(-?\d[\d.,\s]*?)\s?([^\d\s.,-]+)$/.exec(text);
         if (first) {
             box.appendChild(document.createTextNode(first[1]));

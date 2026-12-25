@@ -2151,6 +2151,8 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             " . pg_pfu_order_file_name_sql() . " AS file_name,
 
+            " . pg_pfu_order_file_given_sql() . " AS file_given,
+
             " . pg_form_data_name_sql() . " AS name,
 
             " . pg_form_data_label_sql() . " AS label,
@@ -2209,7 +2211,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         // A File Upload answer (one value) prints its file: a link, a panel
         // thumbnail for an image, or its name in an e-mail.
-        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface);
+        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface, $form_data_item['file_given']);
         // A file prints as drawn; if form data item type is html, then don't prepare output for html, because data is already html
         if ($file_html !== '') {
             $output_data = $file_html;
@@ -3271,7 +3273,7 @@ function pg_catalog_search_item_details(array $items)
         }
 
         foreach (array_chunk($places, 1000, true) as $chunk) {
-            foreach (db_items("SELECT id, " . implode(', ', $columns) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
+            foreach (db_items("SELECT id, " . str_replace('inventory_quantity', pg_stock_web_sql('products') . ' AS inventory_quantity', implode(', ', $columns)) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
                 $at = $chunk[(int) $row['id']];
 
                 foreach ($columns as $column) {
@@ -4000,7 +4002,7 @@ function get_catalog_item_from_url($forget = false)
                 products.mpn as mpn,
                 products.gtin as gtin,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
 
@@ -4701,7 +4703,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 // get values differently based on the field group
                 switch ($field_group) {
                     case 'standard':
-                        $data = $submitted_form[$field_name] ?? '';
+                        $data = pg_form_standard_shown($field_name, $submitted_form[$field_name] ?? '');
                         // The newest comment is cut before it is escaped, so the cut
                         // never splits an entity or a line break's <br />.
                         if ($field_name == 'newest_comment') {

@@ -7,6 +7,17 @@ window.pgLang = function (key) {
     return (v !== undefined && v !== null) ? String(v) : key;
 };
 
+// A figure with its currency sign where the panel's language writes it, the
+// twin of pg_money_placed(). pattern: pg_money_sign_pattern(), "-¤1", "-1 ¤".
+window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
+    pattern = (symbol && pattern) || '-¤1';
+    // A symbol's own blank ("CHF ") only where it stands right before the figure.
+    symbol = (pattern === '-¤1') ? symbol : symbol.trim();
+    return pattern.replace(/[-¤1]/g, function (part) {
+        return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
+    }) + (suffix || '');
+};
+
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
 // more (assets/js/pg_token_retry.js). The renewed token goes into the
@@ -1667,19 +1678,27 @@ $(document).ready(function () {
             var answer = (ask && el.data('pgAsked').answer) || {};
             var check = answer.check || null;
             var checkName = el.attr('data-confirm-check-name') || '';
+            // Further switches the server's answer brings, each with a name
+            // of its own.
+            var checks = answer.checks || [];
             window.pgConfirm({
                 title: $.trim(el.text()) || lang('Confirm'),
                 message: answer.message || confirm_content,
                 check: check,
+                checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
-                variant: value == 'Delete Selected' ? 'danger' : 'primary'
+                variant: value == 'Delete Selected' ? 'danger' : 'primary',
+                refused: answer.refused === true
             }).then(function (ok) {
                 if (ok) {
                     if (checkName !== '') {
                         pgConfirmCheckField(document.form, checkName + '_shown', check !== null);
                         pgConfirmCheckField(document.form, checkName, check !== null && check.checked === true);
                     }
+                    checks.forEach(function (extra) {
+                        pgConfirmCheckField(document.form, extra.name, extra.checked === true);
+                    });
                     document.form.submit();
                 } else {
                     document.form.action.value = '';
@@ -7435,6 +7454,7 @@ function change_email_campaign_profile_action() {
     $('#contact_group_id_row').removeClass('show');
     $('#schedule_period').removeClass('show');
     $('#schedule_base').removeClass('show');
+    $('#schedule_base_help').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#shipment_fields_row').removeClass('show');
@@ -7465,6 +7485,7 @@ function change_email_campaign_profile_action() {
             $('#calendar_event_id_row').addClass('show');
             $('#schedule_period').addClass('show');
             $('#schedule_base').addClass('show');
+            $('#schedule_base_help').addClass('show');
             break;
 
         case 'custom_form_submitted':
@@ -7569,7 +7590,7 @@ var pg_campaign_profile_starts = {
 
         var asked = function () {
             var from_event = (fields.action.value === 'calendar_event_reserved')
-                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value.indexOf('calendar_event_') === 0));
 
             return self.of(starts, fields.action.value, from_event);
         };
@@ -9544,7 +9565,7 @@ function editBarcodeTemplate(opts) {
    Fetches the first barcode for a product and opens a print window.
    Page must set window._pgViewBarcodeOpts = { labelTemplate };
    the button carries what the label prints in data-pg-barcode-product (JSON:
-   sku, short_description, price, productImageSrc).
+   pg_product_label_data()).
 ════════════════════════════════════════════════════════════════════════ */
 function pgPrintProductBarcode(productId, button) {
     var opts = window._pgViewBarcodeOpts || {};
@@ -9598,7 +9619,7 @@ function pgPrintProductBarcode(productId, button) {
                 sku: p.sku || '',
                 short_description: p.short_description || '',
                 price: p.price || '',
-                attributes: '',
+                attributes: p.attributes || '',
                 productImageSrc: p.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
@@ -10698,9 +10719,10 @@ function bindPageRenameRedirect(ids) {
         },
 
         _renderImageEl(div, el) {
-            // 'product_image' field: use the current product's image from editor options
+            // 'product_image' field: the current product's picture alone. A
+            // template may hold the picture of the product it was made on.
             const src = (el.field === 'product_image')
-                ? (this.options.productImageSrc || el.src || '')
+                ? (this.options.productImageSrc || '')
                 : (el.src || '');
             if (src) {
                 const img = document.createElement('img');
@@ -10921,10 +10943,10 @@ function bindPageRenameRedirect(ids) {
             props.appendChild(title);
 
             // Position + size
-            props.appendChild(this._fieldRow(pgLang('X (mm)'), 'number', el.x, v => { el.x = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('Y (mm)'), 'number', el.y, v => { el.y = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('W (mm)'), 'number', el.width, v => { el.width = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('H (mm)'), 'number', el.height, v => { el.height = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Left (mm)'), 'number', el.x, v => { el.x = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Top (mm)'), 'number', el.y, v => { el.y = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Width (mm)'), 'number', el.width, v => { el.width = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Height (mm)'), 'number', el.height, v => { el.height = +v; this.render(); this._fireChange(); }, 0.1));
 
             if (el.type === 'text') {
                 props.appendChild(this._fieldRow(pgLang('Font size'), 'number', el.fontSize, v => { el.fontSize = +v; this.render(); this._fireChange(); }, 1));
@@ -11176,7 +11198,6 @@ function bindPageRenameRedirect(ids) {
             if (fieldType === 'product_image') {
                 el = {
                     id, type: 'image', field: 'product_image',
-                    src: this.options.productImageSrc || '',
                     x, y, width: 15, height: 12
                 };
             } else {
@@ -11277,9 +11298,14 @@ function bindPageRenameRedirect(ids) {
                         <span dir="auto" style="font-size:${num(el.fontSize, 8) || 8}px;font-weight:${css(el.fontWeight, 'normal')};color:${css(el.color, '#000')};white-space:nowrap;${transform}">${this._esc(txt)}</span></div>`;
                 } else if (el.type === 'image') {
                     const src = (el.field === 'product_image')
-                        ? (data.productImageSrc || el.src || '')
+                        ? (data.productImageSrc || '')
                         : (el.src || '');
-                    elementsHTML += `<img src="${this._esc(src)}" style="${base}object-fit:contain;"/>`;
+                    // Without a picture nothing is printed. The empty alt
+                    // keeps the browser from drawing its broken picture mark
+                    // for one that does not load.
+                    if (src) {
+                        elementsHTML += `<img src="${this._esc(src)}" alt="" style="${base}object-fit:contain;"/>`;
+                    }
                 } else if (el.type === 'rect') {
                     const fill = el.fill && el.fill !== 'none' ? css(el.fill, 'transparent') : 'transparent';
                     elementsHTML += `<div style="${base}border:${num(el.borderWidth, 1) || 1}px solid ${css(el.borderColor, '#000')};background:${fill};border-radius:${num(el.borderRadius, 0)}px;"></div>`;
@@ -12032,6 +12058,11 @@ function pgConfirmFocusAction(variant) {
      * at the start unless on; message is what the line reads while it is
      * on, and
      * check.checked holds the answer once the dialog has closed
+     * checks: optional list of {label, on, off}, further switches under it,
+     * on at the start, each with its line while it is on and off; checked
+     * holds each answer
+     * refused: true says the message and offers Close alone; the answer is
+     * always false
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -12040,7 +12071,8 @@ function pgConfirmFocusAction(variant) {
         var title = opts.title != null ? String(opts.title) : lang('Confirm');
         var message = opts.message != null ? String(opts.message) : '';
         var confirmText = opts.confirmText != null ? String(opts.confirmText) : lang('OK');
-        var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
+        var refused = (opts.refused === true);
+        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : lang('Cancel'));
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
         var lookA = (opts.look === 'a');
@@ -12056,6 +12088,13 @@ function pgConfirmFocusAction(variant) {
         var checkHtml = check
             ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"' + (check.on ? ' checked' : '') + '><span>' + escapeHtml(String(check.label)) + '</span></label>'
             : '';
+
+        var checks = ((message !== '') && Array.isArray(opts.checks)) ? opts.checks : [];
+        checks.forEach(function (extra) {
+            extra.checked = true;
+            checkHtml += '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-extra autocomplete="off" checked><span>' + escapeHtml(String(extra.label)) + '</span></label>' +
+                '<div class="pg-text-meta" aria-live="polite">' + escapeHtml(String(extra.on || '')) + '</div>';
+        });
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
@@ -12080,6 +12119,9 @@ function pgConfirmFocusAction(variant) {
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
+            if (refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').remove();
+            }
             document.body.appendChild(modalEl);
 
             if (check) {
@@ -12087,13 +12129,21 @@ function pgConfirmFocusAction(variant) {
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
                     // The message is the body's first text, before the link
-                    // and the switch.
+                    // and the switch, with the space that parts it from the
+                    // link.
                     var text = modalEl.querySelector('.pg-confirm-body').firstChild;
                     if (text && (text.nodeType === 3)) {
-                        text.nodeValue = (this.checked && check.message) ? String(check.message) : message;
+                        text.nodeValue = ((this.checked && check.message) ? String(check.message) : message) + (linkHtml !== '' ? ' ' : '');
                     }
                 });
             }
+
+            Array.prototype.forEach.call(modalEl.querySelectorAll('[data-pg-confirm-extra]'), function (box, index) {
+                box.addEventListener('change', function () {
+                    checks[index].checked = box.checked;
+                    box.closest('label').nextElementSibling.textContent = String((box.checked ? checks[index].on : checks[index].off) || '');
+                });
+            });
 
             var resolved = false;
             var chosen = false;
@@ -12108,6 +12158,11 @@ function pgConfirmFocusAction(variant) {
             if (!modal) {
                 // Fallback: native confirm if Bootstrap not loaded
                 modalEl.remove();
+                if (refused) {
+                    window.alert(message);
+                    done(false);
+                    return;
+                }
                 // A question asked in its title alone is still asked.
                 done(window.confirm(message !== '' ? message : title));
                 return;
@@ -12125,13 +12180,15 @@ function pgConfirmFocusAction(variant) {
                 }
             }
 
-            modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
-                chosen = true;
-                if (!opts.afterClose) {
-                    done(true);
-                }
-                close();
-            });
+            if (!refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
+                    chosen = true;
+                    if (!opts.afterClose) {
+                        done(true);
+                    }
+                    close();
+                });
+            }
             modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
                 chosen = false;
                 close();
@@ -12142,14 +12199,15 @@ function pgConfirmFocusAction(variant) {
             });
             modal.show();
             // Focus a button once shown, for keyboard users: Cancel in a
-            // danger confirm, the confirm button otherwise.
+            // danger confirm, Close in a refusal, the confirm button otherwise.
             pgUI.dialog.on(modalEl, 'shown', function () {
                 shown = true;
                 if (hideWhenShown) {
                     modal.hide();
                     return;
                 }
-                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]');
+                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]')
+                    || modalEl.querySelector('[data-pg-action="cancel"]');
                 if (btn) btn.focus();
             });
         });

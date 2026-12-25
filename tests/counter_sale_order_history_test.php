@@ -77,7 +77,8 @@ function csoh_ids($user_id) {
 PHP
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_user_id')
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_orders_sql')
-		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines'))
+		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_files_lines'))
+		. _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines')
 		. _csoh_function('includes/workspace/watch.php', 'ws_watch_order_customer')
 		. "\n" . $script);
 }
@@ -110,7 +111,8 @@ function test_counter_sale_order_history_lists_ask_the_buyer()
 	$designed = _csoh_function('includes/fn/widgets_account.php', '_pg_my_account_extras');
 	$classic = _csoh_source('get_my_account.php');
 
-	pg_assert_contains('WHERE " . pg_order_rights_orders_sql($viewer[\'id\']) . " AND status IN (\'complete\', \'exported\', \'cancelled\')', $designed, 'the designed My Account');
+	pg_assert_contains('WHERE " . pg_order_history_sql($viewer[\'id\']) . "', $designed, 'the designed My Account');
+	pg_assert_contains('pg_order_rights_orders_sql($user_id) . " AND (orders.status IN (\'complete\', \'exported\', \'cancelled\'))', _csoh_function('includes/fn/order_completion.php', 'pg_order_history_sql'), 'its condition');
 	pg_assert_contains('$own_orders_sql = pg_order_rights_orders_sql(USER_ID);', $classic, 'the classic page');
 	pg_assert_same(2, substr_count($classic, '" . $own_orders_sql . "'), 'its placed and its cancelled orders');
 }

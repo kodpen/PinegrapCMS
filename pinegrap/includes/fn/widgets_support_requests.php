@@ -6,6 +6,8 @@
  * the signed-in member's requests, each with its signed link to the
  * request's page (support_request.php, support_requests.php), as the
  * section "requests", the flag has_requests and the list account.requests.
+ * While the account's address is not proven the rows stand without their
+ * links, under one sentence that says where the answers go.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,28 +22,54 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
 
 /**
- * The My Account requests section: one link per request to its page
+ * The sentence over the requests of an account whose address is not proven
+ * (pure): it names the account's address, masked, when every request was
+ * made with it. After a change of address earlier answers went elsewhere.
+ *
+ * @param string $address the account's
+ * @param array  $rows    pg_support_request_account_rows()
+ * @return string plain text
+ */
+function pg_support_request_account_note($address, array $rows)
+{
+    foreach ($rows as $row) {
+        if (!pg_email_address_matches((string) ($row['customer_email'] ?? ''), (string) $address)) {
+            return lang('The answers are sent by e-mail to the address each request was made with. They are shown here once the address of your account is confirmed.');
+        }
+    }
+
+    return lang(array('string' => 'The answers are sent to {var:1}. They are shown here once this address is confirmed.', 'vars' => array(pg_comments_mask_email($address))));
+}
+
+/**
+ * The My Account requests section: one link per request to its page, or its
+ * row alone where the view has no link, which then says that the answer
+ * went by e-mail, under the sentence $note
  * (Bootstrap 5.3.8, the site's). Pure; the designer canvas draws its twin
  * (_sdAccountRequestsHtml()).
  *
- * @param array $view pg_support_request_account_view()
+ * @param array  $view pg_support_request_account_view()
+ * @param string $note pg_support_request_account_note(), '' for none
  * @return string HTML, '' without requests
  */
-function pg_support_request_account_html(array $view)
+function pg_support_request_account_html(array $view, $note = '')
 {
     if (!$view) {
         return '';
     }
 
-    $html = '<div class="list-group pg-sw-requests">';
+    $html = '<div class="list-group pg-sw-requests">'
+        . (($note !== '') ? '<div class="list-group-item small text-body-secondary">' . h($note) . '</div>' : '');
 
     foreach ($view as $row) {
         $answer = ($row['last_answer'] !== '') ? lang(array('string' => 'Last answer {var:1}', 'vars' => array($row['last_answer']))) : lang('Not answered yet');
-        $html .= '<a href="' . h($row['url']) . '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
+        $linked = ($row['url'] !== '');
+        $answer .= (!$linked && ($row['last_answer'] !== '')) ? ' · ' . lang('Answered by e-mail') : '';
+        $html .= ($linked ? '<a href="' . h($row['url']) . '" class="list-group-item list-group-item-action' : '<div class="list-group-item') . ' d-flex justify-content-between align-items-center gap-2">'
             . '<span><span class="fw-semibold">' . h($row['subject']) . '</span>'
             . '<span class="d-block small text-body-secondary">' . h($row['number']) . ' · ' . h($answer) . '</span></span>'
             . '<span class="badge text-bg-' . h($row['tone']) . '">' . h($row['label']) . '</span>'
-            . '</a>';
+            . ($linked ? '</a>' : '</div>');
     }
 
     return $html . '</div>';
@@ -100,14 +128,62 @@ function pg_support_request_account_shown($user_id, $view = null)
  * The view is kept for the list as well (pg_support_request_account_shown()).
  *
  * @param int $user_id
- * @return array view, section, has
+ * @return array view, section, has, note ('' while the rows have their
+ *               links; else the sentence of an address not proven)
  */
 function pg_support_request_account($user_id)
 {
     $key = pg_support_request_key();
-    $view = ($key === '') ? array() : pg_support_request_account_view(pg_support_request_account_rows((int) $user_id), $key,
-        pg_support_request_base(false), pg_sw_default_date_format('date'));
+    $rows = ($key === '') ? array() : pg_support_request_account_rows((int) $user_id);
+    $proven = !$rows || (pg_support_request_account_proven((int) $user_id) === true);
+    $view = pg_support_request_account_view($rows, $key, pg_support_request_base(false), pg_sw_default_date_format('date'), $proven);
+    $note = $proven ? '' : pg_support_request_account_note((string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"), $rows);
     pg_support_request_account_shown($user_id, $view);
 
-    return array('view' => $view, 'section' => pg_support_request_account_html($view), 'has' => !empty($view));
+    return array('view' => $view, 'section' => pg_support_request_account_html($view, $note), 'has' => !empty($view), 'note' => $note);
+}
+
+/**
+ * Takes the request's link out of a my account tree opened into elements,
+ * for an account whose address is not proven: an <a> becomes a <div> with
+ * what stands in it, any other element bound to the address goes, the
+ * sentence stands first in the box the opened section made, and "Answered by
+ * e-mail" after the date of the last answer.
+ *
+ * @param array  $tree changed in place
+ * @param string $note pg_support_request_account_note()
+ */
+function pg_support_request_account_unlink(&$tree, $note)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) {
+        return;
+    }
+
+    $box = preg_match('/(^|\s)pg-sw-requests(\s|$)/', (string) ($tree['props']['cssClass'] ?? ''));
+    $kept = array();
+
+    foreach ($tree['children'] as $child) {
+        if ($box && (($child['type'] ?? '') === 'loop_area') && (($child['props']['source'] ?? '') === 'account.requests')) {
+            $kept[] = pg_sw_part_el('div', 'list-group-item small text-body-secondary', '', array('text' => $note));
+        }
+
+        if (($child['props']['_bindings']['href'] ?? '') === '__request_url') {
+            if ((($child['type'] ?? '') !== 'semantic') || (($child['props']['tag'] ?? '') !== 'a')) {
+                continue;
+            }
+
+            $child['props']['tag'] = 'div';
+            $child['props']['cssClass'] = trim(preg_replace('/(^|\s)list-group-item-action(?=\s|$)/', '', (string) ($child['props']['cssClass'] ?? '')));
+            unset($child['props']['_bindings']['href'], $child['props']['href'], $child['props']['target'], $child['props']['rel']);
+        }
+
+        pg_support_request_account_unlink($child, $note);
+        $kept[] = $child;
+
+        if (!empty($child['props']['_sentence']) && (($child['children'][0]['props']['_bindings']['text'] ?? '') === '__request_last_answer')) {
+            $kept[] = pg_sw_part_el('span', '', '', array('text' => ' · ' . lang('Answered by e-mail')) + pg_sw_part_when('__request_last_answer', 'not_empty'));
+        }
+    }
+
+    $tree['children'] = $kept;
 }

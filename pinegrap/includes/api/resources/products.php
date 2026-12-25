@@ -59,6 +59,9 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'barcode'           => (isset($row['barcode']) && $row['barcode'] !== '') ? $row['barcode'] : null,
 		'enabled'           => ((int)$row['enabled'] === 1),
 		'price'             => api_money($row['price']),
+		// The shop's setting, the same on every product: whether price is what
+		// a buyer pays, or the tax is added to it at the checkout.
+		'prices_include_tax' => pg_tax_note_setting(),
 		// The merchant's own "was" price for the article, in minor units, or
 		// null when it has none. It is not what the article sells at: an
 		// offer still changes the price paid without touching either field.
@@ -110,6 +113,9 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'inventory' => array(
 			'tracked'      => ((int)$row['inventory'] === 1),
 			'quantity'     => (int)$row['inventory_quantity'],
+			// The most one order of the web shop can take: with several stock
+			// locations, what one place of it holds (includes/fn/stock_web.php).
+			'web_order_quantity' => max(0, (int)(isset($row['web_order_quantity']) ? $row['web_order_quantity'] : $row['inventory_quantity'])),
 			'out_of_stock' => ((int)$row['out_of_stock'] === 1)
 		),
 		// What a bundle holds, null on a plain product. A bundle's inventory
@@ -369,6 +375,7 @@ function api_product_select() {
 			" . (pg_bundles_ready() ? "products.bundle, products.bundle_pricing, products.bundle_discount_bp," : "0 AS bundle, 'fixed' AS bundle_pricing, 0 AS bundle_discount_bp,") . "
 			" . (pg_reviews_ready() ? "products.rating_avg, products.rating_count," : "0 AS rating_avg, 0 AS rating_count,") . "
 			" . (api_catalog_bin_columns() ? "products.recycled," : "0 AS recycled,") . "
+			" . pg_stock_web_sql('products', 'public') . " AS web_order_quantity,
 			products.timestamp,
 			" . api_seo_columns('products.') . "
 			(SELECT barcode FROM product_barcodes
@@ -2985,6 +2992,7 @@ function api_product_schema() {
 		'barcode'           => 'string?',
 		'enabled'           => 'boolean',
 		'price'             => 'integer',
+		'prices_include_tax' => 'boolean',
 		// NULL for none: a product made by any path starts without one.
 		'compare_at_price'  => 'integer?',
 		'title'             => 'string',
@@ -3028,6 +3036,7 @@ function api_product_schema() {
 		'inventory'         => array(
 			'tracked'      => 'boolean',
 			'quantity'     => 'integer',
+			'web_order_quantity' => 'integer',
 			'out_of_stock' => 'boolean'
 		),
 		'bundle'            => 'ProductBundle?',

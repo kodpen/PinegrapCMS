@@ -24,6 +24,7 @@ require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
 // Which connected accounts may send the site's e-mail.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php';
 
@@ -1493,16 +1494,47 @@ function pg_mail_organization()
 
 /**
  * The organization's name and address on one line, the parts that are not
- * empty joined by a space, as a plain text commercial mail ends. Pure.
+ * empty joined by a space, as a plain text commercial mail ends; in the order
+ * of a country that has its own. Pure.
  *
  * @param array $organization pg_mail_organization()
  * @return string
  */
 function pg_mail_organization_line($organization)
 {
-    return implode(' ', array_filter(array_map('strval', array_values((array) $organization)), function ($part) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $lines = pg_organization_address_footer_lines((array) $organization);
+    $parts = ($lines === null) ? array_values((array) $organization) : array_merge(array($organization['name'] ?? ''), $lines);
+
+    return implode(' ', array_filter(array_map('strval', $parts), function ($part) {
         return $part !== '';
     }));
+}
+
+/**
+ * The organization's name and address inside the fixed footer of an HTML
+ * mail, one part on a line of the source; in the order of a country that has
+ * its own. pg_company_renamed_body() finds it again in a stored campaign.
+ * Pure.
+ *
+ * @param array  $organization pg_mail_organization()
+ * @param string $between      the white space between two parts
+ * @return string HTML
+ */
+function pg_mail_organization_html($organization, $between = "\n")
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
+    $lines = pg_organization_address_footer_lines($organization);
+
+    if ($lines !== null) {
+        return implode($between, array_map('h', array_merge(array($organization['name']), $lines)));
+    }
+
+    return h($organization['name']) . $between . h($organization['address_1']) . $between . h($organization['address_2']) . $between
+        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']);
 }
 
 /**
@@ -1518,9 +1550,7 @@ function pg_mail_organization_line($organization)
  */
 function pg_mail_commercial_content_html($organization, $preferences_url)
 {
-    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
-    $html = h($organization['name']) . "\n" . h($organization['address_1']) . "\n" . h($organization['address_2']) . "\n"
-        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']) . '<br>';
+    $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
         $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
@@ -1633,6 +1663,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
 // built-in subject that says more in this one mail (pg_booking_mail_subject()).
 // body: The same for a profile's plain-text body (pg_booking_mail_body()).
+// words: A closure that is given the whole profile first and returns it, for built-in words that
+// follow the reader's language (pg_booking_mail_words_read()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1657,6 +1689,7 @@ function pg_auto_campaigns_write($properties)
         'campaign_item_id'                 => null,
         'subject'                          => null,
         'body'                             => null,
+        'words'                            => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1768,6 +1801,7 @@ function pg_auto_campaigns_write($properties)
     foreach ($email_campaign_profiles as $email_campaign_profile) {
         // The profile's words in the order's language, before a field is filled in.
         $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
+        $email_campaign_profile = $properties['words'] ? $properties['words']($email_campaign_profile) : $email_campaign_profile;
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {
@@ -1847,11 +1881,10 @@ function pg_auto_campaigns_write($properties)
             case 'action':
                 $base_timestamp = $current_timestamp;
                 break;
-            // If the schedule base is calendar_event_start_time then set the base timestamp to that.
+            // The start or the end of the reserved date of the event.
             case 'calendar_event_start_time':
-                // Get calendar event info in order to get start date and time.
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
-                $base_timestamp = strtotime($calendar_event['start_date_and_time']);
+            case 'calendar_event_end_time':
+                $base_timestamp = pg_calendar_event_base_time(pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
                 break;
         }
         // Set start timestamp differently based on the period.

@@ -1,9 +1,11 @@
 # assets/js/workspace_guest.min.js
 # The guest page, after the call window it joins a room's call with
 # (window.PGWsCalls) and the drawing of readers' highlights
-# (window.PGWsHighlights, drawn read only).
+# (window.PGWsHighlights, drawn read only), and the keys of a message sent
+# again after its answer was lost (window.PGWsSendKey).
 
 assets/js/workspace_call_background.js
 assets/js/workspace_calls.js
 assets/js/workspace_highlights.js
+assets/js/workspace_send_key.js
 assets/js/workspace_guest.js

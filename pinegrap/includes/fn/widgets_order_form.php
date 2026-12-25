@@ -249,7 +249,7 @@ function _pg_of_products($group_id)
             products.full_description, products.price, products.selection_type, products.default_quantity,
             products.shippable, products.recurring, products.recurring_schedule_editable_by_customer,
             products.start, products.number_of_payments, products.payment_period, products.inventory,
-            products.inventory_quantity, products.backorder, products.out_of_stock_message
+            " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder, products.out_of_stock_message
         FROM products_groups_xref
         LEFT JOIN products ON products.id = products_groups_xref.product
         WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')
@@ -633,9 +633,11 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
     $html = '';
     foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
     // The classic page adds the out-of-stock words of a product whose stock
-    // ran out, backordered or not.
+    // ran out, backordered or not. One that cannot be ordered and has none is
+    // called out of stock, as on its own page: its row has no box to tick.
     $out_of_stock = (!empty($p['inventory']) && (int)$p['inventory_quantity'] === 0
         && (string)$p['out_of_stock_message'] !== '<p></p>') ? (string)$p['out_of_stock_message'] : '';
+    if ($rf['order_form_unavailable'] && pg_civ_stock_note(true, $out_of_stock, '') === '') $out_of_stock = h(lang('Out of stock'));
     $html = _pg_sw_fill_tokens($html, array(
         '__id'                   => (string)$pid,
         '__name'                 => h((string)$p['name']),

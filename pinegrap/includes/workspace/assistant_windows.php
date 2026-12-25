@@ -131,10 +131,6 @@ function ws_assistant_window_kinds()
         'canvas'       => 'owed: a canvas cannot be drawn or changed from here',
         'photos'       => 'owed: free photos cannot be searched from here',
         'live_page'    => 'owed: a live page cannot be made or changed from here',
-        'task'         => 'owed: a task, or a note on another task, cannot be proposed from here',
-        'schedule'     => 'owed: a scheduled action cannot be drafted from here',
-        'flow'         => 'owed: a flow cannot be read or drafted from here',
-        'bulk'         => 'owed: one change for many records cannot be proposed from here',
     );
 
     return array(
@@ -166,12 +162,11 @@ function ws_assistant_window_kinds()
             'video'        => 'owed: a video of a canvas cannot be made from here',
             'document'     => 'owed: a document cannot be written as a card from here',
         ),
-        'channel' => $others + $making + array(
+        'channel' => $others + array(
             'page_start'   => 'left_out: the page tools themselves are here',
         ),
         'task'    => $one,
         'note'    => $one + array(
-            'change'       => 'owed: a change to a record cannot be proposed from here; a note\'s answer has no place for its card',
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),
@@ -225,13 +220,13 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
-        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio')),
+        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
         'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => $talk),
         'workspace.claude.requests.canvas_steps'  => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => $talk),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
-        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => $talk),
+        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => $talk),
     );
 }

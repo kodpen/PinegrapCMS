@@ -12,8 +12,9 @@
  *
  * And the limit the sweep keeps to: orders.paid_at came with 2026.4.4 and
  * nothing filled it, so on an order placed before the store's first recorded
- * payment 0 means not known, not unpaid. The limit is found once, kept in a
- * row of config_text and never moved.
+ * payment 0 means not known, not unpaid. A site of a new installation recorded
+ * its payments from its first day, so its limit is the installation. The limit
+ * is found once, kept in a row of config_text and never moved.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,25 +60,43 @@ function pg_transfer_cancel_may_touch($order_date, $limit)
 
 /**
  * The first payment the store recorded. A marketplace import writes the order
- * date as paid_at, so an old order of one says nothing about the store. Pure.
+ * date as paid_at, and a counter sale paid at the till the moment of the sale,
+ * so neither says that the store records its bank transfers. Pure.
  *
  * @return string
  */
 function pg_transfer_cancel_first_payment_sql()
 {
-    return "SELECT MIN(orders.paid_at) FROM orders WHERE (orders.paid_at > 0) AND (COALESCE(orders.type, '') != 'marketplace')";
+    return "SELECT MIN(orders.paid_at) FROM orders WHERE (orders.paid_at > 0) AND (COALESCE(orders.type, '') NOT IN ('marketplace', 'local'))";
 }
 
 /**
- * The limit from the first recorded payment: that payment, or this moment
- * while there is none, so a new store's orders are cancelled as set. Pure.
+ * When the site was installed, 0 for an upgraded site or a restored backup:
+ * only an installation leaves the row.
+ *
+ * @return int Unix time
+ */
+function pg_transfer_cancel_installed()
+{
+    return max(0, (int) pg_config_text(pg_session_new_installation_name()));
+}
+
+/**
+ * The limit: the installation of a new site, whose first payment may be
+ * marked long after its first order; elsewhere the first recorded payment, or
+ * this moment while there is none. Pure.
  *
  * @param mixed $first_paid pg_transfer_cancel_first_payment_sql()'s answer
  * @param int   $now
+ * @param int   $installed  pg_transfer_cancel_installed()'s
  * @return int
  */
-function pg_transfer_cancel_limit_pick($first_paid, $now)
+function pg_transfer_cancel_limit_pick($first_paid, $now, $installed = 0)
 {
+    if ((int) $installed > 0) {
+        return (int) $installed;
+    }
+
     return ((int) $first_paid > 0) ? (int) $first_paid : (int) $now;
 }
 
@@ -116,7 +135,7 @@ function pg_transfer_cancel_limit_find($now)
         return 0;
     }
 
-    $limit = pg_transfer_cancel_limit_pick(mysqli_fetch_row($result)[0] ?? 0, $now);
+    $limit = pg_transfer_cancel_limit_pick(mysqli_fetch_row($result)[0] ?? 0, $now, pg_transfer_cancel_installed());
 
     // Of two runs that overlap one writes; the other reads what it wrote.
     if (!pg_config_text_claim(PG_TRANSFER_CANCEL_LIMIT, '', (string) $limit)) {
@@ -360,6 +379,20 @@ function pg_transfer_cancel_state_read()
 }
 
 /**
+ * The general job's run before this one. On a new site whose scheduled task
+ * is set up late the first run has none: the time since the installation is
+ * its gap, so the transfers that came in meanwhile can be entered first. Pure.
+ *
+ * @param mixed $finished  when the job last reached its end, 0 for never
+ * @param int   $installed pg_transfer_cancel_installed()'s
+ * @return int
+ */
+function pg_transfer_cancel_run_before($finished, $installed)
+{
+    return ((int) $finished > 0) ? (int) $finished : (int) $installed;
+}
+
+/**
  * Whether this run of the general job may cancel unpaid transfer orders; a
  * wait it opens is kept. Called before the job stamps its own end, so the
  * stamp read here is the run before's. A wait that cannot be written still
@@ -371,7 +404,7 @@ function pg_transfer_cancel_state_read()
 function pg_transfer_cancel_may_run($now)
 {
     $runs = pg_cron_last_runs();
-    $finished = (int) ($runs['job'] ?? 0);
+    $finished = pg_transfer_cancel_run_before($runs['job'] ?? 0, pg_transfer_cancel_installed());
     $text = pg_transfer_cancel_state_read();
     $before = pg_transfer_cancel_state_parse($text);
     $step = pg_transfer_cancel_step($before, $finished, $now);

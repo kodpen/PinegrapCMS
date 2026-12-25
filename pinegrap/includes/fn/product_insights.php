@@ -19,7 +19,8 @@
 //
 // Sales are the product's own lines (order_items.product_id) on orders whose
 // status is complete or exported, by orders.order_date; a product sold inside
-// a bundle counts by its own line only. Every read starts from the
+// a bundle counts by its own line only, and the pieces that went out in
+// bundles stand on a line of their own. Every other read starts from the
 // order_items.product_id index and reaches orders by its primary key, so it
 // reads the product's lines and no other.
 if (!defined('PG_FUNCTIONS_DIR')) {
@@ -481,6 +482,50 @@ function pg_product_insights_sales($product_id, $window)
 }
 
 /**
+ * The FROM and WHERE of the product's pieces inside sold bundles: the parts a
+ * bundle's line kept when it was sold (order_item_components), on the orders
+ * and the active lines the card counts. The part's quantity is per bundle, so
+ * the pieces are it times the line's quantity. Pure.
+ *
+ * @param int    $product_id
+ * @param int    $from         unix time, 0 for none
+ * @param string $counted_sql  pg_product_insights_counted_sql()
+ * @param string $active_sql   pg_order_item_active_sql('order_items')
+ * @return string
+ */
+function pg_product_insights_in_bundles_from($product_id, $from, $counted_sql, $active_sql)
+{
+    return "FROM order_item_components
+        INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE order_item_components.product_id = '" . (int) $product_id . "'
+            AND " . $counted_sql . $active_sql
+        . (((int) $from > 0) ? " AND orders.order_date >= '" . (int) $from . "'" : '');
+}
+
+/**
+ * The product's pieces that went out inside bundles in the period. Like Units
+ * sold, returned pieces stay counted; Units sold itself counts none of these.
+ *
+ * @param int   $product_id
+ * @param array $window  pg_product_insights_window()
+ * @return int|null  null when the product is in no bundle and none was sold
+ */
+function pg_product_insights_in_bundles($product_id, $window)
+{
+    if (!pg_bundles_ready() || !pg_schema_has('order_item_components')) {
+        return null;
+    }
+
+    $pieces = (int) db_value("SELECT SUM(order_item_components.quantity * order_items.quantity) "
+        . pg_product_insights_in_bundles_from($product_id, (int) $window['start'],
+            pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount')),
+            pg_order_item_active_sql('order_items')));
+
+    return (($pieces > 0) || pg_bundle_ids_containing($product_id)) ? $pieces : null;
+}
+
+/**
  * The newest order date of the product's sales, whatever the period.
  *
  * @param int $product_id
@@ -607,6 +652,7 @@ function pg_product_insights_goods($product_id, $window, $costs)
 function pg_product_insights_cart_where($product_id, $has_type)
 {
     return "order_items.product_id = '" . (int) $product_id . "' AND orders.status = 'incomplete'"
+        . " AND " . pg_cart_started_sql()
         . ($has_type ? " AND orders.type <> 'local'" : '');
 }
 
@@ -738,18 +784,16 @@ function pg_product_insights_margin($product_id, $window)
         }
 
         $orders = array_column($profits, null, 'order_id');
-        $item_costs = array();
+        $lines = array();
 
-        foreach ((array) db_items("SELECT order_id, source_ref, amount FROM erp_order_costs
-            WHERE order_id IN (" . $in . ") AND kind = 'product' AND source_ref LIKE 'item:%'") as $cost) {
-            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = pg_order_base_amount((int) $cost['amount'], $orders[(int) $cost['order_id']] ?? array());
+        foreach ($orders as $order_id => $profit) {
+            $lines[$order_id] = erp_profitability_lines((int) $profit['order_date'], $items[$order_id] ?? array());
         }
 
-        foreach ($profits as $profit) {
-            $order_id = (int) $profit['order_id'];
-            $lines = erp_profitability_lines((int) $profit['order_date'], $items[$order_id] ?? array());
+        $item_costs = erp_profitability_item_costs($orders, $lines);
 
-            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines, $item_costs[$order_id] ?? array()) as $row) {
+        foreach ($orders as $order_id => $profit) {
+            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id], $item_costs[$order_id] ?? array()) as $row) {
                 if ((int) $row['product_id'] === (int) $product_id) {
                     $rows[] = $row;
                 }
@@ -816,7 +860,7 @@ function pg_product_insights_margin_shown($user)
  * The card's figures, assembled. Pure.
  *
  * @param array      $window    pg_product_insights_window()
- * @param array      $sales     pg_product_insights_sales_fold()
+ * @param array      $sales     pg_product_insights_sales_fold(), with in_bundles from pg_product_insights_in_bundles()
  * @param int        $last_sale
  * @param array      $views     pg_product_insights_views()
  * @param int|null   $returns
@@ -836,6 +880,7 @@ function pg_product_insights_figures($window, $sales, $last_sale, $views, $retur
         'units' => (int) $sales['units'],
         'revenue' => (int) $sales['revenue'],
         'orders' => (int) $sales['orders'],
+        'in_bundles' => $sales['in_bundles'] ?? null,
         'views' => $view_count,
         'views_since' => ($view_count !== null) ? (string) $views['since'] : '',
         'conversion' => pg_product_insights_conversion((int) ($sales['web_orders'] ?? $sales['orders']), $view_count),
@@ -889,6 +934,8 @@ function pg_product_insights_read($product_id, $period, $margin, $now)
     if ($sales === null) {
         return null;
     }
+
+    $sales['in_bundles'] = pg_product_insights_in_bundles($product_id, $window);
 
     return pg_product_insights_figures(
         $window,
@@ -1160,9 +1207,28 @@ function pg_product_insights_interest_html($data, $carts_url)
 }
 
 /**
+ * The line that says how many pieces went out inside bundles; '' for a
+ * product that is in none. Pure.
+ *
+ * @param array $data pg_product_insights_figures()
+ * @return string
+ */
+function pg_product_insights_in_bundles_html($data)
+{
+    $pieces = $data['figures']['in_bundles'] ?? null;
+
+    if ($pieces === null) {
+        return '';
+    }
+
+    return '<div class="pg-figure-grid-rows"><div class="pg-figure-grid-row is-wide"><i class="bi bi-box-seam" aria-hidden="true"></i>'
+        . '<span>' . h(lang(array('string' => 'Also sold in bundles: {var:1}', 'vars' => array(pg_format_number((int) $pieces, 0))))) . '</span></div></div>';
+}
+
+/**
  * The Performance card's body under its title: the figure grid and the
- * chart (or "No sales in this period" with the views), "Carts and
- * interest", and the foot. Pure.
+ * chart (or "No sales in this period" with the views), the pieces sold in
+ * bundles, "Carts and interest", and the foot. Pure.
  *
  * @param array  $data   pg_product_insights_figures()
  * @param int    $product_id the product, for the links to All Orders (its
@@ -1187,6 +1253,7 @@ function pg_product_insights_card_html($data, $product_id, $symbol, $now)
     }
 
     return $top
+        . pg_product_insights_in_bundles_html($data)
         . pg_product_insights_interest_html($data, $orders . '&status=incomplete')
         . '<div class="pg-figure-grid-foot"><a href="' . h($orders) . '">' . h(lang('Orders of this product')) . '</a>'
         . '<span class="pg-text-meta">' . h(lang(array('string' => 'Refreshed every {var:1} minutes', 'vars' => array((int) round(((int) ($data['keep'] ?? PG_PRODUCT_INSIGHTS_KEEP)) / 60))))) . '</span></div>';

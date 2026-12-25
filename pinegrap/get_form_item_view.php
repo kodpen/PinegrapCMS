@@ -409,6 +409,7 @@ function get_form_item_view($properties) {
             // The fields drawn below post what they opened with, for the save
             // (pg_submitted_form_keeps_stored()).
             $was_names = array();
+            $field_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -495,6 +496,17 @@ function get_form_item_view($properties) {
                             ) {
                                 $options[] = $row;
                             }
+                        }
+
+                        // A reference's choices are records: the ones the site
+                        // shows this person, and what the answer holds.
+                        $field_kind = $field_kinds[(int) $field['id']] ?? array('kind' => '', 'reference_page_id' => 0);
+
+                        if (($field_kind['kind'] === 'reference') && ($field_kind['reference_page_id'] > 0)) {
+                            $options = pg_reference_option_rows($field['id'], pg_reference_visitor_options(
+                                $field_kind['reference_page_id'],
+                                (array) ($submitted_form['field_' . $field['id']] ?? ''),
+                                $liveform->get_field_value($field['id'])));
                         }
 
                         // A stored choice the list has lost (renamed or taken
@@ -756,7 +768,10 @@ function get_form_item_view($properties) {
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
-                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . addslashes(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form'))))) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
+                // Its unpaid fee order goes with it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+                $delete_question = trim(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))) . ' ' . pg_form_fee_delete_question(pg_form_fee_delete_read(array($submitted_form['id'])), false, false)['text']);
+                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . h(addslashes($delete_question)) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
             }
             
             $output = 
@@ -1158,7 +1173,7 @@ function get_form_item_view($properties) {
                     // get values differently based on the field group
                     switch ($field_group) {
                         case 'standard':
-                            $data = $submitted_form[$field_name] ?? '';
+                            $data = pg_form_standard_shown($field_name, $submitted_form[$field_name] ?? '');
                             // The newest comment is cut before it is escaped, so the cut
                             // never splits an entity or a line break's <br />.
                             if ($field_name == 'newest_comment') {

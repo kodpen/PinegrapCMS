@@ -495,7 +495,7 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if (!$form_wins && isset($standard[$name]) && array_key_exists($name, $row)) {
             $is_standard = true;
             $type        = $standard[$name]['type'];
-            $data        = (string)$row[$name];
+            $data        = (string)pg_form_standard_shown($name, (string)$row[$name]);
         } elseif (isset($custom[$name])) {
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];
@@ -740,6 +740,8 @@ function pg_sw_default_date_format($type, $time_format = null)
 // an empty element holding such a value, or that box, stays, marked hidden
 // and data-pg-empty-wait, for the picker to show when it fills it; an
 // element already so marked is left as it is.
+// A value element that carries the mark itself leaves a note where it stood,
+// so the row around it is judged by its value and not by its label.
 function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
@@ -762,7 +764,7 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             if ($mark !== '' || pg_sw_has_content($open)) continue;
             $html = ($wait && strpos($open, 'data-pg-bind=') !== false)
                 ? substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open))
-                : substr($html, 0, $start) . substr($html, $start + strlen($open));
+                : substr($html, 0, $start) . pg_sw_empty_value_note($open) . substr($html, $start + strlen($open));
             continue;
         }
 
@@ -777,10 +779,17 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             $html = substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open));
             continue;
         }
-        $html = substr($html, 0, $start) . $mark . substr($html, $close[1]);
+        $html = substr($html, 0, $start) . pg_sw_empty_value_note($open) . $mark . substr($html, $close[1]);
     }
 
-    return $html;
+    return str_replace('<!--pg-empty-value-->', '', $html);
+}
+
+// The note pg_sw_hide_empty_fields() leaves in place of an empty element
+// that was the value of the row around it; '' for any other element.
+function pg_sw_empty_value_note($open)
+{
+    return preg_match('/\bclass="[^"]*\bpg-field-value\b/i', $open) ? '<!--pg-empty-value-->' : '';
 }
 
 // An opening tag marked as an empty element waiting for a variant to fill
@@ -825,11 +834,12 @@ function pg_sw_closing_tag($html, $tag, $from)
 
 // What a marked element's value is: the inside of its pg-field-value
 // element (the element itself when it has no closing tag, a picture, or is
-// a player), or the whole of $inner when it has none.
+// a player), or the whole of $inner when it has none; '' when that element
+// was dropped as empty (pg_sw_empty_value_note()).
 function pg_sw_field_value($inner)
 {
     if (!preg_match('#<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\bpg-field-value\b[^"]*"[^>]*>#i', $inner, $m, PREG_OFFSET_CAPTURE)) {
-        return $inner;
+        return (strpos($inner, '<!--pg-empty-value-->') !== false) ? '' : $inner;
     }
     if (pg_sw_is_void_tag($m[1][0])) return $m[0][0];
     $from  = $m[0][1] + strlen($m[0][0]);
@@ -1012,6 +1022,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
@@ -1036,6 +1047,14 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // My account: a volunteer's buttons and forms, with the form token
+        // (widgets_volunteering.php).
+        '__volunteer_shift_actions_html',
+        '__volunteer_offer_actions_html',
+        '__volunteer_hours_form_html',
+        '__volunteer_document_form_html',
+        '__volunteer_calls_form_html',
+        '__volunteer_moves_html',
         // My account: a subscription's action forms, built by
         // subscriptions_account.php with the form token.
         '__subscription_actions_html',
@@ -2082,6 +2101,16 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
     return $record_view && $address > 0;
 }
 
+// Whether the signed-in user may edit every record of a list's form: a staff
+// role, or edit access to the form's folder. The caller asks first whether
+// somebody is signed in.
+function pg_sw_list_viewer_edits($custom_form_page_id)
+{
+    if (defined('USER_ROLE') && USER_ROLE < 3) return true;
+    $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'");
+    return function_exists('check_edit_access') && check_edit_access($folder_id) === true;
+}
+
 // Render a system widget's form_list_view. Loop-area aware:
 //
 //   1. _split_widget_tree pulls the loop_area out of the tree (replaced by a marker).
@@ -2116,7 +2145,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   search_enabled      bool (default false)
 //   search_fields       array<string>  form_fields.name tokens to search on,
 //                                      and columns of the record itself, e.g.
-//                                      reference_code (pg_sw_list_search_columns())
+//                                      reference_code (pg_sw_list_search_columns()),
+//                                      for a visitor where the list shows them
+//                                      (pg_sw_list_search_reads())
 //   empty_message       string         shown when no records match (default: the
 //                                      translated "No records found."); a search
 //                                      that finds nothing says so instead
@@ -2446,21 +2477,28 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($clean) {
             $clean_in = implode(',', $clean);
             $rows = db_items(
-                "SELECT id, name FROM form_fields
+                "SELECT id, name, office_use_only FROM form_fields
                  WHERE page_id = '$custom_form_page_id'
                    AND name IN ($clean_in)"
             );
             $search_field_names = array();
             if (is_array($rows)) {
-                foreach ($rows as $r) {
-                    $search_field_ids[]   = (int)$r['id'];
-                    $search_field_names[] = (string)$r['name'];
-                }
+                foreach ($rows as $r) $search_field_names[] = (string)$r['name'];
             }
             // Names that are no field of the form may be columns of the
             // record, its reference code first.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             $search_columns = pg_sw_list_search_columns($search_fields, $search_field_names, pg_form_payment_ready());
+            $search_reads   = pg_sw_list_search_visitor_reads(
+                $search_columns,
+                is_array($rows) ? $rows : array(),
+                $loop_template,
+                $page_links,
+                isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0,
+                $custom_form_page_id
+            );
+            $search_columns   = $search_reads['columns'];
+            $search_field_ids = $search_reads['field_ids'];
         }
     }
     $search_active = $search_enabled && $search_query !== '' && (!empty($search_field_ids) || !empty($search_columns));
@@ -2482,18 +2520,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             // Editor short-circuit: if the viewer can edit the custom form, they
             // see everything — no per-row audience filter needed.
             $edit_custom_form_access = false;
-            if ($viewer_filter_editor) {
-                if (defined('USER_ROLE') && USER_ROLE < 3) {
-                    $edit_custom_form_access = true;
-                } else {
-                    $custom_form_folder_id = db_value(
-                        "SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'"
-                    );
-                    if (function_exists('check_edit_access') && check_edit_access($custom_form_folder_id) === true) {
-                        $edit_custom_form_access = true;
-                    }
-                }
-            }
+            if ($viewer_filter_editor) $edit_custom_form_access = pg_sw_list_viewer_edits($custom_form_page_id);
 
             if (!$viewer_filter_editor || !$edit_custom_form_access) {
                 $clauses = array();
@@ -2582,30 +2609,34 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_or = array();
-        if ($search_field_ids) {
-            $sf_in  = implode(',', $search_field_ids);
-            // A typed backslash, % or _ is a plain character, not a LIKE escape.
-            $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
-            $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
+        $search_day_format = pg_sw_default_date_format('date');
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
+            $search_or = array();
+            if ($search_field_ids) {
+                $sf_in  = implode(',', $search_field_ids);
+                // A typed backslash, % or _ is a plain character, not a LIKE escape.
+                $q_found = pg_list_search_text_sql('fd_q.data', $text);
+                // Dates are stored as 2027-03-04 and typed as the page prints them.
+                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, $search_day_format);
+                $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
                             AND $q_found)";
-            // On a page in another language, a list that includes its records in
-            // the translation also finds a record by its translated text; the
-            // count and the rows read this one condition.
-            $tr_ids = !empty($cfg['translate_records'])
-                ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $search_query)
-                : array();
-            if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
-        }
-        $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $search_query) : array();
-        if ($record_or && $search_field_ids) {
-            // One set of ids: the server builds it once, while an OR beside
-            // the EXISTS reads the fields again for every record.
-            $record_or = array_merge($record_or, array_slice($search_or, 1));
-            $search_or = array(
-                "forms.id IN (SELECT found_q.id FROM (
+                // On a page in another language, a list that includes its records in
+                // the translation also finds a record by its translated text; the
+                // count and the rows read this one condition.
+                $tr_ids = !empty($cfg['translate_records'])
+                    ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $text)
+                    : array();
+                if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
+            }
+            $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $text) : array();
+            if ($record_or && $search_field_ids) {
+                // One set of ids: the server builds it once, while an OR beside
+                // the EXISTS reads the fields again for every record.
+                $record_or = array_merge($record_or, array_slice($search_or, 1));
+                $search_or = array(
+                    "forms.id IN (SELECT found_q.id FROM (
                      SELECT fd_q.form_id AS id FROM form_data fd_q
                       WHERE fd_q.form_field_id IN ($sf_in)
                         AND $q_found
@@ -2614,11 +2645,14 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                       WHERE forms.page_id = '$custom_form_page_id'
                         AND (" . implode(' OR ', $record_or) . ")
                  ) found_q)");
-        } elseif ($record_or) {
-            $search_or = $record_or;
-        }
-        // Text that can be in none of the columns finds nothing, not every record.
-        $search_where = " AND (" . ($search_or ? implode(' OR ', $search_or) : '0 = 1') . ")";
+            } elseif ($record_or) {
+                $search_or = $record_or;
+            }
+            return $search_or;
+        }, $search_day_format);
+        $search_where = ' AND ' . $search_found['where'];
+        // What only the words find comes after what holds the text as typed.
+        if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
     }
 
     // ── Build search box HTML (rendered above the loop output) ────────────
@@ -3691,9 +3725,10 @@ function pg_sw_page_link_resolve(&$links)
     if ($wanted) {
         foreach (array_keys($wanted) as $page_id) $pages[$page_id] = null;
         $rows = db_items(
-            "SELECT page_id, page_name, page_folder
+            "SELECT page.page_id, page.page_name, page.page_folder,
+                    EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = page.page_id) AS has_form
              FROM page
-             WHERE page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
+             WHERE page.page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
         );
         foreach ((is_array($rows) ? $rows : array()) as $row) $pages[(int)$row['page_id']] = $row;
     }
@@ -3707,6 +3742,7 @@ function pg_sw_page_link_resolve(&$links)
         }
         if ($bin === null) $bin = pg_recycle_bin_folder_ids();
         $links[$token]['base'] = pg_sw_page_link_base($pages[$page_id], $bin);
+        $links[$token]['form'] = !empty($pages[$page_id]['has_form']);
     }
 }
 
@@ -3743,7 +3779,9 @@ function pg_sw_raw_token_value($name, $row, $custom, $extra_raw)
 // format characters, at most 100 characters); an empty or unreadable one is
 // left out, and with none left the bare page opens, which lists everything,
 // as a URL filter with no value does. '#' when there is no page.
-function pg_sw_page_link_url($base, $pairs)
+// $form: the page holds a form, whose fields read a longer value
+// (pg_cf_url_prefill_value()): a long title reaches the form it is asked on.
+function pg_sw_page_link_url($base, $pairs, $form = false)
 {
     $base = (string)$base;
     if ($base === '') return '#';
@@ -3752,7 +3790,9 @@ function pg_sw_page_link_url($base, $pairs)
         $name = pg_sw_url_param_name($name);
         if ($name === '' || !is_scalar($raw)) continue;
         $value = trim((string)$raw);
-        if ($value === '' || pg_sw_url_param_value(array('v' => $value), 'v') !== $value) continue;
+        if ($value === '') continue;
+        if (pg_sw_url_param_value(array('v' => $value), 'v') !== $value
+            && (!$form || pg_cf_url_prefill_value(array('v' => $value), 'v') !== $value)) continue;
         $query[] = rawurlencode($name) . '=' . rawurlencode($value);
     }
     return $query ? $base . '?' . implode('&', $query) : $base;
@@ -3770,6 +3810,7 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
     $values = array();
     foreach ((array)$links as $token => $link) {
         $base  = isset($link['base']) ? (string)$link['base'] : '';
+        $form  = !empty($link['form']);
         $pairs = array();
         $defer = array();
         if ($base !== '' && !empty($link['params']) && is_array($link['params'])) {
@@ -3785,8 +3826,8 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
             }
         }
         $values[$token] = ($base !== '' && pg_sw_finish_active() && pg_sw_page_link_has_row($link))
-            ? pg_sw_page_link_defer($base, $defer)
-            : h(pg_sw_page_link_url($base, $pairs));
+            ? pg_sw_page_link_defer($base, $defer, $form)
+            : h(pg_sw_page_link_url($base, $pairs, $form));
     }
     return $values;
 }
@@ -3818,10 +3859,11 @@ function pg_sw_page_link_has_row($link)
 // characters (base64 with '.', '_' and '~' for '+', '/' and '='), so it
 // passes every fill and h() unchanged, with this request's nonce, so a
 // value shaped like one is text. $pairs: array(name, row token or '', the
-// record's value) each, in the link's order.
-function pg_sw_page_link_defer($base, $pairs)
+// record's value) each, in the link's order; $form as pg_sw_page_link_url()
+// takes it.
+function pg_sw_page_link_defer($base, $pairs, $form = false)
 {
-    $json = json_encode(array((string)$base, array_values($pairs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode(array((string)$base, array_values($pairs), $form ? 1 : 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return 'pgpl-' . pg_sw_marker_nonce() . '-' . strtr(base64_encode((string)$json), '+/=', '._~') . '-';
 }
 
@@ -3836,7 +3878,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
     if (strncmp($placeholder, $head, strlen($head)) !== 0 || substr($placeholder, -1) !== '-') return '';
     $json = base64_decode(strtr(substr($placeholder, strlen($head), -1), '._~', '+/='), true);
     $data = ($json === false) ? null : json_decode($json, true);
-    if (!is_array($data) || count($data) !== 2 || !is_string($data[0]) || !is_array($data[1])) return '';
+    if (!is_array($data) || count($data) !== 3 || !is_string($data[0]) || !is_array($data[1])) return '';
 
     $pairs = array();
     foreach ($data[1] as $pair) {
@@ -3848,7 +3890,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
         }
         $pairs[(string)$pair[0]] = $value;
     }
-    return h(pg_sw_page_link_url($data[0], $pairs));
+    return h(pg_sw_page_link_url($data[0], $pairs, !empty($data[2])));
 }
 
 // $html with every link placeholder of $nonce still standing (a link no list
@@ -4992,6 +5034,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $logged_in = $viewer['signed_in'];
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
+    if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note']);
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5172,7 +5215,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             + pg_sw_list_account_subscription_rows($values['account_id'], $extras['subscriptions'])
             + pg_sw_list_account_credit_rows($values['account_id'], $extras['store_credit']['cards'])
             + pg_sw_list_account_ticket_rows($values['account_id'], $extras['tickets'])
-            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering']));
+            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering'])
+            + pg_sw_list_account_volunteer_rows($values['account_id'], $extras['volunteer_programmes']));
     }
 
     // ── No loop_area — render entire tree once with account tokens ─────────
@@ -9631,7 +9675,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__order_total^^           formatted with currency symbol
 //   ^^__order_subtotal^^        formatted
 //   ^^__order_discount^^        formatted
-//   ^^__order_tax^^             formatted
+//   ^^__order_tax^^             formatted; "... included" where the prices hold it
 //   ^^__order_shipping^^        formatted (shipping cost)
 //   ^^__order_surcharge^^       formatted (card surcharge)
 //   ^^__order_item_count^^      # of distinct line items
@@ -9692,8 +9736,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     binds no link gets a card listing them after the widget; one that
 //     binds a document link but not the KVKK copy gets that line in a card
 //     of its own.
-//     __withdrawal_deadline    last day of the right of withdrawal (14 days
-//                              from the last delivery; date text)
+//     __withdrawal_deadline    last day of the right of withdrawal (the legal
+//                              period from the last delivery; date text)
 //     visibility flags: has_withdrawal_deadline, withdrawal_deadline_firm,
 //     withdrawal_deadline_estimated, withdrawal_ended (the last three never
 //     two at once). None in the receipt e-mail; the card after the widget
@@ -9738,6 +9782,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_image_alt^^        alt text (short_description ?: name)
 //   ^^__item_qty^^              quantity
 //   ^^__item_price^^            unit price, formatted
+//   ^^__item_original_price^^   the unit price an offer lowered, formatted; empty when none did
 //   ^^__item_total^^            line total, formatted
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
@@ -10068,12 +10113,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_line_preorder = pg_order_item_preorder_ready();
     $item_rows = db_items(
         "SELECT oi.id AS item_id, oi.product_name,
-                oi.quantity, oi.price, oi.ship_to_id,
-                p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
+                oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
+                p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
-                p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
+                p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
                 st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "
@@ -10086,6 +10131,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    // The price before an offer is looked up only for a design that shows it.
+    $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
     $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
@@ -10093,6 +10140,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             $qty        = (int)$r['quantity'];
             $unit_cents = (int)$r['price'];
             $line_cents = $unit_cents * $qty;
+            $was_cents  = $_ov_was_named
+                ? pg_sw_order_item_was_minor($order, $r, $order_charged['charged_currency'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')
+                : null;
 
             $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
 
@@ -10130,6 +10180,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'unit_cents'        => $unit_cents,
                 'line_cents'        => $line_cents,
                 'unit_price'        => $fmt_money($unit_cents),
+                'original_price'    => $was_cents !== null ? $fmt_money($was_cents) : '',
                 'line_total'        => $fmt_money($line_cents),
                 'image'             => $image_url,
                 'url'               => $item_url,
@@ -10443,7 +10494,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Order Notes cards (etc.) vanish on orders that don\'t have
     // shipping or notes, instead of rendering as empty stubs.
     // ── Cancellation policy resolution ─────────────────────────────────
-    // Three gates control whether the cancel UI surfaces on this order:
+    // These gates control whether the cancel UI surfaces on this order:
     //   0. Reader: the signed-in owner on the site, as cancel_order.php
     //      refuses anybody else (not a guest who has just ordered, not
     //      the receipt e-mail).
@@ -10451,25 +10502,27 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
     //      is refused through pg_order_status_move()).
-    //   3. (optional) Pre-shipment: when ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED
-    //      is true (default), a recorded tracking code locks it.
+    //   3. Nothing of it was handed over, used or begun
+    //      (pg_customer_order_cancel_answer()).
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
     $_ov_cancel_allowed = !$shop_off && pg_customer_cancel_on();
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
-    // This widget is the CUSTOMER's view, so the guard always applies here.
-    // Must stay in lockstep with process_order_cancellation()'s guard — the
-    // shared _order_has_shipped() helper is what keeps the button's visibility
-    // and the endpoint's answer from disagreeing.
-    if ($_ov_can_cancel && (!defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED') || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false)) {
-        if (_order_has_shipped($order_id)) $_ov_can_cancel = false;
+    // This widget is the CUSTOMER's view, so it asks what the cancellation
+    // asks: the page never offers what the post would refuse, and says why.
+    $_ov_cancel_closed = '';
+    if ($_ov_can_cancel) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
+        $_ov_can_cancel = $_ov_cancel_answer['can'];
+        $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
     // success/failure notice token. Values: '1' (success), 'already',
-    // 'shipped'. Missing = nothing to show.
+    // 'shipped', 'closed'. Missing = nothing to show.
     $_ov_cancel_flash = (isset($_GET['cancelled']) && is_scalar($_GET['cancelled'])) ? (string)$_GET['cancelled'] : '';
 
     // ── Returns (includes/fn/returns.php) ──────────────────────────────
@@ -10503,6 +10556,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // given the returns card, shown while the setting is on
     // (show_returns_card, widgets_parts.php).
 
+    // The offers applied to the order, read only for a design that lists them
+    // or asks whether there are any.
+    $_ov_offer_rows = (strpos($tree_json, 'has_applied_offers') !== false || strpos($tree_json, 'order.offers') !== false)
+        ? pg_sw_list_offer_rows(pg_sw_list_order_applied_offers((int)$order['id'])) : array();
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10523,6 +10581,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_installment_charges'  => (int)$order['installment_charges'] > 0,
         // Totals row flags (parallel to express_order)
         'has_discount'             => (int)$order['discount']  > 0,
+        'has_applied_offers'       => $_ov_offer_rows !== array(),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10633,6 +10692,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'send_to'  => pg_sw_order_view_send_to(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : (defined('PATH') ? PATH : '/')),
     );
     $_ov_sw_path = (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software');
+    if (!$_ov_can_cancel) pg_sw_order_cancel_drop($tree_decoded);
     pg_sw_order_cancel_wire($tree_decoded, $_ov_form_ctx + array('action' => $_ov_sw_path . '/cancel_order.php'));
     pg_sw_order_return_form_wire($tree_decoded, array_merge($_ov_form_ctx, array(
         'action'  => $_ov_sw_path . '/order_return.php',
@@ -10680,7 +10740,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows);
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows
+            + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
     // Build loop output
@@ -10697,6 +10758,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 '__item_name'              => h($item['name']),
                 '__item_qty'               => h((string)$item['qty']),
                 '__item_price'             => h($item['unit_price']),
+                '__item_original_price'    => h($item['original_price']),
                 '__item_total'             => h($item['line_total']),
                 '__item_image'             => h($item['image']),
                 // New: identifiers + alternate display names
@@ -10764,7 +10826,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // ── Totals breakdown (raw + formatted) ────────────────────────
         '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
         '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => $fmt_money((int)$order['tax']),
+        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
         '__order_shipping'   => $fmt_money((int)$order['shipping']),
         '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
 
@@ -10779,9 +10841,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         //   ^^__cancel_form^^ wherever they want the form. Wrapped in
         //   visibility binding (eo_visible_if='can_cancel') so the form
         //   element disappears when policy disallows cancel.
-        // __cancel_status: pre-built alert block shown after the redirect
-        //   from cancel_order.php (?cancelled=1 success / =shipped error /
-        //   =already info). Empty string when no flash present.
+        // __cancel_status: pre-built alert block: why the order may not be
+        //   cancelled any more, or the notice after the redirect from
+        //   cancel_order.php (?cancelled=1 success / =already info / …).
         // Empty while the order may not be cancelled here, for a token
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
@@ -10789,7 +10851,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             (string)$order['payment_method'],
             (int)$order['total']
         ) : '',
-        '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash),
+        '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 
         // ── Returns ───────────────────────────────────────────────────
         // __return_form: the request form, one per delivery that still has
@@ -10912,6 +10974,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The timeline part's look; an e-mail carries it inline (widgets_parts.php).
     $_ov_css = (empty($sw_ctx['email']) && strpos($static_html . $loop_template, 'pg-ov-timeline') !== false)
         ? _pg_widget_layout_css_once() : '';
+
+    // A layout with a cancel form but no place for its notices (a design
+    // older than __cancel_status) says why the form is gone above itself.
+    if (($_ov_cancel_closed !== '') && strpos(($static_html !== '') ? $static_html : $loop_template, '^^__cancel_status^^') === false
+        && (($_ov_cancel_flash !== '') || (preg_match('/can_cancel|__cancel_form|order_cancel_submit/', $_ov_tree_cond) === 1))) {
+        $_ov_css .= '<div class="container pt-3">' . $_ov_cancel_closed . '</div>';
+    }
 
     // The order this session just completed carries its purchase's event id
     // for a browser pixel pasted on the site (includes/fn/ad_conversions.php);
@@ -11248,6 +11317,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                 $cf_field_map[$cf_sms_key]['_pg_cf_sms_dropped'] = 1;
             }
         }
+        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_liveform, $cf_url_values);
         pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
         // The types and the size beside every file box.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
@@ -11259,6 +11329,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // Ids are final now, including the ones invented above, so a label that
     // names nothing can be pointed at the control beside it.
     pg_cf_link_labels($tree_decoded);
+    // A hint under a control is read with it.
+    pg_cf_link_hints($tree_decoded);
     // A control set to offer articles (_cf.suggest_folder) asks
     // article_suggest.php as the visitor types; not in an e-mail, the SEO
     // pass or the editor's Preview. A form without one costs one strpos().
@@ -11298,7 +11370,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // form designed without the block gets one before its submit button.
     if ($cf_sections['captcha'] !== '') pg_cf_ensure_section($tree_decoded, 'captcha');
     pg_cf_apply_section_bindings($tree_decoded, $cf_sections);
-    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, $cf_payment['html'], lang('Payment'));
+    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, pg_form_payment_ruled($cf_payment['html'], $form_page_id, pg_cf_field_map($form_page_id)), lang('Payment'));
 
     // "Step" breaks split the controls into fieldsets shown one at a time;
     // a form without one is left exactly as it was.

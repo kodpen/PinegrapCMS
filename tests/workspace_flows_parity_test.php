@@ -2303,7 +2303,7 @@ function workspace_flows_parity_table()
 			array(array('contact_group.joined'), 3, 'event trigger box: a contact joins a contact group, one start per contact, narrowed to one group'),
 			array(array('calendar_event.reserved', 'credit.issued', 'credit.expired', 'referral.rewarded'), 3, 'event trigger box: shop webhook events about people (with the shop only; store credit once its tables exist, a referral\'s reward once the referral step ran): a reserved calendar event, store credit and a referral\'s reward about the customer\'s contact'),
 			array(array('customer.consent_changed', 'mail.bounced', 'whatsapp.received', 'campaign.sent', 'user.created'), 3, 'event trigger box: people webhook events: a consent laid out flat, a bounce named by its address\'s contact (pg_event_workspace_payload()), a customer\'s WhatsApp message by its number\'s contact, a campaign for the e-mail right, a user account for the managers'),
-			array(array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected'), 3, 'event trigger box: ERP events (with the ERP only), kept from erp_event(); an overdue invoice when the overdue reminders first list it, an incoming e-document when it is first kept; a receipt for the ERP cash right'),
+			array(array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected', 'erp.quote.change_requested'), 3, 'event trigger box: ERP events (with the ERP only), kept from erp_event(); an overdue invoice when the overdue reminders first list it, an incoming e-document when it is first kept; a receipt for the ERP cash right'),
 			array(array('page.created', 'page.updated'), 3, 'event trigger box: a page made or changed, checked against the pages the creator\'s tag resolves (ws_events_creator_sees())'),
 			array(array('course.completed'), 3, 'event trigger box: a member completed a course (once the courses tables exist), about the member\'s contact'),
 			array(array('shipment.problem', 'shipment.problem_resolved'), 3, 'event trigger box: a delivery problem found on a parcel or settled by a later status (with the shop, once the problems table exists), about its order, narrowed to one kind'),
@@ -2442,6 +2442,7 @@ function workspace_flows_parity_table()
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
+			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
 			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
@@ -2747,6 +2748,9 @@ function test_workspace_flows_parity_rule_reads_are_known()
 	foreach (workspace_flows_parity_cases(workspace_flows_parity_source('ws_scheduled_rules_hold')) as $kind => $code) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads($code, 'rule'), $input[$kind] ?? array())), 'ws_scheduled_rules_hold() reads of a ' . $kind . ' rule only what the form takes');
 	}
+
+	// Written by the conversion of an e-mail campaign profile, never by the form.
+	$input['event'][] = 'profile_id';
 
 	foreach (array('ws_scheduled_next_run' => 'at', 'ws_events_rule_matches' => 'event', 'ws_scheduled_joined' => 'join') as $function => $kind) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads(workspace_flows_parity_source($function), 'rule'), array_merge($input[$kind], array('type')))), $function . '() reads of a ' . $kind . ' rule only what the form takes');

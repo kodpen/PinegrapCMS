@@ -103,7 +103,7 @@ db(
 // it the campaign waits for a person. While a right cannot be read nothing is
 // sent, and the next run asks again.
 pg_email_campaign_held_bells_prune();
-pg_email_campaign_held_reasons_prune();
+pg_campaign_held_reasons_prune('email');
 
 if (!pg_email_campaigns_hold_without_right($email_campaign_job_log_user)) {
     error_log('email_campaign_job: the right of a campaign\'s scheduler could not be read; the next run tries again');
@@ -129,7 +129,8 @@ pg_email_campaigns_pick_due((int) $number_of_emails, $email_campaign_job_log_use
 // reading the recipient and handing the message to email(). Returns the
 // email() properties and the reference code the recipient row is stamped
 // with, or null when the recipient of a commercial campaign has opted out
-// since the campaign was created; the caller deletes that recipient.
+// since the campaign was created, or is asked back while its account is
+// disabled; the caller deletes that recipient.
 function email_campaign_job_prepare($email_recipient)
 {
     // A commercial recipient who opted out since the campaign was created
@@ -150,6 +151,11 @@ function email_campaign_job_prepare($email_recipient)
         ($email_recipient['purpose'] == 'commercial')
         and pg_iys_email_refused($email_recipient['email_address'])
     ) {
+        return null;
+    }
+
+    // A review request or an abandoned cart reminder to a disabled account.
+    if (pg_email_campaign_account_disabled($email_recipient['action'], $email_recipient['email_address'])) {
         return null;
     }
 
@@ -184,7 +190,7 @@ function email_campaign_job_prepare($email_recipient)
 
         // If this email campaign was created due to a calendar event being reserved, then add fields for that.
         if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $calendar_event = get_calendar_event($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
+            $calendar_event = pg_calendar_event_reserved($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
 
             // Add field for calendar event date and time range.
             $fields[] = array(

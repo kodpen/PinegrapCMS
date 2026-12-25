@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
@@ -70,6 +71,9 @@ function get_order_receipt_in_plain_text_content($order_id)
 
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    // Whether the order's prices hold their tax: it is then said, not added.
+    $include_tax = pg_order_include_tax($order_id);
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -223,7 +227,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     products.form_label_column_width,
                     products.form_quantity_type,
                     products.inventory,
-                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
@@ -272,9 +276,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                 
                 // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to full description
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                    $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                    $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                     
-                    $short_description = pg_product_pair_name($short_description, pg_tr_data_text((string) $calendar_event['name']) . ' - ' . $calendar_event['date_and_time_range']);
+                    $short_description = pg_product_pair_name($short_description, pg_product_pair_name(pg_tr_data_text((string) $calendar_event['name']), html_entity_decode($calendar_event['date_and_time_range'], ENT_QUOTES, 'UTF-8')));
                 }
 
                 // "Pre-order, ships from <date>" when the line was sold on
@@ -316,8 +320,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
                 $output_recurring_schedule = '';
                 
-                // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule
-                if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                // if the line's payment schedule is to be told, then output recurring schedule
+                if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                     $output_recurring_number_of_payments = '';
 
                     // if the number of payments is not 0, then show the number of payments
@@ -696,10 +700,10 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_tax = 0;
         }
         
-        $grand_total = $grand_total + $grand_tax;
+        $grand_total += $include_tax ? 0 : $grand_tax;
 
         $output_grand_tax =
-            lang('Tax') . ': ' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+            lang('Tax') . ': ' . pg_order_tax_words($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
     }
 
     // if there was at least one shipping recipient for this order, output grand shipping total
@@ -802,9 +806,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $payment_period['tax'] = 0;
                     }
                     
-                    $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                    $payment_period_total = $payment_period['subtotal'] + ($include_tax ? 0 : $payment_period['tax']);
 
-                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . pg_order_tax_words($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
                     
                 // else there is no tax to show, so just update total
                 } else {
@@ -1114,6 +1118,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .
-        $output_auto_registration;
+        $output_auto_registration .
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
 }
 ?>
