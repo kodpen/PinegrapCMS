@@ -998,6 +998,12 @@ function ws_events_rule_matches($rule, $event, $payload)
         return false;
     }
 
+    // The flow does the e-mail profile's work, and the profile sends nothing
+    // for a shipment recorded with the e-mail kept back.
+    if (((int) ($rule['profile_id'] ?? 0) > 0) && ws_events_untold($payload)) {
+        return false;
+    }
+
     if ($rule['type'] === 'row') {
         return function_exists('ws_flow_row_rule_matches') && ws_flow_row_rule_matches($rule, $payload);
     }
@@ -1033,6 +1039,19 @@ function ws_events_rule_matches($rule, $event, $payload)
 function ws_events_untracked($payload)
 {
     return !empty(((array) $payload)['untracked']);
+}
+
+/**
+ * Is it a shipment recorded with the customer's e-mail kept back
+ * (pg_order_ship_untold())? Everybody hears it but a flow an e-mail campaign
+ * profile became. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untold($payload)
+{
+    return !empty(((array) $payload)['untold']);
 }
 
 /**

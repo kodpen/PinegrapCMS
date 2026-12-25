@@ -50,7 +50,8 @@ function pg_announce($event, $data = array(), $options = array())
 
     // The workspace hears about it first, and whether or not the API is here:
     // a site with no webhooks still wants the new order in its channel.
-    pg_event_record($event, (array) $data);
+    // The option kept is what its copy alone says, never a webhook's body.
+    pg_event_record($event, (array) ($options['kept'] ?? array()) + (array) $data);
 
     if (!isset($options['listeners']) || $options['listeners']) {
         pg_announce_listeners($event, $data);

@@ -633,6 +633,7 @@ switch ($_REQUEST['action'] ?? '') {
         // to match the quantity ordered, less what was refunded before it
         // was sent.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
         $sent_items = pg_shipping_full_items(pg_pack_items_refunded((array) db_items(
             "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id'"), $ship_to_id));
 
@@ -677,7 +678,7 @@ switch ($_REQUEST['action'] ?? '') {
                     'tracking_numbers' => array($recorded['number']),
                     'ship_date'        => null,
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
-                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false));
+                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
         }
 

@@ -656,3 +656,17 @@ function pg_order_ship_flows_only($recipient, $mails_customer)
 {
     return $mails_customer && !empty($recipient['shipped']) && empty($recipient['new_tracking_number']);
 }
+
+/**
+ * Was this address's new number recorded with the shipping e-mail kept back?
+ * The event's kept copy then says so (untold), and a flow an "Order Shipped"
+ * e-mail profile became does not start for it (ws_events_untold()). Pure.
+ *
+ * @param  array $recipient      update_order()'s recipient: shipped
+ * @param  bool  $mails_customer false for an order whose marketplace tells its buyer
+ * @return bool
+ */
+function pg_order_ship_untold($recipient, $mails_customer)
+{
+    return !$mails_customer || empty($recipient['shipped']);
+}

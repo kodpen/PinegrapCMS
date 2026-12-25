@@ -987,7 +987,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         'ship_to_id'    => $ship_to_id,
         'delivery_date' => $day,
         'parcels'       => pg_shipment_api_parcels($ship_to_id),
-    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))));
+    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))), array('kept' => empty($opts['notify']) ? array('untold' => 1) : array()));
 
     if (!empty($opts['notify'])) {
 

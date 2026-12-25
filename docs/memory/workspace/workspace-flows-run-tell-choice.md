@@ -18,4 +18,5 @@ description: The start box's "Tell me" choice (every run / only failures / never
   - success → told only if the line's choice is `every`: its own alone (or as the root), the root's when it folds into the root's line. A root set to `failures` therefore has a chain line only once something in it failed.
 - Asked in `ws_flow_run_tell_chain()` after the fold check, and in `ws_flow_run_tell_owner()` for a run told alone (another owner's chained flow: its own choice).
 - Default every run for every start kind: running sites change nothing until the owner chooses (an "only failures" default for time/event starts was refused, `workflow/decisions-made-workspace-4.md`).
+- A flow made from an e-mail campaign profile (by a person, the update or a new installation) is written with `failures` (`pg_profile_flow_start()`). That is no change of the default: the profile told nobody of each e-mail it sent, so a line per e-mail would be new to the shop. The choice stands in the start box and can be changed; flows that exist are not touched.
 - Tests `tests/workspace_flow_run_tell_choice_test.php`, `workspace_flows_canvas_test.php` (`…_start_box_tell_choice`).

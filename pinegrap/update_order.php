@@ -431,7 +431,12 @@ function update_order($request, $locked = false) {
 
         require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 
-        pg_announce('order.shipped', $shipped_payload, array('listeners' => false));
+        // Webhooks hear every number alike; the kept copy says when this save
+        // keeps the shipping e-mail back.
+        pg_announce('order.shipped', $shipped_payload, array(
+            'listeners' => false,
+            'kept'      => pg_order_ship_untold($shipped_recipient, $mails_customer) ? array('untold' => 1) : array(),
+        ));
 
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.
