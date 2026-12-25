@@ -547,7 +547,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
                 "SELECT
                     products.id, products.name, products.short_description, products.address_name,
                     products.image_name, products.price, products.selection_type,
-                    products.inventory, products.inventory_quantity, products.backorder
+                    products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder
                     " . pg_sw_entity_select('product', 'products') . ",
                     wishlist_items.added_at
                 FROM wishlist_items

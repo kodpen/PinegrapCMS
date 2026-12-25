@@ -33,6 +33,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
 
 $pg_shop = new PDO('sqlite::memory:');
 $pg_shop->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

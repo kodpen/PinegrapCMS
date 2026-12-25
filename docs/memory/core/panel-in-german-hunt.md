@@ -24,6 +24,6 @@ module: software_languages
 - A flow's "At a time" box writes 23.12.2026, not the stored 2026-12-23.
 
 ## What was left?
-- `ERP` and Visitors write a number date as the site's Date Format setting says (22/12/2026); amounts carry their sign in front in every language.
+- `ERP` and Visitors write a number date as the site's Date Format setting says (22/12/2026); amounts carry their sign where the panel's language writes it ([[currency-sign-by-language]]).
 - Not opened: dialogs behind buttons, the designer beyond its start screen, the Artifact Canvas, a return's own screen, courses.
 - `tests/lang_pack_german_words_test.php` keeps the wordings above.

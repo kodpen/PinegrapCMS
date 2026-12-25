@@ -70,6 +70,19 @@ function ws_change_decision_left_out($type, $named = true)
 }
 
 /**
+ * The fields a decision names without their value, before or after: a
+ * person's address is not told to a channel, that it was changed is. The
+ * person's own talk with an assistant keeps the values. Pure.
+ *
+ * @param string $type
+ * @return string[]
+ */
+function ws_change_decision_unsaid($type)
+{
+    return ((string) $type === 'user') ? array('email') : array();
+}
+
+/**
  * Which fields a change says it changed where its record goes by kind and
  * number only (ws_change_decision_named()): their labels, no value. Pure, but
  * for lang().

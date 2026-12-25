@@ -179,7 +179,7 @@ function pg_booking_manage_find($id, $token, $now)
     $row = pg_booking_message_row((int) $id);
 
     if (!$row || ((string) $row['status'] === 'held')
-        || !pg_booking_manage_token_valid((string) $token, (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        || !pg_booking_manage_token_valid((string) $token, $row, pg_booking_key(), $now)) {
         return null;
     }
 
@@ -204,7 +204,7 @@ function pg_booking_manage_ended($id, $token, $now)
     $row = pg_booking_message_row((int) $id);
 
     return $row && ((string) $row['status'] !== 'held')
-        && pg_booking_manage_token_ended((string) $token, (string) $row['manage_token'], (int) $row['end_at'], $now);
+        && pg_booking_manage_token_ended((string) $token, $row, pg_booking_key(), $now);
 }
 
 /**
@@ -385,15 +385,14 @@ function pg_booking_manage_cancel($row, $now)
 /**
  * Moves a booking to a new start under the staff member's lock: another
  * live booking overlapping the new time with the service's buffers refuses
- * it, then one UPDATE moves start, end and slot from the times read and
- * stores the new link's hash (the link follows end_at). 1062 on the unique
- * key is "just taken".
+ * it, then one UPDATE moves start, end and slot from the times read. The
+ * booking's link stays as it is. 1062 on the unique key is "just taken".
  *
  * @param array $row
  * @param array $service booking_services row
  * @param int   $start
  * @param int   $now
- * @return array answer 'ok' / 'taken' / 'changed' / 'error', token
+ * @return string 'ok', 'taken', 'changed' or 'error'
  */
 function pg_booking_manage_move($row, $service, $start, $now)
 {
@@ -404,22 +403,20 @@ function pg_booking_manage_move($row, $service, $start, $now)
     $lock = pg_booking_lock_name($staff_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
-        return array('answer' => 'error', 'token' => '');
+        return 'error';
     }
 
     pg_booking_clear_expired_hold($staff_id, $start, $now);
 
     if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, $id), $now))) {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
-        return array('answer' => 'taken', 'token' => '');
+        return 'taken';
     }
 
-    $token = pg_booking_manage_token($id, $end, pg_booking_key());
-
     $result = db_q(
-        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, manage_token = ?, updated_at = ?
+        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
         WHERE id = ? AND status = ? AND start_at = ?",
-        array($start, $end, $start, ($token !== '') ? hash('sha256', $token) : '', (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+        array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
 
     $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
@@ -430,18 +427,18 @@ function pg_booking_manage_move($row, $service, $start, $now)
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
     if ($answer !== 'ok') {
-        return array('answer' => ($answer === 'taken') ? 'taken' : (($answer === 'changed') ? 'changed' : 'error'), 'token' => '');
+        return in_array($answer, array('taken', 'changed'), true) ? $answer : 'error';
     }
 
     pg_booking_changed($id, 'rescheduled', true, $row);
     pg_booking_staff_bell($id, 'rescheduled');
 
-    return array('answer' => 'ok', 'token' => $token);
+    return 'ok';
 }
 
 /**
- * What the page says after a move (pure). The link changes with the time, so
- * a guest no e-mail goes to is told to keep the address they are at.
+ * What the page says after a move (pure). A guest no e-mail goes to is told
+ * that the link they have stays good.
  *
  * @param bool $mailed pg_booking_message_mailed()
  * @return string plain text
@@ -450,7 +447,7 @@ function pg_booking_manage_moved_text($mailed)
 {
     return $mailed
         ? lang('Your booking has been moved. An e-mail with the new time is on its way.')
-        : lang('Your booking has been moved. Keep the address of this page: an earlier link no longer opens the booking.');
+        : lang('Your booking has been moved. The link you have opens it as before.');
 }
 
 /**
@@ -531,8 +528,8 @@ function pg_booking_customer_view_rows($rows, $now)
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
                 'manage_url' => '', 'manage_label' => '', 'ics_url' => '', 'note' => '',
             );
-            $url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
-            if (($url !== '') && ((string) $row['manage_token'] !== '')) {
+            $url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (string) $row['manage_token']) : '';
+            if ($url !== '') {
                 $rights = pg_booking_manage_rights($row, $policy, $now);
                 $view['manage_url'] = $url;
                 $view['manage_label'] = $rights['cancel'] ? lang('Change or cancel')

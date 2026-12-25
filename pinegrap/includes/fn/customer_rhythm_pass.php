@@ -802,7 +802,7 @@ function pg_customer_rhythm_pass_available($ids)
     $backorder = pg_schema_has('products', 'backorder') ? 'backorder' : '0 AS backorder';
 
     foreach (array_chunk(array_map('intval', $ids), 1000) as $chunk) {
-        foreach (db_items("SELECT id, enabled, selection_type, inventory, inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+        foreach (db_items("SELECT id, enabled, selection_type, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
             $available[(int) $row['id']] = pg_customer_rhythm_product_available($row);
         }
 
@@ -1273,7 +1273,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
     // Written whole, then moved, so a run killed while writing leaves the
     // last good state and its place behind.
-    $temp = $path . '.' . getmypid();
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temp, serialize($state)) !== false) {
         @rename($temp, $path);

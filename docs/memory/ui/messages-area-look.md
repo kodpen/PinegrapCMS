@@ -20,7 +20,7 @@ module: messages_area
 - Owner (2026-11-13, #2276 in the agent channel): "Sonuç kısmı biraz daha dolmalı bir bar gibi olabilir". `pg_messages_progress_html()`: a slim bar (120 px, shrinking on a phone) of the done share, the figure beside it ("1 / 2 · 50%"), the delivery note under them; teal when complete. Campaigns' Result, Sends' campaign rows and a queued SMS campaign (texts the provider took of those queued).
 
 ## How do the Channels cards stay even?
-- `div.pg-messages-channels` is a grid, two columns and `grid-auto-rows: 1fr` from 768 px (one column, rows as tall as their text, below), the pill on the title line, inside a padded `pg-card pg-messages-card`. Each card is an `a.pg-card-inner.pg-messages-channel`.
+- `div.pg-messages-channels` is a grid, two columns and `grid-auto-rows: 1fr` from 768 px (one column, rows as tall as their text, below), the pill on the title line or, if too long, under the name, inside a padded `pg-card pg-messages-card`. Each card is an `a.pg-card-inner.pg-messages-channel`.
 
 ## Which old screens are still inside the area?
 - Never carried over as they are; each is redrawn from `messages-area-drawing/messages-area.html` (removed once built; in git at `592ad1f18a`) by the step named.

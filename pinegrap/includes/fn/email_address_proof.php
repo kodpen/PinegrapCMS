@@ -446,10 +446,10 @@ function pg_eap_moved_contact(array $parsed)
             audit_log.entity_type = 'contact'
             AND audit_log.action = 'update'
             AND audit_log.created_at >= ?
-            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE contacts.email_address = ?)
+            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE " . pg_email_address_sql('contacts.email_address', $parsed['n']) . ")
             " . (($contact_id > 0) ? "AND audit_log.entity_id = '" . $contact_id . "'" : '') . "
         ORDER BY audit_log.entity_id",
-        array(max(0, (int) $parsed['t'] - 300), (string) $parsed['n']));
+        array(max(0, (int) $parsed['t'] - 300)));
 
     if ($result instanceof mysqli_result) {
         while ($row = mysqli_fetch_assoc($result)) {
@@ -483,7 +483,7 @@ function pg_eap_confirm($old, $new, $contact_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 
     $ids = pg_contacts_going_along(
-        db_items("SELECT id, first_name FROM contacts WHERE email_address = '" . e($old) . "' ORDER BY id"),
+        db_items("SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $old) . " ORDER BY id"),
         $contact_id);
 
     if (!$ids) {
@@ -496,7 +496,7 @@ function pg_eap_confirm($old, $new, $contact_id)
     if (@mysqli_query(db::$con,
         "UPDATE contacts
         SET email_address = '" . e($new) . "', timestamp = UNIX_TIMESTAMP()
-        WHERE (email_address = '" . e($old) . "') AND (id IN (" . implode(', ', $ids) . "))") === false) {
+        WHERE (" . pg_email_address_sql('email_address', $old) . ") AND (id IN (" . implode(', ', $ids) . "))") === false) {
         error_log('Pinegrap: e-mail address confirmation failed: ' . mysqli_error(db::$con));
         return false;
     }

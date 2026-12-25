@@ -154,13 +154,21 @@ $list = pg_list_table_printed(array('list' => 'view_returns', 'columns' => $colu
 $output_not_ready = $ready ? '' : '
                 <div class="alert theme-warning" role="status">' . h(lang('Returns are not installed yet: the database has to be updated first.')) . '</div>';
 
+// What the returns brought back, apart from the list's filter.
+$output_goods = '';
+
+if ($ready) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
+    $output_goods = pg_return_goods_card($user, time());
+}
+
 $output_limit = (count($rows) >= PG_RETURN_PANEL_LIMIT) ? '
                 <p class="small fg-secondary">' . h(lang(array('string' => 'The newest {var:1} returns are shown. Choose a status to narrow the list.', 'vars' => array(PG_RETURN_PANEL_LIMIT)))) . '</p>' : '';
 
 // The customers' side is switched off: staff are reminded that only the
 // requests they record or that came through the API will show up.
 $output_customer_switch = (pg_returns_customer_enabled() || !$ready) ? '' : '
-                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account yet. The switch is ECOMMERCE_ORDER_RETURNS_ALLOWED in the site\'s configuration file.')) . '</div>';
+                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account.')) . ' <a href="#settings/commerce/pgset-store">' . h(lang('Switch it on in Site Settings')) . '</a></div>';
 
 echo
     pg_page_shell(array(
@@ -189,6 +197,7 @@ echo
                     pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
                 ),
             )) . '
+            ' . $output_goods . '
             ' . $output_limit . '
             <form name="form" action="view_returns.php" method="post">
                 ' . get_token_field() . '

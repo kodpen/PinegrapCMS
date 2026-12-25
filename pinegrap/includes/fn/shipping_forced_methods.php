@@ -65,3 +65,45 @@ function pg_forced_shipping_unserved_text($line)
         'string' => 'Sorry, no shipping method can deliver {var:1} to this address right now. Please remove it or change the address.',
         'vars' => array(($name === '') ? lang('an item') : $name)));
 }
+
+/**
+ * The products of a recipient that may not go to the address, by name. Two
+ * lines of one product name it once.
+ *
+ * @param array         $items   order lines: product_id, name, short_description
+ * @param string        $country
+ * @param string        $state
+ * @param callable|null $goes    tells whether a product may go there,
+ *                               validate_product_for_destination() when null
+ * @return array plain text
+ */
+function pg_shipping_refused_names($items, $country, $state, $goes = null)
+{
+    $goes = ($goes === null) ? 'validate_product_for_destination' : $goes;
+    $names = array();
+
+    foreach ((array) $items as $item) {
+        if (!call_user_func($goes, $item['product_id'], $country, $state)) {
+            $names[(int) $item['product_id']] = pg_product_pair_name($item['name'], $item['short_description']);
+        }
+    }
+
+    return array_values($names);
+}
+
+/**
+ * What the shopper is told about them: the shop's own sentence, or the
+ * built-in one, and the products.
+ *
+ * @param array  $names   pg_shipping_refused_names()
+ * @param string $message ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE
+ * @return string plain text
+ */
+function pg_shipping_refused_text($names, $message)
+{
+    if (trim((string) $message) === '') {
+        $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
+    }
+
+    return $message . ' (' . implode(', ', $names) . ')';
+}

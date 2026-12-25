@@ -2174,6 +2174,10 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             if ($verb === 'update') {
                 $allowed = ws_change_fields_for($types[$record_type], 'update');
 
+                // Who goes on seeing a submitted form is a person's answer,
+                // given with the address they change.
+                unset($allowed['remove_sender']);
+
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
 
@@ -5747,10 +5751,12 @@ function ws_scheduled_start_text($name, $delay, $due)
  * @param string     $action_name the scheduled action's name
  * @param string     $label       ws_assist_up_record_label()
  * @param bool       $named       ws_change_decision_named()
+ * @param bool       $own         whether the channel is the person's own talk
+ *                                (ws_ai_pk_own_talk())
  * @return array body (the channel's message), text (the run's sentence, which
  *               is read as plain text too: a tag goes by its number)
  */
-function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named)
+function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named, $own = false)
 {
     $kind = $types[$type];
     $numbered = $kind['label'] . ' #' . (int) $record_id;
@@ -5767,7 +5773,7 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
 
     if ($named) {
         $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true)['lines'];
+        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines'];
     } else {
         // A name the change gives is a value too.
         $name = ws_change_decision_name($kind, $type, '', $record_id);
@@ -5870,6 +5876,11 @@ function ws_scheduled_change($viewer, $row, $action)
     $text = ($change['action'] === 'delete')
         ? lang(array('string' => '{var:1} deleted', 'vars' => '“' . $name . '”'))
         : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array('“' . $name . '”', implode(', ', $lines))));
+    // Nobody is at the screen: what the writer has to say beside the change
+    // goes with the run's line, the log and the decision.
+    $notice = ws_change_notice_lines($done);
+    $beside = $notice ? '. ' . implode(' ', $notice) : '';
+    $text .= $beside;
     $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
@@ -5880,8 +5891,11 @@ function ws_scheduled_change($viewer, $row, $action)
     // flow's box, which has no channel (ws_step_result_shown()).
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
-        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel));
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel),
+            ws_ai_pk_own_talk($channel, (int) $viewer['id']));
+        $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
         $text = $said['text'];
+        $text .= $beside;
     }
 
     // A product taken off sale that goes on being sold: nobody is at the
@@ -5897,8 +5911,19 @@ function ws_scheduled_change($viewer, $row, $action)
         $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
     }
 
+    // The other ways in of an account given another e-mail address: the log
+    // and a flow's box say them; a channel's run line and decision only in
+    // the person's own talk (user_ways_in_line.php).
+    $ways_in = ws_ways_in_after($viewer, $type, $change['action'], $record, $values);
+    $ways_in_shown = ($ways_in !== '') && (((int) $row['channel_id'] <= 0) || ws_ways_in_decision($viewer, $channel));
+
+    if ($ways_in !== '') {
+        $log .= '. ' . $ways_in;
+        $text .= $ways_in_shown ? '. ' . $ways_in : '';
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '');
+        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '') . ($ways_in_shown ? "\n" . $ways_in : '');
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {

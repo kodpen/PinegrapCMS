@@ -919,7 +919,7 @@ function ws_status_action($viewer, $action, $request)
         // Can take a few seconds: the form shows that it is writing.
         case 'ws_status_ai':
             if (function_exists('set_time_limit')) {
-                @set_time_limit(ws_ai_call_timeout() + 15);
+                pg_time_limit(ws_ai_call_timeout() + 15);
             }
 
             $text = ws_status_ai_draft($viewer, $channel, ws_status_facts($viewer, $channel));

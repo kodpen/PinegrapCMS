@@ -716,17 +716,10 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
 
     $email_preferences_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=<email_address_id></email_address_id>';
     
-    // The country alone is no address.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $country = pg_organization_address_given(pg_organization_address()) ? h(ORGANIZATION_COUNTRY) : '';
-
     $footer =
 			     '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
 			         <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
-			         ' . h(ORGANIZATION_NAME) . '
-			         ' . h(ORGANIZATION_ADDRESS_1) . '
-			         ' . h(ORGANIZATION_ADDRESS_2) . '
-			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . $country . '<br>
+			         ' . pg_mail_organization_html(pg_mail_organization(), "\n\t\t\t         ") . '<br>
 			         <a href="' . $email_preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $email_preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>
 			     </div>
 			     </body>';

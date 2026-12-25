@@ -318,7 +318,7 @@ function pg_explorer_handle_backup_chmod($type, $request, $user)
         }
     }
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $attempted = 0;
     $changed = pg_explorer_backup_chmod_path($path, octdec($folder_mode), octdec($file_mode), $recursive, $attempted);
@@ -377,7 +377,7 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Sorry, that file is not a zip archive.')));
     }
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $zip = new ZipArchive();
 
@@ -604,7 +604,7 @@ function pg_explorer_handle_backup_rename_copy_delete($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Sorry, the backup folder could not be found.')));
     }
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $parent = dirname($path);
 
@@ -693,8 +693,8 @@ function pg_explorer_handle_backup_zip($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Sorry, the backup folder could not be found.')));
     }
 
-    @set_time_limit(600);
-    @ini_set('memory_limit', '-1');
+    pg_time_limit(600);
+    @pg_ini_set('memory_limit', '-1');
 
     // The archive is written beside the folder it describes, as a backup
     // archive of its own. The Backup Manager's Download keeps a different

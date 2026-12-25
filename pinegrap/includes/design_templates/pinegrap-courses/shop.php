@@ -96,9 +96,9 @@ $course_groups['membership'] = array(
 // setting may hold (&#8378;).
 $gift_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $gift_email = array(
-    'subject' => sprintf(lang('Your %s gift card for our courses'), $gift_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for our courses'), pg_money_placed('^^amount^^', $gift_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), $gift_symbol . '^^amount^^'),
+        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), pg_money_placed('^^amount^^', $gift_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Choose a course and enter this code at the checkout.'),

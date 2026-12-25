@@ -238,7 +238,8 @@ function pg_search_index_match($query)
  * a folder that exists, is not archived and is not in the Recycle Bin, and
  * is still in the site search; an item without a page (a file) is not in a
  * binned folder, and there is a file of its name (the row's title) in its
- * folder, which is not archived. The index is rebuilt once a day, so a page binned or
+ * folder, which is not archived. A comment's or a form's upload is never
+ * found: the folder says nothing of who may open it. The index is rebuilt once a day, so a page binned or
  * removed after a run was still found, with a link that answered 404, and a
  * page taken out of the site search was listed until then: the hourly delta
  * pass reads only searchable pages.
@@ -275,7 +276,7 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
          . " AND (search_items.page_id <> 0 OR EXISTS (SELECT 1 FROM files"
          . " INNER JOIN folder ON folder.folder_id = files.folder"
          . " WHERE files.name = search_items.title AND files.folder = search_items.folder_id"
-         . " AND files.design = '0' AND folder.folder_archived = '0'))";
+         . " AND files.design = '0' AND files.attachment = '0' AND folder.folder_archived = '0'))";
     if ($ids) {
         $sql .= " AND search_items.folder_id NOT IN (" . implode(',', $ids) . ")";
     }
@@ -292,13 +293,55 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
  */
 function pg_search_index_changed_files_sql()
 {
-    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type, files.size"
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.attachment, files.description, files.type, files.size"
         . " FROM search_items INNER JOIN files ON files.name = search_items.title"
         . " INNER JOIN folder ON folder.folder_id = files.folder"
         . " WHERE search_items.page_id = 0"
         . " AND (search_items.folder_id <> files.folder OR search_items.timestamp <= files.timestamp)"
-        . " AND files.design = '0' AND folder.folder_archived = '0'"
+        . " AND files.design = '0' AND files.attachment = '0' AND folder.folder_archived = '0'"
         . " ORDER BY files.id ASC";
+}
+
+/**
+ * Take out of the index the rows of files whose folder alone does not say who
+ * may open them (pg_files_beyond_folder()): the search knows no more of a
+ * reader than the folders they may view. Every run starts with it, so a row
+ * from before this rule, or of a file that became one since, goes within the
+ * hour.
+ *
+ * @return int rows taken out
+ */
+function pg_search_index_drop_beyond()
+{
+    $after = 0;
+    $dropped = 0;
+
+    do {
+        $rows = db_items(
+            "SELECT search_items.id AS item_id, files.id, files.name, files.folder AS folder_id, files.attachment
+            FROM search_items INNER JOIN files ON files.name = search_items.title
+            WHERE search_items.page_id = 0 AND search_items.id > '" . $after . "'
+            ORDER BY search_items.id ASC
+            LIMIT 500");
+        $rows = is_array($rows) ? $rows : array();
+        $beyond = pg_files_beyond_folder($rows);
+        $items = array();
+
+        foreach ($rows as $row) {
+            $after = (int) $row['item_id'];
+
+            if (isset($beyond[(int) $row['id']])) {
+                $items[] = (int) $row['item_id'];
+            }
+        }
+
+        if ($items) {
+            db("DELETE FROM search_items WHERE id IN (" . implode(',', $items) . ")");
+            $dropped += count($items);
+        }
+    } while (count($rows) === 500);
+
+    return $dropped;
 }
 
 /**

@@ -366,7 +366,9 @@ function pg_variant_whole_named($word, $shop)
  * thing wrong is the error; the rest is still read as well as it can be, so
  * a card whose attribute has gone since can be drawn.
  *
- * @param array $set  axes, variants (name and attributes each), price_rules
+ * @param array $set  axes, variants (name and attributes each), price_rules;
+ *                    open: the options an axis lists are not all it has, as
+ *                    when options are added to a set that is there
  * @param array $shop pg_variant_whole_shop()
  * @return array error ('' or the sentence), field; axes (id => id, title,
  *               new, options: id => label, new: option ids); variants, each
@@ -486,7 +488,7 @@ function pg_variant_whole_resolve($set, $shop)
 
             $option_id = $option($id, $pair, true, 'variants');
 
-            if (!empty($axes[$id]['order']) && !in_array($option_id, $axes[$id]['order'], true)) {
+            if (empty($set['open']) && !empty($axes[$id]['order']) && !in_array($option_id, $axes[$id]['order'], true)) {
                 $fail('The variant {var:1} names {var:2}, which is not among the axes.', array($row['name'], $axes[$id]['title'] . ': ' . $axes[$id]['options'][$option_id]));
             }
 

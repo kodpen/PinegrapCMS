@@ -20,6 +20,6 @@ module: supplier_feed_choice
 ## What follows a rate? (F10)
 - `pg_store_currency_rates_refresh()` (Update Exchange Rates button, its job, `POST /store/currencies/rates`) passes each changed rate to `pg_supplier_feed_rates_note()`: feeds that are on and priced in that currency go into `data/temp/supplier_feed_rates.json` with the old rate. A hand edit on Edit Currency does not.
 - `pg_supplier_feed_job_tick()` calls `pg_supplier_feed_reprice_tick()`: under the feed's lock, never during its pull, 200 items a step, the followed items with "Price from the feed" on and a buy price get the price through `api_products_set_price()` (source `supplier`). A lost file only means the next pull does it.
-- `pg_supplier_feed_reprice()` (pure): the item keeps no category or brand, so when the feed's rules disagree the rule is the one that gave the product's price at the old rate; none or several: the price waits for the next pull.
+- `pg_supplier_feed_reprice()` (pure): the item keeps no category or brand, so when the feed's rules disagree the rule is the one that gave the product's price at the old rate (in yen or won also with the fraction older prices hold, `supplier-feed-whole-units.md`); none or several: the price waits for the next pull.
 
 Tests: `tests/supplier_feed_choice_test.php`.

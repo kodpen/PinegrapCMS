@@ -403,6 +403,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('pack_before_label', post_value('pack_before_label') ? '1' : '');
     }
 
+    // What a customer may do from their account: '0' is kept too, so that
+    // running the migration step again never turns a switch back on.
+    if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('customer_returns', post_value('customer_returns') ? '1' : '0');
+        pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
+    }
+
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)
     // off; written only when the Store card drew the switch.
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {

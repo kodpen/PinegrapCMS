@@ -60,6 +60,7 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_folder_binned($id) { return false; }
 function pg_files_include_erp_document($ids) { return false; }
 function check_edit_access($folder) { return true; }
+function pg_file_refused($id, $user) { return false; }
 function pg_image_is_animated($path) { return false; }
 function pg_image_supported_types() { return array(IMAGETYPE_GIF); }
 function get_absolute_time($options) { return 'now'; }

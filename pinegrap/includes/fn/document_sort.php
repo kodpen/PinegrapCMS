@@ -363,7 +363,7 @@ function pg_document_sort_request($posted, $user)
     }
 
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('temperature' => 0.2, 'max_tokens' => 6000));

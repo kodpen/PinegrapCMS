@@ -32,7 +32,7 @@ function test_api_every_measure_names_its_unit()
 	$found = 0;
 
 	foreach (api_schema() as $route) {
-		if (!in_array($route['id'], array('products.create', 'products.update', 'product_groups.variant_sets_create'), true)) {
+		if (!in_array($route['id'], array('products.create', 'products.update', 'product_groups.variant_sets_create', 'product_groups.variant_sets_update'), true)) {
 			continue;
 		}
 
@@ -48,7 +48,7 @@ function test_api_every_measure_names_its_unit()
 		}
 	}
 
-	pg_assert_same(12, $found);
+	pg_assert_same(16, $found);
 }
 
 function test_api_unit_follows_the_description()
@@ -63,19 +63,19 @@ function test_mcp_product_tools_name_the_units_once()
 	$seen = 0;
 
 	foreach (api_schema() as $route) {
-		if ((strpos($route['id'], 'products.') !== 0) && ($route['id'] !== 'product_groups.variant_sets_create')) {
+		if ((strpos($route['id'], 'products.') !== 0) && (strpos($route['id'], 'product_groups.variant_sets_') !== 0)) {
 			continue;
 		}
 
 		$tool = pg_mcp_tool_from_route($route);
-		$takes = in_array($route['id'], array('products.create', 'products.update', 'product_groups.variant_sets_create'), true);
+		$takes = in_array($route['id'], array('products.create', 'products.update', 'product_groups.variant_sets_create', 'product_groups.variant_sets_update'), true);
 
 		$seen += $takes ? 1 : 0;
 		pg_assert_same($takes ? 1 : 0, substr_count($tool['description'], $said), $tool['name']);
 		pg_assert_true(!isset($tool['inputSchema']['properties']->weight['description']), $tool['name']);
 	}
 
-	pg_assert_same(3, $seen);
+	pg_assert_same(4, $seen);
 	pg_assert_same('Weight in pounds.', pg_mcp_tool_units(array('params' => array(array('name' => 'weight', 'unit' => 'pounds')))));
 	pg_assert_same('', pg_mcp_tool_units(array('params' => array(array('name' => 'id')))));
 }

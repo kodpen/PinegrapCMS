@@ -48,7 +48,7 @@ form.querySelector = function (s) {
 	if (s.indexOf('.pg-eo-methods-list') > 0) return list;
 	if (s.indexOf('.pg-eo-method-input') > 0) return picked;
 	var m = /name="shipping_3_(\w+)"\]/.exec(s);
-	return (m && s.indexOf('input') !== 0 && s.indexOf('.pg-eo-state') !== 0 && fields[m[1]]) || null;
+	return (m && s.indexOf('input') !== 0 && fields[m[1]]) || null;
 };
 var document = { getElementById: function () { return form; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, addEventListener: function () {} };
 var window = { addEventListener: listen('window') }, software_money_format = null;

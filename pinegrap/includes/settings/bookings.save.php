@@ -4,8 +4,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what the Bookings screen writes: the rows of
- * booking_services and booking_staff its cards drew, and the booking_policy
- * and booking_texts rows of config_text.
+ * booking_services and booking_staff its cards drew, and the booking_policy,
+ * booking_contact and booking_texts rows of config_text.
  *
  * Runs in the scope of includes/settings/screen.php, after the token check and
  * after post_value() is defined. Every box is checked before anything is
@@ -218,6 +218,12 @@ foreach (array_keys(pg_booking_settings_text_fields()) as $key) {
 
 $booking_texts = pg_booking_settings_texts_clean($booking_texts);
 
+$booking_contact = pg_booking_contact_posted(post_value('booking_contact_email'), post_value('booking_contact_phone'));
+
+foreach ($booking_contact['errors'] as $key => $refusal) {
+    $liveform->mark_error('booking_contact_' . $key, $refusal);
+}
+
 if ($liveform->check_form_errors()) {
     return;
 }
@@ -260,6 +266,7 @@ if (!$booking_written) {
 // Translate on save: once the texts a visitor reads are written, they are
 // read again with the services, in one job a language.
 if (!pg_config_text_save('booking_policy', json_encode($booking_policy))
+    || (isset($_POST['booking_contact_email']) && !pg_config_text_save('booking_contact', array_filter($booking_contact['contact'], 'strlen') ? json_encode($booking_contact['contact'], JSON_UNESCAPED_UNICODE) : ''))
     || !pg_config_text_save('booking_texts', $booking_texts ? json_encode($booking_texts, JSON_UNESCAPED_UNICODE) : '')) {
     $liveform->add_warning(lang('The booking rules could not be saved: the settings texts table is missing. Run the upgrade.'));
 } elseif (pg_booking_widget_texts_changed($booking_texts_before, $booking_texts) && pg_tr_ready() && ($booking_auto = pg_tr_auto_languages())) {

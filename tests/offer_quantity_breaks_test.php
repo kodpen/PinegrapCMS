@@ -117,6 +117,7 @@ $GLOBALS['sql'] = array();
 $GLOBALS['campaign_sql'] = array();
 
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return true; }
 

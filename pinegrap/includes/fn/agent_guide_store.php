@@ -39,9 +39,10 @@ function pg_agent_guide_store_sections() {
 			'heading' => 'Which tool for which job',
 			'lines'   => array(
 				'Catalogue: {tool:products.list} (updated_since for what changed), {tool:products.get}, {tool:products.create}, {tool:products.update}; many prices in one call: {tool:products.prices}.',
-				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update.',
+				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update. To offer a product read inventory.web_order_quantity, not quantity.',
 				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms.',
 				'Orders: {tool:orders.list} (modified_since for what changed), {tool:orders.get}; status and note {tool:orders.update}; tracking numbers {tool:orders.ship}; a return {tool:orders.returns.create}.',
+				'A variant set already made: {tool:product_groups.variant_sets_update} adds variants or options and takes variants out.',
 				'An order\'s money: {tool:orders.payment.record} records a payment that arrived (the customer is mailed), {tool:orders.payment.undo} takes a wrong record back, {tool:orders.refund.record} with manual records the refund a cancelled order still owes. Send the amount: another one than the awaited or owed one is refused.',
 				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.countries} (with their states), {tool:store.currencies}, {tool:store.markets} (the ids market_prices takes).',
 				'Settings writes: {tool:store.shipping_methods.create}, {tool:store.shipping_methods.update}, {tool:store.zones.create}, {tool:store.zones.update}, {tool:store.tax_zones.create}, {tool:store.tax_zones.update}, {tool:store.currencies.create}, {tool:store.currencies.update}.',
@@ -64,6 +65,7 @@ function pg_agent_guide_store_sections() {
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
 				'A price as 19.99: send 1999. A decimal is refused, never rounded.',
+				'A sale of a few days made by lowering many prices: they change at once and stay, and under a lowest-price rule no old price stands beside them. {tool:offers.create} on a product group starts and ends by its dates and shows the old price.',
 				'A name another product has: 409 name_taken, since the name is the SKU.',
 				'Stock sent to {tool:products.update}: it is not written there. A bundle\'s stock follows its products.',
 				'group_ids, attributes and images on an update replace the whole list; an empty list removes them all.',

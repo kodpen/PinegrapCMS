@@ -958,15 +958,17 @@ function ws_tokens_normalise($body)
  * that username (folded as ws_command_fold() folds it) and may read the
  * channel. Everything else stays as typed: everyone, the assistants, an
  * alias, a username two people share, a prefix, a display name, a
- * department. Punctuation after the name stays; nothing inside a code
+ * department. A handle of $apps is looked up last, and only when no team
+ * member has the name. Punctuation after the name stays; nothing inside a code
  * span, a fenced block or a web address changes. Pure.
  *
  * @param string  $body
  * @param array[] $agents ws_agent_picker_entries(): label (@handle), token (<@app:N>)
  * @param array[] $people id, username, reads (false: may not read the channel)
+ * @param array[] $apps   ws_app_typed_entries(): label (@handle), token (<@app:N>)
  * @return string
  */
-function ws_mentions_typed($body, $agents, $people)
+function ws_mentions_typed($body, $agents, $people, $apps = array())
 {
     $body = (string) $body;
 
@@ -974,16 +976,23 @@ function ws_mentions_typed($body, $agents, $people)
         return $body;
     }
 
-    $handles = array();
+    $read = function ($entries) {
+        $handles = array();
 
-    foreach ((array) $agents as $agent) {
-        $handle = ltrim((string) ($agent['label'] ?? ''), '@');
-        $token = (string) ($agent['token'] ?? '');
+        foreach ((array) $entries as $entry) {
+            $handle = ltrim((string) ($entry['label'] ?? ''), '@');
+            $token = (string) ($entry['token'] ?? '');
 
-        if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
-            $handles[ws_command_fold($handle)] = $token;
+            if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
+                $handles[ws_command_fold($handle)] = $token;
+            }
         }
-    }
+
+        return $handles;
+    };
+
+    $handles = $read($agents);
+    $app_handles = $read($apps);
 
     $names = array();
 
@@ -995,7 +1004,7 @@ function ws_mentions_typed($body, $agents, $people)
         }
     }
 
-    $find = function ($word) use ($handles, $names) {
+    $find = function ($word) use ($handles, $names, $app_handles) {
         $folded = ws_command_fold($word);
 
         // Everyone and the assistants are read as words (ws_message_everyone(),
@@ -1009,6 +1018,10 @@ function ws_mentions_typed($body, $agents, $people)
         }
 
         $found = $names[$folded] ?? array();
+
+        if (empty($found)) {
+            return $app_handles[$folded] ?? null;
+        }
 
         if ((count($found) !== 1) || (isset($found[0]['reads']) && !$found[0]['reads'])) {
             return null;
@@ -1059,8 +1072,9 @@ function ws_mentions_typed($body, $agents, $people)
 
 /**
  * ws_mentions_typed() with the channel's own @ list: the agents it offers,
- * shared with a guest or not, and the team, a person reading it when the
- * channel is public or they are in it. A guest's words never pass here
+ * shared with a guest or not, the team, a person reading it when the
+ * channel is public or they are in it, and the other applications
+ * (ws_app_typed_entries()), read only when a typed name is left over. A guest's words never pass here
  * (ws_guest_send()), so a handle a guest types stays text.
  *
  * @param string     $body
@@ -1091,7 +1105,17 @@ function ws_mentions_typed_channel($body, $channel)
         $lists[$id] = array($agents, $people);
     }
 
-    return ws_mentions_typed($body, $lists[$id][0], $lists[$id][1]);
+    $body = ws_mentions_typed($body, $lists[$id][0], $lists[$id][1]);
+
+    if (!function_exists('ws_app_typed_entries') || !preg_match('/(?<![\w@.<-])@[\p{L}\p{N}_]/u', $body)) {
+        return $body;
+    }
+
+    if (!isset($lists[$id][2])) {
+        $lists[$id][2] = ws_app_typed_entries($channel);
+    }
+
+    return ws_mentions_typed($body, $lists[$id][0], $lists[$id][1], $lists[$id][2]);
 }
 
 /**

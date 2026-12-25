@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $summary = pg_short_link_import($rows, ($liveform->get_field_value('replace') === '1'), (int) $user['id']);
