@@ -818,8 +818,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-348.md: Can a campaign profile count from an event's end? (architect, 2026-12-25, #20278)
 - decisions-made-product-348.md: Who is told by text that a reserved event changed? (architect, 2026-12-25, #20278)
 - decisions-made-product-348.md: What does the question before deleting a user say about their records? (architect, 2026-12-25, #20374)
-- decisions-made-product-348.md: What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374)
-- decisions-made-product-349.md: Does a refusal hold after its contact is gone? (architect, 2026-12-25)
+- decisions-made-product-348.md: What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374, #20411)
+- decisions-made-product-349.md: Does a refusal hold after its contact is gone? (architect, 2026-12-25, #20386)
 - decisions-made-product-349.md: Which contacts do Create Order and the orders route offer? (architect, 2026-12-25)
 - decisions-made-product-349.md: What does the signed support link open? (architect, 2026-12-25)
 - decisions-made-product-349.md: How does a shared channel report a changed user account? (architect, 2026-12-25)
@@ -827,6 +827,19 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-35.md: What does the installer's design step show? (#7409)
 - decisions-made-product-35.md: How does an ACP platform authenticate? (#7455)
 - decisions-made-product-35.md: What does a shopper's MCP consent produce? (#7456)
+- decisions-made-product-350.md: Can the API correct the form answers of an order line? (architect, 2026-12-25, #20384)
+- decisions-made-product-350.md: May a counter sale's buyer get a text about their booking? (architect, 2026-12-25, #20397)
+- decisions-made-product-350.md: What is taken out of a zero-class product's price for a buyer abroad? (architect, 2026-12-25, #20328, #20398)
+- decisions-made-product-350.md: How does a refusal outlive the audit trail? (architect, 2026-12-25, after #20386)
+- decisions-made-product-351.md: Does a deposit raise what a customer may buy on account? (architect, 2026-12-25, #20387)
+- decisions-made-product-351.md: Does what the firm owes an account stop a reminder to it? (architect, 2026-12-25, #20434)
+- decisions-made-product-351.md: Where does Profit and loss show goods that were lost? (architect, 2026-12-25, #20422)
+- decisions-made-product-351.md: Whose debt is "Collect later" without a picked customer? (architect, 2026-12-25, #20359)
+- decisions-made-product-352.md: Who opens a file that lies in the Recycle Bin? (architect, 2026-12-25)
+- decisions-made-product-352.md: What does the ERP account form's contact search show a user-role person? (architect, 2026-12-25)
+- decisions-made-product-352.md: Who sees a record after its e-mail address is changed? (architect, 2026-12-25)
+- decisions-made-product-352.md: What does an unproven account read of a support request it sent? (architect, 2026-12-25)
+- decisions-made-product-352.md: Who may cancel a deleted record's unpaid fee order? (architect, 2026-12-25)
 - decisions-made-product-36.md: How do a member's repeated profile submissions collapse to one card? (#7530, bug #7508)
 - decisions-made-product-36.md: What does Publish do in the visual designer? (2026-11-06)
 - decisions-made-product-36.md: Who is the author and what is the status of a record sent through the API? (2026-11-06)
@@ -1954,6 +1967,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
+- core/record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import
 - core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
 - core/right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail
 - core/sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify())
@@ -3111,6 +3125,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines
+- workspace/workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
 - workspace/workspace-channel-bar.md: The channel bar: tabs left, chips right (Shared outside, catch-up, pin, Waiting for you), one panel behind them; which chips, the phone's three, where each old row's action is
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column
