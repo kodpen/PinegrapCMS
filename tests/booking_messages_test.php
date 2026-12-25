@@ -280,6 +280,9 @@ function test_booking_messages_place_text()
 {
 	pg_assert_same('Main St 1, 34000 Istanbul, TR', pg_booking_place_text(array('address_1' => 'Main St 1', 'address_2' => ' ', 'zip_code' => '34000', 'city' => 'Istanbul', 'country' => 'TR')));
 	pg_assert_same('', pg_booking_place_text(array()));
+	// A new site knows its country alone, which is no place to come to.
+	pg_assert_same('', pg_booking_place_text(array('address_1' => '', 'city' => ' ', 'country' => 'Poland')));
+	pg_assert_same('Gdynia, Poland', pg_booking_place_text(array('city' => 'Gdynia', 'country' => 'Poland')));
 }
 
 // A reminder goes at its moment once; after a long stop only the nearest
