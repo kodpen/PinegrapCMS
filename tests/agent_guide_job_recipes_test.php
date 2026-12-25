@@ -31,6 +31,7 @@ if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
@@ -209,13 +210,37 @@ function test_agent_guide_job_recipes_are_told_with_their_tool()
 		pg_assert_true(strlen($recipe['text']) <= 500, $name . ' is ' . strlen($recipe['text']) . ' bytes');
 		pg_assert_contains('- ' . $name . ': ', $told[$recipe['tool']], $name . ': told with its tool');
 	}
+}
 
-	// The unit run has no store, so its two jobs are told to nobody.
-	$asked = ws_ai_job_recipes_told($tools, array('id' => 3, 'role' => 1, 'member' => 1, 'ecommerce' => true));
+// Whether agent_guide_job_recipes_test_told()'s person may change a kind.
+function agent_guide_job_recipes_test_allowed($asker, $kind)
+{
+	return in_array($kind, (array) $asker, true);
+}
 
-	pg_assert_same(false, strpos($asked[1]['function']['description'], 'variant-product'), 'not a kind the site does not run');
-	pg_assert_contains('- plan-for-people: ', $asked[1]['function']['description']);
-	pg_assert_contains('- give-out-work: ', $asked[2]['function']['description']);
-	pg_assert_contains('- fill-screen: ', $asked[4]['function']['description']);
-	pg_assert_same($tools[1], ws_ai_job_recipes_told($tools, null)[1], 'nobody asked, no change told');
+// The right to a kind decides which recipes are told. ws_change_types() keeps
+// its first answer for the whole run, so the function is read as a copy that
+// asks the right above and leaves that answer alone.
+function test_agent_guide_job_recipes_follow_the_right()
+{
+	$source = str_replace(array('function ws_ai_job_recipes_told(', 'ws_change_allowed('), array('function agent_guide_job_recipes_test_told(', 'agent_guide_job_recipes_test_allowed('), pg_test_function_source('ws_ai_job_recipes_told'), $replaced);
+
+	pg_assert_same(2, $replaced, 'the copy asks the right in one place');
+	eval($source);
+
+	$tools = array(
+		array('type' => 'function', 'function' => array('name' => 'propose_change', 'description' => 'Tool.')),
+		array('type' => 'function', 'function' => array('name' => 'fill_screen', 'description' => 'Tool.')),
+	);
+	$told = agent_guide_job_recipes_test_told($tools, array('plan_item'));
+
+	pg_assert_contains('- plan-for-people: ', $told[0]['function']['description']);
+	pg_assert_same(false, strpos($told[0]['function']['description'], 'variant-product'), 'not without the right to change products');
+	pg_assert_contains('- fill-screen: ', $told[1]['function']['description'], 'a recipe of no kind needs no right');
+
+	$told = agent_guide_job_recipes_test_told($tools, array('variant_set', 'product'));
+
+	pg_assert_contains('- variant-product: ', $told[0]['function']['description']);
+	pg_assert_contains('- product-fields: ', $told[0]['function']['description']);
+	pg_assert_same($tools[0], agent_guide_job_recipes_test_told($tools, null)[0], 'nobody asked, no change told');
 }
