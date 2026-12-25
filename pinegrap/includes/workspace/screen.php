@@ -1091,6 +1091,11 @@ function ws_screen_ai_rewrite($mode, $viewer)
  */
 function ws_screen_config($viewer, $mode, $extra = array())
 {
+    // Whether a note can be brought in from Notion or OneNote: two files that
+    // bootstrap.php leaves to the screens that ask.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
+
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
     // The estimate hint quotes the default the board counts for a task

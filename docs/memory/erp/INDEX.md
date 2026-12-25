@@ -190,7 +190,7 @@
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
-- erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: here]
+- erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: decisions-made-product-371.md]
 - erp-order-documents-flow.md: The order screen's documents card (includes/erp/order_flow.php): the four documents, step states, the one Next button, and why a step only calls its own screen's function.
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]
 - erp-order-invoice-header.md: An order's invoice header: header-only order amounts, charge lines and gift card, subtotal and grand_total, and the status and total checks that refuse before a number is spent.
@@ -229,7 +229,7 @@
 - erp-parasut-driver.md: Paraşüt e-document driver (includes/erp/edoc/parasut.php): requests, buyer card, sales invoice, conversion, poll, PDF, cancel; what the live API showed
 - erp-parasut-final-consumer-card.md: Which Paraşüt card the invoice of a buyer without a TCKN (final consumer, 11111111111) goes on, why a name match is not enough, how many pages of cards are read, and what is still open
 - erp-parasut-hunt.md: Bug hunt of the Paraşüt integration (2026-12-17): the ERP driver and the legacy order path; the cancel 404 fix, the E-Shipment issue, what read clean
-- erp-parasut-invoice-lines.md: How an ERP invoice's lines go to Paraşüt, how Paraşüt takes VAT and withholding (per group, not per line), why some ERP totals are refused or unreachable there; shapes tried live
+- erp-parasut-invoice-lines.md: How an ERP invoice's lines go to Paraşüt, how Paraşüt takes VAT and withholding (per group, not per line), why some ERP totals are refused or unreachable there; shapes tried live [decision: decisions-made-product-371.md]
 - erp-parasut-legacy-buyer-card.md: The Paraşüt card the order screen's buttons put an order on: the one Paraşüt holds for the buyer's VKN/TCKN (#1543), else a new one with the order's identity (#1408) and address (#1518)
 - erp-parasut-legacy-buyer-number.md: The buyer's VKN/TCKN the order screen's Paraşüt buttons send: a Turkish buyer's digits, and Create Invoice refuses a number that fails the check digits instead of issuing an e-Archive (#7674, #8371)
 - erp-parasut-legacy-export-discount.md: Orders > Export for Paraşüt Selected: the order discount in İNDİRİM TUTARI (column Q) of the product lines, spread by line value, so the invoice is what was paid (#9139)
@@ -404,6 +404,7 @@
 - order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out [decision: decisions-made-product-81.md]
 - order-to-invoice-hunt.md: The bug hunt of an order turned into an invoice and walked on to its delivery note (order_bridge.php, order_flow.php, PR #12714): the four faults fixed, what was read clean, what was left
 - parasut-import-sheets.md: Paraşüt's two import sheets written from code by pg_xlsx_write_layout(): the head as data, the column formats, what the old template files had that the new file has not
+- prices-with-tax-books.md: "Prices include tax" in the books: the ERP invoice of an order, its returns and refunds, profit, reports and exports take a line without its tax by the order's mark; what is owed
 - quote-revised-three-times-hunt.md: The bug hunt of one ERP sales quote from its template to its invoice (2026-12-23), revised three times on the way: five faults fixed, what read clean and what was left (PR #18999)
 - records-inspection-hunt.md: Bug hunt of a tax inspection (2026-12-23, PR #19194): two years of invoices, returns, receipts, expenses and counts from the lists, ERP Export, the Accountant pack and the reports
 - repair-counter-to-warranty-hunt.md: Second bug hunt of a repair workshop with a shop (2026-12-24, #20256), walked in a browser from the counter to the warranty claim: five faults fixed, what read clean, what was left

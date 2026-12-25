@@ -23,7 +23,7 @@ module: subscription_renewal
 3. Neither (the price moved again on the day a told amount is charged): the amount split at today's rate; for a VAT id that ended or holds again, at the rate the amount was told with (`charged_rate`).
 
 ## A shop that keeps the customer's price when the rate changes?
-- Product prices are stored without tax; there is no setting for prices with tax inside. Such a shop lowers the product's price with the new rate: the amount is the same, no notice goes out, and rule 1 splits the next renewal at the new rate.
+- A subscription whose first order's prices hold their tax does (`prices-with-tax-doors.md`). With the tax on top a shop lowers the product's price with the new rate: the amount is the same, no notice goes out, and rule 1 splits the next renewal at the new rate.
 
 ## Tested?
 - `tests/subscriptions_renewal_test.php`: rate only, price and rate together, before and after the date, the same total, no tax, a line without a stored rate.

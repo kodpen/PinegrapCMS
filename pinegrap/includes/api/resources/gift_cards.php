@@ -20,6 +20,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
 function api_gift_card_date($value) {
 
 	$value = (string)$value;
@@ -106,8 +108,8 @@ function api_gift_card_redemption_present($row) {
 		// What the card gave, in base like its balances (the order's own
 		// amount is in its charged currency).
 		'amount'      => api_money(pg_order_card_amount_in_base($row['amount'], $row)),
-		'old_balance' => api_money($row['old_balance']),
-		'new_balance' => api_money($row['new_balance']),
+		'old_balance' => api_money(pg_base_move_past_card_base($row['old_balance'], $row['order_date'], pg_base_move_past())),
+		'new_balance' => api_money(pg_base_move_past_card_base($row['new_balance'], $row['order_date'], pg_base_move_past())),
 		'ordered_at'  => ((int)$row['order_date'] > 0) ? api_time($row['order_date']) : null
 	);
 
