@@ -3489,6 +3489,7 @@
     "The buybox of a marketplace could not be read": "Bir pazaryerinin buybox bilgisi okunamadı",
     "The buyer and the marketplace will no longer open the PDF at this address. Take it back?": "Alıcı ve pazaryeri PDF'i artık bu adresten açamayacak. Adres geri alınsın mı?",
     "The buyer answered the e-Invoice with a return.": "Alıcı e-Faturaya iade faturasıyla karşılık verdi.",
+    "The buyer can read this: it prints on the packing slip and on the printed order.": "Alıcı bunu okuyabilir: paketleme fişinde ve yazdırılan siparişte çıkar.",
     "The buyer collects it": "Alıcı kendisi teslim alır",
     "The buyer has to approve a proof before the order is made.": "Sipariş yapılmadan önce alıcının bir provayı onaylaması gerekiyor.",
     "The buyer has to approve a proof before this is made. Send the first one.": "Bu ürün yapılmadan önce alıcının bir provayı onaylaması gerekiyor. İlk provayı gönderin.",
