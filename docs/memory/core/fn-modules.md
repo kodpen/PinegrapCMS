@@ -553,6 +553,7 @@ description: Generated from the module field of the memory files: each includes/
 - `markets_site`: [[market-country-link]], [[market-price-on-pages]], [[market-site-prices]], [[markets-overview]], [[own-currency-whole-units]]
 - `measure_units`: [[measure-unchanged-stays-stored]], [[measure-units-helpers]], [[measure-units-shipping-tests-hunt]], [[products-sheet-units]]
 - `media_types`: [[podcast-season-hunt]]
+- `member_profile`: [[api-storefront-customer-account]]
 - `membership`: [[association-dues-hunt]], [[member-account-by-session-id]], [[membership-designed-sign-in]], [[membership-one-year-hunt]]
 - `membership_activation`: [[customer-mails-every-pack]], [[membership-by-member-number]]
 - `membership_link`: [[bought-access-shown]], [[membership-by-member-number]]

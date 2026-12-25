@@ -863,9 +863,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-358.md: Who opens the files of a deleted note? (architect, 2026-12-25)
 - decisions-made-product-358.md: Who opens a file sent with a message on a record? (architect, 2026-12-25)
 - decisions-made-product-358.md: May a task be handed to somebody who is away? (architect, 2026-12-25)
+- decisions-made-product-359.md: Who pays the way back of a return? (architect, 2026-12-25, under owner poll 498)
+- decisions-made-product-359.md: How is a typed price read? (architect, 2026-12-25, #20461)
+- decisions-made-product-359.md: Which day is cash on delivery owed? (architect, 2026-12-25, #20470)
+- decisions-made-product-359.md: What does "goods lost" in Profit and loss leave out? (architect, 2026-12-25, #20453)
 - decisions-made-product-36.md: How do a member's repeated profile submissions collapse to one card? (#7530, bug #7508)
 - decisions-made-product-36.md: What does Publish do in the visual designer? (2026-11-06)
 - decisions-made-product-36.md: Who is the author and what is the status of a record sent through the API? (2026-11-06)
+- decisions-made-product-360.md: When may a customer cancel an order themself? (architect, 2026-12-25)
+- decisions-made-product-360.md: Which return of a payment takes the money? (architect, 2026-12-25)
+- decisions-made-product-360.md: What of an e-mail answer is told in a channel? (architect, 2026-12-25)
+- decisions-made-product-360.md: What stays on a record moved to another account? (architect, 2026-12-25)
+- decisions-made-product-360.md: What goes with a deleted contact's tax certificates? (architect, 2026-12-25)
 - decisions-made-product-37.md: How does a design template get its own look? (2026-11-07)
 - decisions-made-product-38.md: What does a translated page's index verdict count under "reviewed"? (2026-11-09)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
@@ -1140,6 +1149,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-113.md: May a column that names somebody exactly turn to an exact collation on the architect's word? (owner, 2026-12-25, polls 510 and 511, messages 7967 and 7985)
 - decisions-made-schema-113.md: Which columns has the architect named under that rule? (architect, 2026-12-25)
 - decisions-made-schema-113.md: Which older addresses does the delivered stamp's data step fill? (architect, 2026-12-25, #20470)
+- decisions-made-schema-114.md: May an ERP unit price be finer than a hundredth? (owner, 2026-12-25, agent channel poll 512, message 8009)
+- decisions-made-schema-114.md: Is the cost of stock kept fine too? (owner, 2026-12-25, poll 513, message 8017)
+- decisions-made-schema-114.md: Was the index of poll 499 added? (2026-12-25, #20510)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2355,6 +2367,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-signature-notes.md: What a sales quote's signature binds (notes, quote date, exchange rate), what stays out, the three readings that keep older signatures unchanged, and the accepted limit
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
+- erp/erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
 - erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
 - erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders not sent yet), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
