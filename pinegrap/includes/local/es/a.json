@@ -7576,6 +7576,8 @@
     "An e-mail action writes to at most {var:1} addresses.": "Una acción de correo escribe como máximo a {var:1} direcciones.",
     "An e-mail address or a phone number is needed to reach the customer.": "Se necesita una dirección de correo electrónico o un número de teléfono para contactar con el cliente.",
     "An e-mail address, telephone number or postal address for accessibility questions.": "Una dirección de correo electrónico, un teléfono o una dirección postal para preguntas de accesibilidad.",
+    "An e-mail answer was drafted on Claude's proposal. {var:1}": "Se redactó un borrador de respuesta por correo a propuesta de Claude. {var:1}",
+    "An e-mail answer was sent on Claude's proposal. {var:1}": "Se envió una respuesta por correo a propuesta de Claude. {var:1}",
     "An e-mail bounces": "Un correo rebota",
     "An e-mail campaign finished sending, or an SMS campaign was queued": "Terminó el envío de una campaña de correo electrónico, o una campaña de SMS se puso en la cola",
     "An e-mail campaign profile was turned into a flow": "Un perfil de campaña de correo se convirtió en un flujo",

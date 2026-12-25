@@ -7607,6 +7607,8 @@
     "An e-mail address or a phone number is needed to reach the customer.": "Müşteriye ulaşmak için bir e-posta adresi ya da telefon numarası gerekir.",
     "An e-mail address or phone number that others still use could not be marked as shared in the audit trail.": "Başkalarının da kullandığı bir e-posta adresi veya telefon numarası, denetim kaydında paylaşılan olarak işaretlenemedi.",
     "An e-mail address, telephone number or postal address for accessibility questions.": "Erişilebilirlik soruları için bir e-posta adresi, telefon numarası veya posta adresi.",
+    "An e-mail answer was drafted on Claude's proposal. {var:1}": "Claude'un önerisiyle bir e-posta yanıtı taslağı hazırlandı. {var:1}",
+    "An e-mail answer was sent on Claude's proposal. {var:1}": "Claude'un önerisiyle bir e-posta yanıtı gönderildi. {var:1}",
     "An e-mail bounces": "Bir e-posta geri döner",
     "An e-mail campaign finished sending, or an SMS campaign was queued": "Bir e-posta kampanyasının gönderimi tamamlandı ya da bir SMS kampanyası kuyruğa alındı",
     "An e-mail campaign profile was turned into a flow": "Bir e-posta kampanya profili akışa dönüştürüldü",

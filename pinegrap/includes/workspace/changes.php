@@ -5892,9 +5892,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} was changed on Claude\'s proposal. {var:2}';
     }
 
+    $answer = ($action === 'create') ? ws_change_decision_answer($type, $values, implode(' · ', $lines)) : '';
 
     return array(
-        'body'  => trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
+        'body'  => ($answer !== '') ? $answer : trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
         'lines' => $lines,
     );
 }
