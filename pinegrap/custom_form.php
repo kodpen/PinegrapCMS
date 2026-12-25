@@ -232,6 +232,10 @@ if (!$enabled) {
     output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
+// Two devices of one member are asked one after the other.
+require_once(dirname(__FILE__) . '/includes/fn/form_one_answer.php');
+pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_id);
+
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
