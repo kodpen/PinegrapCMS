@@ -192,6 +192,26 @@ function test_record_import_restore_file_reads_back()
 	}
 }
 
+// A new line is the record the file names: the value that names it is one of
+// its answers, for a record that is there it is not.
+function test_record_import_new_line_keeps_the_value_that_names_it()
+{
+	$fields = array(
+		5 => record_import_test_field('text box', array('id' => 5, 'name' => 'title', 'label' => 'Title', 'rss_field' => 'title')),
+		6 => record_import_test_field('text box', array('id' => 6, 'name' => 'summary', 'label' => 'Summary', 'rss_field' => '')),
+	);
+	$context = array('form' => array('page_id' => 1, 'pretty' => false), 'fields' => $fields, 'mapped' => array(6 => 'summary'), 'named_by' => array(5 => 'title'), 'status_key' => false, 'empty' => false, 'add_new' => true);
+	$item = array('id' => 0, 'reason' => '', 'row' => array('title' => 'Lentil Soup', 'summary' => 'Warm'));
+
+	pg_assert_same(array('new', array('values' => array(5 => array('Lentil Soup'), 6 => array('Warm')), 'complete' => 1)), pg_record_import_plan_line($context, $item, null));
+
+	$record = array('id' => 9, 'page_id' => 1, 'complete' => 1, 'reference_code' => 'ABC', 'hash' => 'h', 'values' => array(5 => array(array('LENTIL SOUP', 'standard', 0)), 6 => array(array('Cold', 'standard', 0))));
+	list($kind, $entry) = pg_record_import_plan_line($context, array('id' => 9) + $item, $record);
+
+	pg_assert_same('change', $kind);
+	pg_assert_same(array(6), array_keys($entry['fields']), 'the value that names a record is not corrected');
+}
+
 function test_record_import_token_never_leaves_its_folder()
 {
 	pg_assert_same('', pg_record_import_path('../../config', 'php'));

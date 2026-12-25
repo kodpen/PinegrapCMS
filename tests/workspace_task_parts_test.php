@@ -93,8 +93,8 @@ function test_ws_api_task_files_create_checks_before_the_dry_run()
 	pg_assert_contains("api_fail(403, 'forbidden'", $body, 'who may not change the task hears 403');
 
 	$add = workspace_task_parts_test_body('/includes/fn/ws_task_files.php', 'ws_task_file_add');
-	pg_assert_contains("'<#task:' . (int) \$task['id'] . '>'", $add, 'posted with the task\'s tag, as the drawer');
-	pg_assert_contains('ws_task_file_tagged(', $add, 'tagged at the end of the description');
+	pg_assert_contains('ws_task_file_words($task, $options)', $add, 'posted with the task\'s tag, as the drawer');
+	pg_assert_contains('ws_task_file_tag(', $add, 'tagged at the end of the description');
 	pg_assert_contains('ws_task_cover_write(', $add, 'the cover in the same call');
 }
 

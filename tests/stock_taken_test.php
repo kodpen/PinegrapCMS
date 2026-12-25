@@ -269,11 +269,11 @@ function test_stock_taken_put_back_active_lines_at_the_order_location()
 	pg_assert_false(strpos($step, 'db(') !== false, 'no data moved');
 }
 
-// A cancel's put-back without a choice follows the tracking number; a
+// A cancel's put-back without a choice asks whether a parcel left; a
 // caller's true or false is followed whatever the order holds.
-function test_stock_taken_cancel_default_follows_the_tracking_number()
+function test_stock_taken_cancel_default_follows_the_parcel()
 {
-	pg_assert_true(pg_order_cancel_puts_stock_back(null, false), 'no tracking number: put back');
+	pg_assert_true(pg_order_cancel_puts_stock_back(null, false), 'nothing left: put back');
 	pg_assert_false(pg_order_cancel_puts_stock_back(null, true), 'shipped: kept');
 	pg_assert_true(pg_order_cancel_puts_stock_back(true, true), 'forced on a shipped order');
 	pg_assert_false(pg_order_cancel_puts_stock_back(false, false), 'forced off');

@@ -274,6 +274,7 @@ function update_order($request, $locked = false) {
                     // and an integration is told about it whether or not the
                     // customer is.
                     $recipient['new_tracking_number'] = true;
+                    $recipient['new_numbers'][] = $recorded['number'];
                     $parcel_added = true;
                 }
 
@@ -411,6 +412,11 @@ function update_order($request, $locked = false) {
             continue;
         }
 
+        // The customer's messages link to the parcel just added, not to one
+        // they were told about before.
+        $new_numbers = $shipped_recipient['new_numbers'] ?? array();
+        $told_numbers = array_merge($new_numbers, $shipped_recipient['tracking_numbers'] ?? array());
+
         $shipped_payload = array(
             'id'               => (int) $order['id'],
             'order_number'     => $order['order_number'],
@@ -420,7 +426,7 @@ function update_order($request, $locked = false) {
                 : array(),
             'ship_date'        => pg_shipment_event_ship_date($shipped_recipient['ship_date'] ?? null),
             'parcels'          => pg_shipment_api_parcels((int) $shipped_recipient['id']),
-        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id'])));
+        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id']), $new_numbers));
 
         // Marked shipped without a new number: told to the flows whose start
         // box asks for it, as the shipping e-mail goes then too. No webhook,
@@ -442,8 +448,8 @@ function update_order($request, $locked = false) {
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.
         if ($mails_customer && !empty($shipped_recipient['shipped']) && !empty($shipped_recipient['tracking_numbers'])) {
-            pg_sms_order_shipped((int) $order['id'], (int) $shipped_recipient['id'], $shipped_recipient['tracking_numbers']);
-            pg_whatsapp_order_shipped((int) $order['id'], (int) $shipped_recipient['id'], $shipped_recipient['tracking_numbers']);
+            pg_sms_order_shipped((int) $order['id'], (int) $shipped_recipient['id'], $told_numbers);
+            pg_whatsapp_order_shipped((int) $order['id'], (int) $shipped_recipient['id'], $told_numbers);
             pg_site_push_order_moment((int) $order['id'], (int) $shipped_recipient['id'], 'shipped');
         }
     }
@@ -456,20 +462,22 @@ function update_order($request, $locked = false) {
         // ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^ of the
         // addresses this save shipped, not of every address of the order.
         $shipped_ids = array();
+        $order_new_numbers = array();
 
         foreach ($order['recipients'] as $shipped_recipient) {
             if (!empty($shipped_recipient['shipped'])) {
                 $shipped_ids[] = (int) $shipped_recipient['id'];
+                $order_new_numbers = array_merge($order_new_numbers, $shipped_recipient['new_numbers'] ?? array());
             }
         }
 
         // ^^pickup_place^^: where a pickup order is collected; the shipped
         // mail is also the one a pickup order gets when it is ready.
         // Built in the language the customer ordered in.
-        $fields = function () use ($order, $shipped_ids) {
+        $fields = function () use ($order, $shipped_ids, $order_new_numbers) {
             return array_merge(
                 array(array('name' => 'order_number', 'data' => $order['order_number'])),
-                pg_shipment_mail_fields($shipped_ids),
+                pg_shipment_mail_fields($shipped_ids, $order_new_numbers),
                 pg_stock_pickup_mail_fields($shipped_ids));
         };
 

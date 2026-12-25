@@ -1911,6 +1911,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     $all_ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
     $ids = array_map(function ($row) { return (int) $row['id']; }, $kept);
+    ws_ai_cards_load();
     $made = ws_ai_made_guest_map($ids, PATH . SOFTWARE_DIRECTORY . '/workspace_guest.php');
     $reactions = array();
 
@@ -2483,6 +2484,7 @@ function ws_guest_file_send($context, $message_id, $made_id = 0)
     }
 
     if ($context && ((int) $made_id > 0)) {
+        ws_ai_cards_load();
         $row = db_item("SELECT id, channel_id, deleted_at, sender_kind, sender_id, kind FROM ws_messages
             WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($channel_id, ws_guest_room_floor($channel_id)));
         $name = (is_array($row) && ws_guest_quote_reached($row, $channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps())))

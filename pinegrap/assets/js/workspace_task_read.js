@@ -234,7 +234,9 @@
             case 'refs': return (facts.refs || 0) > 0;
             case 'links': return links ? !!((links.blocked_by || []).length || (links.blocks || []).length) : !!(task.blocked_by || []).length;
             case 'approval': return !!(task.approvals && (task.approvals.items || []).length);
-            case 'assistant': return !!task.delegate_name;
+            // Asked in a note, or taken back since: its answers and cards
+            // still stand there.
+            case 'assistant': return !!task.delegate_name || !!((task.delegation && task.delegation.runs) || []).length;
             case 'time': return !!(task.time && ((task.time.total > 0) || (task.time.timer && task.time.timer.here)));
         }
 
