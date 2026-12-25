@@ -19,7 +19,7 @@ module: organization_address
 - "0212 555 12 34-35" (two last figures of a row of lines) reads as one number of a few digits more: write the second number after a slash.
 
 ## Where is it shown?
-- The ERP invoice and the quote (page and PDF), beside the e-mail address: `seller.phone` in the invoice template. A template a shop saved itself prints it once `{{seller.phone}}` is put in.
+- The ERP invoice and the quote (page and PDF), beside the e-mail address, moving to the next line whole (`pg_organization_phone_unbroken()`): `seller.phone` in the invoice template. A template a shop saved itself prints it once `{{seller.phone}}` is put in.
 - The quote's guest page, in the line on how to reach the shop.
 - The payment reminder mail to a customer, under the e-mail address.
 - `telephone` of the home page's `Organization` (`home-page-website-jsonld.md`); a branch's or an event's own node takes nothing from it.
