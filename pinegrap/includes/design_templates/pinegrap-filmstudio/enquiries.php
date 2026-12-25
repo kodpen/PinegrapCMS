@@ -406,6 +406,9 @@ $fm_request_widgets = function ($r) use ($widget_root, $el, $para, $loop, $form_
         $mail_line(lang('Contact by'), array($span(lang('E-mail'), '', lang('Contact by'), $bind('contact_method')))),
         $mail_line($r['words_label'], array($span($r['words'], '', $r['words_label'], $bind($r['words_field'])))),
     );
+    if (isset($r['mail_more'])) {
+        $sender_lines[] = $r['mail_more'];
+    }
     $open = '{{page:' . $r['view'] . '}}?r=^^reference_code^^';
     $mail_missing = $r['mail_missing'];
     return array(
@@ -586,11 +589,14 @@ $enquiry_request = array(
             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'brief', 'text' => 'brief__file_name'))),
         ), true),
+        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
     ),
     'words_label'    => lang('Your film'),
     'words'          => $sample_details,
     'words_field'    => 'details',
+    'mail_more'      => $mail_line(lang('Brief or References'), array($span('brief.pdf', '', lang('Value'), $bind('brief__file_name')))),
     'note'           => lang('A script, references or a question? Write to us below; we answer here and by e-mail.'),
     'messages_empty' => lang('No messages yet. The time of our call and the treatment come here; you can write to us about your film too.'),
     'row_items'      => array(
@@ -699,6 +705,8 @@ $studio_hire_request = array(
         $detail(lang('Client'), '', lang('Client'), $fm_sender_name(), true),
         $detail(lang('Company'), '', lang('Company'), $bound($sample_company, 'company')),
         $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
+        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
     ),
     'words_label'    => lang('About the Shoot'),

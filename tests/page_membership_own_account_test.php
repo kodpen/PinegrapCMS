@@ -56,3 +56,18 @@ function test_page_membership_case_reads_the_loaded_account()
 	// Edit rights to the folder still open the page first.
 	pg_assert_true(strpos($case, 'if (check_edit_access($folder_id) == false)') !== false, 'edit rights checked first');
 }
+
+// A membership bought without an account waits for its member number: the
+// refusal leads to where it is typed, and back to the page afterwards.
+function test_page_membership_refusal_leads_to_the_entrance()
+{
+	if (!defined('MEMBER_ID_LABEL')) {
+		define('MEMBER_ID_LABEL', 'Member ID');
+	}
+
+	$message = pg_membership_page_no_member_message('/entrance?send_to=%2Fmembers&x=1');
+
+	pg_assert_contains('Your ' . h(MEMBER_ID_LABEL) . ' could not be found.', $message);
+	pg_assert_contains('<a class="pg-error-link" href="/entrance?send_to=%2Fmembers&amp;x=1">' . h(lang('Open your membership')) . '</a>', $message);
+	pg_assert_contains('pg_membership_page_no_member_message(pg_url_with_send_to(pg_membership_entrance_url(), pg_visitor_return_url()))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php'));
+}

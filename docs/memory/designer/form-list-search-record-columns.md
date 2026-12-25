@@ -13,7 +13,8 @@ module: widgets_list_search
 - A form's own field of that name wins, so a list saved earlier reads what it read before. A list that names none of them runs the same query as before.
 - The condition is the search part of the query, so the viewer filter and the list's filters stay in front of it: a visitor finds no record the list would not show.
 - In the form's own fields I, İ, ı and i are one letter, as in the shop's search: `ışık` finds `Işık` (`pg_list_search_text_sql()`).
-- The fields and the columns are one `UNION` of record ids: an `OR` beside the fields' `EXISTS` made the server read the fields again for every record (50,000 records: 1.1 to 1.8 s a query instead of 0.4 s).
+- A Reference field is also found by its record's title: [[form-list-search-reference-titles]].
+- The fields, the columns and the titles are one `UNION` of record ids: an `OR` beside the fields' `EXISTS` made the server read the fields again for every record (50,000 records: 1.1 to 1.8 s a query instead of 0.4 s).
 
 ## How is a typed reference code matched?
 - The code is ten characters, 0-9 and A-Z. The typed text loses its blanks, hyphens, `.` `/` `#` `:` `_` and invisible marks, Arabic, Persian and full-width digits become 0-9, and i, ı, İ are I (`pg_sw_list_search_code()`).

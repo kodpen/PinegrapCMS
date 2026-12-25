@@ -5757,7 +5757,7 @@ $widgets['doc_submission_view'] = array(
                     $el('p', 'mb-2', lang('Link'), array(
                         $el('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-2', lang('Link'), array(
                             $icon('bi-paperclip'),
-                            $span(lang('Open the attachment'), '', lang('Link Text')),
+                            $span(lang('Open the attachment'), 'text-break', lang('Link Text'), $bind('attachment__file_name')),
                         ), array('href' => '#', '_bindings' => array('href' => 'attachment'))),
                     )),
                     $para(lang('Until the guide is published, only the moderators can open its attachment.'), 'small text-body-secondary mb-0'),
@@ -5904,7 +5904,7 @@ $widgets['staff_docs_all'] = $desk_list('staff_docs', $desk_doc_base, 20, 0, arr
     array(
         'order_by_direction' => 'DESC',
         'search_enabled'     => true,
-        'search_fields'      => array('title', 'summary', 'body', 'byline', 'section', 'status', 'tags'),
+        'search_fields'      => array('title', 'summary', 'body', 'byline', 'section', 'status', 'tags', 'reference_code'),
         'search_width'       => 'full',
         'search_label'       => lang('Search by title, text, writer, section, status or tag…'),
     ));
@@ -5923,7 +5923,7 @@ $widgets['staff_reports_all'] = $desk_list('staff_reports', $report_base, 20, 0,
     array(
         'order_by_direction' => 'DESC',
         'search_enabled'     => true,
-        'search_fields'      => array('post', 'reason', 'details', 'status', 'staff_note'),
+        'search_fields'      => array('post', 'reason', 'details', 'status', 'staff_note', 'reference_code'),
         'search_width'       => 'full',
         'search_label'       => lang('Search by post, reason, details, status or note…'),
     ));
@@ -6120,6 +6120,9 @@ $widgets['conversation'] = array(
                 $el('div', 'pf-card pf-tint mb-4', lang('First Message'), array(
                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                    )),
                     $el('div', 'text-break', lang('Message'), array(), array_merge(
                         array('text' => lang('Hello, I would like to change the e-mail address of my account. Can you help?')), $bind('message'))),
                 )),
@@ -6408,7 +6411,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.5',
+    'version'     => '1.5.6',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

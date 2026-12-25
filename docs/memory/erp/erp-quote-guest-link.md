@@ -4,7 +4,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 ---
 
 ## What is it? (#3671, #3761)
-- A customer without an account opens a sales quote by link (`erp_quote.php?t=`), reads it and accepts it with a drawn signature. No payment on the page (erp-not-built-on-purpose.md).
+- A customer without an account opens a sales quote by link (`erp_quote.php?t=`), reads it and accepts it with a drawn signature, declines it or asks for a change (erp-quote-link-decline-and-change.md). No payment (erp-not-built-on-purpose.md).
 - Code: `includes/erp/quote_links.php` (loaded by the ERP bootstrap), page `erp_quote.php` (root, URL-called), buttons on `edit_erp_quote.php`.
 
 ## What does the table keep? (`erp_quote_links`, `upgrade_2026_11_0_erp_quote_links()`, in `get_tables()`)
@@ -16,12 +16,11 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - `erp_quote_link_issue(…, false)` leaves earlier links live; the caller keeps one (`erp_quote_link_revoke($quote_id, $keep_id)`) or drops the new one (`erp_quote_link_drop()`).
 - A link runs to the end of the quote's `valid_until` day as it stands (`erp_quote_link_runs_until()`), so a date moved on moves it; `expires_at` only records the date at issue.
 - The card says "works until" only while the state is open.
-- `erp_quote_link_state()`: revoked, closed when changed after signing (`signed_changed`), used (only while `erp_quote_state()` is accepted or invoiced, else closed; #11860), expired (past the quote's date, which the page names), accepted (quote accepted another way), closed (`erp_quote_state()` not open, `signed` set by `erp_quote_link_quote()`, or `erp_quote_status_refusal($quote, 'accepted')` refuses: expired, invoiced, cancelled, rejected), open. Asked on every open of the page.
+- `erp_quote_link_state()`: revoked, closed when changed after signing (`signed_changed`), used (only while `erp_quote_state()` is accepted or invoiced, else closed; #11860), declined, expired (past the quote's date, which the page names), accepted (quote accepted another way), closed (`erp_quote_state()` not open, `signed` set by `erp_quote_link_quote()`, or `erp_quote_status_refusal($quote, 'accepted')` refuses: expired, invoiced, cancelled, rejected), open. Asked on every open of the page.
 - Lookup `erp_quote_link_for_token()`: by hash. Unknown and revoked tokens get one neutral 404.
 
 ## How is a quote accepted?
 - `erp_quote_link_accept()` runs in one transaction under the quote's row lock (`SELECT … FOR UPDATE`, as `erp_quote_to_invoice()`); details and why: erp-quote-link-accept-lock.md. Order: state open, refusal asked, posted `d` matches (`erp_quote_link_shown_matches()`), claim (`used_at = 0 AND revoked_at = 0`, one row), `erp_signature_store()`, `erp_quote_set_status(…, 'accepted', 0)`; any refusal rolls all back. Never a bare status write.
-- The panel's signature card says "through the guest link" for `user_id` 0.
 
 ## What does the page show on each line?
 - Description, quantity, unit price, discount, VAT % and line total (with taxes) from `erp_quote_line_amounts()`. A second tax has its own total (`erp_quote_tax_split()`).

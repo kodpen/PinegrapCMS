@@ -182,8 +182,10 @@ function pg_return_status_label($status)
  * be asked for (pg_return_holds_goods()). Goods that arrived may also go back
  * to the customer with no refund (a repaired piece): given_back, from
  * received, or from a return closed before anybody said so, as far as its
- * row allows it (pg_return_can_give_back()). The customer may only withdraw a
- * request nobody has answered yet and say the parcel is on its way.
+ * row allows it (pg_return_can_give_back()). A parcel that arrives after its
+ * return was closed takes the return up again, as received
+ * (pg_return_can_take_up()). The customer may only withdraw a request nobody
+ * has answered yet and say the parcel is on its way.
  *
  * @param string $by 'customer', or anything else for staff
  * @return array status => statuses
@@ -203,7 +205,7 @@ function pg_return_moves($by = 'staff')
         'shipped'   => array('received', 'closed'),
         'received'  => array('refunded', 'closed', 'given_back'),
         'refunded'  => array('closed'),
-        'closed'    => array('given_back'),
+        'closed'    => array('received', 'given_back'),
     );
 }
 
@@ -247,6 +249,33 @@ function pg_return_can_give_back($return)
     return pg_return_can_move((string) ($return['status'] ?? ''), 'given_back')
         && ((int) ($return['received_at'] ?? 0) > 0)
         && ((int) ($return['refunded_at'] ?? 0) === 0);
+}
+
+/**
+ * Was this return closed while its parcel was on its way: sent, never
+ * received, never refunded? Its goods stay held (pg_return_holds_goods()), so
+ * staff may still say how it ended: the parcel arrived (received) or nothing
+ * was sent (pg_return_not_sent()). The one rule for both. Pure.
+ *
+ * @param array $return a row of order_returns (status and the stamps)
+ * @return bool
+ */
+function pg_return_can_take_up($return)
+{
+    return ((string) ($return['status'] ?? '') === 'closed')
+        && ((int) ($return['shipped_at'] ?? 0) > 0)
+        && ((int) ($return['received_at'] ?? 0) === 0)
+        && ((int) ($return['refunded_at'] ?? 0) === 0);
+}
+
+/**
+ * Why a return cannot be taken up (pg_return_can_take_up()).
+ *
+ * @return string
+ */
+function pg_return_take_up_text()
+{
+    return lang('Only a closed return whose parcel was on its way and has not arrived can be changed this way.');
 }
 
 /**
@@ -1996,11 +2025,22 @@ function pg_return_move($return_id, $to, $options = array())
         return $refuse(lang('Only goods that were received and not refunded can go back to the customer.'));
     }
 
+    $taken_up = ($from === 'closed') && ($to === 'received');
+
+    if ($taken_up && !pg_return_can_take_up($return)) {
+        return $refuse(pg_return_take_up_text());
+    }
+
     $now = isset($options['time']) ? (int) $options['time'] : time();
     $set = array(
         "status = '" . e($to) . "'",
         pg_return_stamp_column($to) . " = '" . $now . "'",
     );
+
+    // The return is open again.
+    if ($taken_up) {
+        $set[] = "closed_at = 0";
+    }
 
     if (in_array($to, array('approved', 'rejected'), true)) {
         $set[] = "decided_by = '" . (isset($options['user_id']) ? max(0, (int) $options['user_id']) : 0) . "'";
@@ -2020,7 +2060,7 @@ function pg_return_move($return_id, $to, $options = array())
     }
 
     db("UPDATE order_returns SET " . implode(', ', $set) . pg_return_touch_sql() . "
-        WHERE (id = '" . (int) $return['id'] . "') AND (status = '" . e($from) . "')");
+        WHERE (id = '" . (int) $return['id'] . "') AND (status = '" . e($from) . "')" . ($taken_up ? " AND (shipped_at > 0)" : ""));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return $refuse(lang('The return was changed in the meantime. Open it again.'));
@@ -3217,6 +3257,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             order_returns.*,
             orders.order_number,
             orders.status AS order_status,
+            (orders.total + orders.gift_card_discount) AS order_money,
             orders.billing_first_name,
             orders.billing_last_name,
             orders.billing_company,
@@ -3288,20 +3329,27 @@ function pg_return_time_text($stamp)
  * goods are on their way back until the money is. A return of an order that
  * is no longer complete or exported is never refunded (its money goes back
  * with the cancellation, pg_return_refund_order_open()), so nothing falls
- * due for it.
+ * due for it; neither does it for an order that took no money.
  *
  * @param array       $return       a row of order_returns
  * @param string|null $order_status orders.status ('' when the order is
  *                                  gone); null when the caller does not know it
+ * @param int|null    $order_money  what the order took, orders.total and
+ *                                  orders.gift_card_discount together; null
+ *                                  when the caller does not know it
  * @return string Y-m-d, or ''
  */
-function pg_return_refund_due($return, $order_status = null)
+function pg_return_refund_due($return, $order_status = null, $order_money = null)
 {
     if (!in_array((string) $return['status'], array('shipped', 'received'), true)) {
         return '';
     }
 
     if (($order_status !== null) && !pg_return_refund_order_open($order_status)) {
+        return '';
+    }
+
+    if (($order_money !== null) && ((int) $order_money <= 0)) {
         return '';
     }
 
@@ -3444,8 +3492,9 @@ function pg_return_previous_approvals($return_id)
  * What staff may do to a return from its screen, in the order the buttons
  * come: the moves of pg_return_moves() except the refund, which has its own
  * form because it moves money first (pg_return_refund()). Giving the goods
- * back depends on more than the status (pg_return_can_give_back()): it is
- * among them only when the row is given and allows it.
+ * back and receiving those of a closed return depend on more than the status
+ * (pg_return_can_give_back(), pg_return_can_take_up()): they are among them
+ * only when the row is given and allows it.
  *
  * @param string     $status
  * @param array|null $return the order_returns row, or null when it is not known
@@ -3457,6 +3506,10 @@ function pg_return_staff_actions($status, $return = null)
 
     if (!is_array($return) || !pg_return_can_give_back($return)) {
         $left_out[] = 'given_back';
+    }
+
+    if (($status === 'closed') && (!is_array($return) || !pg_return_can_take_up($return))) {
+        $left_out[] = 'received';
     }
 
     return array_values(array_diff(pg_return_next_statuses($status, 'staff'), $left_out));
@@ -3664,6 +3717,129 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
     }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'return' => $after, 'mailed' => $mailed, 'mail_error' => $mail_error, 'stock' => $stocked);
+}
+
+/**
+ * Says that the parcel of a closed return was never sent (the customer
+ * pressed "I have sent it" and kept the goods): the return stays closed and
+ * no longer holds its goods, as shipped_at goes back to 0. Made under the
+ * order's return lock, where the row is read again: once the goods are free
+ * they may stand in another return, so of two people the second is refused.
+ * Who said it, and when, is a line of the audit trail
+ * (pg_return_timeline_of()). Nobody is mailed and nothing is announced.
+ *
+ * The caller has checked the person's commerce rights.
+ *
+ * @param int   $return_id
+ * @param array $options status_was, log_user (as pg_return_staff_move()
+ *                       takes them)
+ * @return array ok, error, code (not_installed, not_found, busy, changed; ''
+ *               when ok), return (the row as it is now)
+ */
+function pg_return_not_sent($return_id, $options = array())
+{
+    $refuse = function ($error, $code) {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'return' => null);
+    };
+
+    if (!pg_returns_ready()) {
+        return $refuse(lang('Returns are not installed yet: the database has to be updated first.'), 'not_installed');
+    }
+
+    $return = pg_return_load($return_id);
+
+    if (!$return) {
+        return $refuse(lang('The return could not be found.'), 'not_found');
+    }
+
+    $lock = pg_return_lock_name($return['order_id']);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+        return $refuse(lang('Another return is being saved for this order. Try again in a moment.'), 'busy');
+    }
+
+    $return = pg_return_load($return_id);
+    $error = '';
+
+    if (!$return || (array_key_exists('status_was', $options) && !pg_return_status_seen($options['status_was'], (string) $return['status']))) {
+        $error = lang('The return was changed in the meantime. Open it again.');
+    } elseif (!pg_return_can_take_up($return)) {
+        $error = pg_return_take_up_text();
+    } else {
+        db("UPDATE order_returns SET shipped_at = 0" . pg_return_touch_sql() . "
+            WHERE (id = '" . (int) $return['id'] . "') AND (status = 'closed') AND (shipped_at > 0) AND (received_at = 0)");
+
+        if ((int) mysqli_affected_rows(db::$con) !== 1) {
+            $error = lang('The return was changed in the meantime. Open it again.');
+        }
+    }
+
+    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    if ($error !== '') {
+        return $refuse($error, 'changed');
+    }
+
+    $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+    $vars = array((int) $return['id'], ($order_number !== '') ? $order_number : (string) (int) $return['order_id']);
+
+    pg_audit('update', 'order_return', (int) $return['id'], array('parcel' => 'sent'), array('parcel' => 'not_sent'),
+        lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => $vars)));
+
+    log_activity(lang(array('string' => 'Nothing was sent back with return request {var:1} of order {var:2}. It no longer holds its goods.', 'vars' => $vars)),
+        isset($options['log_user']) ? (string) $options['log_user'] : '');
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'return' => pg_return_load($return['id']));
+}
+
+/**
+ * What the audit trail of a return says that its stamps do not: when a
+ * return taken up again had been closed and who took it up, and when somebody
+ * said that nothing was sent. Pure.
+ *
+ * @param array $rows the return's audit_log rows, oldest first: created_at,
+ *                    user_id, username, before_json, after_json
+ * @return array closed_before, taken_up, not_sent: each at, user_id and
+ *               username, or null
+ */
+function pg_return_timeline_of($rows)
+{
+    $facts = array('closed_before' => null, 'taken_up' => null, 'not_sent' => null);
+    $closed = null;
+
+    foreach ((array) $rows as $row) {
+        $before = json_decode((string) ($row['before_json'] ?? ''), true);
+        $after = json_decode((string) ($row['after_json'] ?? ''), true);
+        $said = array('at' => (int) ($row['created_at'] ?? 0), 'user_id' => (int) ($row['user_id'] ?? 0), 'username' => (string) ($row['username'] ?? ''));
+
+        if (($after['parcel'] ?? '') === 'not_sent') {
+            $facts['not_sent'] = $said;
+        }
+
+        if ((($before['status'] ?? '') === 'closed') && (($after['status'] ?? '') === 'received')) {
+            $facts['closed_before'] = $closed;
+            $facts['taken_up'] = $said;
+        } elseif (($after['status'] ?? '') === 'closed') {
+            $closed = $said;
+        }
+    }
+
+    return $facts;
+}
+
+/**
+ * pg_return_timeline_of() of a return, from the audit trail.
+ *
+ * @param int $return_id
+ * @return array
+ */
+function pg_return_timeline($return_id)
+{
+    return pg_return_timeline_of(!pg_audit_ready() ? array() : db_items(
+        "SELECT created_at, user_id, username, before_json, after_json
+        FROM audit_log
+        WHERE (entity_type = 'order_return') AND (entity_id = '" . (int) $return_id . "')
+        ORDER BY created_at, id"));
 }
 
 /**
@@ -4135,6 +4311,34 @@ function pg_return_recordable($status, $lines)
 }
 
 /**
+ * The closed returns that still hold their goods and what to record on each,
+ * for Record a Return: the goods went back to the customer
+ * (pg_return_can_give_back()), or the parcel arrived or was never sent
+ * (pg_return_can_take_up()).
+ *
+ * @param array $returns pg_returns_of_order()
+ * @return string '' when none is in the way
+ */
+function pg_return_kept_hint($returns)
+{
+    $back = array();
+    $parcel = array();
+
+    foreach ((array) $returns as $row) {
+        if (pg_return_can_take_up($row)) {
+            $parcel[] = '#' . (int) $row['id'];
+        } elseif (((string) $row['status'] === 'closed') && pg_return_can_give_back($row)) {
+            $back[] = '#' . (int) $row['id'];
+        }
+    }
+
+    return implode(' ', array_filter(array(
+        $back ? lang(array('string' => 'If the goods of a closed return went back to the customer, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $back)))) : '',
+        $parcel ? lang(array('string' => 'If the parcel of a closed return has arrived, or was never sent, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $parcel)))) : '',
+    )));
+}
+
+/**
  * The deliveries of an order the staff form lists: those with something left
  * to return, each with its lines in order, the customer's timing rule it
  * breaks today (shown as a warning, pg_return_rule_breach()) and when its
@@ -4571,11 +4775,21 @@ function pg_return_amount_cents($value, $currency = '')
  * @param int      $step       pg_order_money_step() of the order
  * @param int|null $order_tax  orders.tax; null when it is not known
  * @param array    $earlier    order item id => how many earlier refunds gave back
+ * @param mixed    $include    orders.prices_include_tax: the prices hold the tax
  * @return int minor units, never below zero
  */
-function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array())
+function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array(), $include = 0)
 {
     $lines = is_array($lines) ? $lines : array();
+
+    // Prices that hold their tax are what was paid: no tax comes back on top.
+    if (!empty($include)) {
+        $order_tax = 0;
+        $lines = array_map(function ($line) {
+            return array('tax_total' => 0, 'tax_rate' => null) + $line;
+        }, $lines);
+    }
+
     $quantities = (array) $quantities;
     $earlier = (array) $earlier;
     $discount = max(0, (int) $discount);
@@ -5062,7 +5276,7 @@ function pg_return_refund_plan($return)
     $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
     $step = pg_order_money_step((int) $order['id']);
     $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
-        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']));
+        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']), $order['prices_include_tax'] ?? 0);
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
@@ -6104,15 +6318,15 @@ function pg_return_remind_refunds($today = '')
     }
 
     // The order's status too: a return of a cancelled order is never refunded,
-    // so no reminder rings for it.
+    // so no reminder rings for it. Nor for one that took no money.
     $rows = db_items(
-        "SELECT order_returns.*, orders.status AS order_status
+        "SELECT order_returns.*, orders.status AS order_status, (orders.total + orders.gift_card_discount) AS order_money
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
         WHERE order_returns.status IN ('shipped', 'received')");
 
     foreach ($rows as $row) {
-        $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status']), $today);
+        $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']), $today);
         $column = pg_return_reminder_stamp_column($stage);
 
         if (($column === '') || ((int) $row[$column] > 0)) {

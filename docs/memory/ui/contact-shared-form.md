@@ -8,14 +8,14 @@ description: The contact create and edit screens share includes/forms/contact_fo
 - Markup: `pg_contact_form_name_card($values, $reach_html)`, `pg_contact_form_picture_card($values, $avatar, $photo)`, `pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources)` (Home and work, Additional Notes, Membership and affiliate), `pg_contact_form_groups_card($groups_html)`; card names in `contact-ease-round.md`. `$values` is the raw stored row, `array()` on create; escaping is inside.
 - Layout (`ui/edit-screen-wide-layout.md`, #5095): `pg_contact_form_layout($form, $status, $buttons)`. Form column: name, subscriber, detail cards. Status column (sticky box): picture, and on edit the connected account card. Membership stays in the form column beside the notes: a taller sticky box would hide its bottom below the window. Test: `tests/contact_form_layout_test.php`.
 - Groups: `pg_contact_form_groups($user)` (allowed, by name), `…_group_states($id, $groups)` (member / opted in), `…_group_cells($groups, $states)`.
-- Description has no `maxlength`: `contacts.description` is LONGTEXT and site forms fill it, so a 50-character cap refused longer notes on save (#2892).
+- Description has no `maxlength`: `contacts.description` is LONGTEXT, and a 50-character cap refused longer notes (#2892).
 
 ## What does a save share?
 - `pg_contact_form_email()` (trim + invalid stops), `…_affiliate_code($post, $id)` (trimmed, duplicate check through `…_affiliate_code_taken()`, 0 = new; generates when approved without one; a code of only spaces is blank and not looked up (PAD SPACE matched every empty code)).
 - `…_columns($post, $user_id)` + `…_affiliate_columns()` (strings for `db_q()`; an array-posted field saves `''`, a number column `'0'`), `…_sync_opt_in()` (same-address opt-in with its audit read/record), `…_save_groups()` (ticked in, unticked out, opt-in rows, join/leave events), `…_affiliate_key_code()`, `…_redirect()` (send_to).
 
 ## What stays in the screens?
-- Create: the subscriber card (opt-in ticked), the role-3 "at least one group" check, the INSERT, the create audit line and `pg_announce_contact_created()`, affiliate columns written even while the program is off.
+- Create: the opt-in's three choices (`core/create-contact-opt-in.md`), the role-3 "at least one group" check, the INSERT, the create audit line and `pg_announce_contact_created()`, affiliate columns written even while the program is off.
 - Edit: the not-found guard, `validate_contact_access()`, the toolbar (orders, ledger, privacy, workspace), the photo's letters (`contact-photo-tile.md`), the subscriber card with mailto, the connected account card, the Parasut field (`$work_extra`), delete, the UPDATE with its audit line, the key code only on first approval.
 - Tests: `tests/contact_form_test.php`. Screen pins (organize, description, totals, names): `tests/contact_screens_test.php`.
 

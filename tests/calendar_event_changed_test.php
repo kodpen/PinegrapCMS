@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 function calendar_event_changed_test_event($overrides = array())
@@ -312,4 +313,32 @@ function test_calendar_event_longer_series_moved_nobody()
 	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array('location' => 'West wing'))), 'another place');
 	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array(), array(4))), 'another room');
 	pg_assert_contains('pg_calendar_event_moved($when_and_where, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'));
+}
+
+function test_calendar_event_changed_one_waiting_message_a_person()
+{
+	$profile = array('id' => '7', 'schedule_base' => 'calendar_event_start_time');
+	$sql = pg_calendar_event_message_waits_sql($profile, 3, 2, 11, 'parent@example.test');
+
+	foreach (array("email_campaign_profile_id = '7'", "action_item_id = '3'", "calendar_event_recurrence_number = '2'", "contact_id = '11'", "status IN ('ready', 'paused')") as $part) {
+		pg_assert_contains($part, $sql);
+	}
+
+	pg_assert_contains(pg_email_address_sql('email_recipients.email_address', 'parent@example.test'), $sql, 'an accent in the address counts');
+
+	$end = pg_calendar_event_message_waits_sql(array('schedule_base' => 'calendar_event_end_time') + $profile, 3, 0, 11, 'parent@example.test');
+	pg_assert_contains("calendar_event_recurrence_number = '0'", $end, 'a single event, timed from its end');
+
+	pg_assert_same('', pg_calendar_event_message_waits_sql(array('schedule_base' => 'action') + $profile, 3, 2, 11, 'parent@example.test'), 'a message about the reservation itself goes for each');
+}
+
+function test_calendar_event_changed_one_waiting_message_is_asked_before_the_write()
+{
+	$source = pg_test_function_source('pg_auto_campaigns_write');
+	$asked = strpos($source, 'pg_calendar_event_message_waits(');
+
+	pg_assert_true($asked !== false, 'asked');
+	pg_assert_true($asked < strpos($source, 'INSERT INTO email_campaigns'), 'before the campaign is written');
+	$loaded = strpos($source, '/includes/fn/calendar_event_changed.php');
+	pg_assert_true(($loaded !== false) && ($loaded < $asked), 'its file is loaded on demand');
 }

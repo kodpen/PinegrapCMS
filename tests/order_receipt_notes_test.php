@@ -278,3 +278,11 @@ function test_order_receipt_no_renewal_bell_row()
 	pg_assert_same('shop', pg_notification_module('subscription_no_card'));
 	pg_assert_contains("'subscription_no_card' => array('order', 'order_id')", order_receipt_notes_test_source('includes/api/resources/account.php'), 'the API names the order');
 }
+
+// A site with neither page of the entrance type still has its screen: the
+// number is never given without the place it is typed in.
+function test_order_receipt_member_number_always_has_a_place()
+{
+	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . pg_membership_entrance_url()", pg_test_function_source('pg_order_receipt_notes'));
+	pg_assert_contains("/membership_entrance.php'", pg_test_function_source('pg_membership_entrance_url'), 'the screen of the software directory');
+}

@@ -8,10 +8,9 @@ module: support_requests, widgets_support_requests
 - An account speaks for an address only once the address is proven, so it reads what came to that address only then.
 - The requests the account sent itself (`source` `form` or `chat`) stay listed with subject, number, state and the last answer's date, without the link, also before any mail came in. An answered row adds "Answered by e-mail".
 - One sentence as the list's first row: "The answers are sent to a***@example.com. They are shown here once this address is confirmed." (`pg_support_request_account_note()`, masked by `pg_comments_mask_email()`). When a listed request was made with another address (the account changed its own since), it names none.
-- The sentence says nothing of how to confirm. Asked of the owner (agent channel poll 502): a "Confirm my address" button; it belongs beside this sentence and in a new account's welcome mail, both another job.
-- Architect (2026-12-25): the rule holds now, before that button is there.
+- Under the sentence stands the button "Confirm my address" (docs/memory/core/confirm-my-address.md).
 - `has_requests` stays true. No row is stored or changed: the proof is asked when the list is read, so proving the address brings every link at once, also of what came in meanwhile.
-- Who keeps the links: accounts from before step 11.0.324 (1), a site without the column, an address proven by a provider, a membership's mailed link or a password saved from the Forgot password mail (`core/account-email-proven.md`). An ordinary sign-up starts not proven.
+- Who keeps the links: accounts from before step 11.0.324 (1), a site without the column, an address proven by a provider, a membership's mailed link, "Confirm my address" or a password saved from the Forgot password mail (`core/account-email-proven.md`). An ordinary sign-up starts not proven.
 
 ## Where is it done?
 - `pg_support_request_account()` asks `pg_support_request_account_proven()` and hands it to `pg_support_request_account_view()`, whose `url` is then ''. The section and the list `account.requests` (`__request_url`) both read that view.

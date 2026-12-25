@@ -443,6 +443,37 @@ function pg_cart_tax_taken_out_html($order_id)
 }
 
 /**
+ * An order's tax as one of its papers prints it: the amount as it is where
+ * the tax was added, "... included" where the prices hold it. Pure.
+ *
+ * @param mixed      $include orders.prices_include_tax
+ * @param int|string $tax     minor units
+ * @param string     $amount  the tax as the paper writes amounts, HTML or plain text
+ * @return string the same kind of text
+ */
+function pg_order_tax_words($include, $tax, $amount)
+{
+    return (pg_order_tax_added($include, 1) || ((int) $tax === 0)) ? $amount
+        : lang(array('string' => '{var:1} included', 'vars' => array($amount)));
+}
+
+/**
+ * pg_order_tax_words() for an HTML table of totals, kept on one line: the
+ * column is as narrow as its amounts. Pure.
+ *
+ * @param mixed      $include orders.prices_include_tax
+ * @param int|string $tax     minor units
+ * @param string     $amount  HTML
+ * @return string HTML
+ */
+function pg_order_tax_words_html($include, $tax, $amount)
+{
+    $words = pg_order_tax_words($include, $tax, $amount);
+
+    return ($words === $amount) ? $amount : '<span style="white-space: nowrap">' . $words . '</span>';
+}
+
+/**
  * The tax as a total whose prices hold it says it. Pure.
  *
  * @param mixed      $include pg_order_include_tax()
@@ -452,7 +483,7 @@ function pg_cart_tax_taken_out_html($order_id)
 function pg_order_tax_included_text($include, $tax)
 {
     return (pg_order_tax_added($include, 1) || ((int) $tax === 0)) ? ''
-        : lang(array('string' => '{var:1} included', 'vars' => array(pg_visitor_money_text((int) $tax / 100))));
+        : pg_order_tax_words($include, $tax, pg_visitor_money_text((int) $tax / 100));
 }
 
 /**

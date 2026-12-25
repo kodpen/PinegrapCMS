@@ -39,7 +39,7 @@ function test_returns_staff_moves()
 		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
 		'rejected'  => array(),
-		'closed'    => array('given_back'),
+		'closed'    => array('received', 'given_back'),
 		'given_back' => array(),
 	);
 
@@ -748,6 +748,15 @@ function test_returns_refund_due()
 	pg_assert_same('2026-10-27', pg_return_refund_due(array('status' => 'received', 'shipped_at' => 0, 'received_at' => $received)), 'arrived unannounced');
 	pg_assert_same('', pg_return_refund_due(array('status' => 'refunded', 'shipped_at' => $shipped, 'received_at' => $received)), 'paid');
 	pg_assert_same('', pg_return_refund_due(array('status' => 'approved', 'shipped_at' => 0, 'received_at' => 0)), 'not yet');
+}
+
+function test_returns_refund_due_of_an_order_that_took_no_money()
+{
+	$return = array('status' => 'shipped', 'shipped_at' => mktime(12, 0, 0, 10, 10, 2026), 'received_at' => 0);
+
+	pg_assert_same('', pg_return_refund_due($return, 'complete', 0), 'goods given at no price: no money goes back, so nothing falls due and no reminder rings');
+	pg_assert_same('2026-10-24', pg_return_refund_due($return, 'complete', 1250), 'money or gift cards were taken');
+	pg_assert_same('2026-10-24', pg_return_refund_due($return, 'complete'), 'the caller does not know the money');
 }
 
 // Dates as the panel prints them, day first unless the site says otherwise.

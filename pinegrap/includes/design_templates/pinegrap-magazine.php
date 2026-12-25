@@ -4462,6 +4462,10 @@ $widgets['conversation'] = array(
                             $el('div', 'p-4 bg-body-tertiary border', lang('First Message'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2 pm-sans', lang('Sender'), array_merge(
                                     array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                $el('div', 'small mb-3 pm-sans', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('(518) 555-0142', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                )),
                                 $el('div', '', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, I would like to write about the last ferry on our lake. May I send you the idea?')), $bind('message'))),
                             )),
@@ -4887,7 +4891,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.5',
+    'version'     => '1.6.6',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

@@ -232,7 +232,7 @@ function erp_aging_open_base($open, $total, $total_base, $step)
  *
  * @param string $direction  'sales' (receivables), 'purchase' (payables) or '' for both
  * @param string $as_of      Y-m-d
- * @param array  $filters    account_id (int), overdue (bool), on_road (bool:
+ * @param array  $filters    account_id (int), account_ids (int[]), overdue (bool), on_road (bool:
  *                           only those kept from overdue), due_within
  *                           (int days ahead, 0 = off), bucket (key)
  * @return array
@@ -247,6 +247,9 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     $bucket = (string) ($filters['bucket'] ?? '');
 
     $where = erp_aging_where_sql($direction, $as_of, $account_id);
+    if (!empty($filters['account_ids'])) {
+        $where .= " AND i.account_id IN (" . implode(',', array_map('intval', (array) $filters['account_ids'])) . ")";
+    }
     $on_road = pg_order_cod_on_road_sql('i', $as_of);
 
     $rows = (array) db_items("SELECT i.id, i.direction, i.full_number, i.account_id, i.account_title, i.order_id,

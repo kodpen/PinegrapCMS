@@ -192,7 +192,7 @@ function ws_digest_sheet_mail_rows($boxes, $now)
  * The order rows of one kind: the oldest WS_DIGEST_SHEET_NAMED, each with
  * its tag and how long it waits, then how many more. Pure.
  *
- * @param string   $kind   shipping, cod, refund or payment
+ * @param string   $kind   shipping, cod, account, refund or payment
  * @param array[]  $orders id, since (the time it waits from), oldest first
  * @param int      $now
  * @param int|null $total  how many wait when $orders holds only the oldest
@@ -203,6 +203,7 @@ function ws_digest_sheet_order_rows($kind, $orders, $now, $total = null)
     $about = array(
         'shipping' => 'Paid and not shipped for over two working days',
         'cod'      => 'To be paid on delivery and not shipped for over two working days',
+        'account'  => 'Put on the customer\'s account and not shipped for over two working days',
         'refund'   => 'A refund asked for and not answered',
         'payment'  => 'A payment waited for over a day',
     );
@@ -690,7 +691,8 @@ function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
  *                     (pg_dashboard_ops_shipping_scope(), null when the shop
  *                     ships nothing)
  * @return array awaiting (its payment is waited for as the orders list says),
- *               cod (its money comes with the parcel), parcel (it is to
+ *               cod (its money comes with the parcel), account (the
+ *               customer's ERP account pays it by its due date), parcel (it is to
  *               ship, as the orders list and the Operations Desk count)
  */
 function ws_digest_sheet_order_conditions($now, $known)
@@ -704,6 +706,7 @@ function ws_digest_sheet_order_conditions($now, $known)
     return array(
         'awaiting' => pg_order_list_quick_sql('awaiting_payment', $today, $paid, false, !empty($known['short'])),
         'cod'      => pg_order_is_cod_sql(!empty($known['cod']), !empty($known['on_account'])),
+        'account'  => pg_order_on_account_sql(!empty($known['on_account'])),
         'parcel'   => $parcel,
     );
 }
@@ -713,9 +716,11 @@ function ws_digest_sheet_order_conditions($now, $known)
  * days, the longest wait first. A paid order waits from the later of its day
  * and its payment's: a transfer that came today has waited for no one. An
  * order whose money is still waited for is not paid and is left to the
- * payment rows, but for cash on delivery, which ships unpaid.
+ * payment rows, but for cash on delivery and an order on the ERP account,
+ * which ship unpaid.
  *
- * @param string $kind  shipping (paid) or cod (to be paid on delivery)
+ * @param string $kind  shipping (paid), cod (to be paid on delivery) or
+ *                      account (on the customer's ERP account)
  * @param int    $now
  * @param array  $known ws_digest_sheet_order_conditions(), with a scope, and
  *                      day_off as for ws_digest_sheet_working_days()
@@ -734,7 +739,7 @@ function ws_digest_sheet_shipping_sql($kind, $now, $known)
         "FROM orders
         WHERE orders.order_date >= '" . (int) $known['scope']['since'] . "' AND orders.order_date < '" . (int) $before . "'"
             . (!empty($known['paid']) ? " AND orders.paid_at < '" . (int) $before . "'" : '') . "
-            AND " . (($kind === 'cod') ? $awaiting . ' AND ' . $is['cod'] : 'NOT ' . $awaiting) . "
+            AND " . (in_array($kind, array('cod', 'account'), true) ? $awaiting . ' AND ' . $is[$kind] : 'NOT ' . $awaiting) . "
             AND " . $is['parcel'],
         'since ASC, orders.id ASC'
     );
@@ -744,7 +749,8 @@ function ws_digest_sheet_shipping_sql($kind, $now, $known)
  * The queries of the orders whose payment is waited for over a day, 30 days
  * back: the orders list's Awaiting payment (pg_order_list_quick_sql()), so
  * the sheet names what that filter lists. Cash on delivery comes with its
- * parcel, so it is waited for only once that is shipped.
+ * parcel, and an order on the ERP account is sent before it is paid, so either
+ * is waited for only once it is shipped.
  *
  * @param int   $now
  * @param array $known ws_digest_sheet_order_conditions()
@@ -765,7 +771,7 @@ function ws_digest_sheet_payments_sql($now, $known)
         WHERE " . $is['awaiting'] . "
             AND orders.order_date <= '" . ((int) $now - 86400) . "' AND orders.order_date >= '" . ((int) $now - (30 * 86400)) . "'"
             . ((!empty($known['paid']) && !empty($known['scope'])) ? "
-            AND NOT (" . $is['cod'] . " AND " . $is['parcel'] . ")" : ''),
+            AND NOT ((" . $is['cod'] . " OR " . $is['account'] . ") AND " . $is['parcel'] . ")" : ''),
         'orders.order_date ASC, orders.id ASC'
     );
 }
@@ -800,7 +806,7 @@ function ws_digest_sheet_orders($asker, $now)
     );
     $rows = array();
 
-    foreach ($known['scope'] ? array('shipping', 'cod') : array() as $kind) {
+    foreach ($known['scope'] ? array('shipping', 'cod', 'account') : array() as $kind) {
         $found = ws_digest_sheet_read(ws_digest_sheet_shipping_sql($kind, $now, $known));
         $rows = array_merge($rows, ws_digest_sheet_order_rows($kind, $found['rows'], $now, $found['total']));
     }

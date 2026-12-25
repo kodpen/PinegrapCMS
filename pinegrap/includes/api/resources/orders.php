@@ -84,6 +84,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The currency every amount of the order is in: the one it is kept
 		// and charged in, the base currency for an order without one.
 		'currency' => pg_order_amount_currency($row, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
+		// Whether the lines' prices hold their tax, as the order was placed:
+		// totals.tax is then a part of totals.total and not added to it. Null
+		// on a site without the column (2026.11.0).
+		'prices_include_tax' => array_key_exists('prices_include_tax', $row) ? ((int)$row['prices_include_tax'] === 1) : null,
 		'totals' => array(),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
@@ -363,7 +367,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
 
 }
 
@@ -2645,6 +2649,7 @@ function api_order_schema() {
 			'country' => 'string?'
 		),
 		'currency' => 'string',
+		'prices_include_tax' => 'boolean?',
 		'totals' => array(
 			'subtotal'  => 'integer',
 			'discount'  => 'integer',

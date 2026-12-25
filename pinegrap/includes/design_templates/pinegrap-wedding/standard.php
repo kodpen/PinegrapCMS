@@ -752,6 +752,10 @@ $standard_widgets = array(
                                     $span(lang('Selin'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Aydın'), '', lang('Last Name'), $bind('last_name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, we are getting married next summer and would love to see the Olive Garden. Can children stay for the whole evening, and is there a quiet room for them?')), $bind('message'))),
                             )),

@@ -76,7 +76,9 @@ function pg_agent_guide_start_sections() {
 			'heading' => 'Before work in an area',
 			'lines'   => array(
 				'Read the area\'s topic with {tool:guide.read} before the first work in it; without topic it lists the topics.',
-				'Recipes, read before a page\'s common jobs: designer/hero, designer/landing-page, designer/shop-page, designer/forms, designer/type-and-colour, designer/pictures, designer/bind-list, designer/move-to-variables.'
+				'Recipes, read before a page\'s common jobs: designer/hero, designer/landing-page, designer/shop-page, designer/forms, designer/type-and-colour, designer/pictures, designer/bind-list, designer/move-to-variables.',
+				array('module' => 'store', 'text' => 'Before a store job: store/variant-product, store/product-fields.'),
+				array('module' => 'workspace', 'text' => 'Before a Workspace job: workspace/give-out-work, workspace/decisions-to-tasks, workspace/plan-for-people, workspace/own-plan, workspace/fill-screen.')
 			)
 		)
 

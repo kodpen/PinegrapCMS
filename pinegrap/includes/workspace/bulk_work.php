@@ -1195,7 +1195,7 @@ function ws_bulk_work_guide()
  */
 function ws_bulk_work_sent($row, $bulk)
 {
-    $channel = ws_channel((int) $row['channel_id']);
+    $channel = ws_channel(ws_ai_request_channel_id($row));
 
     if (($bulk['type'] === 'task') && is_array($bulk['rows'] ?? null) && $channel && !ws_channel_is_assistant_talk($channel)) {
         foreach ($bulk['rows'] as $index => $one) {

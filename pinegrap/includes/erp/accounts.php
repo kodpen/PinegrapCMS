@@ -62,6 +62,34 @@ function erp_accounts($filters = array())
 }
 
 /**
+ * The names a form lists accounts by, by account id. A name two or more of
+ * them carry is followed by what the account search shows under it (tax
+ * number, city, account number), so money or a document does not go to the
+ * wrong one. Plain text, not escaped. Pure.
+ *
+ * @param array $accounts  rows with id, title, tax_number, city
+ * @return array id => label, in the order given
+ */
+function erp_account_list_labels($accounts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    $fold = function ($account) {
+        return mb_strtolower(trim((string) ($account['title'] ?? '')), 'UTF-8');
+    };
+
+    $times = array_count_values(array_map($fold, $accounts));
+    $labels = array();
+
+    foreach ($accounts as $account) {
+        $item = pg_picker_erp_account_item($account);
+        $labels[$item['id']] = $item['text'] . (($times[$fold($account)] > 1) ? ' (' . $item['detail'] . ')' : '');
+    }
+
+    return $labels;
+}
+
+/**
  * The country an account is in when nothing says otherwise.
  *
  * The store names its home country in the countries table (default_selected),
