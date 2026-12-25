@@ -94,6 +94,12 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Prices that hold their tax (includes/fn/prices_with_tax_setting.php): a
+// config_text row under Tax, saved only when turned on the screen itself; the
+// column of the orders it is written to comes with the same version.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+$prices_with_tax_row = (pg_schema_has('config_text') && pg_schema_has('orders', 'prices_include_tax')) ? pg_prices_with_tax_row() : '';
+
 // Tax-exempt for customers with a certificate only (tax_exemption.php): a
 // config_text row under Allow tax-exempt, drawn and saved the same way.
 $tax_exempt_certificate_row = pg_schema_has('config_text')
@@ -180,6 +186,7 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
+                    . $prices_with_tax_row
                     . $tax_by_country_row
                     . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
                     . $tax_exempt_certificate_row . '
