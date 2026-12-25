@@ -39,6 +39,7 @@ define('PG_PRODUCT_BUILDER', TRUE);
 require_once(dirname(__FILE__) . '/seo.php');
 require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
 
 
@@ -1424,6 +1425,51 @@ function pg_pb_drop_unchanged_columns($product, $post)
     return $product;
 }
 
+
+/**
+ * The product columns compared with what Edit Product was drawn with. Left
+ * out: the columns with a guard of their own (the stock, the money boxes, the
+ * measures, the cover picture, the address) and the ones the save works out
+ * itself.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function pg_pb_opened_kinds()
+{
+    $kinds = pg_form_opened_kinds('products');
+
+    foreach (array_keys($kinds) as $column) {
+        if (preg_match('/^(id|user|timestamp|price|compare_at_price|extra_shipping_cost|enabled|weight|length|width|height|image_name|address_name|ai_fields|inventory.*|out_of_stock|out_of_stock_timestamp|bundle.*|seo_.*|rating_.*|recycled.*)$/', $column)) {
+            unset($kinds[$column]);
+        }
+    }
+
+    return $kinds;
+}
+
+/**
+ * The columns of a product update that nobody changed on the screen: a tax
+ * rate set by Modify Selected, or a text a colleague wrote, while the screen
+ * was open stays.
+ *
+ * @param array $product column => value, as the save read it from the post
+ * @param array $post
+ * @param array $kinds   pg_pb_opened_kinds()
+ * @return array column names
+ */
+function pg_pb_untouched_columns($product, $post, $kinds)
+{
+    // A bundle's Backorder box shows bundle_backorder, not this column.
+    if (!empty($post['bundle'])) {
+        unset($kinds['backorder']);
+    }
+
+    // A pre-order is its switch, its date and its limit, and it switches the
+    // back order on with it.
+    return pg_form_opened_untouched($post['opened_values'] ?? null, $product, $kinds, array(
+        array('preorder', 'preorder_date', 'preorder_limit', 'backorder'),
+    ));
+}
 
 /**
  * The posted variant rows without the options that no longer exist: an
@@ -5855,6 +5901,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         $output_subscription_price = pg_subscription_price_hint($pg_product_id, (string) $v('selection_type'), $user);
         $output_subscription_price = ($output_subscription_price !== '') ? '<div class="col-12 mb-3">' . $output_subscription_price . '</div>' : '';
         $output_opened_values .=
+            pg_form_opened_field($v('pg_pb_opened', '')) .
             '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .
             '<input type="hidden" name="compare_at_price_was" value="' . h($v('compare_at_price', '')) . '" />' .
             '<input type="hidden" name="extra_shipping_cost_was" value="' . h($v('extra_shipping_cost', '0')) . '" />' .
@@ -7506,6 +7553,10 @@ function pg_pb_load_product($product_id)
         return NULL;
     }
 
+    // What the row holds as the form is drawn, before it is turned into what
+    // the boxes show (pg_pb_untouched_columns()).
+    $row['pg_pb_opened'] = pg_form_opened_text($row, pg_pb_opened_kinds());
+
     // Prices are stored in cents; the box shows currency, written with the
     // panel language's decimal separator the money mask reads
     // (pg_money_mask_attributes()).
@@ -7680,6 +7731,14 @@ function pg_pb_update_product($product_id)
     // is stored now, which may not be what the screen opened with.
     $product = pg_pb_drop_unchanged_columns($product, $_POST);
 
+    // Any other column nobody changed stands for what is stored now, in the
+    // steps below too, and is not written.
+    $untouched = pg_pb_untouched_columns($product, $_POST, pg_pb_opened_kinds());
+
+    if ($untouched) {
+        $product = array_intersect_key((array) db_item("SELECT * FROM products WHERE id = '" . e($product_id) . "'"), array_flip($untouched)) + $product;
+    }
+
     // The address is only recalculated when the operator changed it or when the
     // product never had one. Rebuilding it on every save would silently move a
     // published product to a new URL because its short description was edited.
@@ -7796,7 +7855,7 @@ function pg_pb_update_product($product_id)
 
     // A kept count is left out of the row; a changed one, with the flag it
     // decides, is written after the row and only over the opened count.
-    $row           = $product;
+    $row           = array_diff_key($product, array_flip($untouched));
     $stock_columns = array();
 
     if ($stock_action !== 'write') {
@@ -7928,7 +7987,7 @@ function pg_pb_update_product($product_id)
 
     pg_pb_sync_tag_cloud_keywords(
         $product_id,
-        isset($_POST['keywords']) ? $_POST['keywords'] : '',
+        in_array('keywords', $untouched, true) ? (string) $product['keywords'] : (isset($_POST['keywords']) ? $_POST['keywords'] : ''),
         array_key_exists('enabled', $product)
             ? !empty($product['enabled'])
             : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
