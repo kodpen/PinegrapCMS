@@ -58559,7 +58559,7 @@ const StyleDesigner = (function () {
             };
             body.push(
                 line(_sdT('Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1}'), 'withdrawal_deadline_firm'),
-                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), 'withdrawal_deadline_estimated'),
+                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), 'withdrawal_deadline_estimated'),
                 line(_sdT('Ended Right of Withdrawal'), _sdT('The right of withdrawal ended on {var:1}.'), 'withdrawal_ended')
             );
         }
@@ -82674,7 +82674,7 @@ const StyleDesigner = (function () {
                                                 _attrs: [{ name: 'rel', value: 'noopener' }],
                                                 _bindings: { href: '__legal_kvkk_url' } })
                                         ]),
-                                        // Last day of the right of withdrawal: 14 days
+                                        // Last day of the right of withdrawal: the legal period
                                         // from the last delivery. One sentence per
                                         // state (firm, resting on planned dates, or
                                         // passed), the day a value of its own.
@@ -82685,7 +82685,7 @@ const StyleDesigner = (function () {
                                                 _sdT('Last day of the right of withdrawal: {var:1}'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_firm' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Estimated Last Day'),
-                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), '__withdrawal_deadline',
+                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_estimated' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Ended'),
                                                 _sdT('The right of withdrawal ended on {var:1}.'), '__withdrawal_deadline',

@@ -4,7 +4,8 @@ description: What customer returns cover and leave out (no exchanges; any quanti
 ---
 
 ## Which rules are returns built on?
-- Turkish distance-sales rules: the customer may withdraw within 14 days of delivery; the seller pays back within 14 days after the goods reach the carrier it named (RG 32909, 24 May 2025); a return sent with that carrier costs the customer nothing. The window and the refund deadline: order-returns.md; the return carrier and its code given with the approval: order-returns-panel.md.
+- How long a buyer may ask: the legal period of the shop's country or the shop's own, the longer one ([[shop-return-period]]).
+- The rest follows the Turkish distance-sales rules: the seller pays back within 14 days after the goods reach the carrier it named (RG 32909, 24 May 2025); a return sent with that carrier costs the customer nothing. The window and the refund deadline: order-returns.md; the return carrier and its code given with the approval: order-returns-panel.md.
 
 ## What do returns cover, and what not?
 - A counter sale has no delivery: staff alone record its return, received at once (counter-sale-returns.md).

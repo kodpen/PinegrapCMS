@@ -23,10 +23,10 @@
  *              one settled outside these steps)
  *
  * Each status reached is stamped in its own column (pg_return_stamp_column()),
- * which is what the deadlines are read from: the withdrawal period runs 14
- * days from delivery, and the refund is due 14 days after the goods reached
- * the carrier the seller named (Mesafeli Sözleşmeler Yönetmeliği as amended
- * on 24 May 2025).
+ * which is what the deadlines are read from: the return period runs from
+ * delivery (includes/fn/return_period.php), and the refund is due 14 days
+ * after the goods reached the carrier the seller named (Mesafeli Sözleşmeler
+ * Yönetmeliği as amended on 24 May 2025).
  *
  * Nothing here checks who is asking: a screen that lets a customer request a
  * return checks first that the order is theirs, and a panel screen checks the
@@ -34,7 +34,7 @@
  * the order is complete, the delivery is the order's, the lines are the
  * delivery's and no more is asked for than is left on each line. A request
  * made by the customer, or by an app acting for the customer through the API
- * (customer_rules), must also come within the withdrawal window, after the
+ * (customer_rules), must also come within the return period, after the
  * goods have left; staff, and an app by default, may record one at any time.
  *
  * Order totals, process_order_cancellation() and the ERP's own return
@@ -56,11 +56,6 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
-
-/**
- * Days of the withdrawal period, counted from the day after delivery.
- */
-define('PG_RETURN_WINDOW_DAYS', 14);
 
 /**
  * Days the seller has to refund, counted from the day after the goods
@@ -528,9 +523,10 @@ function pg_return_add_days($date, $days)
 }
 
 /**
- * The withdrawal window of a delivery.
+ * The return window of a delivery.
  *
- * The 14 days run from the day after the goods were delivered. A known
+ * The days (pg_return_period_days_of()) run from the day after the goods were
+ * delivered. A known
  * delivery date (every parcel of the delivery arrived, pg_return_parcel_delivery())
  * opens them by itself. Without one the delivery is estimated: three days
  * after the ship date, the recipient's own expected delivery date, or the day
@@ -549,8 +545,11 @@ function pg_return_add_days($date, $days)
  *                      day the latest parcel left); a missing or empty date
  *                      is unknown
  * @param string $today Y-m-d in the site's time zone
- * @return array|null delivered, estimated, deadline, open; null when no date
- *                    is known or today is not a date
+ * @return array|null delivered, estimated, deadline (the last day a buyer may
+ *                    ask), open, days (0: the shop takes no goods back),
+ *                    legal_deadline (the last day of the right the law gives,
+ *                    '' for none), legal_open; null when no date is known or
+ *                    today is not a date
  */
 function pg_return_window($dates, $today)
 {
@@ -598,13 +597,16 @@ function pg_return_window($dates, $today)
         $estimated = true;
     }
 
-    $deadline = pg_return_add_days($delivered, PG_RETURN_WINDOW_DAYS);
+    $until = pg_return_period_days_of($delivered);
 
     return array(
-        'delivered' => $delivered,
-        'estimated' => $estimated,
-        'deadline'  => $deadline,
-        'open'      => (strcmp($today, $deadline) <= 0),
+        'delivered'      => $delivered,
+        'estimated'      => $estimated,
+        'deadline'       => $until['last'],
+        'open'           => ($until['days'] > 0) && (strcmp($today, $until['last']) <= 0),
+        'days'           => $until['days'],
+        'legal_deadline' => $until['legal'],
+        'legal_open'     => ($until['legal'] !== '') && (strcmp($today, $until['legal']) <= 0),
     );
 }
 
@@ -636,8 +638,10 @@ function pg_return_dates_part_sent($dates, $today)
  * @param array|null $window        pg_return_window() of the return's delivery
  * @param string     $requested_day Y-m-d of the request, or ''
  * @return array|null delivered (Y-m-d), estimated (bool), deadline (Y-m-d,
- *                    the last day in time), in_time (bool); null when no date
- *                    is known for the delivery
+ *                    the last day in time), in_time (bool), legal_deadline
+ *                    (Y-m-d, the last day of the legal period when that ends
+ *                    earlier, else ''); null when no date is known for the
+ *                    delivery
  */
 function pg_return_timing($window, $requested_day)
 {
@@ -646,18 +650,20 @@ function pg_return_timing($window, $requested_day)
     }
 
     $requested_day = pg_return_date($requested_day);
+    $legal = (string) ($window['legal_deadline'] ?? '');
 
     return array(
-        'delivered' => (string) $window['delivered'],
-        'estimated' => !empty($window['estimated']),
-        'deadline'  => (string) $window['deadline'],
-        'in_time'   => ($requested_day !== '') && (strcmp($requested_day, (string) $window['deadline']) <= 0),
+        'delivered'      => (string) $window['delivered'],
+        'estimated'      => !empty($window['estimated']),
+        'deadline'       => (string) $window['deadline'],
+        'in_time'        => ($requested_day !== '') && (($window['days'] ?? 1) > 0) && (strcmp($requested_day, (string) $window['deadline']) <= 0),
+        'legal_deadline' => ($legal !== (string) $window['deadline']) ? $legal : '',
     );
 }
 
 /**
  * Is a request held to the customer's timing rules: the goods have left, a
- * date is known for the delivery and its withdrawal window is open? A
+ * date is known for the delivery and its return window is open? A
  * customer's own request always is; one recorded through the external API
  * only when the app asks (customer_rules, for an app acting for the
  * customer); staff never are, they decide.
@@ -679,7 +685,7 @@ function pg_return_customer_rules($source, $options)
  * The customer's timing rule a delivery breaks today, if any, in the order
  * pg_return_create_check() refuses a customer on them: its goods have not
  * left (that is a cancellation, not a return), no date at all is known for
- * it, or its withdrawal window has closed. Staff are not held to them; the
+ * it, or its return window has closed. Staff are not held to them; the
  * panel's form (add_return.php) shows the same rule as a warning.
  *
  * @param array|null $state pg_return_delivery_state() of the delivery
@@ -1246,7 +1252,7 @@ function pg_return_counter_state($sold_on)
 
 /**
  * Where a delivery stands for a return: whether its goods have left, its
- * parcels and its withdrawal window. A parcel sent long after the goods (a
+ * parcels and its return window. A parcel sent long after the goods (a
  * repaired piece, a spare part) is listed but is not the delivery of the
  * sale: it moves neither the day of the delivery nor the window
  * (pg_shipment_later_sale()). A counter sale is asked for with ship_to_id 0
@@ -3657,7 +3663,8 @@ function pg_returns_bulk_approve($return_ids, $user_id = 0)
  * @param array $data status (approved or rejected), customer, order_number,
  *                    lines (name, quantity), carrier (its name), carrier_code,
  *                    send_to (pg_return_send_address(), told when there is
- *                    no code), decision_note,
+ *                    no code), shipping (who pays for sending them:
+ *                    pg_return_shipping_payer()), decision_note,
  *                    can_mark_sent (the customer may say on the order page
  *                    that the parcel left), from_name
  * @return string HTML
@@ -3695,6 +3702,10 @@ function pg_return_decision_mail_body($data)
         }
 
         $how .= h(pg_return_address_text($code, $data['send_to'] ?? ''));
+        // A return code is one the shop pays the carrier for.
+        $payer = (string) ($data['shipping'] ?? '');
+        $shipping = pg_return_shipping_text((($payer !== '') && ($code !== '')) ? 'shop' : $payer);
+        $how .= ($shipping !== '') ? '<br>' . h($shipping) : '';
     } else {
         $title = lang('About your return request');
         $intro = lang(array('string' => 'We could not accept your request to return items from order #{var:1}.', 'vars' => array($order_number)));
@@ -3753,9 +3764,14 @@ function pg_return_send_decision_mail($return_id)
         return false;
     }
 
+    $state = ($status === 'approved') ? pg_return_delivery_state($return['order_id'], $return['ship_to_id']) : null;
+    $period = pg_return_period();
+    $shipping = pg_return_shipping_payer($period, pg_return_shipping_payers($period), $state ? $state['window'] : null,
+        ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '', (string) $return['reason']);
+
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
-    $mail = pg_order_mail_lang($context['language'], function () use ($context, $return, $status) {
+    $mail = pg_order_mail_lang($context['language'], function () use ($context, $return, $status, $shipping) {
         return array(
             'subject' => ($status === 'approved')
                 ? lang(array('string' => 'Your return request for order #{var:1} was approved', 'vars' => array($context['order_number'])))
@@ -3768,6 +3784,7 @@ function pg_return_send_decision_mail($return_id)
                 'carrier'       => pg_return_carrier_label((string) $return['carrier']),
                 'carrier_code'  => (string) $return['carrier_code'],
                 'send_to'       => pg_return_send_address(),
+                'shipping'      => $shipping,
                 'decision_note' => (string) $return['decision_note'],
                 'can_mark_sent' => pg_return_mail_can_mark_sent(pg_returns_customer_enabled(), $context['user_id']),
                 'from_name'     => $context['from_name'],

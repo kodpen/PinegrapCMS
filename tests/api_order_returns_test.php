@@ -411,7 +411,7 @@ function test_api_order_returns_create_route()
 		pg_assert_contains($named, $documented, 'the description names ' . $named);
 	}
 
-	foreach (array('withdrawal period', 'goods have left', 'delivery date is known', 'customer_rules') as $named) {
+	foreach (array('return period', 'goods have left', 'delivery date is known', 'customer_rules') as $named) {
 		pg_assert_contains($named, $documented, 'the description names the customer\'s timing rules and the switch: ' . $named);
 	}
 

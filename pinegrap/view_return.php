@@ -798,7 +798,11 @@ if (!empty($state['counter'])) {
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['delivered'])) . '</span>
-                        </div>
+                        </div>' . (($timing['legal_deadline'] !== '') ? '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Legal period ends')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($timing['legal_deadline'])) . '</span>
+                        </div>' : '') . '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return period ends')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['deadline'])) . '</span>

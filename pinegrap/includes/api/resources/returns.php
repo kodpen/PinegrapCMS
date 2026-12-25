@@ -293,7 +293,7 @@ function api_returns_list($params) {
 
 }
 
-// The withdrawal windows of returns of several orders: order id => the map
+// The return windows of returns of several orders: order id => the map
 // api_order_return_windows() makes for that order's returns. A delivery id is
 // an id of the order's own ship_tos, so the maps are kept per order.
 function api_return_windows_of_orders($rows) {

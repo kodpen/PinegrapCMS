@@ -9706,8 +9706,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     binds no link gets a card listing them after the widget; one that
 //     binds a document link but not the KVKK copy gets that line in a card
 //     of its own.
-//     __withdrawal_deadline    last day of the right of withdrawal (14 days
-//                              from the last delivery; date text)
+//     __withdrawal_deadline    last day of the right of withdrawal (the legal
+//                              period from the last delivery; date text)
 //     visibility flags: has_withdrawal_deadline, withdrawal_deadline_firm,
 //     withdrawal_deadline_estimated, withdrawal_ended (the last three never
 //     two at once). None in the receipt e-mail; the card after the widget

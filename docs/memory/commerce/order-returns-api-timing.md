@@ -4,7 +4,7 @@ description: Returns over the API and the customer's timing rules (owner 2026-10
 ---
 
 ## Is a request through the API held to the customer's timing rules?
-- Not by default (owner decision 2026-10-24): helpdesk, ERP and fulfilment tools record late or unusual returns and staff decide, as on the panel. Rules skipped: goods that have left, a known delivery date, the open withdrawal window.
+- Not by default (owner decision 2026-10-24): helpdesk, ERP and fulfilment tools record late or unusual returns and staff decide, as on the panel. Rules skipped: goods that have left, a known delivery date, the open return window ([[shop-return-period]]).
 - `customer_rules: true` holds it to them, for an app acting for the customer (a headless storefront, a shopping assistant). The handler passes the option `customer_rules` to `pg_return_create_check()` / `pg_return_create()`; `pg_return_customer_rules($source, $options)` (pure) decides: the customer always, `api` only with the option, staff never. The source stays `api`, so the repeat is still looked for among the app owner's requests.
 - Refusals, by the check's code (`api_orders_returns_refuse()`): `not_sent` → 409 `not_sent` (cancel the order instead), `delivery_date_unknown` → 409 `delivery_date_unknown`, `window_closed` → 409 `return_period_ended`. The model's sentences, as My Account shows them; a rehearsal answers the same 409. Without the option nothing changed.
 

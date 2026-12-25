@@ -1,6 +1,7 @@
 ---
 name: shop-return-period
-description: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count
+description: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count, who pays the way back
+module: return_period
 ---
 
 ## Until which day may a buyer return a line?
@@ -23,6 +24,13 @@ description: Until which day a line may be returned: the legal period by the sho
 
 ## What is a search engine told?
 - The same number as the shop keeps: the return policy in the product markup (`pg_product_merchant_jsonld_parts()`) reads the longer of the two periods once saved. Before, the SEO number was told to search engines alone and the shop kept 14 days whatever it said.
+
+- An own period left empty: the markup tells nothing. A 0 beside a legal period: the legal period is told.
+- Fees (`pg_return_fees_told()`): free only when the buyer never pays, else the customer's responsibility; until the save, the old `merchant_return_fees`.
+
+## Who pays for sending the goods back?
+- Two settings beside the period, within the legal period and after it, both "The shop" at first (`return_shipping_legal`, `return_shipping_after`). The day of the request decides.
+- The approval mail says it (`pg_return_shipping_payer()`, `pg_return_shipping_text()`). A buyer of damaged, faulty, wrong or not-as-described goods is never told to pay, and a return code is always the shop's cost. Until the save the mail says nothing of it.
 
 ## Not here
 - A product or a group with a period of its own (no returns on hygiene goods, 30 days on shoes).
