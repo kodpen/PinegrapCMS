@@ -95,7 +95,9 @@ function test_form_list_search_choices_wiring()
 	$kept = strpos($widgets, 'pg_sw_list_search_visitor_reads(');
 	$used = strpos($widgets, 'pg_sw_list_search_record_sql($search_columns');
 	pg_assert_true($read !== false && $kept > $read && $used > $kept, 'the renderer asks what this visitor may search before it searches');
-	pg_assert_same(2, substr_count($widgets, '= pg_sw_list_viewer_edits(') + substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php'), 'pg_sw_list_viewer_edits('), 'the search and the viewer filter ask the same reader who edits');
+	$search = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+	pg_assert_contains('return $viewer[\'signed_in\'] && !$viewer[\'preview\'] && pg_sw_can_edit_submitted_forms($custom_form_page_id);', $search, 'the search asks who may edit the records, as the classic list does');
+	pg_assert_same(0, substr_count($search, 'pg_sw_list_viewer_edits('));
 
 	$answer = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_contains("'search_columns' => pg_sw_list_search_choices(", $answer);

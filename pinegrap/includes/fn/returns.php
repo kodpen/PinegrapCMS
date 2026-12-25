@@ -3217,6 +3217,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             order_returns.*,
             orders.order_number,
             orders.status AS order_status,
+            (orders.total + orders.gift_card_discount) AS order_money,
             orders.billing_first_name,
             orders.billing_last_name,
             orders.billing_company,
@@ -3288,20 +3289,27 @@ function pg_return_time_text($stamp)
  * goods are on their way back until the money is. A return of an order that
  * is no longer complete or exported is never refunded (its money goes back
  * with the cancellation, pg_return_refund_order_open()), so nothing falls
- * due for it.
+ * due for it; neither does it for an order that took no money.
  *
  * @param array       $return       a row of order_returns
  * @param string|null $order_status orders.status ('' when the order is
  *                                  gone); null when the caller does not know it
+ * @param int|null    $order_money  what the order took, orders.total and
+ *                                  orders.gift_card_discount together; null
+ *                                  when the caller does not know it
  * @return string Y-m-d, or ''
  */
-function pg_return_refund_due($return, $order_status = null)
+function pg_return_refund_due($return, $order_status = null, $order_money = null)
 {
     if (!in_array((string) $return['status'], array('shipped', 'received'), true)) {
         return '';
     }
 
     if (($order_status !== null) && !pg_return_refund_order_open($order_status)) {
+        return '';
+    }
+
+    if (($order_money !== null) && ((int) $order_money <= 0)) {
         return '';
     }
 
@@ -6114,15 +6122,15 @@ function pg_return_remind_refunds($today = '')
     }
 
     // The order's status too: a return of a cancelled order is never refunded,
-    // so no reminder rings for it.
+    // so no reminder rings for it. Nor for one that took no money.
     $rows = db_items(
-        "SELECT order_returns.*, orders.status AS order_status
+        "SELECT order_returns.*, orders.status AS order_status, (orders.total + orders.gift_card_discount) AS order_money
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
         WHERE order_returns.status IN ('shipped', 'received')");
 
     foreach ($rows as $row) {
-        $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status']), $today);
+        $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']), $today);
         $column = pg_return_reminder_stamp_column($stage);
 
         if (($column === '') || ((int) $row[$column] > 0)) {

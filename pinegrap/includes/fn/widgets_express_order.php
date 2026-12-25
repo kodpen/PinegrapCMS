@@ -795,7 +795,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -817,6 +817,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *
  * @param array $item  a row of the widget's items: 'recurring',
  *                     'recurring_payment_period', 'payment_period',
+ *                     'recurring_schedule_editable_by_customer',
+ *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
  *                     'out_of_stock_message', 'preorder_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
@@ -831,7 +833,8 @@ function pg_eo_item_layout_values($item, $event = array())
     $out = (int)($item['inventory'] ?? 0) === 1 && (int)($item['backorder'] ?? 0) !== 1 && (int)($item['inventory_quantity'] ?? 0) <= 0;
     $message = (string)($item['out_of_stock_message'] ?? '');
     return array(
-        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '') ? h(lang($period)) : '',
+        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '')
+            ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
@@ -3170,6 +3173,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
@@ -3420,7 +3424,14 @@ function _eo_payment_method_label_html($method)
         }
     }
 
-    return h(pg_payment_method_label($method));
+    return h(pg_transfer_checkout_label($method));
+}
+
+// The bank account of a transfer, under the methods: shown while Offline
+// Payment is the one picked (pg_transfer_script()).
+function _eo_transfer_box_html($methods)
+{
+    return in_array('Offline Payment', $methods, true) ? pg_transfer_checkout_html() : '';
 }
 
 // ── Helper: render conditional payment methods ───────────────────────────────
@@ -3449,7 +3460,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . _eo_card_saved_html() . $hosted);
+             . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3461,7 +3472,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
 }
 
 /**
@@ -4296,7 +4307,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html . _eo_card_saved_html());
+    $html = _eo_payment_box_html($html . _eo_card_saved_html()) . _eo_transfer_box_html($methods);
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).

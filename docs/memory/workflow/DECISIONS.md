@@ -875,6 +875,28 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-360.md: What of an e-mail answer is told in a channel? (architect, 2026-12-25)
 - decisions-made-product-360.md: What stays on a record moved to another account? (architect, 2026-12-25)
 - decisions-made-product-360.md: What goes with a deleted contact's tax certificates? (architect, 2026-12-25)
+- decisions-made-product-361.md: Does a cancelled order take its buyer out of the contact group? (owner, 2026-12-25, agent channel poll 516, message 8108)
+- decisions-made-product-361.md: When does a product's contact group take its buyer? (architect, 2026-12-25, #20566)
+- decisions-made-product-361.md: Where is a company's phone kept? (architect, 2026-12-25)
+- decisions-made-product-361.md: Does an ERP account follow its contact's postal address? (architect, 2026-12-25, issue #20549)
+- decisions-made-product-362.md: When does an order say that the legal documents were accepted? (architect, 2026-12-25)
+- decisions-made-product-362.md: May products with a price of 0 be ordered on their own? (architect, 2026-12-25, issue #20551)
+- decisions-made-product-362.md: Who is offered offline payment on a checkout page? (architect, 2026-12-25, issue #20577)
+- decisions-made-product-362.md: May a return be refunded without the goods? (architect, 2026-12-25, issue #20553)
+- decisions-made-product-362.md: What does the contract say of a pre-order's delivery? (architect, 2026-12-25, issue #20554)
+- decisions-made-product-362.md: Which lines does staff's "Add return" offer? (architect, 2026-12-25, #20508)
+- decisions-made-product-363.md: What does the door say of a ticket whose order is not paid? (architect, 2026-12-25, #20509 and #20534)
+- decisions-made-product-363.md: When is a customer asked for a review? (architect, 2026-12-25, issues #20579 and #20548)
+- decisions-made-product-363.md: Whom does a campaign pick when a rule group is stale? (architect, 2026-12-25, issue #20573)
+- decisions-made-product-363.md: Which piece may "the cheapest item" free? (architect, 2026-12-25, issues #20540 and #20541)
+- decisions-made-product-363.md: Where does a shipped template form show its answers? (architect, 2026-12-25, #20520)
+- decisions-made-product-363.md: What is left for the owner from this day?
+- decisions-made-product-364.md: On which fields does a list's filter from the address work? (architect, 2026-12-25)
+- decisions-made-product-364.md: What does a field for office use only give to a search? (architect, 2026-12-25)
+- decisions-made-product-364.md: When does a field count as offered by an edit form? (architect, 2026-12-25, #20503 and #20565)
+- decisions-made-product-364.md: Who may change a right on a folder left behind? (architect, 2026-12-25, #20499)
+- decisions-made-product-364.md: Whose file name does a list print? (architect, 2026-12-25)
+- decisions-made-product-364.md: What more holds for a customer's own cancel? (architect, 2026-12-25, after #20519)
 - decisions-made-product-37.md: How does a design template get its own look? (2026-11-07)
 - decisions-made-product-38.md: What does a translated page's index verdict count under "reviewed"? (2026-11-09)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
@@ -1152,6 +1174,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-114.md: May an ERP unit price be finer than a hundredth? (owner, 2026-12-25, agent channel poll 512, message 8009)
 - decisions-made-schema-114.md: Is the cost of stock kept fine too? (owner, 2026-12-25, poll 513, message 8017)
 - decisions-made-schema-114.md: Was the index of poll 499 added? (2026-12-25, #20510)
+- decisions-made-schema-115.md: Does an order line keep the proof mark it was sold with? (owner, 2026-12-25, agent channel poll 514, message 8088)
+- decisions-made-schema-115.md: Does a collection or payment receipt get a real number? (owner, 2026-12-25, poll 515, message 8093)
+- decisions-made-schema-115.md: Is it stored why a contact is in a contact group? (owner, 2026-12-25, poll 516, message 8108)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1807,6 +1832,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
+- commerce/new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door
 - commerce/new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers, what data/ not writable does
 - commerce/offer-every-n-cheapest.md: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged
 - commerce/offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975)

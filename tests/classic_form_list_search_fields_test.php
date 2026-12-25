@@ -59,7 +59,7 @@ function _classic_search_sql($custom_fields, $sql_search, $edits)
 	$end    = strpos($source, '// wrap sql search in an and clause');
 	pg_assert_true(($start !== false) && ($end > $start), 'the search loop is found');
 	$code = substr($source, $start, $end - $start);
-	pg_assert_same(1, substr_count($source, '$reader_fields = pg_form_list_view_search_fields($custom_fields, pg_sw_can_edit_submitted_forms($custom_form_page_id));'), 'the page asks who may edit the records');
+	pg_assert_same(1, substr_count($source, '$reader_fields = pg_form_list_view_search_fields($custom_fields, $reader_edits);'), 'the page asks who may edit the records');
 	$reader_fields = pg_form_list_view_search_fields($custom_fields, $edits);
 	$code = str_replace(array('escape(escape_like(', 'prepare_form_data_for_input($search_query, $custom_field[\'type\'])))'), array('((', '$search_query))'), $code);
 	$search_query = 'word';

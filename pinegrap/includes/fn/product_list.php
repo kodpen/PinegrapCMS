@@ -481,7 +481,7 @@ function pg_product_list_labels($filter, $custom_labels)
         'id'                    => lang('ID'),
         'short_description'     => lang('Product Name'),
         'enabled'               => lang('Enabled'),
-        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : lang('Price'),
+        'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : pg_typed_price_label(lang('Price'), lang('Price (with tax)')),
         'compare_at_price'      => lang('Compare-at Price'),
         'taxable'               => lang('Taxable'),
         'product_form'          => lang('Product Form'),
