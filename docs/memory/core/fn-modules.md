@@ -399,7 +399,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_field_rename`: [[form-changed-after-answers]]
 - `form_finish`: [[custom-form-finished-later]], [[language-school-hunt]]
 - `form_gives`: [[custom-form-finished-later]]
-- `form_list_filters`: [[classic-form-list-filters-closed]], [[classic-form-list-search-fields]], [[form-feed-item-dates]]
+- `form_list_filters`: [[classic-form-list-filters-closed]], [[classic-form-list-search-fields]], [[classic-form-list-search-record-columns]], [[form-feed-item-dates]]
 - `form_list_links`: [[starter-keyboard-stops]]
 - `form_mails`: [[custom-form-mails]], [[customer-other-language-after-order-hunt]], [[mail-encoded-merge-fields]], [[order-completion-mails-language]], [[translation-plain-text-mails]]
 - `form_option_names`: [[form-option-renamed]]
