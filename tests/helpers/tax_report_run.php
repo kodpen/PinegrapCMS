@@ -36,16 +36,20 @@ define('ERP_ENABLED', false);
 
 $tables = array(
 	'orders' => "id INTEGER, status DEFAULT 'complete', order_date INTEGER, billing_country DEFAULT 'CA', tax_exempt INTEGER DEFAULT 0, discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0,
-		surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, prices_include_tax INTEGER DEFAULT 0, charged_currency DEFAULT '', charged_rate",
+		surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, prices_include_tax INTEGER DEFAULT 0, charged_currency DEFAULT '', charged_rate,
+		refund_status DEFAULT '', refunded_at INTEGER DEFAULT 0, type DEFAULT 'online'",
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 1, price INTEGER, quantity INTEGER DEFAULT 1, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate,
 		tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '0000-00-00', saved_for_later INTEGER DEFAULT 0",
 	'order_tax_parts' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, name, rate, amount INTEGER, position INTEGER DEFAULT 0',
-	'ship_tos' => 'id INTEGER, country',
-	'products' => "id INTEGER, selection_type DEFAULT ''",
+	'ship_tos' => 'id INTEGER, order_id INTEGER, country, shipping_cost INTEGER DEFAULT 0',
+	'products' => "id INTEGER, start INTEGER DEFAULT 0, selection_type DEFAULT '', taxable INTEGER DEFAULT 1, tax_rate",
+	'config' => 'erp_shipping_tax',
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
 	'order_refunds' => "id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type DEFAULT 'refund', notes, created_at",
 	'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 );
+
+$case += array('config' => array(array('erp_shipping_tax' => 'included')));
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -76,7 +80,7 @@ function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
 function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
-function pg_config_text($name) { return ''; }
+function pg_config_text($name) { global $case; return (string) ($case['texts'][$name] ?? ''); }
 function pg_schema_has($table, $column = null)
 {
 	global $tables;
@@ -84,7 +88,7 @@ function pg_schema_has($table, $column = null)
 	return isset($tables[$table]) && (($column === null) || (preg_match('/(^|,)\s*' . $column . '\b/', $tables[$table]) === 1));
 }
 
-foreach (array('tax_inside', 'tax_parts', 'tax_eu_rates', 'tax_shop_rate', 'order_currency', 'order_discount_donation', 'store_credit_points', 'order_list', 'ecommerce', 'tax_oss_report', 'tax_report') as $module) {
+foreach (array('tax_inside', 'tax_parts', 'tax_eu_rates', 'tax_shop_rate', 'order_currency', 'order_discount_donation', 'store_credit_points', 'tax_exemption', 'charges_untaxed', 'order_list', 'ecommerce', 'tax_oss_report', 'tax_report') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -99,7 +103,29 @@ $report = pg_tax_report_read($case['from'], $case['to']);
 $made = $queries;
 $table = pg_tax_report_rows($report);
 
+$one = array('charged' => array(), 'back' => array());
+
+// The names of each order asked for alone, for the case that compares.
+foreach (($case['alone'] ?? false) ? array_column($case['orders'], 'id') : array() as $id) {
+	foreach (array('charged' => pg_order_tax_parts_charged($id), 'back' => pg_order_tax_parts_back($id)) as $side => $parts) {
+		foreach ($parts as $part) {
+			$name = 'CA ' . $part['name'] . ' ' . $part['rate'];
+			$one[$side][$name] = ($one[$side][$name] ?? 0) + $part['amount'];
+		}
+	}
+}
+
+// The tax of the charges as the order's placing works it out.
+$written = null;
+
+if ($case['written'] ?? false) {
+	$sale = pg_orders_tax_parts_sales(array(1))[1];
+	$written = array_sum(array_column(pg_order_charge_tax_parts(pg_order_charge_taxes($sale['lines'], pg_order_charges_with_tax($sale['order'], $sale['lines']), $sale['step']), $sale['lines'], $sale['step']), 'amount'));
+}
+
 echo json_encode(array(
+	'written' => $written,
+	'one' => $one,
 	'queries' => $made,
 	'orders' => $report['orders'],
 	'rows' => $table['rows'],

@@ -39,7 +39,7 @@ $labels = array(
     'rate' => lang('Rate'),
     'taxable' => lang('Taxable Amount'),
     'tax' => lang('Tax'),
-    'charges' => lang('Tax in shipping and surcharges'),
+    'charges' => lang('Tax in shipping and charges'),
     'back' => lang('Tax refunded'),
     'rest' => lang('Tax left'),
     'word' => lang('Tax'),
@@ -134,7 +134,7 @@ $card = function ($cents) {
 };
 $output_figures = pg_report_figures_html(array(
     pg_report_view_figure(lang('Tax charged'), $card($total['tax'] + $total['charges']), 'bi-percent', 'blue',
-        ($total['charges'] !== 0) ? lang(array('string' => '{var:1} of it in shipping and surcharges', 'vars' => $card($total['charges']))) : ''),
+        ($total['charges'] !== 0) ? lang(array('string' => '{var:1} of it in shipping and charges', 'vars' => $card($total['charges']))) : ''),
     pg_report_view_figure(lang('Tax refunded'), $card($total['back']), 'bi-arrow-counterclockwise', 'rose'),
     pg_report_view_figure(lang('Tax left'), $card($total['rest']), 'bi-cash-stack', 'teal'),
 ));
@@ -204,7 +204,8 @@ pg_page_shell([
                 <div class="pg-report-frame-body table-responsive">' . $output_table . '</div>
             </section>
 
-            <p class="small fg-secondary my-5">' . lang('Completed orders by the day they were placed, after the order discount; a cancelled order is not counted. A refund stands on the day it was made, also when its order is from an earlier period. Refunds are taken off here and not in the Order Report. An amount taxed under two names stands in both rows and once in the total. Check the figures before you file.') . '</p>
+            <p class="small fg-secondary my-5">' . lang('Completed orders by the day they were placed, after the order discount. A refund stands on the day it was made, also when its order is from an earlier period, so a period you filed does not change. An order cancelled by a refund therefore stays here in its own period; the Order Report leaves it out and takes no refunds off.') . '</p>
+            <p class="small fg-secondary mb-5">' . lang('For an order without named taxes the tax in shipping and charges is counted when the report is read; it is not stored with the order. An amount taxed under two names stands in both rows and once in the total. Check the figures before you file.') . '</p>
         </div>
     </div>
 </main>

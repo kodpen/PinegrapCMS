@@ -11,19 +11,21 @@ module: tax_report
 - An amount taxed under two names is in both rows and once in the total.
 
 ## Which orders does it count, and when?
-- Completed and exported orders, by order day in the site's time zone, after the order discount, in base currency (`tax-oss-report.md`). A cancelled order is not counted; a line under the table says so.
+- `pg_tax_report_orders_sql()` is the one place: completed and exported orders, and a cancelled order whose money went back. By order day in the site's time zone, after the order discount, in base currency (`tax-oss-report.md`).
+- A return that was filed never changes afterwards: an order cancelled later by its refund stays in the period of its own day. The Order Report leaves such an order out; the page says so. An order cancelled with no money given back is out.
 - `UNIX_TIMESTAMP()` in SQL cuts a year in the server's zone, not the site's: a check by hand takes the bounds from PHP.
 
-## Where does the tax inside shipping and surcharges stand?
-In a column of its own, on top of `orders.tax` (those prices hold it), shown only when a charge holds tax. Tax left = Tax + that column - Tax refunded.
+## Where does the tax inside shipping and charges stand?
+- In a column of its own, "Tax in shipping and charges", on top of `orders.tax` (those prices hold it), shown only when a charge holds tax. Tax left = Tax + that column - Tax refunded.
+- For an order with named taxes it is the stored parts. For any other order it is counted when the report is read, by the rule of its invoice (`pg_order_charges_taxed()`, `pg_orders_shipping_apart()`, `pg_order_charge_taxes()`). So a change of "Tax on shipping and surcharges" in the settings changes that column of past periods for these orders alone.
 
 ## In which period does a refund stand?
-- On its own day (`order_refunds.created_at`), also when the order is from an earlier period: a filed return does not change afterwards. The Order Report does not take refunds off.
-- A refund that belongs to a return takes the tax of the returned lines; one without lines takes the tax by money back / paid. The state before the period is worked out first, so no refund counts twice.
+- On its own day (`order_refunds.created_at`), also when the order is from an earlier period. A row of amount 0 (store credit points) counts nothing.
+- Three ways back write no `order_refunds` row: a payment voided at the cancellation, "Mark refund as processed", and gift card money given back by hand. The first two set `orders.refunded_at`: what the rows do not hold counts on that day. The third has no day and shows nowhere.
+- A refund that names lines (a return, or the lines chosen on the order's page) takes the tax of those lines, for orders with and without names; any other takes it by money back / paid, never more than is left under a name.
 
 ## How is it read?
 - `includes/fn/tax_report.php`, loaded by the page alone: `pg_tax_report_read($from, $to)` then `pg_tax_report_rows()`; the screen, the CSV and any later API answer use these two. No other loop adds the names up.
-- Orders go by 500 at a time, with `pg_orders_tax_parts()` (`tax_parts.php`) for the names; no query per order.
-- Measured (2026-12-25; 50,000 orders, 150,000 lines, 2,500 refunds): a year 3.8 s, 506 queries, 95 MB peak; a month 0.3 s, 46 queries. `order_refunds.created_at` has no index: the scan took 0.6 ms.
+- The discount, the charges and the share of money back are worked out by the functions of `tax_parts_order.php` that the single order uses (`pg_order_tax_lines_settled()`, `pg_order_charges_with_tax()`, `pg_order_tax_of_money_back()`), over 500 orders at a time; no query per order.
 
 Related: docs/memory/commerce/tax-named-parts.md, docs/memory/commerce/tax-named-parts-doors.md, docs/memory/commerce/tax-oss-report.md
