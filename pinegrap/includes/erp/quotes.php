@@ -140,7 +140,7 @@ function erp_quote($quote_id)
 
     $invoice_email = waf_table_has_column('erp_accounts', 'invoice_email') ? 'a.invoice_email' : "''";
 
-    $quote = db_item("SELECT q.*, a.title AS account_title, a.email AS account_email, " . $invoice_email . " AS invoice_email,
+    $quote = db_item("SELECT q.*, a.title AS account_title, a.is_person AS account_is_person, a.email AS account_email, " . $invoice_email . " AS invoice_email,
             i.status AS invoice_status, i.full_number AS invoice_number,
             i.currency AS invoice_currency, i.grand_total AS invoice_grand_total
         FROM erp_quotes q
@@ -205,6 +205,19 @@ function erp_quote_state($quote)
     }
 
     return $status;
+}
+
+/**
+ * The name the signature card opens with: the customer's when the account is
+ * a person. A firm does not sign, one of its people does, and the name is
+ * sealed with the signature, so a firm's is left to be typed. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return string  '' when nobody is known
+ */
+function erp_quote_signer_default($quote)
+{
+    return ((int) ($quote['account_is_person'] ?? 0) === 1) ? trim((string) ($quote['account_title'] ?? '')) : '';
 }
 
 /**
