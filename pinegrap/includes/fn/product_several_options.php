@@ -306,6 +306,46 @@ function pg_product_several_rows($product_ids)
 }
 
 /**
+ * One product's options as "Title: option", a marked attribute once with all
+ * of its options ("Fits: A, B, C"); a "nothing selected" option is none.
+ *
+ * @param array $rows the product's of pg_product_several_rows()
+ * @return string[] plain text
+ */
+function pg_product_option_texts($rows)
+{
+    $texts = array();
+
+    foreach (pg_product_several_fold_rows($rows) as $row) {
+        if (empty($row['no_value'])) {
+            $texts[] = pg_product_attribute_choice_text($row['label'], $row['name'], $row['option_label']);
+        }
+    }
+
+    return $texts;
+}
+
+/**
+ * One product's options as a product feed takes them: the attribute's title
+ * => its option, the options of a marked attribute in one value.
+ *
+ * @param array $rows the product's of pg_product_several_rows()
+ * @return array
+ */
+function pg_product_option_values($rows)
+{
+    $values = array();
+
+    foreach (pg_product_several_fold_rows($rows) as $row) {
+        if (empty($row['no_value'])) {
+            $values[pg_product_attribute_title($row['label'], $row['name'])] = (string) $row['option_label'];
+        }
+    }
+
+    return $values;
+}
+
+/**
  * One product's marked attributes as "Fits: A, B, C".
  *
  * @param array $rows the product's of pg_product_several_rows()
