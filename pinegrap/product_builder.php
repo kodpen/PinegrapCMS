@@ -4145,7 +4145,7 @@ function pg_pb_render_preorder_row($v)
             'panel'   =>
                 '<div class="col-12 pg-field-span-3">
                     <label for="preorder_date" class="form-label">' . lang('Ships From') . '</label>
-                    <input type="date" data-pg-date name="preorder_date" id="preorder_date" aria-describedby="preorder_date_help" class="form-control" min="' . h(date('Y-m-d', strtotime($today . ' +1 day'))) . '" value="' . h($running ? $date : '') . '" />' . get_date_picker_format() . pg_fields_script() . '
+                    <input type="date" data-pg-date name="preorder_date" id="preorder_date" class="form-control" min="' . h(date('Y-m-d', strtotime($today . ' +1 day'))) . '" value="' . h($running ? $date : '') . '" aria-describedby="preorder_date_help" />' . get_date_picker_format() . pg_fields_script() . '
                     <div class="form-text" id="preorder_date_help">' . lang('Customers see this date, and cannot choose an earlier arrival at checkout.') . '</div>
                 </div>' . $limit,
         )));
