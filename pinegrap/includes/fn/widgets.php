@@ -5173,6 +5173,9 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
+    foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
+    }
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5340,6 +5343,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     ) + $link_values;
     // The member's store credit balance, as the store credit section prints it.
     $values['__store_credit_balance'] = h($extras['store_credit']['balance_info']);
+    // The sentences of the lists that hold only the newest rows.
+    foreach ($extras['notes'] as $k => $v) $values[$k] = h($v);
     // The site's word for the member number (a converted classic layout).
     $values['__member_id_label'] = h(defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '');
     // The member's own allow-listed account values (pg_sw_entity_fields('account')).
@@ -11175,6 +11180,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // whole order.
         '__ship_to_key'             => '0',
     ) + pg_order_view_told_values($_ov_told);
+    // The tax by name under its amount, read only where the page prints it.
+    if (strpos($_ov_tree_json, '__order_tax') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $static_values['__order_tax'] = pg_tax_lines_html(pg_order_tax_lines($order['id'], (int)$order['tax']), $static_values['__order_tax'], function ($cents) use ($fmt_money) {
+            // The amount is HTML or plain text by the order's currency.
+            return h(html_entity_decode($fmt_money($cents), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        });
+    }
     // The order's allow-listed values (pg_sw_entity_fields('order')), read
     // in one more query only when the tree names one; dates as the widget's
     // other dates read.

@@ -527,8 +527,11 @@ function ws_touch_seen($user_id)
         return;
     }
 
+    // A time ahead of the database's clock is written over too; the
+    // difference of the two would fail the query below zero, as the column is
+    // unsigned.
     db("UPDATE user SET user_online_timestamp = UNIX_TIMESTAMP()
-        WHERE user_id = '" . (int) $user_id . "' AND (UNIX_TIMESTAMP() - user_online_timestamp) > 5");
+        WHERE user_id = '" . (int) $user_id . "' AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - 5 AND UNIX_TIMESTAMP()");
 }
 
 /**

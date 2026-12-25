@@ -495,14 +495,23 @@ function pg_order_tax_included_text($include, $tax)
  * @param string     $amount the formatted amount, HTML
  * @param int|string $tax    minor units
  * @param bool       $whole  the whole order's tax; false for a part's (a renewal's), which
- *                           has no line about the tax taken out
+ *                           has no line about the tax taken out and names no taxes
+ * @param array|null $lines  the tax by name (pg_tax_lines_sum()) where the page has it or names it
+ *                           itself; null reads what the checkout's tax pass wrote
  * @return string HTML
  */
-function pg_order_tax_amount_html($order_id, $amount, $tax, $whole = true)
+function pg_order_tax_amount_html($order_id, $amount, $tax, $whole = true, $lines = null)
 {
     $included = pg_order_tax_included_text(pg_order_include_tax($order_id), $tax);
     $taken_out = $whole ? pg_cart_tax_taken_out_html($order_id) : '';
     $html = ($included === '') ? $amount : h($included);
+
+    if ($whole) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $html = pg_tax_lines_html($lines ?? pg_order_tax_lines($order_id, $tax, (int) ($_SESSION['ecommerce']['order_discount'] ?? 0)), $html, function ($cents) {
+            return h(pg_visitor_money_text($cents / 100));
+        });
+    }
 
     return ($taken_out === '') ? $html
         : '<span style="display: block; text-align: end">' . $html . '</span>' . $taken_out;

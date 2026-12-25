@@ -74,7 +74,9 @@ function ws_request_place_rows($sql, $ids, $and = '')
 /**
  * The places of a list of requests, read in sets: whether each is open to
  * the person who asked (or to $reader), and what was read of it on the way.
- * A closed place gives none of its rows.
+ * A closed place gives none of its rows. A request on its own is asked
+ * about anew (ws_person_ask_again()), however long the run has been going on;
+ * a list and a person's reading keep what this request has read.
  *
  * @param array[]    $rows   ws_ai_requests
  * @param array|null $reader a person who reads the requests, in place of
@@ -82,13 +84,18 @@ function ws_request_place_rows($sql, $ids, $and = '')
  * @param bool       $hold   a call that only reads: the channels are held for
  *                           the rest of it (ws_channels_hold())
  * @return array request id => ok, reason ('' when open), message, note,
- *               channel (rows or null), page_name
+ *               channel (rows or null), task_channel_id, page_name, person
+ *               (the reader, or whoever asked; null for somebody gone)
  */
 function ws_request_places($rows, $reader = null, $hold = false)
 {
     $rows = array_values(array_filter((array) $rows, 'is_array'));
     $out = array();
     $people = array();
+
+    if (!$reader && (count($rows) === 1)) {
+        ws_person_ask_again((int) ($rows[0]['requested_by'] ?? 0));
+    }
 
     foreach ($rows as $row) {
         $by = $reader ? (int) $reader['id'] : (int) ($row['requested_by'] ?? 0);
@@ -124,16 +131,13 @@ function ws_request_places($rows, $reader = null, $hold = false)
         'channels'  => ws_channels_by_ids($channel_ids),
     );
 
-    // One membership query a person for the whole list; a request on its own
-    // reads the membership again, however long the run has been going on.
+    // One membership query a person for the whole list.
     if (count($rows) > 1) {
         foreach ($people as $person) {
             if ($person) {
                 ws_channels_can_read_ahead($person, $read['channels']);
             }
         }
-    } else {
-        ws_channel_membership_forget();
     }
 
     foreach ($rows as $row) {
@@ -149,7 +153,9 @@ function ws_request_places($rows, $reader = null, $hold = false)
             'message'   => $open ? ($messages[(int) ($row['message_id'] ?? 0)] ?? null) : null,
             'note'      => $open ? ($notes[(int) ($row['note_id'] ?? 0)] ?? null) : null,
             'channel'   => $open ? ($read['channels'][(int) ($row['channel_id'] ?? 0)] ?? null) : null,
+            'task_channel_id' => $open ? (int) ($tasks[(int) ($row['task_id'] ?? 0)]['channel_id'] ?? 0) : 0,
             'page_name' => ($open && $page) ? pg_row_own_name((string) $page['page_name'], (int) $page['id']) : '',
+            'person'    => $person,
         );
     }
 
@@ -166,6 +172,77 @@ function ws_request_places($rows, $reader = null, $hold = false)
 function ws_request_place($row, $reader = null)
 {
     return ws_request_places(array($row), $reader)[(int) $row['id']];
+}
+
+/**
+ * Asked before each step of a running request (a model call, a tool round,
+ * the calls of a round, its answer): whether the person who asked, the
+ * place, and the assistant in it are still what they were let in as. The
+ * owner of the application, through whom answers are written, is asked anew
+ * with them. What closed ends the request as one refused at its start: what
+ * it wrote before stays, and nothing more is read or written.
+ *
+ * A flow's job and the daily digest name a channel nobody asked in, so only
+ * their person is asked here; their own gates ask the rest.
+ *
+ * @param array $row ws_ai_requests
+ * @return bool the request ended: no further step
+ */
+function ws_request_step_ends($row)
+{
+    $app = ws_ai_app();
+
+    if ($app) {
+        ws_person_ask_again((int) $app['owner_user_id']);
+    }
+
+    $place = ws_request_place($row);
+    $reason = $place['reason'];
+
+    if (($reason === '') && !$place['person']) {
+        $reason = ws_request_place_reason('person');
+    }
+
+    if (($reason === '') && !ws_request_place_unasked($row)) {
+        $reason = ws_request_assistant_refusal($row, $place);
+    }
+
+    if ($reason === '') {
+        return false;
+    }
+
+    ws_ai_finish_fail($row, $reason);
+
+    return true;
+}
+
+/**
+ * Why the assistant that runs a request may no longer be asked where it was
+ * asked, as the brief says it at the start (ws_ai_briefing()): the channel,
+ * or the task's channel, closed to it. A note and a page's own request name
+ * no channel it has to be let into.
+ *
+ * @param array $row
+ * @param array $place ws_request_place()
+ * @return string '' while it may
+ */
+function ws_request_assistant_refusal($row, $place)
+{
+    if ((int) ($row['note_id'] ?? 0) > 0) {
+        return '';
+    }
+
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        $channel = ($place['task_channel_id'] > 0) ? ws_channel($place['task_channel_id']) : null;
+
+        return ($channel && !ws_ai_loop_channel_allowed($channel)) ? lang('Pinegrap AI may not be asked in the channel of this task.') : '';
+    }
+
+    if (!$place['channel'] || (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))) {
+        return '';
+    }
+
+    return ws_ai_loop_channel_allowed($place['channel']) ? '' : ws_ai_loop_sentence('channel');
 }
 
 /**

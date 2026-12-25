@@ -418,7 +418,7 @@ function ws_flow_event_outputs()
         $value('name', 'text', lang('Guest\'s name')));
     // Volunteer shifts (pg_volunteer_event_payload()).
     $volunteer = array($value('programme', 'text', lang('Programme')), $value('contact_id', 'number', lang('Contact')));
-    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', lang('Role')), $value('place', 'text', lang('Place')),
+    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start'))));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),

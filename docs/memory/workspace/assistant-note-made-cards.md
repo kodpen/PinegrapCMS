@@ -6,7 +6,8 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 ## What can be drawn from a note, and where does it stand?
 - A picture, a canvas (with free photos), a video, a document and a live page, by Pinegrap AI and by Claude (Claude makes no video anywhere, `../api/api-makes-media.md`).
 - A note stays text: the file lies in the folder of the asker's own talk with that assistant and its card stands there, under the line "Asked in the note ...". The note's answer ends with one link line, "Made in the talk of ... with ...: 2"; with proposals too, one line names both (`assistant-task-note-proposals.md`).
-- The link opens nothing for another reader: the Workspace says the channel is not found, the files answer 403 and 404.
+- The link opens nothing for another reader: the Workspace says the channel is not found (confirmed 1, 2026-12-25).
+- The files answer another reader 403 and 404.
 
 ## How does it run?
 - `ws_ai_note_made_run()` runs the tool as if the talk had been asked: the request's row with the talk as `channel_id`, the talk's line as `message_id` and no `note_id`. So everything after it is the talk's own code; a new kind of thing made needs only its name in `ws_ai_note_made_tools()`.

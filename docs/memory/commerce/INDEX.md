@@ -449,6 +449,7 @@
 - food-bank-winter-hunt.md: Bug hunt of a food bank's winter (2026-12-25): goods given and handed on at no price, partner orders, volunteer shifts, gifts of money and their papers; what was fixed, read clean and left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
+- four-lists-query-count.md: What Courses, All Shipping Methods, Supplier feeds and All Verified Shipping Addresses cost to open (#20944): one query a table for all rows; why the learner count groups by the key
 - four-tax-countries-hunt.md: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits [decision: here]
 - free-product-ordered-alone.md: The setting "Free products can be ordered on their own": which 0 priced line may ship with no paid line, which stays refused, and what a payment service gets for a delivery alone [decision: decisions-made-product-362.md]
 - garden-centre-spring-hunt.md: Bug hunt of a garden centre's spring in the Netherlands (2026-12-25, PR #20527): advance orders older than 90 days, goods that came early, dates and contract of a pre-order; read clean, left [decision: decisions-made-product-362.md]
@@ -474,6 +475,7 @@
 - gift-cards-hunt.md: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
 - gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left [decision: decisions-made-product-309.md, decisions-made-product-311.md]
 - givex-gift-card.md: How Givex gift card replies are read (pg_givex_parse_response), what an unreadable reply does at apply, at the submit check and at redemption, and how to test Givex without the real service.
+- group-tree-screens-query-count.md: Featured & New Items and the Catalog Manager's list and tree read the product groups and their products together, not twice a group: which function reads what, the figures before and after
 - guest-becomes-member-hunt.md: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
 - guest-shipment-lookup-hunt.md: Bug hunt of the guest parcel lookup (track_shipment.php): per-address 429 Retry-After fixed; matching, escaping, cache, CSRF, limits and template links read clean
 - guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions [decision: here]
@@ -591,6 +593,7 @@
 - music-school-hunt.md: Bug hunt of a music school's year (2026-12-25, #20569): a series whose first date is removed, a fixed number of monthly payments nobody was told of; what read clean, what was left
 - my-account-cancelled-orders.md: Every way My Account is drawn lists the cancelled orders with their link (#20633): built-in and generated layouts, the block under a site's own layout file, the widget, the converter [decision: decisions-made-product-367.md]
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
+- my-account-lists-newest.md: My Account's order history, subscriptions and tickets list the newest 50 and say so when there are more: the sentences, values, flags, the note of a page saved before, how an older order is reached
 - my-account-phone-hunt.md: Bug hunt (2026-12-25) of the customer's own pages on a phone (My Account, View Order, receipt, returns, subscriptions, address book, bookings, tickets, quotes): what was fixed, what read clean
 - n11-api-facts.md: n11 REST API facts for the connector: headers, connection test, async price/stock task flow, REJECT vs IN_QUEUE, order endpoints and page cap, GMT+3 dates, discount fields, stockCode.
 - n11-hunt.md: Bug hunt of the n11 connector: the empty country of imported addresses (now TR), what read clean, what was left unverified
@@ -1191,6 +1194,7 @@
 - stock-locations-moves.md: Stock per location, the operator's side: the Stock locations settings card, the stock history (view_stock_moves.php), the Transfer dialog, the product screen's last moves
 - stock-locations-overview.md: Start file of the stock-locations files: what stock per location is in three lines, and which file holds what
 - stock-locations-pickup.md: Pickup at a location: a shipping method naming a stock location, no rate, offered only while the location holds the cart; the place on checkout, order screen, receipt, mails [decision: decisions-made-product-19.md]
+- stock-locations-read-once.md: pg_stock_locations() keeps the stock locations for at most a second of a request instead of reading them once a line (Pack, Create Order, pick waves); who reads fresh, what drops them
 - stock-locations-screens.md: Stock per location on the panel: product screen boxes per location, the quick stock cells refused, the two bulk edits at one location, stock:<location> import and export columns
 - stock-locations-switch-off.md: Stock locations: turning off a location that still holds units or has pickup orders waiting is asked again before the save (#19135); why its units stay in the total [decision: here]
 - stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin [decision: decisions-made-product-19.md]
@@ -1284,6 +1288,7 @@
 - tax-exemption-checkout.md: How the checkout, the counter sale and POST /orders follow a contact's tax exemption certificate, line by line, and the setting "Only for customers with a certificate"
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-named-parts-doors.md: Which door writes the named parts of an order's tax, when a removed line takes its parts along, and how a refund or a return is asked by name
+- tax-named-parts-shown.md: Where an order's named taxes are printed (GST 5 %, QST 9.975 %), one line a name in place of the tax line, what they add up to, which places keep one line, the export's and the API's tax_lines
 - tax-named-parts-zone.md: Where a tax zone's named taxes are typed: the Taxes card of the tax zone form, the All Tax Zones list, `taxes` on the API's tax zone routes and the assistant, `taxes` in a region file's zone
 - tax-named-parts.md: The named taxes of a tax zone (GST + QST, CGST + SGST) and the amount of each on an order: the two tables, the one module that reads and writes them, how a tax and a refund are split
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]

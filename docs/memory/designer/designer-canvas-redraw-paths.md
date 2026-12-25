@@ -23,6 +23,7 @@ description: Which designer path redraws what: render() for tree changes, _sdSel
 
 ## Why do canvas passes write only differences?
 - A canvas style recalculation is expensive: thousands of hidden toolbars and the bridged selector rules (designer-canvas-selector-bridge.md). Passes measure everything first and write after (one layout), and write only what changed: a class or style that stays is never removed and put back.
+- The lists are the one part written in steps, a depth at a time, outer before inner: `designer-big-page-draw.md`.
 - Measurement-bound fixes run in `_sdCanvasFidelityPass()` on the frame after a render (`adjustCanvasToolbars()`), and again through `_sdFxSoon()` when the canvas resizes or a stylesheet or picture arrives. Selection-bound chrome (size badge, the selected wrapper's toolbar) is placed again by `_sdPlaceSelectedChrome()`.
 
 Related: docs/memory/designer/designer-canvas-design-assets.md, docs/memory/designer/designer-overview-follows-selection.md

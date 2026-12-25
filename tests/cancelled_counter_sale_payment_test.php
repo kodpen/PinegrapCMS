@@ -79,7 +79,7 @@ function _cancelled_counter_sale_order($id, array $case)
 function _cancelled_counter_sale_words($db, $cancelled_received)
 {
 	$sql = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), '(1 = 0)', '(1 = 0)', '', '',
-		($cancelled_received !== '') ? pg_counter_sale_received_sql() : '', '0', $cancelled_received);
+		($cancelled_received !== '') ? pg_counter_sale_received_sql(true) : '', '0', $cancelled_received);
 
 	return $db->query('SELECT id, ' . $sql . ' AS word FROM orders ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 }
@@ -161,13 +161,17 @@ function test_a_counter_sale_that_stands_keeps_its_words()
 		1 => array('status' => 'complete'),
 		2 => array('status' => 'complete', 'came' => 400),
 		3 => array('status' => 'complete', 'came' => 1000),
+		// Its invoice was cancelled in the ERP: the receipts stand on the order.
+		4 => array('status' => 'complete', 'tied' => true),
+		5 => array('status' => 'complete', 'came' => 400, 'tied' => true),
+		6 => array('status' => 'complete', 'came' => 1000, 'tied' => true),
 	));
 
 	pg_assert_same(lang('Unpaid'), pg_counter_sale_payment_pill(0, 1000, 'complete')[0]);
 	pg_assert_same(lang('Paid'), _cancelled_counter_sale_pill(_cancelled_counter_sale_order(1, array('status' => 'complete', 'counter_received' => 0))), 'the rule is a cancelled sale\'s alone');
 
 	if ($db !== null) {
-		pg_assert_same(array(1 => 'unpaid', 2 => 'part', 3 => 'paid'), _cancelled_counter_sale_words($db, pg_counter_sale_cancel_received_sql(true)));
+		pg_assert_same(array(1 => 'unpaid', 2 => 'part', 3 => 'paid', 4 => 'unpaid', 5 => 'part', 6 => 'paid'), _cancelled_counter_sale_words($db, pg_counter_sale_cancel_received_sql(true)));
 	}
 }
 
@@ -188,4 +192,9 @@ function test_cancelled_counter_sale_is_read_by_both_screens()
 	pg_assert_true(strpos($screen, "\$head_order['counter_received'] = ") < strpos($screen, 'pg_order_view_states($head_order'), 'before the head\'s pills');
 	pg_assert_contains('pg_counter_sale_cancel_received_sql(', pg_test_function_source('pg_order_page_list_pill_search'), 'the search asks the same');
 	pg_assert_same(array(), pg_counter_sale_cancel_received(array()), 'no such sale on the page: nothing is asked');
+}
+
+function test_the_list_search_reads_the_receipts_of_a_sale_without_its_invoice()
+{
+	pg_assert_contains('pg_counter_sale_received_sql(pg_order_cancel_received_ready())', pg_test_function_source('pg_order_page_list_pill_search'));
 }

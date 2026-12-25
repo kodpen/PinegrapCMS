@@ -740,6 +740,7 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
     $words = array();
     $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);
     $name = ws_canvas_file_name((string) $message['file_name']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
     $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
 
     api_dry_run_stop('created', 'workspace_canvas_part', array(
@@ -763,6 +764,7 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
     }
 
     ws_api_canvas_part_keep($message, 'drawing', (int) $stored['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now(array('file_id' => (int) $stored['file_id']) + $message);
 
     return $words;
