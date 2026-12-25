@@ -124,7 +124,7 @@ function pg_order_view_told_messages($order_id, array $access)
 /**
  * The calendar event dates an order reserved, in words. An order that
  * reserved none costs one query; nothing is said while the calendars are
- * off, nor of an event deleted since.
+ * off. A date no longer on the calendar says so.
  *
  * @param int $order_id
  * @return array order item id => plain text
@@ -137,12 +137,14 @@ function pg_order_view_told_events($order_id)
         return $events;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
     foreach ((array) db_items(
         "SELECT id, calendar_event_id, recurrence_number
         FROM order_items
         WHERE (order_id = '" . (int) $order_id . "') AND (calendar_event_id > 0)" . pg_order_item_active_sql() . "
         ORDER BY id") as $line) {
-        $words = pg_order_view_told_event_words(pg_calendar_event_reserved((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
+        $words = pg_order_view_told_event_words(pg_calendar_event_order_line((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
 
         if ($words !== '') {
             $events[(int) $line['id']] = $words;
@@ -156,8 +158,8 @@ function pg_order_view_told_events($order_id)
  * One reserved date: the event's name, its day and hour as its page writes
  * them, and its place. Pure.
  *
- * @param array|false $event get_calendar_event()
- * @return string plain text, '' for an event that is gone
+ * @param array|false $event pg_calendar_event_order_line()
+ * @return string plain text, '' for no event
  */
 function pg_order_view_told_event_words($event)
 {
@@ -165,7 +167,10 @@ function pg_order_view_told_event_words($event)
         return '';
     }
 
-    $details = array_filter(array(trim((string) $event['date_and_time_range']), trim((string) $event['location'])), 'strlen');
+    $details = array_filter(array(
+        trim(html_entity_decode(strip_tags((string) $event['date_and_time_range']), ENT_QUOTES, 'UTF-8')),
+        trim((string) ($event['location'] ?? '')),
+    ), 'strlen');
 
     return $event['name'] . ($details ? ': ' . implode(', ', $details) : '');
 }
