@@ -3,11 +3,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Where a buyer who pays by bank transfer sends the money: the shop's bank,
- * its IBAN or account number and the bank's codes from the ERP's accounts, on the payment step, the order page and
- * the order e-mail. Nothing else of the account leaves here: no name, no
- * balance, no id. Without the ERP, or without an account in the order's
- * currency, every function answers as if this file were not there and the
- * payment method keeps its name.
+ * its IBAN or account number and the bank's codes from the ERP's accounts, on
+ * the payment step, the order page and the order e-mail. Nothing else of the
+ * account leaves here: no name, no balance, no id. Without the ERP, or
+ * without an account in the order's currency, every function answers as if
+ * this file were not there and the payment method keeps its name.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
