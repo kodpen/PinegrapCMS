@@ -1561,7 +1561,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap" data-sort="' . (int) $mail['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address']) . '
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words')) . '
                     ' . (((string) $mail['attachments'] !== '') ? '<div class="small fg-secondary"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h((string) $mail['attachments']) . '</div>' : '') . '
                     ' . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . (((string) $mail['mode'] === 'auto') ? lang('On its own') : h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—')) . '</td>

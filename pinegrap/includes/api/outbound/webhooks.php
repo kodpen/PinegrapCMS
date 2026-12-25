@@ -1113,7 +1113,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	}
 
-	return "SELECT id, webhook_id, event, payload, attempts, next_attempt_at
+	return "SELECT id, webhook_id, event, attempts, next_attempt_at
 		FROM api_webhook_queue
 		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
 		  AND attempts < '" . api_webhook_max_attempts() . "'"
@@ -1295,6 +1295,16 @@ function api_webhook_dispatch($seconds = 20) {
 			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'");
 
 		if (mysqli_affected_rows(db::$con) !== 1) {
+
+			continue;
+
+		}
+
+		// Read once the row is this run's: an erasure may have taken a
+		// person out of it since it was found due.
+		$row['payload'] = db_value("SELECT payload FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		if (!is_string($row['payload'])) {
 
 			continue;
 

@@ -2347,6 +2347,9 @@ function ws_change_current_value($field, $row)
         case 'sale_values':
             return is_array($raw) ? $raw : array();
 
+        case 'email':
+            return trim(pg_privacy_shown_address($raw));
+
         default:
             return trim((string) $raw);
     }

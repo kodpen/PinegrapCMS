@@ -109,7 +109,7 @@ function api_webhook_event_payloads() {
 		'staff_id'     => array('integer', 'The member of staff, 0 for anyone.'),
 		'user_id'      => array('integer', 'The customer\'s account, 0 for a guest.'),
 		'name'         => array('string', 'The name the customer gave.'),
-		'email'        => array('string', 'The e-mail address the customer gave.'),
+		'email'        => array('string?', 'The e-mail address the customer gave, null once the person is erased.'),
 		'start_at'     => array('string', 'The start (UTC).'),
 		'end_at'       => array('string', 'The end (UTC).'),
 		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled or done.'),
@@ -523,7 +523,7 @@ function api_webhook_event_payloads_site() {
 
 	$customer = array(
 		'id'    => array('integer', 'The customer record (GET /customers/{id}).'),
-		'email' => array('string', 'The customer\'s e-mail address, empty for none.')
+		'email' => array('string?', 'The customer\'s e-mail address, empty for none, null once the person is erased.')
 	);
 
 	$customer_sample = array('id' => 884, 'email' => 'ayse@example.com');
@@ -531,7 +531,7 @@ function api_webhook_event_payloads_site() {
 	$user = array(
 		'id'       => array('integer', 'The panel user account (GET /users/{id}).'),
 		'username' => array('string', 'The account\'s username.'),
-		'email'    => array('string', 'The account\'s e-mail address.'),
+		'email'    => array('string?', 'The account\'s e-mail address, null once the person is erased.'),
 		'role'     => array('string', 'administrator, designer, manager or user.')
 	);
 
@@ -637,7 +637,7 @@ function api_webhook_event_payloads_site() {
 	);
 
 	$mail = array(
-		'address'     => array('string', 'The address the message went to.'),
+		'address'     => array('string?', 'The address the message went to, null once the person is erased.'),
 		'kind'        => array('string', 'hard, soft or complaint.'),
 		'source'      => array('string', 'What reported it, such as a mail service\'s report.'),
 		'suppressed'  => array('boolean', 'Whether mail to the address is now stopped.'),

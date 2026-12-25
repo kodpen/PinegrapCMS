@@ -93,16 +93,69 @@ function pg_privacy_is_person_token($token)
 }
 
 /**
- * An e-mail address as a paper prints it (a PDF, a print, a label, an
- * e-document): nothing for an erased person, whose column holds the person
- * token. Pure.
+ * An e-mail address as it is shown, written or sent: the one reader of a
+ * column that holds the person token of an erased person. Of several
+ * addresses with commas between them the erased ones alone change. Pure but
+ * for lang().
  *
- * @param mixed $email
+ * @param mixed  $email
+ * @param string $as  what stands for an erased one: '' nothing (a paper, a
+ *                    field, a recipient, a file another program reads),
+ *                    'words' the words for it (a screen, an export), 'api'
+ *                    null when no address is left (the API, an event)
+ * @return string|null
+ */
+function pg_privacy_shown_address($email, $as = '')
+{
+    if (preg_match('/(?:^|,)\s*[0-9a-f]{64}\s*(?:,|$)/', (string) $email) !== 1) {
+        return (string) $email;
+    }
+
+    $shown = array();
+
+    foreach (explode(',', (string) $email) as $address) {
+        $address = trim($address);
+        $shown[] = pg_privacy_is_person_token($address) ? (($as === 'words') ? lang('Erased') : '') : $address;
+    }
+
+    $shown = implode(', ', array_unique(array_filter($shown, 'strlen')));
+
+    return (($as === 'api') && ($shown === '')) ? null : $shown;
+}
+
+/**
+ * Whether an order is an erased person's: its bill holds the person token,
+ * or, where no address was ever on it, the name an erasure writes. The links
+ * worked out from an order are signed differently from then on. Pure but for
+ * lang().
+ *
+ * @param array $order  billing_email_address, billing_first_name
+ * @return bool
+ */
+function pg_privacy_order_erased(array $order)
+{
+    if (pg_privacy_is_person_token($order['billing_email_address'] ?? '')) {
+        return true;
+    }
+
+    // Written in the panel's language, read on pages in any.
+    return (trim((string) ($order['billing_email_address'] ?? '')) === '')
+        && in_array((string) ($order['billing_first_name'] ?? ''), array('Deleted customer', pg_staff_lang(function () {
+            return lang('Deleted customer');
+        })), true);
+}
+
+/**
+ * What a form that shows no address for an erased person stores: left empty
+ * it keeps the person token, so the record stays the erased person's. Pure.
+ *
+ * @param mixed $typed
+ * @param mixed $stored
  * @return string
  */
-function pg_privacy_shown_address($email)
+function pg_privacy_kept_address($typed, $stored)
 {
-    return pg_privacy_is_person_token($email) ? '' : (string) $email;
+    return ((trim((string) $typed) === '') && pg_privacy_is_person_token($stored)) ? $stored : (string) $typed;
 }
 
 /**
@@ -1048,9 +1101,17 @@ function pg_privacy_erase_tables()
         'product_audit' => array('table' => 'audit_log', 'find' => array('id' => 'product_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
             'label' => '{name}',
         )),
+        // The addresses that open a paper of theirs without a sign-in: no
+        // table, the entry's function counts them and takes them out of use.
+        'public_addresses' => array('files' => 'pg_privacy_public_addresses_close', 'find' => array('id' => 'public_addresses'), 'action' => 'delete', 'fields' => array()),
         // An import's report keeps whom it skipped by name or address.
         'import_reports' => array('table' => 'imports', 'find' => array('id' => 'import_report_ids'), 'action' => 'anonymise', 'fields' => array(
             'report' => '',
+        )),
+        // The events about them an application or a chat service has not been
+        // sent yet go out without them (includes/fn/privacy_webhook_queue.php).
+        'webhook_queue' => array('table' => 'api_webhook_queue', 'find' => array('id' => 'webhook_event_ids'), 'action' => 'anonymise', 'fields' => array(
+            'payload' => '{name}',
         )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
@@ -1542,7 +1603,9 @@ function pg_privacy_erase_labels()
         'subscriptions'                => lang('Subscriptions'),
         'site_log'                     => lang('Site log'),
         'product_audit'                => lang('Audit trail of products'),
+        'public_addresses'             => lang('Addresses that open their papers without signing in'),
         'import_reports'               => lang('Reports of imports'),
+        'webhook_queue'                => lang('Events waiting to be sent to applications'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
         'erp_bank_cash'                => lang('Receipts and payments described by a bank line'),
@@ -2865,6 +2928,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
         if (isset($spec['files'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -2954,7 +3018,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                wtables (the Data table rows linked to the submissions, see
  *                pg_privacy_wtable_form_tables()), threads (see
  *                pg_privacy_kept_threads()), bookings (those still to come,
- *                pg_privacy_erase_coming_bookings()), unsure_forms (the
+ *                pg_privacy_erase_coming_bookings()), coming (what else is
+ *                still to come for them, pg_privacy_coming()), unsure_forms (the
  *                submissions of an account that is or was staff, left as
  *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
@@ -2965,7 +3030,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'unsure_forms' => array());
+    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
 
     // The checks also cover the accounts that hold one of the person's
     // addresses without being tied to them (a contact opened by id that has an
@@ -3029,6 +3094,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // So is what the flows hold of them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
     $scope = pg_privacy_flow_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+    $scope = pg_privacy_webhook_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+    $scope['public_addresses'] = pg_privacy_public_addresses($scope);
+    $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
     $result['names_left'] = pg_privacy_names_left($scope);
@@ -3054,6 +3124,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
+        _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
         _pg_privacy_erase_unproven_requests($scope);
 
         // Asking to be erased is a no to marketing. Written once the engine
