@@ -136,6 +136,7 @@ function widget_starters_test_contract($kind)
 		'shopping_cart'     => array('SW_SHOPPING_CART_TOKEN_GROUPS'),
 		'order_preview'     => array('SW_ORDER_PREVIEW_TOKEN_GROUPS'),
 		'form_item_view'    => array('SW_STANDARD_FIELD_OPTIONS'),
+		'calendar_view'     => array('SW_CALENDAR_VIEW_TOKEN_GROUPS'),
 	);
 	$flag_types = array('comments_recent' => 'comments');
 
@@ -195,11 +196,12 @@ function widget_starters_test_keep_needle($key)
 function test_widget_starters_gallery_listing()
 {
 	$kinds = pg_sw_starter_kinds();
-	pg_assert_same(array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view'), $kinds, 'eight kinds have starters');
+	pg_assert_same(array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view', 'calendar_view'), $kinds, 'nine kinds have starters');
 
 	foreach ($kinds as $kind) {
 		$items = pg_sw_starter_layouts($kind);
-		pg_assert_true(count($items) >= 2 && count($items) <= 3, $kind . ': two or three starters');
+		// The calendar's is the layout of its Day with times view.
+		pg_assert_true(count($items) >= (($kind === 'calendar_view') ? 1 : 2) && count($items) <= 3, $kind . ': two or three starters');
 
 		$keys = array();
 		foreach ($items as $item) {
@@ -213,7 +215,7 @@ function test_widget_starters_gallery_listing()
 
 	// The detail widgets hold forms and controls outside a repeated part:
 	// their starters are whole layouts.
-	foreach (array('catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view') as $kind) {
+	foreach (array('catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view', 'calendar_view') as $kind) {
 		foreach (pg_sw_starter_layouts($kind) as $item) {
 			pg_assert_true(count($item['body']) > 0, $kind . '/' . $item['key'] . ': a whole layout');
 		}

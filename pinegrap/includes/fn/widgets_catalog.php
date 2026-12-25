@@ -2292,6 +2292,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 }
             }
         }
+        // A way to look at the product narrows no list, also where an old
+        // address asks for it.
+        $active_attr_filters = pg_product_attribute_without_views($active_attr_filters);
     }
 
     // Decode + split the widget tree into static + loop-template halves.
@@ -3343,6 +3346,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 );
             }
         }
+
+        $available_attrs = pg_product_attribute_without_views($available_attrs);
 
         if ($available_attrs) {
             $attribute_filters_html = pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style,
