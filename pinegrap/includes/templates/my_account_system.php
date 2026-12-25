@@ -198,7 +198,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($commissions): ?>
 		<div class="commissions">
 			<div class="heading"><?=h(lang('Commissions'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 2em">
+			<div class="data" style="padding-left: 20px; margin-bottom: 2em; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Reference Code'))?></th>
@@ -284,7 +284,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($complete_orders): ?>
 		<div class="complete_orders">
 			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Complete Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
@@ -321,7 +321,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($canceled_orders): ?>
 		<div class="canceled_orders">
 			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Cancelled Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
@@ -355,7 +355,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($incomplete_orders): ?>
 		<div class="incomplete_orders">
 			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Incomplete Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
 				<table style="width: 100%">
 					<tr>
 						<th style="text-align: left"><?=h(lang('Reference Code'))?></th>
@@ -412,20 +412,21 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php endif ?>
 	</div>
 	<?php if ($recipients): ?>
+	<div style="overflow-x: auto">
 	<table class="data" style="width: 100%">
 		<tr>
-			<th style="text-align: left"><?=h(lang('Ship to Name'))?></th>
-			<th style="text-align: left"><?=h(lang('Full Name'))?></th>
-			<th style="text-align: left"><?=h(lang('Delivery Address'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Ship to Name'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Full Name'))?></th>
+			<th style="text-align: left; padding-right: 1em"><?=h(lang('Delivery Address'))?></th>
 			<th style="text-align: left">&nbsp;</th>
 		</tr>
 		<?php foreach($recipients as $key => $recipient): ?>
 		<tr class="row_<?=($key + 1) % 2?>">
-			<td style="vertical-align: top"><?=h($recipient['ship_to_name'])?></td>
-			<td style="vertical-align: top">
+			<td style="vertical-align: top; padding-right: 1em"><?=h($recipient['ship_to_name'])?></td>
+			<td style="vertical-align: top; padding-right: 1em">
 				<?=h(pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['salutation']))?>
 			</td>
-			<td style="vertical-align: top">
+			<td style="vertical-align: top; padding-right: 1em">
 				<?=pg_address_html(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'receipt', '<br>')?><br>
 			</td>
 			<td style="vertical-align: top; padding-top: 5px">
@@ -441,6 +442,7 @@ if (!defined('PG_INIT_LOADED')) {
 		</tr>
 		<?php endforeach ?>
 	</table>
+	</div>
 	<?php endif ?>
 </div>
 <?php endif ?>

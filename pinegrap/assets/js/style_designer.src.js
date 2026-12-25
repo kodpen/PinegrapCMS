@@ -57098,7 +57098,7 @@ const StyleDesigner = (function () {
         if (section === 'subscriptions') {
             var sub = _sdPartEl('div', 'list-group-item', _sdT('Subscription'), {}, [
                 _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', _sdT('Heading'), {}, [
-                    bound('span', 'fw-semibold', _sdT('Product'), '__subscription_product'),
+                    bound('span', 'fw-semibold text-break', _sdT('Product'), '__subscription_product'),
                     bound('span', '', _sdT('Amount'), '__subscription_amount')
                 ]),
                 _sdPartEl('div', 'small text-body-secondary', _sdT('Details'), {},
@@ -57598,7 +57598,7 @@ const StyleDesigner = (function () {
         return '<div class="list-group pg-sw-subscriptions">' + view.map(function (r) {
             var html = '<div class="list-group-item">'
                 + '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-                + '<span class="fw-semibold">' + esc(r.product) + '</span>'
+                + '<span class="fw-semibold text-break">' + esc(r.product) + '</span>'
                 + '<span>' + esc(r.amount) + '</span>'
                 + '</div>'
                 + '<div class="small text-body-secondary">'
@@ -82723,14 +82723,14 @@ const StyleDesigner = (function () {
                 // `visibleIf`: optional eo_visible_if flag that drops the row.
                 var totalRow = function (label, token, cssExtra, visibleIf) {
                     var rowProps = { tag: 'div',
-                        cssClass: 'd-flex justify-content-between mb-1 ' + (cssExtra || ''),
+                        cssClass: 'd-flex flex-wrap justify-content-between column-gap-2 mb-1 ' + (cssExtra || ''),
                         customName: _sdT('{var} Row', label) };
                     if (visibleIf) rowProps._bindings = { eo_visible_if: visibleIf };
                     return createNode('semantic', rowProps, [
                         createNode('content', { contentType: 'paragraph',
                             text: label, cssClass: 'mb-0 text-muted small' }),
                         createNode('content', { contentType: 'paragraph',
-                            text: _sdMoney(0), cssClass: 'mb-0 small',
+                            text: _sdMoney(0), cssClass: 'mb-0 small ms-auto',
                             _bindings: { text: token } })
                     ]);
                 };
@@ -82882,12 +82882,12 @@ const StyleDesigner = (function () {
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
                                         createNode('semantic', { tag: 'div',
-                                            cssClass: 'd-flex justify-content-between',
+                                            cssClass: 'd-flex flex-wrap justify-content-between column-gap-2',
                                             customName: _sdT('Grand Total Row') }, [
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdT('Grand Total'), cssClass: 'mb-0 fw-bold' }),
                                             createNode('content', { contentType: 'paragraph',
-                                                text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5',
+                                                text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5 ms-auto',
                                                 _bindings: { text: '__order_total' } })
                                         ])
                                     ])
@@ -83613,8 +83613,8 @@ const StyleDesigner = (function () {
                 // edits one. Posts to update_address_book.php.
                 var abId = 'f_' + Math.random().toString(36).slice(2, 7);
                 var abLoop = createNode('loop_area', {}, [
-                    createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex justify-content-between align-items-start gap-3', customName: _sdT('Recipient') }, [
-                        createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Address') }, [
+                    createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex justify-content-between align-items-start gap-3 flex-wrap', customName: _sdT('Recipient') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'text-break', customName: _sdT('Address') }, [
                             createNode('content', { contentType: 'paragraph', text: _sdT('Ship-to name'), cssClass: 'fw-semibold mb-0',
                                 _bindings: { text: '__recipient_name' } }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Full name'), cssClass: 'small mb-0',
@@ -83624,7 +83624,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph', text: _sdT('Phone'), cssClass: 'small text-muted mb-0',
                                 _bindings: { text: '__recipient_phone' } })
                         ]),
-                        createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 flex-shrink-0', customName: _sdT('Actions') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 flex-shrink-0 ms-auto', customName: _sdT('Actions') }, [
                             createNode('content', { contentType: 'link', text: _sdT('Edit'), href: '#', cssClass: 'btn btn-sm btn-outline-primary',
                                 _bindings: { href: '__recipient_edit_url' } }),
                             createNode('content', { contentType: 'link', text: _sdT('Remove'), href: '#', cssClass: 'btn btn-sm btn-outline-danger',

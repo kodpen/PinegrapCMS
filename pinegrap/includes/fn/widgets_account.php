@@ -1317,6 +1317,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    // A long address leaves no room for its buttons on a phone.
+    pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
     unset($fill['state']);
     _pg_acct_fill_values($tree, $fill, array(
@@ -2596,7 +2598,7 @@ function pg_acct_part($section)
     if ($section === 'subscriptions') {
         $item = pg_sw_part_el('div', 'list-group-item', lang('Subscription'), array(), array(
             pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', lang('Heading'), array(), array(
-                $bound('span', 'fw-semibold', lang('Product'), '__subscription_product'),
+                $bound('span', 'fw-semibold text-break', lang('Product'), '__subscription_product'),
                 $bound('span', '', lang('Amount'), '__subscription_amount'),
             )),
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
