@@ -5631,7 +5631,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel));
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel),
+        ws_ai_pk_own_talk($channel, (int) $viewer['id']));
     $body = $decision['body'];
 
     if ($notice !== '') {
@@ -5740,9 +5741,13 @@ function ws_change_told_job($change)
  *                          (ws_assist_up_record_label())
  * @param bool   $named     whether the name the record holds may be posted
  *                          (ws_change_decision_named())
+ * @param bool   $own       whether the person who applied it is its one
+ *                          reader (ws_ai_pk_own_talk()): to anybody else a
+ *                          person's address is named without its value
+ *                          (ws_change_decision_unsaid())
  * @return array body (the translated sentence), lines (the value lines)
  */
-function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true)
+function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true, $own = false)
 {
     $record_id = (int) $record_id;
     // A name the change gives is a value too.
@@ -5769,6 +5774,11 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
         // A note or a file on a task names its task in the sentence.
         if (in_array($type, array('task_note', 'task_file'), true) && ($item['name'] === 'task_id')) {
+            continue;
+        }
+
+        if (!$own && in_array((string) $item['name'], ws_change_decision_unsaid($type), true)) {
+            $lines[] = lang(array('string' => '{var:1}: changed', 'vars' => $field[2]));
             continue;
         }
 

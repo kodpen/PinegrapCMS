@@ -316,3 +316,65 @@ function test_workspace_change_names_bulk_card_and_decision()
 	pg_assert_contains("'record_label' => \$sees ? \$bulk['summary'] : ''", pg_test_function_source('ws_changes_map'));
 	pg_assert_contains("(int) \$state['total']),", pg_test_function_source('ws_bulk_finish'));
 }
+
+// A user's change as a channel reads it: the address by its label alone, old
+// and new, the role named; in the person's own talk both with their values.
+function test_workspace_change_names_decision_names_no_address()
+{
+	$types = ws_change_types();
+	$fields = array(
+		array('name' => 'role', 'from' => 3, 'to' => 2),
+		array('name' => 'email', 'from' => 'ayse.old@example.com', 'to' => 'ayse.new@example.org'),
+	);
+	$record = array('id' => 9, 'user_username' => 'ayse', 'user_email' => 'ayse.old@example.com', 'user_role' => 3);
+	$values = array_column($fields, 'to', 'name');
+	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('E-mail')));
+	$said = array(
+		'a proposal'                     => ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true))['body'],
+		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['body'],
+		'a scheduled action\'s run line' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['text'],
+	);
+
+	foreach ($said as $where => $text) {
+		pg_assert_contains($changed, $text, $where . ' says the address was changed');
+		pg_assert_contains(ws_change_show('user', 'role', 2, 120), $text, $where . ' names the role');
+		pg_assert_false(strpos($text, 'example.') !== false, $where . ' holds no address, old or new');
+		pg_assert_false(strpos($text, '@') !== false, $where . ' holds no part of one');
+	}
+
+	// The webhook, the lists, search, the export and an assistant read the
+	// message's body; no one of them reads the change's fields beside it.
+	$plain = ws_plain_text(array(), $said['a proposal'], null, false, true);
+	pg_assert_contains($changed, $plain);
+	pg_assert_false(strpos($plain, '@') !== false, 'the text a webhook is sent');
+
+	$alone = array(array('name' => 'email', 'from' => '', 'to' => 'ayse.new@example.org'));
+	$first = ws_change_decision_text($types, 'user', 'update', $alone, array_column($alone, 'to', 'name'), array('id' => 9), 9, array('ok' => true));
+	pg_assert_same(array($changed), $first['lines'], 'a first address is one line as well');
+
+	$own = array(
+		ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), '', true, true)['body'],
+		ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true, true)['body'],
+	);
+
+	foreach ($own as $body) {
+		pg_assert_contains('“ayse.old@example.com” → “ayse.new@example.org”', $body, 'the person\'s own talk keeps the values');
+	}
+}
+
+// Every field of a user a change may write is either said or on the list of
+// those named without a value: a new one is decided here.
+function test_workspace_change_names_every_user_field_is_decided()
+{
+	pg_assert_same(array('role', 'email'), array_keys(ws_change_types()['user']['fields']));
+	pg_assert_same(array('email'), ws_change_decision_unsaid('user'));
+	pg_assert_same(array(), ws_change_decision_unsaid('product'));
+
+	foreach (array('ws_change_apply', 'ws_scheduled_change') as $door) {
+		pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source($door), $door . ' gives the values to the person\'s own talk alone');
+	}
+
+	foreach (array('channel_export.php', 'notify.php', 'palette.php', 'search_words.php', 'search_ai.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), 'ws_ai_changes') !== false, $file . ' reads the message, not the change');
+	}
+}
