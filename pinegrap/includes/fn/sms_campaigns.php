@@ -968,11 +968,26 @@ function pg_sms_campaign_stop($campaign_id, $user_id)
 }
 
 /**
+ * The state a campaign message is counted under: its status, or 'expired'
+ * for one past its expiry that never reached the provider: a queued row the
+ * next run fails without an attempt, or a failed row with no provider
+ * (pg_sms_queue_run() records none for an expired one). Pure.
+ *
+ * @param int $now
+ * @return string SQL expression over sms_outbox
+ */
+function pg_sms_campaign_outbox_state_sql($now)
+{
+    return "CASE
+                WHEN (expires_at > 0) AND (expires_at <= " . (int) $now . ") AND ((status = 'queued') OR ((status = 'failed') AND (provider = ''))) THEN 'expired'
+                ELSE status
+            END";
+}
+
+/**
  * What became of a campaign's queued messages while the queue keeps them
- * (sent rows are swept after 7 days, failed ones after 30). A message past
- * its expiry that never reached the provider counts as expired: a queued row
- * the next run fails without an attempt, or a failed row with no provider
- * (pg_sms_queue_run() records none for an expired one).
+ * (sent rows are swept after 7 days, failed ones after 30), by
+ * pg_sms_campaign_outbox_state_sql().
  *
  * @param int $campaign_id
  * @return array status (or expired) => count
@@ -983,15 +998,12 @@ function pg_sms_campaign_outbox_counts($campaign_id)
 
     $result = db_q(
         "SELECT
-            CASE
-                WHEN (expires_at > 0) AND (expires_at <= ?) AND ((status = 'queued') OR ((status = 'failed') AND (provider = ''))) THEN 'expired'
-                ELSE status
-            END AS state,
+            " . pg_sms_campaign_outbox_state_sql(time()) . " AS state,
             COUNT(*) AS number
         FROM sms_outbox
         WHERE reference LIKE ?
         GROUP BY state",
-        array((string) time(), pg_sms_campaign_reference_like($campaign_id)));
+        array(pg_sms_campaign_reference_like($campaign_id)));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $counts[$row['state']] = (int) $row['number'];
