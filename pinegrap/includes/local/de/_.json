@@ -1108,6 +1108,7 @@
     "{var:1} came back as {var:2} because its name was taken.": "{var:1} kam als {var:2} zurück, weil sein Name vergeben war.",
     "{var:1} came back with the {var:2} component(s) its template made.": "{var:1} kam mit den {var:2} Komponente(n) zurück, die seine Vorlage erstellt hat.",
     "{var:1} came back without WebP through the site's address. Check that this server writes WebP and that the address reaches this site.": "{var:1} kam über die Adresse der Website ohne WebP zurück. Prüfen Sie, ob dieser Server WebP schreibt und ob die Adresse diese Website erreicht.",
+    "{var:1} came in for this order and is owed back in full. It will NOT be refunded automatically. Send it back to the customer.": "{var:1} gingen für diese Bestellung ein und sind vollständig zurückzuzahlen. Der Betrag wird NICHT automatisch erstattet. Senden Sie ihn an den Kunden zurück.",
     "{var:1} came in for this order and the store owes it back.": "{var:1} gingen für diese Bestellung ein, und der Shop schuldet sie zurück.",
     "{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.": "Für diese Bestellung ist {var:1} eingegangen, und der Shop schuldet es zurück. Sobald das Geld raus ist, erfassen Sie, welche Kasse oder Bank es verlassen hat.",
     "{var:1} came in this week, and the people who filled them in are waiting to hear back.": "Diese Woche sind {var:1} eingegangen, und die Personen, die sie ausgefüllt haben, warten auf eine Antwort.",

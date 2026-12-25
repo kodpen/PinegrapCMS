@@ -1,11 +1,29 @@
 ---
 name: order-cancel-deposit-owed
-description: What a cancelled order owes back when only a part of its bank transfer or counter sale came in: the receipts less refunded_amount, never the whole total
-module: order_part_payment, ecommerce
+description: An order cancelled with a deposit on it owes the deposit back in full, marked paid or not: which receipts count, who reads the figure, what the cancel box says (#20688)
+module: order_part_payment
 ---
 
-## What does a cancelled order owe back when only a deposit came in?
-- What came in, less `refunded_amount`, never more than the order asked for: an order of 1,545.00 with 463.50 received owes 463.50, whether Payment Received was pressed or not. Before, it owed nothing while unmarked and 1,545.00 once marked.
-- Architect (2026-12-25): the deposit is owed as a whole; nothing is refunded by itself, the order is flagged `manual_required`.
+## What does a cancelled order with a deposit owe?
+- All that came in, less what was refunded, and never more than the order asked for: 463.50 of an order of 1,545.00 is owed back as 463.50 (architect, 2026-12-25, #20688). Before, it owed nothing while unmarked, with no flag and no banner, and the whole 1,545.00 once Payment Received was pressed.
+- The cancel is flagged `manual_required`; nothing is refunded by itself. The money goes back by hand.
 
-Related: docs/memory/commerce/order-cancel-refunded-payment.md, docs/memory/erp/erp-order-part-payment.md
+## Which money counts?
+- `pg_order_cancel_received($order)` (`includes/fn/order_part_payment.php`), and `pg_order_cancel_received_sql()` in the sums: with the ERP on, an `Offline Payment` order not on the customer's account, or a counter sale whatever it was paid with.
+- What is settled on the order's invoice, without gift cards, a closed remainder and a return's credit; plus receipts tied to the order (`erp_cash_transactions.order_id`) less what of them pays any invoice. The order card's "Cancel the invoice" step ties a receipt before it frees it, so the figure stays after it.
+- A receipt in another currency counts at the invoice's rate. A receipt that was cancelled does not count.
+- Null when the books name nothing: then `paid_at` decides, as before (`order-cancel-refunded-payment.md`).
+
+## Who reads it?
+- `pg_order_cancel_refund_owed()` and its SQL twin, so the order's Refund Pending banner, the orders list's card, the dashboards, the API, "Mark refund as processed", store credit and Restore name one figure; `pg_order_cancel_payment_plan()` through its `$received`.
+- `pg_order_part_payment_received_sql($tied)`: the Payment card's "Received so far", the lists' pill and its search. Without it an order whose invoice was cancelled read "No payment received" beside its Refund Pending banner.
+- The cancel box: "$463.50 came in for this order and is owed back in full. It will NOT be refunded automatically. Send it back to the customer."
+- A counter sale names no payment method: its deposit is flagged too, and the instruction says to give the amount back to the customer. A counter sale paid in full is not flagged, as before. Its Payment card after the invoice is cancelled: `counter-sale-order-screen.md`.
+
+## What does it not know?
+- A receipt whose allocation was removed by hand on the invoice's screen, or one that paid several invoices, is not tied when the invoice is cancelled: `paid_at` decides then.
+
+## How is it checked?
+- `tests/order_cancel_deposit_test.php` (the SQL over SQLite, the plan, the box's line).
+
+Related: docs/memory/commerce/return-refund-part-paid.md, docs/memory/erp/erp-order-cancel-and-refund.md

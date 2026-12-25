@@ -34,7 +34,7 @@ function order_bulk_cancel_refunds_row($id, $number, $method, $total, $paid_at, 
 function test_order_bulk_cancel_refunds_empty()
 {
 	pg_assert_same(
-		array('refunded' => array(), 'transfer' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0),
+		array('refunded' => array(), 'transfer' => array(), 'counter' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0),
 		pg_order_bulk_cancel_refunds(array()),
 		'no cancelled order gives empty groups');
 }

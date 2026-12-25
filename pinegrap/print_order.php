@@ -1637,7 +1637,7 @@ $output_print_payment =
 // A counter sale stores no payment method: its payment is what the order
 // screen reads, the receipts written against its invoice.
 if (((string) $order_type === 'local') && ($status != 'incomplete')) {
-    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id);
+    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id, (ERP_ENABLED && ($status == 'cancelled')) ? $id : 0);
     $counter_payment = pg_order_view_counter_payment(array(
         'erp' => (bool) ERP_ENABLED,
         'rounding' => $counter_rounding,

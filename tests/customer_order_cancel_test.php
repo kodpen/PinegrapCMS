@@ -284,7 +284,7 @@ function _coc_run($is_admin, $ask, $reason)
 	file_put_contents($dir . '/includes/fn/customer_order_cancel.php', '');
 	$code = "define('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\n"
 		. "function lang(\$t) { return is_array(\$t) ? \$t['string'] : \$t; }\nfunction e(\$t) { return \$t; }\nfunction pg_staff_lang(\$f) { return \$f(); }\n"
-		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\n"
+		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\n"
 		. "function pg_order_status_move() { return 'move'; }\nfunction db_item() { return array('id' => 5, 'status' => 'complete', 'total' => 100, 'paid_at' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T'); }\n"
 		. "function pg_customer_order_cancel_answer() { return array('can' => " . (($reason === '') ? 'true' : 'false') . ", 'reason' => " . var_export($reason, true) . ", 'line' => 'X', 'url' => '', 'unread' => false); }\n"
 		. "function pg_customer_order_cancel_text(\$a) { return 'why ' . \$a['reason']; }\n"
@@ -351,7 +351,7 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 		. "\$asked = false;\n\$order = " . var_export($order, true) . ";\n"
 		. "function pg_payment_cancel_driver() { return " . var_export($driver, true) . "; }\nfunction pg_order_card_uncharged(\$o) { return \$o['uncharged']; }\n"
 		. "function pg_order_payment_may_pend(\$m) { return \$m === 'PayPal Checkout'; }\nfunction pg_refund_elsewhere() { global \$asked; \$asked = true; return array('amount' => " . (int) $elsewhere . "); }\n"
-		. "function pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
+		. "function pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
 		. pg_test_function_source('pg_refund_elsewhere_asks')
 		. "\n" . pg_test_function_source('pg_order_cancel_payment_plan')
 		. "\n" . pg_test_function_source('pg_order_cancel_row')

@@ -135,6 +135,6 @@ function test_print_order_counter_sale_payment()
 	$source = print_order_parity_source();
 	pg_assert_contains("(\$ip_address != '') && ((string) \$order_type !== 'local')", $source, 'the till\'s address');
 	pg_assert_contains("lang('Sold by') : lang('User')", $source, 'the operator is the seller');
-	pg_assert_contains('pg_order_view_counter_receipts($order_invoice_id)', $source, 'the receipts the order screen reads');
-	pg_assert_contains('pg_order_view_counter_receipts($counter_invoice_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'one reader');
+	pg_assert_contains('pg_order_view_counter_receipts($order_invoice_id, ', $source, 'the receipts the order screen reads');
+	pg_assert_contains('pg_order_view_counter_receipts($counter_invoice_id, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'one reader');
 }

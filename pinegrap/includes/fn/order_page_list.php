@@ -635,7 +635,7 @@ function pg_order_page_list_pill_search(array $filter)
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, pg_order_refund_state_sql(), $short, $quick('awaiting_payment'),
         pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
-        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id')) : '',
+        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
         pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql() : '', pg_order_gift_card_redeemed_sql());
 
     // An address counts as begun with a parcel that left the shop or a counted
