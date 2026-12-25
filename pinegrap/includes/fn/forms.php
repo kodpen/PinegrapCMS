@@ -1660,7 +1660,7 @@ function log_activity($description, $user = '')
     // all log entries before 6 months ago are deleted
     if ($random_number == 1) {
         $query = "DELETE FROM log WHERE log_timestamp < (UNIX_TIMESTAMP() - 15552000)";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        $result = db_q($query) or output_error(lang('Query failed.'));
     }
 }
 /**

@@ -164,3 +164,25 @@ function test_designer_ai_reach_card_decided()
 	pg_assert_same('No longer fits the page; ask again.', $stale['line']);
 	pg_assert_false($stale['can_apply'], 'asked again, not applied');
 }
+
+// The right is the reader's at that moment: without it the card is read and
+// has no button, and says why.
+function test_designer_ai_reach_card_without_the_right()
+{
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(), false, '', 'edit_system_style.php?id=1', false);
+
+	pg_assert_same(array(false, false, false, ''), array($card['can_apply'], $card['can_dismiss'], $card['can_undo'], $card['open_url']));
+	pg_assert_same(lang('Only designers can apply a page change an assistant proposes.'), $card['no_right']);
+
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', '', false);
+	pg_assert_same(array(false, ''), array($card['can_undo'], $card['no_right']), 'a decided card has its line alone');
+}
+
+// A page deleted since: nothing to apply or open, Dismiss stays.
+function test_designer_ai_reach_card_page_gone()
+{
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('gone' => true)), false, '', 'edit_system_style.php?id=1');
+
+	pg_assert_same(array(false, true, ''), array($card['can_apply'], $card['can_dismiss'], $card['open_url']));
+	pg_assert_same(lang('The page is not there any more: it was deleted or put in the Recycle Bin.'), $card['elsewhere']);
+}

@@ -156,3 +156,37 @@ function test_returns_counter_sale_credit_goes_to_the_buyer()
 	pg_assert_contains("pg_return_customer_id(\$return['order_id'])", pg_test_function_source('pg_return_refund'));
 	pg_assert_contains("pg_credit_refund_possible(pg_return_customer_id(\$return['order_id']))", pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php'));
 }
+
+function test_returns_counter_sale_without_money_says_why_in_one_sentence()
+{
+	$plan = array('counter' => true, 'part' => array('received' => 0, 'kept' => 0, 'open' => 154500, 'invoice_id' => 0));
+	pg_assert_same(lang('No payment is recorded for this counter sale, so there is no money to give back: enter 0.'), pg_return_refund_waiting_text($plan));
+	$plan['part']['invoice_id'] = 100;
+	pg_assert_same(lang('No payment is recorded for this counter sale, so there is no money to give back: enter 0. If the customer has paid, record the receipt on its invoice first.'), pg_return_refund_waiting_text($plan));
+}
+
+function test_returns_counter_sale_money_without_its_invoice()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, status TEXT)');
+	$db->exec("INSERT INTO erp_invoices VALUES (1, 1, 'sales', 'invoice', 'cancelled'), (3, 3, 'sales', 'return', 'cancelled'), (4, 4, 'purchase', 'invoice', 'cancelled')");
+	$gone = function ($id) use ($db) {
+		return (bool) $db->query(pg_return_counter_invoice_cancelled_sql($id))->fetchColumn();
+	};
+
+	pg_assert_same(true, $gone(1), 'its invoice was cancelled');
+	pg_assert_same(false, $gone(2), 'it never had one: it counts as paid');
+	pg_assert_same(false, $gone(3), 'a return invoice is not its invoice');
+	pg_assert_same(false, $gone(4), 'nor is a purchase');
+
+	$ask = pg_test_function_source('pg_return_counter_invoice_cancelled');
+	pg_assert_contains("(int) (\$order['paid_at'] ?? 0) > 0", $ask, 'paid in full at the till, recorded or not');
+	pg_assert_contains('pg_return_counter_invoice_cancelled($order)', pg_test_function_source('pg_return_counter_received'));
+	pg_assert_contains("(!\$counter && ((int) (\$order['erp_invoice_id'] ?? 0) <= 0))", pg_test_function_source('pg_return_part_received'), 'the goods kept count there too');
+	pg_assert_contains('pg_order_cancel_received($order)', pg_test_function_source('pg_return_received'), 'the receipts tied to the order');
+}

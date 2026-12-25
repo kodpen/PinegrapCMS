@@ -17,7 +17,7 @@ module: list_period
 
 ## Do the calendars use it?
 - Yes. `get_calendar()` (`includes/fn/calendar.php`) reads `pg_list_period_week_first_day()` for the monthly grid (head order from `pg_calendar_day_order()`, padding cells from `pg_calendar_month_padding()`, row breaks compared with `date('w')`, never the English `date('l')` name) and for the weekly range and its ‹ › arrows (`pg_list_period_week()`). Before (fixes #3328) the Turkish panel's Calendars screen, the dashboard calendar card and the site calendar view pages started on Sunday.
-- The designer `calendar_view` widget keeps its own `week_start` setting.
+- The designer `calendar_view` widget keeps its own `week_start` setting; its Day with times view starts on the language's day.
 
 ## Who counts the whole weeks of a month?
 - `pg_list_period_whole_weeks($period, $first_day = null)` (`list_period.php`): the days (Y-m-d) of the whole weeks that hold a month (`Y-m`), or of the one week that holds a day (`Y-m-d`); null takes `pg_list_period_week_first_day()`. Callers: the Work Calendar, My calendar (month and week) and the server-drawn grid of Sends' and a Data table's Calendar (`pg_calendar_grid_days()`, `ui/calendar-grid.md`). A new grid calls it, never its own `date('N')` sum.

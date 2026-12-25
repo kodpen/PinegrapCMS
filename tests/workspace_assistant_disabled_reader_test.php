@@ -90,7 +90,9 @@ function test_workspace_assistant_disabled_reader_channel()
 	}
 }
 
-// The task of a run handed to Claude is read as the person who asked.
+// The task of a run handed to Claude is read as the person who asked. With
+// the account off the request itself is closed: its reader is asked in
+// tests/workspace_request_place_test.php ("task, account off").
 function test_workspace_assistant_disabled_reader_task_of_a_run()
 {
 	$script = '$GLOBALS["reader"] = 0;
@@ -98,15 +100,13 @@ function test_workspace_assistant_disabled_reader_task_of_a_run()
 		$task = ws_api_claude_task_present(array("id" => 1, "task_id" => 5, "requested_by" => 9));
 		echo json_encode(array("reader" => $GLOBALS["reader"], "task" => $task["id"]));';
 
-	foreach (array(array(array(), 9), array(array(9), 0)) as $case) {
-		$result = workspace_assistant_disabled_reader_test_run($case[0], array('ws_api_claude_task_present'), $script);
+	$result = workspace_assistant_disabled_reader_test_run(array(), array('ws_api_claude_task_present'), $script);
 
-		if ($result === null) {
-			return;
-		}
-
-		pg_assert_same(array('reader' => $case[1], 'task' => 0), $result, 'disabled: ' . implode(', ', $case[0]));
+	if ($result === null) {
+		return;
 	}
+
+	pg_assert_same(array('reader' => 9, 'task' => 0), $result, 'read as the person who asked');
 }
 
 // The kinds of change and the records of a request are its asker's.

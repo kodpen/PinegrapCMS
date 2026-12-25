@@ -1043,7 +1043,8 @@ function api_schema() {
 			'handler' => 'api_product_attributes_list',
 			'returns' => array('list' => 'ProductAttribute'),
 			'summary' => 'Product attributes',
-			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. several marks a quality a product can have several of, which no variant is told apart by. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'description' => 'Each attribute with its options in the order the shop shows them, by id, cursor paged. name is its unique code, label what the shop shows. role says what it is for: choice (variants are told apart by it, as by Size), quality (what a product is made of or fits) or view (a way to look at it, lit or unlit); several marks a quality a product can have several of. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'details' => 'kind is how the options are drawn, unit the unit of the kind number, meaning what the options are to search engines and marketplaces, view_list and view_product where the shop offers a view. An option with no_value is the "no thanks" choice. color and color2 are six hex digits, image the address of a file, and amount is the number the label says, of the kind number only.',
 			'params'  => array(
 				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name or the label.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -1080,8 +1081,14 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
-				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice.'),
-				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value}, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice.')
+				array('name' => 'role',    'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_roles(), 'description' => 'What it is for: choice (the default) for what shoppers pick a variant by, quality for what a product is or has, view for a way to look at it, of the kind text or button only.'),
+				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice: sent without role, it makes role quality. With another role it is 422.'),
+				array('name' => 'kind',    'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_kinds(), 'description' => 'How the options are drawn; text is the default. number takes labels that are numbers, yesno one option.'),
+				array('name' => 'unit',    'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The unit of the kind number, such as cm.'),
+				array('name' => 'meaning', 'in' => 'body', 'type' => 'enum', 'values' => array_values(array_filter(pg_product_attribute_meanings())), 'nullable' => true, 'description' => 'What the options are; null for none of these.'),
+				array('name' => 'view_list', 'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_view_lists(), 'description' => 'How a product list offers a view: a switch (the default), on hover or not at all.'),
+				array('name' => 'view_product', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the product page offers a view; true is the default.'),
+				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean', 'color' => 'string?', 'color2' => 'string?', 'image' => 'string?', 'amount' => 'number?'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value, color, color2, image, amount}, only label required, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice. color and color2 (a dot in two halves) are six hex digits, with or without #. image is a file of the Files library, by name or by the address this API gives. amount is read from the label; send it only for a label with two readings (1.500).')
 			)
 		),
 
@@ -1101,8 +1108,14 @@ function api_schema() {
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'label',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
-				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
-				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value}, each with its label: with the id of one of its options to rename it or change no_value, without one to add an option.'),
+				array('name' => 'role',              'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_roles(), 'description' => 'As on create. 409 attribute_in_use names the variant sets a choice tells apart, or says how many products have pictures by a view: send those products without it in attributes (POST /products/{id}) first.'),
+				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. false sent without role makes such a quality a choice again; with role=quality it stays a quality of one option. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
+				array('name' => 'kind',              'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_kinds(), 'description' => 'As on create. 422 names an option that is in the way.'),
+				array('name' => 'unit',              'in' => 'body', 'type' => 'string', 'max_length' => 16),
+				array('name' => 'meaning',           'in' => 'body', 'type' => 'enum', 'values' => array_values(array_filter(pg_product_attribute_meanings())), 'nullable' => true),
+				array('name' => 'view_list',         'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_view_lists()),
+				array('name' => 'view_product',      'in' => 'body', 'type' => 'bool'),
+				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean', 'color' => 'string?', 'color2' => 'string?', 'image' => 'string?', 'amount' => 'number?'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value, color, color2, image, amount} as on create, each with its label: with the id of one of its options to change it, without one to add an option. What is left out stays; null takes a color or the image off.'),
 				array('name' => 'remove_option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'Ids of its options to remove, together with every product\'s link to them.')
 			)
 		),
@@ -1200,8 +1213,8 @@ function api_schema() {
 			'handler' => 'api_orders_get',
 			'returns' => 'Order',
 			'summary' => 'One order, with its lines',
-			'description' => 'The order with its lines and its shipments, one per shipping address. A shipment lists its tracking_numbers, its parcels (carrier, tracking_url, status, shipped_at / delivered_at) and its carrier labels, newest first, each with document_url (GET /orders/{id}/shipments/labels/{label_id}/document; the document is never inline). The order carries the type, cancellation, refund_status, VAT id and currency fields of GET /orders. answers: on a line its product form, one per unit, with a File Upload\'s file; on a shipment the shipping form, such as a gift note.',
-			'details' => 'booking names the appointment a deposit order pays for, as it stands now, null on every other order: id (GET /bookings/{id}), order_item_id, service_name, staff_name, start_at and end_at (UTC), and state: a booking status, or lapsed (its hold ran out before the payment) or lost (paid after its time was given away; the deposit awaits a refund). In the last two, and when it is cancelled, the time is no longer held. Each shipment lists its tracking_numbers and, in parcels, every number with the carrier (a key such as yurtici, or null when none is known), carrier_name, tracking_url (the carrier\'s own page, or the one built from the carrier\'s tracking address; null when neither is known), status (created, in_transit, out_for_delivery, delivered, returned or exception) and shipped_at / delivered_at (UTC, null when not known) - the carrier and link the order screen shows. labels lists the carrier labels made for the address, newest first: driver (the label service), number (the tracking number, null when none), reference (the shipment at the service), barcode, format (pdf, zpl or svg), state (active, cancelled, or failed: the automatic label after payment could not be created; such a row has no number and no document, and the label is created by hand), is_return, created_at, cancelled_at, pickup_ref (the carrier\'s confirmation of a booked pickup, null when none), pickup_at (the start of the booked pickup window, UTC, null when none), file_kept (false once the kept copy was removed after its retention time) and document_url; the document carries the recipient\'s address. The order.shipped and order.delivered webhooks carry the same parcels for the address they are about, and the address\'s tracking_numbers_text (its numbers joined), carrier_name and tracking_url as single values; order.shipped from a marketplace import carries only the parcel it announces. Like the list, the order carries type (online, local or marketplace), cancelled_at, cancellation_reason, refund_status (\'\', pending, refunded, failed or manual_required), refunded_amount (the payment money given back so far, in minor units), tax_exempt (sold without tax), vat_id, vat_checked_at and vat_request_id, each null on a site whose database lacks its column. stock_put_back_notes tells of units a cancel put back at a stock location where nobody can buy them (reason location_closed: it is closed to sale; location_off: it is turned off; location_gone: the order\'s own location no longer exists and they went to the default one), with the products, the quantities and text, the sentence the order screen shows; empty when there are none, once they are moved or the location is on again. Each answer has unit (from 1) and field (field_id, null once the field is deleted; name; label, null once the field is deleted), value as text (a check box group\'s choices joined by commas) and file, null unless the answer is a File Upload: its id, name, size (bytes), type (the extension) and url, the file\'s address on the site, which opens for order staff and the buyer signed in, not for an API key; a file deleted from Files since leaves value and a null file. A line without a product form has an empty list. A shipment\'s answers have the same shape: the shipping form as filled in for that address, one per field, with unit always 1 and file always null; a field left empty is not listed, and the list is empty when the buyer wrote nothing. A marketplace order (type marketplace) carries marketplace_notes, as View Order shows them, one per marketplace package with something to say, an empty list when none has: note (the package\'s note, \'\' for none), warned (lines cancelled on the marketplace after the order was shipped or invoiced; they stay on the order and are settled on the marketplace: name, quantity, amount in minor units, as shipped or invoiced) and dropped (lines cancelled on the marketplace after the import, which left the order: name, quantity, amount). The key is absent on every other order.',
+			'description' => 'The order with its lines and shipments, one per shipping address. A shipment lists its tracking_numbers, its parcels (carrier, tracking_url, status, shipped_at / delivered_at) and its carrier labels, newest first, each with document_url (GET /orders/{id}/shipments/labels/{label_id}/document; the document is never inline). It carries the type, cancellation, refund_status, VAT id, tax_lines and currency fields of GET /orders. answers: on a line its product form, one per unit, with a File Upload\'s file; on a shipment the shipping form, like a gift note.',
+			'details' => 'tax_lines, also in GET /orders: totals.tax by the names of the buyer\'s tax zone as the order was sold (GST and QST), each with its rate in percent and amount in minor units, adding up to totals.tax; empty where the tax has no names, name null for goods of a zone without names. A line\'s tax_lines add up to its tax, before the order discount. parasut_invoice_total is what the order\'s sales invoice at Paraşüt comes to, in minor units, where that is lower than what was paid (totals.total with totals.gift_card_discount added): Paraşüt works the VAT out of the whole amount of a rate, so for some totals of an order with prices_include_tax no amount comes to it, and its invoice goes there a kurus or so lower. null when the two agree, and while no invoice is there. booking names the appointment a deposit order pays for, as it stands now, null on every other order: id (GET /bookings/{id}), order_item_id, service_name, staff_name, start_at and end_at (UTC), and state: a booking status, or lapsed (its hold ran out before the payment) or lost (paid after its time was given away; the deposit awaits a refund). In the last two, and when it is cancelled, the time is no longer held. Each shipment lists its tracking_numbers and, in parcels, every number with the carrier (a key such as yurtici, or null when none is known), carrier_name, tracking_url (the carrier\'s own page, or the one built from the carrier\'s tracking address; null when neither is known), status (created, in_transit, out_for_delivery, delivered, returned or exception) and shipped_at / delivered_at (UTC, null when not known) - the carrier and link the order screen shows. labels lists the carrier labels made for the address, newest first: driver (the label service), number (the tracking number, null when none), reference (the shipment at the service), barcode, format (pdf, zpl or svg), state (active, cancelled, or failed: the automatic label after payment could not be created; such a row has no number and no document, and the label is created by hand), is_return, created_at, cancelled_at, pickup_ref (the carrier\'s confirmation of a booked pickup, null when none), pickup_at (the start of the booked pickup window, UTC, null when none), file_kept (false once the kept copy was removed after its retention time) and document_url; the document carries the recipient\'s address. The order.shipped and order.delivered webhooks carry the same parcels for the address they are about, and the address\'s tracking_numbers_text (its numbers joined), carrier_name and tracking_url as single values; order.shipped from a marketplace import carries only the parcel it announces. Like the list, the order carries type (online, local or marketplace), cancelled_at, cancellation_reason, refund_status (\'\', pending, refunded, failed or manual_required), refunded_amount (the payment money given back so far, in minor units), tax_exempt (sold without tax), vat_id, vat_checked_at and vat_request_id, each null on a site whose database lacks its column. stock_put_back_notes tells of units a cancel put back at a stock location where nobody can buy them (reason location_closed: it is closed to sale; location_off: it is turned off; location_gone: the order\'s own location no longer exists and they went to the default one), with the products, the quantities and text, the sentence the order screen shows; empty when there are none, once they are moved or the location is on again. Each answer has unit (from 1) and field (field_id, null once the field is deleted; name; label, null once the field is deleted), value as text (a check box group\'s choices joined by commas) and file, null unless the answer is a File Upload: its id, name, size (bytes), type (the extension) and url, the file\'s address on the site, which opens for order staff and the buyer signed in, not for an API key; a file deleted from Files since leaves value and a null file. A line without a product form has an empty list. A shipment\'s answers have the same shape: the shipping form as filled in for that address, one per field, with unit always 1 and file always null; a field left empty is not listed, and the list is empty when the buyer wrote nothing. A marketplace order (type marketplace) carries marketplace_notes, as View Order shows them, one per marketplace package with something to say, an empty list when none has: note (the package\'s note, \'\' for none), warned (lines cancelled on the marketplace after the order was shipped or invoiced; they stay on the order and are settled on the marketplace: name, quantity, amount in minor units, as shipped or invoiced) and dropped (lines cancelled on the marketplace after the import, which left the order: name, quantity, amount). The key is absent on every other order.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1250,7 +1263,8 @@ function api_schema() {
 				array('name' => 'carrier',          'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Written only when the address has no shipping method code yet: that code is the method the customer chose and paid for, and a fulfilment system naming the carrier it used must not overwrite it. Any text is accepted and kept on each tracking number sent in the same call, whatever the shipping method code says, and shows as that parcel\'s carrier. One of yurtici, surat, aras, mng, ptt, ups, fedex or usps (or its name, such as Aras Kargo) is what turns the tracking number into a link the customer can follow; any other name is kept as sent (at most 20 characters on the parcel) with no link, and the answer gives carrier null, carrier_name and a warning saying it was not recognised. A recognised carrier gives its key and name with warning null; no carrier gives three nulls.'),
 				array('name' => 'ship_date',        'in' => 'body', 'type' => 'datetime', 'description' => 'Kept as a date. Nothing in the store reads it as proof of dispatch.'),
 				array('name' => 'delivery_date',    'in' => 'body', 'type' => 'datetime'),
-				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails when the call records something new: a tracking number the address did not have, another carrier for one it has, or, for an address without a number, a new ship date or its first carrier. The same call sent again records nothing new and mails nobody. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer), nothing_new (the call recorded nothing the store did not have) or not_requested.')
+				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails when the call records something new: a tracking number the address did not have, another carrier for one it has, or, for an address without a number, a new ship date or its first carrier. The same call sent again records nothing new and mails nobody. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer), nothing_new (the call recorded nothing the store did not have) or not_requested.'),
+				array('name' => 'proof_reason',     'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why these goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone.')
 			)
 		),
 
@@ -1356,7 +1370,8 @@ function api_schema() {
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}. Optional while the order ships to one address; required when it ships to several.'),
 				array('name' => 'is_return',  'in' => 'body', 'type' => 'bool', 'description' => 'true for a return label. Left out, the outbound label.'),
 				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.'),
-				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.')
+				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.'),
+				array('name' => 'proof_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why the goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone, and the pack is then not asked for. Not read for a return label.')
 			)
 		),
 
@@ -1658,6 +1673,114 @@ function api_schema() {
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
 				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, that refund is refused; a dry run refuses it the same way.')
+			)
+		),
+
+		/* ----- Order proofs ------------------------------------------------- */
+
+		array(
+			'id'      => 'orders.proofs.waiting',
+			'method'  => 'GET',
+			'path'    => '/order-proofs',
+			'scope'   => 'orders:read',
+			'handler' => 'api_order_proofs_list',
+			'returns' => array('list' => 'OrderProofLine'),
+			'summary' => 'Order lines that wait for a proof',
+			'description' => 'The lines made to order whose proof the buyer has not approved yet, across all orders, newest first, cursor paged: what the Orders list filters as Waiting for proof approval. state is where a line stands: to_send (no version sent), sent (the buyer has not answered) or changes (the buyer asked for changes; send the next version). proofs lists the line\'s versions, newest first. A line that waits is not shipped.',
+			'details' => 'A line waits when its product needs a proof before it is made (it keeps the mark it was sold with) or once a version was sent for it, until the newest version is approved, or until nothing of it is left to send. A basket and a cancelled order never wait. name is the line\'s name as GET /orders/{id} gives it, title the product\'s name today, \'\' for a deleted product.',
+			'params'  => array(
+				array('name' => 'state',  'in' => 'query', 'type' => 'enum', 'values' => array('to_send', 'sent', 'changes')),
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs',
+			'returns' => array('list' => 'OrderProofLine'),
+			'summary' => 'The proofs of an order',
+			'description' => 'The order\'s lines that need a proof or have one, in one page, each with its state (to_send, sent, changes, approved), whether it still waits, and every version in proofs, newest first: the file, the shop\'s note, and the buyer\'s answer. answered_by is buyer, or staff when the shop approved for the buyer. An order without such a line has an empty list.',
+			'details' => 'status of a version: sent, approved, changes (the buyer asked for changes, in answer_note) or replaced (a later version took its place before it was approved). file is null when the file is gone; file.url is GET /orders/{id}/proofs/{proof_id}/file. A version is evidence and is never changed or removed.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'order_item_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this line of the order.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs.get',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs/{proof_id}',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs_get',
+			'returns' => 'OrderProof',
+			'summary' => 'One version of a proof',
+			'description' => 'The version with its file, note and answer. newest is false once a later version was sent for the line.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs.file',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs/{proof_id}/file',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs_file',
+			'binary'  => true,
+			'mcp'     => false,
+			'summary' => 'Download the file of a proof',
+			'description' => 'The file of the version as its own bytes, always as a download, the address file.url gives. 404 when the version is not one of this order\'s or its file is gone.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'          => 'orders.proofs.send',
+			'method'      => 'POST',
+			'path'        => '/orders/{id}/proofs',
+			'scope'       => 'orders:write',
+			'handler'     => 'api_orders_proofs_send',
+			'dry_run'     => true,
+			'form_file'   => 'file',
+			'returns'     => 'OrderProofWritten',
+			'status'      => 201,
+			'summary'     => 'Send a proof to the buyer',
+			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
+			'details'     => 'As Send a proof on the order screen. The open version before it becomes replaced; an approved one stays, and the line waits again. The file is kept as a copy of its own that only the order\'s people and the buyer open. An upload may be of any type the site takes. Over REST the file may also be a multipart/form-data part named file. Announced as order.proof.sent.',
+			'params'      => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'order_item_id',  'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}.'),
+				array('name' => 'file_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of GET /files, sent as a copy. Needs files:read.'),
+				array('name' => 'content_base64', 'in' => 'body', 'type' => 'string', 'description' => 'The file itself, base64 encoded.'),
+				array('name' => 'name',           'in' => 'body', 'type' => 'string', 'max_length' => 190, 'description' => 'The file\'s name with its extension; needed with content_base64.'),
+				array('name' => 'note',           'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The shop\'s words to the buyer, plain text.'),
+				array('name' => 'version_was',    'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The newest version you saw, 0 for none. When the line has another one, nothing is sent (409 proof_changed).')
+			)
+		),
+
+		array(
+			'id'          => 'orders.proofs.approve',
+			'method'      => 'POST',
+			'path'        => '/orders/{id}/proofs/{proof_id}/approve',
+			'scope'       => 'orders:write',
+			'handler'     => 'api_orders_proofs_approve',
+			'dry_run'     => true,
+			'returns'     => 'OrderProofWritten',
+			'summary'     => 'Approve a proof for the buyer',
+			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_busy (retry).',
+			'details'     => 'It is stored as the shop\'s answer, with the application\'s owner. buyer_mailed and not_mailed are those of POST /orders/{id}/proofs. proof_answered_often: a line takes 10 answers an hour. Asking for changes is the buyer\'s alone; send a new version instead. Announced as order.proof.approved with answered_by staff.',
+			'params'      => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'note',     'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'required' => true, 'description' => 'How the buyer approved, such as "By phone, today at 14:20".')
 			)
 		),
 

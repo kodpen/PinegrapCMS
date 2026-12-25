@@ -16,6 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -193,8 +198,72 @@ function test_order_cancel_deposit_of_a_counter_sale_is_named_on_its_card()
 	$card = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(array('id' => 9, 'method' => 'cash', 'till' => '', 'amount' => 46350)), 'total' => 154500, 'cancelled' => true));
 	pg_assert_same('Paid at the counter', $card['title']['string']);
 	foreach (array('/view_order.php', '/print_order.php') as $file) {
-		pg_assert_contains("(\$status == 'cancelled')", strstr((string) file_get_contents(PG_FUNCTIONS_DIR . $file), 'pg_order_view_counter_receipts('), $file);
+		// A sale that stands reads them too, once its invoice is cancelled.
+		pg_assert_true(preg_match('/pg_order_view_counter_receipts\(\$\w+, \$id\);/', (string) file_get_contents(PG_FUNCTIONS_DIR . $file)) === 1, $file);
 	}
+}
+
+/**
+ * View Order's card, the orders list and a return's refund, asked about one
+ * counter sale of 1,545.00 that stands, three pieces of 515.00.
+ */
+function test_order_cancel_deposit_three_screens_read_a_standing_counter_sale_alike()
+{
+	$tied = array('amount' => 46350, 'tied' => true);
+	$gone = array('erp_invoice_id' => 0);
+	$euro = array('currency' => 'EUR', 'rate' => 1.12) + $gone;
+	// order, receipts, came in, the pill, given back for one piece and for all
+	$cases = array(
+		'all came in' => array($gone, array(array('amount' => 154500) + $tied), 154500, null, 154500, 154500),
+		'a part came in' => array($gone, array($tied), 46350, 'Partially paid', 0, 46350),
+		'more than the kept goods came in' => array($gone, array(array('amount' => 120000) + $tied), 120000, 'Partially paid', 17000, 120000),
+		'nothing came in' => array($gone, array(), 0, 'Unpaid', 0, 0),
+		'a receipt taken back' => array($gone, array(array('undone' => true) + $tied), 0, 'Unpaid', 0, 0),
+		'part of it pays another invoice' => array($gone, array(array('other' => 10000) + $tied), 36350, 'Partially paid', 0, 36350),
+		'invoiced again, the receipt moved there: once' => array(array(), array(array('settled' => 46350) + $tied), 46350, 'Partially paid', 0, 46350),
+		'invoiced again, the receipt not put on it' => array(array(), array($tied), 0, 'Unpaid', 0, 0),
+		'a receipt in another currency' => array($euro, array(array('amount' => 11200, 'tied' => true)), 10000, 'Partially paid', 0, 10000),
+	);
+	$card = str_replace('SELECT * FROM (', 'SELECT SUM(tied.amount) FROM (', substr(pg_order_view_counter_tied_sql(7), 0, -strlen('ORDER BY tied.id')));
+	$card = '(' . str_replace(array('ca.name AS till', 'LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id', 'c.payment_method AS method'), array("'' AS till", '', "'' AS method"), $card) . ')';
+
+	if (_order_cancel_deposit($gone, array($tied)) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	foreach ($cases as $name => $case) {
+		$order = array('type' => 'local', 'payment_method' => '') + $case[0];
+		pg_assert_same($case[2], _order_cancel_deposit($order, $case[1], pg_counter_sale_received_sql(true)), 'the list and the return: ' . $name);
+
+		// While an invoice stands the card lists the receipts on it instead.
+		if (isset($order['erp_invoice_id'])) {
+			pg_assert_same($case[2], (int) _order_cancel_deposit($order, $case[1], $card), 'the card: ' . $name);
+			pg_assert_same($case[2], (int) _order_cancel_deposit($order, $case[1]), 'the refund: ' . $name);
+		}
+
+		$pill = pg_counter_sale_payment_pill($case[2], 154500, 'complete');
+		pg_assert_same(($case[3] === null) ? null : lang($case[3]), $pill[0] ?? null, 'the pill: ' . $name);
+
+		$waits = erp_auto_receipt_waits_again(array('type' => 'local', 'total' => 154500), $case[2]);
+		pg_assert_same($case[3] !== null, $waits, 'the ERP card warns only while the pill does: ' . $name);
+
+		if ($case[2] < 154500) {
+			$sale = array('total' => 154500, 'refunded_amount' => 0, 'gift_card_short' => 0);
+			$money = array('received' => $case[2], 'closed' => 0, 'returned' => 0, 'gift_card' => 0, 'gift_card_owed' => 0);
+			pg_assert_same($case[4], pg_return_refund_most($sale, $money, 51500)['remaining'], 'one piece back: ' . $name);
+			pg_assert_same($case[5], pg_return_refund_most($sale, $money, 154500)['remaining'], 'all back: ' . $name);
+		}
+	}
+}
+
+// Its Payment Received taken back, a web order waits whatever its receipt says.
+function test_order_cancel_deposit_erp_card_warning_of_a_web_order_stays()
+{
+	pg_assert_same(true, erp_auto_receipt_waits_again(array('type' => 'web', 'total' => 154500), 154500));
+	pg_assert_same(true, erp_auto_receipt_waits_again(array('total' => 154500), 154500));
+	pg_assert_same(true, erp_auto_receipt_waits_again(array('type' => 'local', 'total' => 154500), null), 'the money is not known');
+	pg_assert_contains('erp_auto_receipt_waits_again($order', pg_test_function_source('erp_auto_receipt_card_note'));
 }
 
 function test_order_cancel_deposit_bulk_cancel_names_the_till()
