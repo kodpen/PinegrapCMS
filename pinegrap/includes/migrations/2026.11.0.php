@@ -1862,7 +1862,10 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing.
+// block is left as it is, so a second run changes nothing: the rows alone say
+// what is done. Every pass reads them from the first one, after a pause, a cut
+// or on a database restored from a backup, and no place is kept outside the
+// database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1881,8 +1884,6 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
-	@unlink(upgrade_2026_11_0_theme_light_selector_progress_file());
-
 	if (($designs + $pages + $templates + $files) === 0) {
 
 		install_skipped('Visual designer: no design keeps its Themes panel light colours in the old block that also applied to a dark page.');
@@ -1895,75 +1896,16 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 }
 
-// How far the step got, per table and column: the last id read and how many
-// rows were rewritten. The next pass goes on from there: in the same request
-// from memory, in a new one (the upgrade screen runs a paused version again
-// in the next request) from a file in data/temp written before every pause.
-// The file only saves reading the rows done before again and keeps the
-// counts of the final note; without it the step starts from the first row
-// and finds nothing more to split in the rows it already rewrote. The file
-// is deleted when the step has gone through every row; a file older than
-// ten minutes belongs to a run that was given up on and is not read,
-// because the rows may have been restored from a backup since.
-function upgrade_2026_11_0_theme_light_selector_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_theme_light_selector.json';
-
-}
-
-function &upgrade_2026_11_0_theme_light_selector_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array();
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_theme_light_selector_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['rows']) && is_array($saved['rows']) && ((time() - (int) $saved['time']) < 600)) {
-
-			foreach ($saved['rows'] as $key => $row) {
-
-				if (is_array($row) && isset($row['last'], $row['changed'])) {
-
-					$progress[(string) $key] = array('last' => (int) $row['last'], 'changed' => (int) $row['changed']);
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_theme_light_selector_progress_save() {
-
-	$file = upgrade_2026_11_0_theme_light_selector_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time(), 'rows' => upgrade_2026_11_0_theme_light_selector_progress())), LOCK_EX);
-
-}
-
 // The rows of one table whose column holds a User Styles entry, one at a
 // time in id order (a design's assets can be megabytes), each rewritten
 // with $rewrite when it gives a new text. Returns how many were rewritten,
-// in this pass and the ones before it. When the pass has used its time
-// budget the version pauses and the next pass goes on after the last id
-// it reached.
+// in this pass and the ones before it in the same request. Once the pass has
+// used its time budget the version pauses, but only after a row was
+// rewritten: such a row is never rewritten again, so the passes come to an
+// end, and rows that only had to be read never cause another pass.
 function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
 
-	$progress = &upgrade_2026_11_0_theme_light_selector_progress();
+	static $changed = array();
 
 	if (!install_table_exists($table) || !install_column_exists($table, $column)) {
 
@@ -1973,17 +1915,19 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 	$key = $table . '.' . $column;
 
-	if (!isset($progress[$key])) {
+	if (!isset($changed[$key])) {
 
-		$progress[$key] = array('last' => 0, 'changed' => 0);
+		$changed[$key] = 0;
 
 	}
+
+	$last = 0;
 
 	while (true) {
 
 		$row = db_item(
 			"SELECT `$id_column` AS id, `$column` AS value FROM `$table`
-			WHERE (`$id_column` > '" . (int) $progress[$key]['last'] . "') AND (`$column` LIKE '%user-styles%')
+			WHERE (`$id_column` > '" . $last . "') AND (`$column` LIKE '%user-styles%')
 			ORDER BY `$id_column`
 			LIMIT 1");
 
@@ -1993,31 +1937,31 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		}
 
-		$progress[$key]['last'] = (int) $row['id'];
+		$last = (int) $row['id'];
 
 		$value = (string) $row['value'];
 
 		$new = $rewrite($value);
 
-		if (is_string($new) && ($new !== $value)) {
+		if (!is_string($new) || ($new === $value)) {
 
-			db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . (int) $row['id'] . "'");
-
-			$progress[$key]['changed']++;
+			continue;
 
 		}
 
+		db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . $last . "'");
+
+		$changed[$key]++;
+
 		if (install_pass_seconds() >= install_pause_budget()) {
 
-			upgrade_2026_11_0_theme_light_selector_progress_save();
-
-			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . (int) $row['id'] . '.');
+			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
 		}
 
 	}
 
-	return $progress[$key]['changed'];
+	return $changed[$key];
 
 }
 
