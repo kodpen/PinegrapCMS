@@ -65,7 +65,7 @@
 - canvas-presentations-hunt.md: Bug hunt of Canvas presentations (#15018): Present's bar and options, Slides outside the editor; what was fixed, what read clean, what was left
 - canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
-- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
+- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973) [decision: decisions-made-product-376.md]
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
 - clean-up-tool-folder-files.md: Clean Up shows what a folder it deletes whole holds: the row's file count, the paths opened (first 50, then "and N more"), the list key over them, Fix the selected's confirm count
 - clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation [decision: here]
@@ -266,6 +266,7 @@
 - import-sms-consent.md: The answer to marketing SMS in a shop's customers file (Shopify, Wix; #20297): the consent_log row, for which number, a no given here, a second upload, the report
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers [decision: decisions-made-schema-53.md]
+- import-tax-exempt.md: Shopify's customers file, column Tax Exempt: nobody is made exempt, the import's report names the customers (card "Tax exempt in the old shop"), by contact id, with a CSV of all of them
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
@@ -288,6 +289,7 @@
 - install-country-field.md: The installer's first step asks the country (IC2): the Country select, the line that says what the site starts with, the hidden time zone, the refusal, the Summary's Country, Currency and Time zone
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
+- install-exact-columns.md: How the installer brings a loaded dump to utf8mb4 (new site, restore, moved site) and keeps ASCII and utf8mb4_bin columns; the list pg_exact_columns() and what a step that adds one does
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php) [decision: decisions-made-product-295.md]
@@ -316,6 +318,7 @@
 - install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins [decision: here]
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
+- install-starter-samples-owner.md: Who the classic starter's sample posts, team members and tickets belong to after an installation (the administrator, not counted as sent by visitors), and why its public layouts name no author [decision: decisions-made-data.md]
 - install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder [decision: decisions-made-product-206.md]
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
@@ -336,6 +339,7 @@
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
+- left-folder-rights.md: Who may give, change or take a right on a folder left behind by a deleted note or conversation, which doors ask it, what the user form, a form and an order do there
 - licence-kept-without-answer.md: A licence confirmed before stays on the licence card until its last day when the licence server does not answer (pg_license_state_kept()), and is asked again after 15 minutes
 - license-check.md: The panel's licence check (license_check(), includes/fn/output.php): when it asks, the Kodpen API call (PR #4381, the only one since P9), the card, the key field
 - link-resolve-js-twin.md: The link resolver's browser twin (assets/js/pg_link_resolve.js, window.PGLinkResolve): what it mirrors, how parity is tested, what it cannot mirror
@@ -604,7 +608,7 @@
 - short-link-closed-destination.md: A short link to a page, file, product or address of this site the visitor may not open: what it answers, where it asks, when the visit counts, the line on the link's screens [decision: here]
 - short-link-csv-hunt.md: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left [decision: here]
 - short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried [decision: here]
-- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators and heading, the formula guard.
+- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators, heading.
 - short-link-gone-destination.md: A short link whose page or file was deleted answers its address as no link had it (404 or a pattern), not with the home page; pg_short_link_destination_gone() in router.php
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean

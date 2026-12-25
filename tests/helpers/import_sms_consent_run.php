@@ -7,7 +7,8 @@
  * campaign's own question (pg_sms_marketing_permission()) for the contacts'
  * numbers. A process of its own, because the test runner has the real db().
  * Prints one JSON object the tests of tests/import_sms_consent_test.php read.
- * Usage: php import_sms_consent_run.php <the site's country, an ISO code>
+ * Usage: php import_sms_consent_run.php <the site's country, an ISO code> [tax_exempt]
+ * With tax_exempt it runs import_tax_exempt_run.php on its tables instead.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,7 +99,7 @@ function lang($text)
 }
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_schema_has($table, $column = '') { return true; }
-function pg_audit_ready() { return false; }
+function pg_audit_ready() { return ($GLOBALS['argv'][2] ?? '') === 'tax_exempt'; }
 function pg_audit_created_rows($ids) { return array(); }
 function pg_audit_record_many($action, $table, $rows) { }
 function pg_import_column_lengths($rows) { return array(); }
@@ -112,7 +113,7 @@ function pg_privacy_normalize_email($email) { return strtolower(trim((string) $e
 // The functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
-	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current'),
+	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
 	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
 ) as $file => $names) {
@@ -171,6 +172,12 @@ function pg_test_log($contact_id)
 	return array_map(function ($row) {
 		return implode(' ', $row);
 	}, db_items("SELECT channel, status, source FROM consent_log WHERE contact_id = '" . (int) $contact_id . "' ORDER BY id"));
+}
+
+// Another helper that works on the same tables and stubs.
+if (($argv[2] ?? '') === 'tax_exempt') {
+	require __DIR__ . '/import_tax_exempt_run.php';
+	exit;
 }
 
 // An answer the person gave on the site itself, the newest of theirs.

@@ -1339,8 +1339,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
         $payment = array(pg_order_gift_card_short_label($order), 'amber');
     } elseif (($part !== null) && ($part['state'] !== 'marked') && empty($order['erp_on_account'])) {
         // A part of the transfer came. A cancelled order says none of it here:
-        // the Payment card names what was received.
-        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
+        // the Payment card names what was received. One whose return gave
+        // money back owes nothing more, and is still not paid in full.
+        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + max(1, $part['left']), $status === 'cancelled');
         $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
     } elseif (($status !== 'incomplete') && (($total > 0) || (pg_order_refund_cards_gave($order) > 0))) {
         // Total 0 with cards that gave: they paid the whole order.
@@ -1739,6 +1740,21 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
     $periods[$period] = $row;
 
     return $periods;
+}
+
+/**
+ * Whether a line of a placed order was sold as a recurring one, as an SQL
+ * expression: the checkout writes the payment period on such a line. The
+ * product says what is sold today: asked instead, a line sold at the till or
+ * before its product became a subscription, paid in full with the order, was
+ * listed under the recurring charges. Pure.
+ *
+ * @param string $line the order_items table or its alias
+ * @return string 1 or 0
+ */
+function pg_order_line_recurring_sql($line)
+{
+    return "(" . $line . ".recurring_payment_period != '')";
 }
 
 /**

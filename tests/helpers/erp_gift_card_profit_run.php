@@ -46,7 +46,7 @@ $pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('IF', fu
 
 $tables = array(
     'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0,'
-        . ' inventory DEFAULT 1, inventory_quantity INTEGER DEFAULT 0, shippable INTEGER DEFAULT 1, bundle INTEGER DEFAULT 0',
+        . ' inventory INTEGER DEFAULT 1, inventory_quantity INTEGER DEFAULT 0, shippable INTEGER DEFAULT 1, bundle INTEGER DEFAULT 0',
     'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', order_date INTEGER, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
         . ' tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0,'
         . ' gift_card_discount INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, payment_method DEFAULT \'\', erp_invoice_id INTEGER DEFAULT 0,'
@@ -66,7 +66,7 @@ $tables = array(
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
-    'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, status DEFAULT \'received\', received_at INTEGER, closed_at INTEGER DEFAULT 0',
+    'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, status DEFAULT \'received\', received_at INTEGER, refunded_at INTEGER DEFAULT 0, closed_at INTEGER DEFAULT 0',
     'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER DEFAULT NULL, fit_location_id INTEGER DEFAULT 0',
     'erp_stock_counts' => 'id INTEGER PRIMARY KEY, title DEFAULT \'\', status DEFAULT \'applied\', applied_at INTEGER',
     'erp_stock_count_items' => 'count_id INTEGER, product_id INTEGER, counted INTEGER, system_before INTEGER, scan_stock INTEGER DEFAULT NULL, updated_at INTEGER DEFAULT 0',

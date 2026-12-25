@@ -4831,6 +4831,24 @@ a.pgie-langthumb:focus-visible {
   left: 50%;
 }
 
+/* -- A 3D drawing changed by hand (pg_image_editor_drawing3dhand.js) -- */
+
+/* Five lights in one row. */
+.pgie-ratios.pgie-d3lights {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* A finger on a slider turns the thing and does not scroll the panel. */
+.pgie-d3slides .pgie-trackin {
+  touch-action: none;
+}
+
+/* A colour no dot can show: the assistant's own. */
+.pgie-d3odd {
+  background: repeating-linear-gradient(135deg, var(--pgie-line) 0 3px, var(--pgie-surface) 3px 6px);
+}
+
 /* -- Shadow (pg_image_editor_shadow.js) -- */
 
 /* A shadow's tile: a square of the panel's surface casting its kind's

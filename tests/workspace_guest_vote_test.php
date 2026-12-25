@@ -45,7 +45,7 @@ function test_ws_guest_vote_refuses_an_option_left_out_before_writing()
 {
 	$source = ws_guest_vote_test_source('ws_guest_vote');
 	$refusal = strpos($source, "lang('That option is no longer in the poll.')");
-	$delete = strpos($source, 'DELETE FROM ws_poll_votes');
+	$delete = strpos($source, 'ws_poll_vote_write(');
 
 	pg_assert_true($refusal !== false, 'the refusal names the option that is gone');
 	pg_assert_true(($delete !== false) && ($refusal < $delete), 'refused before the earlier vote is deleted');

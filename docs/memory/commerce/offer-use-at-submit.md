@@ -16,6 +16,13 @@ module: ecommerce
 ## What does the shopper read before the submit?
 - A cart or checkout page opened after the offer's last day (or its key code's) says "The offer … has ended, so it was removed from your order", once; an expired gift card is taken off there with its own sentence (`includes/fn/cart_ended_notices.php`, `data/start-and-end-times-hunt.md`).
 
+- A single-use code another order used meanwhile, or one switched off, says "The code … can no longer be used, so what it gave was removed from your order" there (#20733); before, the discount went without a word.
+
+## Which order uses up a single-use key code?
+- Only one the code gave something: the order carries an offer of the code by one of the three marks (`pg_order_key_code_gave()`, `includes/fn/order_offer_code.php`, asked by `pg_order_complete_key_code()`).
+- Before #20733 every completed order that held the code used it up, also when another offer took more off or the order did not meet the code's conditions: the customer had paid without the code and could not use it later.
+- View Order names the code beside "Discount" only when the discount is of its offer (`pg_order_discount_code()`).
+
 ## What is the lock?
 - `pg_offer_use_lock_names()` (pure): `pg_offer_use_<id>` for each offer with a usage limit, `pg_key_code_use_<id>` for a single-use key code, sorted. `GET_LOCK(name, 10)`, held until the request ends, so through the payment and `pg_order_complete()`.
 - A lock not got in ten seconds: the notice "Another order is using the same offer right now…" and nothing is charged.

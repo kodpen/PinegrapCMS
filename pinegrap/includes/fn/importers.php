@@ -476,6 +476,37 @@ function pg_import_report_count($report, $what)
 }
 
 /**
+ * The report with one more customer the file marks tax exempt: the contact's
+ * id, which names them only as long as the contact is on file, or one more
+ * row that has no contact here. Pure.
+ *
+ * @param array $report
+ * @param int   $contact_id 0 for none
+ * @return array
+ */
+function pg_import_report_tax_exempt($report, $contact_id)
+{
+    if ((int) $contact_id > 0) {
+        $report['tax_exempt'][(int) $contact_id] = 1;
+
+        return $report;
+    }
+
+    return pg_import_report_count($report, 'tax_exempt_no_contact');
+}
+
+/**
+ * What the screen says of an exemption the old shop had: none is taken over,
+ * and where staff leave the tax off a sale.
+ *
+ * @return string
+ */
+function pg_import_tax_exempt_sentence()
+{
+    return lang('No tax exemption is taken over from the old shop: for a sale without tax, staff switch on Tax-Exempt in Add Local Order, which shows it while Allow tax-exempt is on in the Commerce settings.');
+}
+
+/**
  * The sentences of what the report counted.
  *
  * @param array $report
@@ -980,7 +1011,7 @@ function pg_import_skipped_answer($answer, $item, $import)
  * @param array $import
  * @param int[] $related
  * @param array $item
- * @return array{result:string,id:int,reason:string}
+ * @return array{result:string,id:int,reason:string,tax_exempt?:int}
  */
 function pg_import_write($import, $related, $item)
 {
@@ -1018,6 +1049,10 @@ function pg_import_write($import, $related, $item)
         if (pg_import_kind_dirties_pages($kind) && function_exists('pg_page_cache_mark_dirty')) {
             pg_page_cache_mark_dirty();
         }
+    }
+
+    if (($kind === 'contact') && !empty($item['data']['tax_exempt'])) {
+        $answer = pg_import_contact_tax_exempt($answer, $item, $related);
     }
 
     return $answer;
@@ -1113,6 +1148,10 @@ function pg_import_run($import_id, $budget)
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
         $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
 
+        if (isset($result['tax_exempt'])) {
+            $state['report'] = pg_import_report_tax_exempt($state['report'], $result['tax_exempt']);
+        }
+
         // What the old site showed at an address of its own gets a 301 from
         // that path (includes/import/write_redirect.php).
         if (($result['result'] === 'made') && pg_import_writer_load('redirect')) {
@@ -1173,7 +1212,7 @@ function pg_import_run($import_id, $budget)
 function pg_import_dry_run($import_id, $budget, $sample = 50)
 {
     $import = pg_import_get($import_id);
-    $dry = array('counts' => array(), 'lines' => array(), 'complete' => false);
+    $dry = array('counts' => array(), 'lines' => array(), 'complete' => false, 'tax_exempt' => 0);
 
     if (($import === null) || !pg_import_reader_load($import['kind'])) {
         return $dry;
@@ -1202,6 +1241,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").
         $dry['counts'] = pg_import_tally($dry['counts'], $item_kind, $seen ? 'skipped' : (($refusal !== '') ? 'failed' : 'made'));
+        $dry['tax_exempt'] += (($item_kind === 'contact') && !empty($item['data']['tax_exempt'])) ? 1 : 0;
 
         if (count($dry['lines']) < $sample) {
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);

@@ -391,7 +391,7 @@ function api_run() {
 
 		if ($route['scope'] !== '') {
 
-			api_require_scope($route['scope']);
+			api_require_route($route);
 
 		}
 

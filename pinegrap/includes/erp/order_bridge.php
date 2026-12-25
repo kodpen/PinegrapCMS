@@ -902,7 +902,7 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $parcels = (array) db_items("SELECT ship_to_id, number"
-        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        . (pg_shipment_rows_ready() ? ', source, status, status_at, shipped_at, delivered_at' : '') . "
         FROM shipping_tracking_numbers
         WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
         ORDER BY id ASC");
@@ -2277,7 +2277,7 @@ function erp_order_invoice_notes($order, $turkish = null)
 
     return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
         if ($exempt) {
-            return lang('Tax-Exempt');
+            return pg_order_exempt_in_part((int) ($order['id'] ?? 0)) ? pg_order_exempt_in_part_note() : lang('Tax-Exempt');
         }
 
         $note = pg_vat_order_note($order);

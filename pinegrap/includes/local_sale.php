@@ -1182,8 +1182,11 @@ function local_sale_tax_exempt()
  */
 function local_sale_set_tax_exempt($user, $on)
 {
-    if ($on && !pg_tax_exempt_offered()) {
-        return local_sale_fail(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), array('level' => 'warning'));
+    $customer = local_sale_customer();
+    $refusal = $on ? pg_local_order_exempt_refusal($customer ? $customer['contact_id'] : 0) : '';
+
+    if ($refusal !== '') {
+        return local_sale_fail($refusal, array('level' => 'warning'));
     }
 
     $_SESSION['ecommerce']['local_sale_tax_exempt'] = array('on' => (bool) $on, 'by' => (string) ($user['username'] ?? ''));
@@ -1202,6 +1205,12 @@ function local_sale_set_tax_exempt($user, $on)
 function local_sale_drop_tax_exempt($before)
 {
     $after = local_sale_customer();
+
+    // Switched off with no customer yet says nothing of the first one's
+    // certificate.
+    if (!$before && (local_sale_tax_exempt_switched() === false)) {
+        unset($_SESSION['ecommerce']['local_sale_tax_exempt']);
+    }
 
     if (!$before || ($after && ($after['contact_id'] === $before['contact_id']) && ($after['account_id'] === $before['account_id']))) {
         return '';
@@ -1763,15 +1772,18 @@ function local_sale_complete($user, $input)
 
 /**
  * A sale without tax leaves its line in the Site Log and in the audit trail,
- * with the person who switched the tax off.
+ * with the person who switched the tax off, or the customer's certificate.
  *
  * @param array  $result pg_local_order_complete()'s result
- * @param string $by     the user name of that person, '' for the operator
+ * @param string $by     the user name of that person, '' where nobody switched it
  */
 function local_sale_log_tax_exempt($result, $by)
 {
+    // Nobody touched the switch: the customer's certificate had it on.
     log_activity(pg_log_lang(array(
-        'string' => 'Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.',
+        'string' => ($by === '')
+            ? 'Order ({var:1}) was sold at the counter without tax: the customer has a tax exemption certificate.'
+            : 'Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.',
         'vars' => array((string) $result['order_number']),
     )), ($by !== '') ? $by : ($_SESSION['sessionusername'] ?? ''));
 
@@ -2169,7 +2181,8 @@ function local_sale_render_customer($user)
 
 /**
  * The "Tax-Exempt" switch under the customer, '' while the shop does not
- * offer it.
+ * offer it. On by itself for a customer whose certificate holds here today;
+ * a line in its place where only such a customer is sold to without tax.
  *
  * @return string
  */
@@ -2179,10 +2192,21 @@ function local_sale_render_tax_exempt()
         return '';
     }
 
+    $customer = local_sale_customer();
+    $contact_id = $customer ? (int) $customer['contact_id'] : 0;
+
+    if (pg_local_order_exempt_refusal($contact_id) !== '') {
+        return '<p class="pg-field-help mt-4 mb-0">' . lang('Tax-exempt sales are for customers with a tax exemption certificate that holds here today.') . '</p>';
+    }
+
+    $help = pg_local_order_tax_exempt($contact_id, null)
+        ? lang('This customer has a tax exemption certificate that holds here today.')
+        : lang('Sells without tax to a buyer who is exempt. Off again for the next sale.');
+
     return '<div class="d-flex align-items-start gap-3 mt-4">'
         . '<input type="checkbox" class="pg-switch" role="switch" id="pg_sale_tax_exempt_switch" data-sale-exempt="1" aria-describedby="pg_sale_tax_exempt_help"' . (local_sale_tax_exempt() ? ' checked' : '') . '>'
         . '<div><label class="pg-text-2" for="pg_sale_tax_exempt_switch">' . lang('Tax-Exempt') . '</label>'
-        . '<p class="pg-field-help mb-0" id="pg_sale_tax_exempt_help">' . lang('Sells without tax to a buyer who is exempt. Off again for the next sale.') . '</p></div></div>';
+        . '<p class="pg-field-help mb-0" id="pg_sale_tax_exempt_help">' . $help . '</p></div></div>';
 }
 
 /**

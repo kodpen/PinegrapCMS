@@ -80,14 +80,17 @@ function ws_task_time_ready()
  * "1h 30m", "2s", "45dk", "1,5s", "2 hours", "45 mins", with or without a
  * leading ~. The unit words are the estimate's (ws_parse_estimate() and
  * ws_parse_estimate_words()), except that here "d" is minutes: time spent
- * is not written in days.
+ * is not written in days. The words of the other panel languages are read as
+ * well, with the dot of an abbreviation ("1 Std. 30 Min."), so that a label
+ * of ws_minutes_label() can be typed back; "1h30" is an hour and a half.
  *
  * @param string $text
  * @return int 0 when it cannot be read
  */
 function ws_task_time_parse($text)
 {
-    $text = trim(mb_strtolower((string) $text, 'UTF-8'));
+    // The no-break spaces of ws_minutes_label() are blanks here.
+    $text = trim(mb_strtolower(str_replace("\xC2\xA0", ' ', (string) $text), 'UTF-8'));
     $text = ltrim($text, '~ ');
 
     if ($text === '') {
@@ -102,17 +105,23 @@ function ws_task_time_parse($text)
         return ((int) $match[1] * 60) + (int) $match[2];
     }
 
+    if (preg_match('/^([0-9]+)\s*h\s*([0-5]?[0-9])$/u', $text, $match)) {
+        return ((int) $match[1] * 60) + (int) $match[2];
+    }
+
     $units = array(
         'dk' => 1, 'dakika' => 1, 'd' => 1, 'm' => 1, 'min' => 1, 'mins' => 1, 'minute' => 1, 'minutes' => 1,
+        'minuten' => 1, 'minuto' => 1, 'minutos' => 1,
+        'std' => 60, 'stunde' => 60, 'stunden' => 60, 'heure' => 60, 'heures' => 60, 'hora' => 60, 'horas' => 60,
         'sa' => 60, 'saat' => 60, 's' => 60, 'h' => 60, 'hr' => 60, 'hrs' => 60, 'hour' => 60, 'hours' => 60,
     );
 
-    if (!preg_match_all('/([0-9]+(?:[.,][0-9]+)?)\s*([a-zçğıöşü]+)/u', $text, $parts, PREG_SET_ORDER)) {
+    if (!preg_match_all('/([0-9]+(?:[.,][0-9]+)?)\s*([a-zçğıöşü]+)\.?/u', $text, $parts, PREG_SET_ORDER)) {
         return 0;
     }
 
     // Every character has to belong to a part: "1s abc" is not 60 minutes.
-    $rest = trim(preg_replace('/([0-9]+(?:[.,][0-9]+)?)\s*([a-zçğıöşü]+)/u', '', $text));
+    $rest = trim(preg_replace('/([0-9]+(?:[.,][0-9]+)?)\s*([a-zçğıöşü]+)\.?/u', '', $text));
 
     if ($rest !== '') {
         return 0;
@@ -1415,7 +1424,9 @@ function ws_task_time_channel($viewer, $user, $channel)
         $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($deleted_makers[$invoice_id] ?? 0);
         $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
             return $task['minutes'];
-        }, $lineless));
+        }, $lineless), array_keys(array_filter($lineless, function ($task) {
+            return !empty($task['returned']);
+        })));
 
         $invoices[] = array(
             'id'         => (int) $row['invoice_id'],
@@ -1502,19 +1513,24 @@ function ws_task_time_line_key($task_id)
 /**
  * The tasks whose time is on an invoice that has no line of theirs any more.
  * An invoice none of whose lines names a task says nothing: its draft was
- * made before lines did, or was written again over the API. Pure.
+ * made before lines did, or was written again over the API. A line given
+ * back whole with a return bills nobody either, so its task counts as one
+ * without a line. Pure.
  *
- * @param array $minutes task id => its time on the invoice
- * @param array $keys    source_line of the invoice's lines
+ * @param array $minutes  task id => its time on the invoice
+ * @param array $keys     source_line of the invoice's lines
+ * @param array $returned source_line of those given back whole
  * @return array the tasks of $minutes without a line
  */
-function ws_task_time_lineless($minutes, $keys)
+function ws_task_time_lineless($minutes, $keys, $returned = array())
 {
-    $billed = array_filter(array_map('erp_source_line_task', $keys));
+    $named = array_filter(array_map('erp_source_line_task', $keys));
 
-    if (empty($billed)) {
+    if (empty($named)) {
         return array();
     }
+
+    $billed = array_diff($named, array_filter(array_map('erp_source_line_task', $returned)));
 
     return array_filter($minutes, function ($task_id) use ($billed) {
         return !in_array((int) $task_id, $billed, true);
@@ -1522,11 +1538,26 @@ function ws_task_time_lineless($minutes, $keys)
 }
 
 /**
+ * Whether nothing is left on an invoice line after its returns. Pure.
+ *
+ * @param array $line erp_invoice_items row (quantity, returned_qty)
+ * @return bool
+ */
+function ws_task_time_line_returned($line)
+{
+    $quantity = (float) ($line['quantity'] ?? 0);
+
+    // Half of the last of the four stored places.
+    return ($quantity > 0) && (($quantity - (float) ($line['returned_qty'] ?? 0)) < 0.00005);
+}
+
+/**
  * ws_task_time_lineless() for a channel's time on stored invoices.
  *
  * @param int   $channel_id
  * @param int[] $invoice_ids
- * @return array invoice id => task id => entries, minutes
+ * @return array invoice id => task id => entries, minutes, returned (its
+ *               line stands on the invoice and was given back)
  */
 function ws_task_time_lineless_of($channel_id, $invoice_ids)
 {
@@ -1538,6 +1569,7 @@ function ws_task_time_lineless_of($channel_id, $invoice_ids)
 
     $tasks = array();
     $keys = array();
+    $returned = array();
 
     foreach ((array) db_items("SELECT tt.invoice_id, tt.task_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes FROM ws_task_time tt
         INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "'
@@ -1545,12 +1577,21 @@ function ws_task_time_lineless_of($channel_id, $invoice_ids)
         $tasks[(int) $row['invoice_id']][(int) $row['task_id']] = array('entries' => (int) $row['entries'], 'minutes' => (int) $row['minutes']);
     }
 
-    foreach ((array) db_items("SELECT invoice_id, source_line FROM erp_invoice_items WHERE invoice_id IN (" . $ids . ") AND source_line <> ''") as $row) {
+    foreach ((array) db_items("SELECT invoice_id, source_line, quantity, returned_qty FROM erp_invoice_items WHERE invoice_id IN (" . $ids . ") AND source_line <> ''") as $row) {
         $keys[(int) $row['invoice_id']][] = (string) $row['source_line'];
+
+        if (ws_task_time_line_returned($row)) {
+            $returned[(int) $row['invoice_id']][] = (string) $row['source_line'];
+        }
     }
 
     foreach ($tasks as $invoice_id => $times) {
-        $tasks[$invoice_id] = ws_task_time_lineless($times, $keys[$invoice_id] ?? array());
+        $given_back = array_map('erp_source_line_task', $returned[$invoice_id] ?? array());
+        $tasks[$invoice_id] = ws_task_time_lineless($times, $keys[$invoice_id] ?? array(), $returned[$invoice_id] ?? array());
+
+        foreach ($tasks[$invoice_id] as $task_id => $time) {
+            $tasks[$invoice_id][$task_id]['returned'] = in_array((int) $task_id, $given_back, true);
+        }
     }
 
     return array_filter($tasks);
@@ -1558,7 +1599,8 @@ function ws_task_time_lineless_of($channel_id, $invoice_ids)
 
 /**
  * The time an invoice holds and bills to nobody: all of it once the invoice
- * was cancelled or its draft deleted, else that whose line was taken off. Pure.
+ * was cancelled or its draft deleted, else that whose line was taken off or
+ * given back. Pure.
  *
  * @param array      $row      entries, minutes tied to the invoice
  * @param array|null $invoice  erp_invoices row
@@ -1611,23 +1653,40 @@ function ws_task_time_form_from($month_start, $oldest)
  * the time waits for the tie to be undone (the invoice was cancelled or its
  * draft deleted, so nobody is billed for it and "Unbilled" does not count
  * it), and the question asked before the tie is undone. Where lines were
- * taken off a standing invoice, note and question are about their time. Pure.
+ * taken off a standing invoice, or given back with a return, note and
+ * question are about their time. Pure.
  *
  * @param array|null $invoice  erp_invoices row (status, full_number)
  * @param array      $lineless task id => minutes without a line
+ * @param int[]      $returned the tasks of $lineless whose line was given back
  * @return array label, note, confirm
  */
-function ws_task_time_invoice_state($invoice, $lineless = array())
+function ws_task_time_invoice_state($invoice, $lineless = array(), $returned = array())
 {
     $status = is_array($invoice) ? (string) $invoice['status'] : '';
 
     if (!empty($lineless) && ($status !== '') && ($status !== 'cancelled')) {
-        $vars = array(ws_task_time_label(array_sum($lineless)), implode(', ', array_map('ws_task_number', array_keys($lineless))));
+        $told = function ($tasks) {
+            return array(ws_task_time_label(array_sum($tasks)), implode(', ', array_map('ws_task_number', array_keys($tasks))));
+        };
+        $given_back = array_intersect_key($lineless, array_flip($returned));
+        $taken_off = array_diff_key($lineless, $given_back);
+        $notes = array();
+
+        if (!empty($taken_off)) {
+            $notes[] = lang(array('string' => '{var:1} has no line on the invoice: {var:2}', 'vars' => $told($taken_off)));
+        }
+
+        if (!empty($given_back)) {
+            $notes[] = lang(array('string' => '{var:1} was given back with a return invoice: {var:2}', 'vars' => $told($given_back)));
+        }
 
         return array(
             'label'   => ($status === 'draft') ? lang('Draft') : (string) $invoice['full_number'],
-            'note'    => lang(array('string' => '{var:1} has no line on the invoice: {var:2}', 'vars' => $vars)),
-            'confirm' => lang(array('string' => 'Undo the tie of the time without a line ({var:1}: {var:2})? It can be invoiced again; the rest stays on the invoice.', 'vars' => $vars)),
+            'note'    => implode(' · ', $notes),
+            'confirm' => empty($given_back)
+                ? lang(array('string' => 'Undo the tie of the time without a line ({var:1}: {var:2})? It can be invoiced again; the rest stays on the invoice.', 'vars' => $told($lineless)))
+                : lang(array('string' => 'Undo the tie of the time the invoice no longer bills ({var:1}: {var:2})? It can be invoiced again.', 'vars' => $told($lineless))),
         );
     }
 
@@ -1898,7 +1957,8 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
  * Undoes the tie of a channel's time rows to an invoice (staff, and the
  * person who made the invoice): after the draft was deleted, or to make it
  * again. The audit trail keeps who undid it. Where lines were taken off a
- * standing invoice only their time is freed; an issued invoice keeps the rest.
+ * standing invoice, or given back, only their time is freed; an issued
+ * invoice keeps the rest.
  *
  * @param array $viewer
  * @param array $channel

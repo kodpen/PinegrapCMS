@@ -607,8 +607,8 @@ function ws_record_address($kind, $id, $base, $by = '')
 /**
  * Whether the site feature a kind belongs to is on (Site Settings,
  * Features). A closed feature's records keep their tags, but neither search
- * box offers them, as the menu offers none of its screens. Pure but for the
- * feature's constant.
+ * box offers them, as the menu offers none of its screens. The orders of a
+ * shop that is switched off are the exception (pg_shop_part_open()).
  *
  * @param string $kind
  * @return bool
@@ -617,7 +617,8 @@ function ws_record_module_on($kind)
 {
     $module = ws_searched_record_kind($kind)['module'] ?? '';
 
-    return ($module === '') || (defined($module) && (constant($module) == true));
+    return ($module === '') || (defined($module) && (constant($module) == true))
+        || (($kind === 'order') && pg_shop_part_open('orders'));
 }
 
 /**
@@ -1570,6 +1571,18 @@ function ws_ref_backfill_next($cursor, $last_id, $read, $batch)
 }
 
 /**
+ * Are there still notes or table rows whose tags were not written? Asked by
+ * the general job before it loads the module, and by the pass itself.
+ *
+ * @return bool
+ */
+function ws_ref_sources_backfill_due()
+{
+    return !ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'))['done']
+        && pg_schema_has('config_text') && ws_ref_sources_ready();
+}
+
+/**
  * Writes the tags of the notes and workflow table rows saved before ws_refs
  * took them (2026.11.0, 11.0.116), from the general job, for at most
  * $seconds a run: the notes first, then the rows, each batch's tags replaced
@@ -1586,7 +1599,7 @@ function ws_ref_sources_backfill_run($seconds = WS_REF_BACKFILL_SECONDS)
 {
     $cursor = ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'));
 
-    if ($cursor['done'] || !pg_schema_has('config_text') || !ws_ref_sources_ready()) {
+    if (!ws_ref_sources_backfill_due()) {
         return $cursor;
     }
 

@@ -316,6 +316,14 @@ function api_orders_create($params) {
 	}
 
 	$exempt = pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt);
+
+	// The shop may keep such sales to customers with a certificate.
+	if ($tax_exempt && !$exempt) {
+
+		api_fail_validation(pg_local_order_exempt_refusal(($customer === null) ? 0 : (int)$customer['contact_id']), 'tax_exempt');
+
+	}
+
 	$include = pg_prices_include_tax() ? 1 : 0;
 
 	// 3. The price of each line, for that customer.

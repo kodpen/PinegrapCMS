@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'light', 'style', 'menu');
 }
 
 /**
@@ -49,6 +49,9 @@ function pg_image_editor_parts()
 function pg_image_editor_strings()
 {
     $strings = array();
+
+    // Loaded only where the editor is: every request loads this file.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
 
     foreach (pg_image_editor_parts() as $part) {
         $strings = array_merge($strings, call_user_func('pg_image_editor_strings_' . $part));
@@ -1819,6 +1822,8 @@ function pg_image_editor_api($body, $user)
     if ($action === 'save') {
         return pg_image_editor_save($request, $user);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
 
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
@@ -9391,7 +9396,7 @@ function pg_image_editor_strings_starts()
         'startStoryTipsHead'      => lang('Did you know?'),
         'startStoryTipsLine'      => lang('Three things our customers love'),
         'startStoryTipsOne'       => lang('Free delivery on every order'),
-        'startStoryTipsTwo'       => lang('Returns within 30 days'),
+        'startStoryTipsTwo'       => lang('Easy returns'),
         'startStoryTipsThree'     => lang('Friendly help every day'),
         'startStoryTipsMore'      => lang('Swipe up to learn more'),
         'startBannerSaleSmall'    => lang('End of season'),

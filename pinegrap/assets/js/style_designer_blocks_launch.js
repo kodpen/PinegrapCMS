@@ -266,7 +266,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ], '4', '', '', '');
                 };
                 return kit.section('py-5 bg-body-tertiary', _sdT('Launch Buy'), [
-                    kit.intro(_sdT('Get yours'), _sdT('Free delivery, and free returns within 14 days.')),
+                    kit.intro(_sdT('Get yours'), _sdT('Free delivery, and free returns if you change your mind.')),
                     fx(kit.row(_sdT('Models Row'), [
                         _lbCard(1, 'launch-buy-mini', _sdT('One mini'), _sdT('Small enough for any pocket.'), _sdT('From $699'), _sdT('or $29.13/mo.'), false),
                         _lbCard(2, 'launch-buy-one', _sdT('ACME One'), _sdT('The one most people choose.'), _sdT('From $799'), _sdT('or $33.29/mo.'), true),

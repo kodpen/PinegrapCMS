@@ -261,6 +261,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $member_id_label = $row['member_id_label'];
     $membership_contact_group_id = $row['membership_contact_group_id'];
     $membership_email_address = $row['membership_email_address'];
+    // Off and not drawn while config_text is missing (before the upgrade).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+    $account_existence_offered = pg_account_existence_offered();
+    $account_existence_hidden = $account_existence_offered && pg_account_existence_hidden();
     $membership_expiration_warning_email = $row['membership_expiration_warning_email'];
     $membership_expiration_warning_email_subject = $row['membership_expiration_warning_email_subject'];
     $membership_expiration_warning_email_page_id = $row['membership_expiration_warning_email_page_id'];

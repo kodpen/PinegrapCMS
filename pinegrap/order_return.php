@@ -35,9 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_customer.php');
 // customer to print; it counts on the same hourly allowance as the moves.
 if ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && (($_GET['action'] ?? '') === 'label')) {
 
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-        output_error(lang('E-commerce is not enabled on this site.'));
-    }
+    pg_shop_part_refuse('orders');
 
     $order_id = is_scalar($_GET['order_id'] ?? null) ? (int) $_GET['order_id'] : 0;
     $return_id = is_scalar($_GET['return_id'] ?? null) ? (int) $_GET['return_id'] : 0;
@@ -99,9 +97,7 @@ if (pg_post_body_discarded()) {
 
 validate_token_field();
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 if (!pg_returns_customer_enabled()) {
     output_error(lang('Return requests are not enabled on this site.'));

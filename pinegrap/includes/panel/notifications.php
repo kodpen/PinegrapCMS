@@ -347,7 +347,9 @@ function pg_panel_push_config($request, $action)
     // The public key is what a browser needs to ask its push service for a
     // subscription. It is made on the first request that wants it, so a
     // site that never turns notifications on never grows a key pair.
-    $public_key = pg_push_vapid_public_key();
+    // A "Log in as User" session gets none: the browser is the operator's and
+    // may hold their own subscription, which stays as it is.
+    $public_key = empty($_SESSION['software']['logged_in_as_different_user']) ? pg_push_vapid_public_key() : '';
 
     // The browser holds its own subscription and would go on reporting
     // itself subscribed after an operator ended it from the sessions
@@ -388,6 +390,13 @@ function pg_panel_push_subscribe($request, $action)
     validate_token();
     $user = validate_user();
     include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+    // The operator's browser is tied to nobody while they are logged in as
+    // another user (pg_panel_push_config()).
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        echo encode_json(array('status' => 'error', 'message' => 'Push Subscribe Failed'));
+        exit();
+    }
 
     $subscription = isset($request['subscription']) ? $request['subscription'] : array();
     $endpoint     = isset($subscription['endpoint']) ? $subscription['endpoint'] : '';

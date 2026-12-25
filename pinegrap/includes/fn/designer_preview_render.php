@@ -369,7 +369,7 @@ function pg_preview_as_record_search($cfg, $page_id, $q, $user)
     foreach ((array)db_items($sql) as $r) {
         $id = (int)$r['id'];
         if ($source === 'form') {
-            $label = trim((string)get_submitted_form_title($id));
+            $label = trim((string)get_submitted_form_title($id, true));
             if ($label === '') $label = (string)$r['reference_code'];
         } elseif ($source === 'product') {
             $label = (string)$r['name'];
