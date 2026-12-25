@@ -37,6 +37,8 @@ function workspace_assistant_disabled_reader_test_run(array $disabled, array $fu
 
 	$setup = <<<'PHP'
 function ws_viewer($user) { return array('id' => (int) ($user['id'] ?? 0), 'role' => 3, 'member' => ((int) ($user['id'] ?? 0) > 0)); }
+function ws_viewer_scoped($viewer, $scopes) { return $viewer; }
+function ws_api_reader($viewer) { return $viewer; }
 function ws_change_viewer_for_id($id) { return ((int) $id > 0) ? ws_viewer(array('id' => $id)) : null; }
 function pg_user_id_is_disabled($id) { return in_array((int) $id, $GLOBALS['disabled'], true); }
 PHP;

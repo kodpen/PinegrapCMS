@@ -207,6 +207,7 @@ function pg_cart_held_remove($order_id, array $line)
 
     db_q("DELETE FROM order_items WHERE id = ? AND order_id = ?", array($line['id'], $order_id));
     db_q("DELETE FROM order_item_gift_cards WHERE order_item_id = ?", array($line['id']));
+    pg_tax_parts_lines_left($line['id']);
     pg_pfu_remove_line_files($line['id']);
     db_q("DELETE FROM form_data WHERE order_item_id = ? AND order_id = ?", array($line['id'], $order_id));
 }

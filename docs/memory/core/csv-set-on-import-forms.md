@@ -29,7 +29,7 @@ module: core, import_dates, contact_import, list_import_run_screen, record_impor
 - A restore file of a correction is known by its content; a pick changes nothing about it.
 
 ## Which importers have no choice?
-- The supplier feeds and the API's import routes are no forms; nor are the bulk product drafts ([[csv-set-byte-readers]]).
+- The bulk product drafts ([[csv-set-byte-readers]]). Supplier feeds have it on their own form (`commerce/supplier-feed-character-set.md`), the API's routes as `encoding`.
 - The platform exports of `import.php`, read as UTF-8 by byte offset (`platform/import-csv-cells.md`).
 
 Tests: `tests/csv_set_on_import_forms_test.php` walks every caller of the readers and names the ones left out.

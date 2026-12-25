@@ -1887,6 +1887,7 @@
     "More than twenty cafés and restaurants serve our bread and pastries, delivered every morning before they open.": "Plus de vingt cafés et restaurants servent nos pains et viennoiseries, livrés chaque matin avant leur ouverture.",
     "More than twenty people": "Plus de vingt personnes",
     "More than two weeks": "Plus de deux semaines",
+    "More than {var:1} contacts hold this member number, so nobody is named.": "Plus de {var:1} contacts ont ce numéro de membre, aucun nom n’est donc affiché.",
     "More than {var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.": "Plus de {var:1} autres formulaires envoyés le citent dans un champ Référence : ils ne sont pas supprimés, mais ils n’affichent plus ce nom.",
     "More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.": "Plus de {var:1} autres formulaires envoyés citent l’un d’eux dans un champ Référence : ils ne sont pas supprimés, mais ils n’affichent plus ce nom.",
     "More tools": "Autres outils",

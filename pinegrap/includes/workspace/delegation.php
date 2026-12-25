@@ -1066,7 +1066,12 @@ function ws_task_delegation_told($row, $status)
         return;
     }
 
-    ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    // Nobody is told about a task they can no longer see.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+
+    if (ws_request_place($row)['ok']) {
+        ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    }
 
     if (function_exists('pg_announce')) {
         pg_announce('workspace.task.assistant_answered', ws_task_event_payload($task, ws_task_assignee_ids($task['id'])) + array(

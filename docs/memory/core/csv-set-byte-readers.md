@@ -25,6 +25,6 @@ module: core, unspaced_text, short_link_redirects
 - They are made by `/create product`, a command with no form (`workspace/workspace-bulk-sources.md`). The message over the drafts says "Read as …", and nothing is a product before Apply. The way out of a wrong guess is a file saved as UTF-8, or Import Products, which has the choice.
 
 ## How is the next importer kept from forgetting it?
-- `tests/csv_set_on_import_forms_test.php` walks every caller of the shared readers and of the guess: each has the choice or stands among the left out with its reason.
+- `tests/csv_set_on_import_forms_test.php` walks every caller of the shared readers and of the guess: each has the choice or stands among the left out with its reason. A feed and the API routes: `tests/csv_set_of_feeds_and_api_test.php`.
 
 Related: [[csv-set-on-import-forms]], docs/memory/core/text-file-code-pages.md

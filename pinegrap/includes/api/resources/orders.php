@@ -2049,7 +2049,9 @@ function api_return_stock_moves_present($changes) {
 // has no name for. refund is api_order_return_refund_present()'s, withdrawal
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
 // return windows, prepared once per request by api_order_return_windows().
-function api_order_return_present($row, $reasons = null, $windows = array()) {
+// refund_deadline and payment_recorded are read from $payments, prepared by
+// api_order_return_payments(): both null while no refund falls due.
+function api_order_return_present($row, $reasons = null, $windows = array(), $payments = array()) {
 
 	if ($reasons === null) {
 
@@ -2075,6 +2077,10 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 	}
 
 	$reason = (string)$row['reason'];
+
+	$payment = isset($payments[(int)$row['order_id']]) ? $payments[(int)$row['order_id']] : null;
+
+	$refund_due = ($payment !== null) ? pg_return_refund_due($row, $payment['status'], $payment['money']) : '';
 
 	return array(
 		'id'              => (int)$row['id'],
@@ -2108,8 +2114,22 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		'withdrawal'      => api_order_return_withdrawal_present($row, $windows),
 		// Who pays for sending the goods back, as the customer is told it:
 		// shop, customer, or null while nothing is told.
-		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows)
+		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows),
+		// The last day of the refund, and whether a payment of the order is
+		// recorded, in full or in part, to give back by then.
+		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
+		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
 	);
+
+}
+
+// What the refund dates of these returns need to know of their orders, read
+// once for all of them (pg_return_payments_of_returns()).
+function api_order_return_payments($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+
+	return pg_return_payments_of_returns($rows);
 
 }
 
@@ -2249,11 +2269,13 @@ function api_orders_returns($params) {
 
 	$windows = api_order_return_windows($rows);
 
+	$payments = api_order_return_payments($rows);
+
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_order_return_present($row, $reasons, $windows);
+		$out[] = api_order_return_present($row, $reasons, $windows, $payments);
 
 	}
 
@@ -2431,6 +2453,8 @@ function api_orders_returns_refuse($result, $ship_to) {
 // a timeout) answers 200 with the return it repeats and does nothing else.
 function api_orders_returns_create($params) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
 	$id = (int)$params['id'];
 
 	$order = api_row("SELECT id, order_number FROM orders WHERE id = '" . $id . "' LIMIT 1");
@@ -2513,7 +2537,7 @@ function api_orders_returns_create($params) {
 
 		if ($repeated !== null) {
 
-			api_ok(api_order_return_present($repeated, null, api_order_return_windows(array($repeated))));
+			api_ok(api_order_return_present($repeated, null, api_order_return_windows(array($repeated)), api_order_return_payments(array($repeated))));
 
 		}
 
@@ -2552,7 +2576,7 @@ function api_orders_returns_create($params) {
 
 	if ($created['repeat']) {
 
-		api_ok(api_order_return_present($row, null, api_order_return_windows(array($row))));
+		api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
 	}
 
@@ -2573,7 +2597,7 @@ function api_orders_returns_create($params) {
 
 	}
 
-	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row))), 201);
+	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))), 201);
 
 }
 
@@ -2618,7 +2642,9 @@ function api_order_return_schema() {
 		'modified_at'     => 'datetime?',
 		'refund'          => 'OrderReturnRefund?',
 		'withdrawal'      => 'OrderReturnWithdrawal?',
-		'return_shipping_paid_by' => 'string?'
+		'return_shipping_paid_by' => 'string?',
+		'refund_deadline' => 'date?',
+		'payment_recorded' => 'boolean?'
 	);
 
 }

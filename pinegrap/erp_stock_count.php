@@ -171,6 +171,9 @@ $waiting_ids = $open ? array_flip(array_column(pg_stock_waiting_lines(array_colu
 // names them.
 $held = $open ? pg_stock_count_held(array_column($items, 'product_id')) : array();
 
+// A supplier's goods have no cost here (erp_stock_count_costs()).
+$costs = erp_stock_count_costs($count_id);
+
 $output_rows = '';
 $value_lines = array();
 $total_diff = 0;
@@ -202,7 +205,7 @@ foreach ($items as $item) {
         }
     }
 
-    $value = erp_stock_count_value(erp_stock_cost((int) $item['product_id']), $diff, BASE_CURRENCY_CODE);
+    $value = erp_stock_count_value($costs[(int) $item['product_id']] ?? null, $diff, BASE_CURRENCY_CODE);
     $value_lines[] = array('diff' => $diff, 'value' => $value);
 
     $output_rows .= '
@@ -225,7 +228,7 @@ $gone = erp_stock_count_gone_items($count_id);
 foreach ($gone as $item) {
     $row = erp_stock_count_gone_row($item, (string) $count['status'], $moved);
     $total_diff += abs($row['diff']);
-    $value = erp_stock_count_value(erp_stock_cost((int) $item['product_id']), $row['diff'], BASE_CURRENCY_CODE);
+    $value = erp_stock_count_value($costs[(int) $item['product_id']] ?? null, $row['diff'], BASE_CURRENCY_CODE);
     $value_lines[] = array('diff' => $row['diff'], 'value' => $value);
     $output_rows .= '
         <tr>

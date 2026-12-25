@@ -377,6 +377,8 @@ function test_assistant_windows_claude()
 	foreach (ws_claude_api_routes() as $route) {
 		if (strpos($route['id'], 'workspace.claude.requests.') === 0) {
 			$source = pg_test_function_source($route['handler']);
+			// The gate the 3D drawings' handlers share.
+			$source .= (strpos($source, 'ws_api_claude_drawing_request(') !== false) ? pg_test_function_source('ws_api_claude_drawing_request') : '';
 			$sources[$route['id']] = $source;
 			$handlers[$route['id']] = (strpos($source, 'ws_api_claude_talk_request(') !== false) || (strpos($source, "'not_talk'") !== false);
 		}

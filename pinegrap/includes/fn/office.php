@@ -2932,11 +2932,12 @@ function pg_office_csv_encoding($bytes)
  * for: the pages of pg_text_code_page() and pg_csv_country_encoding() that
  * this server reads (some need iconv).
  *
+ * @param bool $all the ones it cannot read too, which asks nothing of it
  * @return array[] encoding, label
  */
-function pg_office_csv_sets()
+function pg_office_csv_sets($all = false)
 {
-    $known = array_map('strtolower', mb_list_encodings());
+    $known = $all ? array() : array_map('strtolower', mb_list_encodings());
     $sets = array();
 
     $names = array(
@@ -2959,7 +2960,7 @@ function pg_office_csv_sets()
     foreach ($names as $encoding => $name) {
         $one_byte = ($encoding === 'cp874') || (strpos($encoding, 'windows-') === 0);
 
-        if ($one_byte ? (pg_text_page_letters($encoding) !== array()) : in_array($encoding, $known, true)) {
+        if ($all || ($one_byte ? (pg_text_page_letters($encoding) !== array()) : in_array($encoding, $known, true))) {
             $sets[] = array('encoding' => $encoding, 'label' => $name . ' · ' . pg_text_encoding_label($encoding));
         }
     }

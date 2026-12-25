@@ -513,6 +513,15 @@ if (!$_POST) {
     // it takes off sale go on being sold in.
     $on_sale_before = array();
 
+    // With a price column, the products that subscriptions renew, at the
+    // price they had before the file.
+    $price_renewed = array();
+
+    if (isset($money_positions['price'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = pg_product_price_renewed(null);
+    }
+
     $rows_not_amounts = array();
     $rows_price_too_large = array();
     $rows_not_numbers = array();
@@ -1760,6 +1769,13 @@ if (!$_POST) {
                 ? lang('1 product was taken off sale.')
                 : lang(array('string' => '{var:1} products were taken off sale.', 'vars' => $off_sale_facts['products']))) . ' ' . $off_sale_warning);
         }
+    }
+
+    // The subscriptions that follow a price the file changed.
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+    if ($price_told !== '') {
+        $liveform_view_products->add_warning($price_told);
     }
 
     foreach (array_filter(array(
