@@ -196,7 +196,7 @@ function test_local_sale_site_parity_doors_share_the_rule()
 	$order = (string) pg_test_read_source($root . '/includes/fn/local_order.php');
 
 	pg_assert_contains("if (ECOMMERCE_TAX == true) {\n        update_order_item_taxes();", $submit, 'the checkout taxes only with the tax on');
-	pg_assert_contains("'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), \$order_item['taxable'], \$order_item['tax_rate'], \$zone_rate, \$list_country, (string) (\$order_item['tax_class'] ?? 'standard'), \$today),", $ecommerce, 'the checkout\'s rate');
+	pg_assert_contains("'rate' => pg_buyer_line_tax_rate(\$order_item, \$tax_mode, (int) \$ship_to['ship_to_id'], \$line_country, \$site_country, \$zone_rate, \$list_country, \$today, pg_tax_switched_on()),", $ecommerce, 'the checkout\'s rate');
 	pg_assert_contains("return pg_order_line_tax_rate(\$tax_on, \$taxable, \$product_rate, \$zone_rate);", $ecommerce, 'a rate class ends in the same rule');
 	pg_assert_contains('$taxes = pg_order_line_taxes($lines, pg_order_money_step(', $ecommerce, 'the checkout\'s taxes');
 	pg_assert_contains("return pg_order_line_tax_rate(pg_tax_switched_on(), \$item['taxable'] ?? 0, \$item['tax_rate'] ?? null, \$zone_rate);", $sale, 'the counter\'s rate');

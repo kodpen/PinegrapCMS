@@ -5,9 +5,9 @@
  * The shipping of a buyer who pays no tax. Where a shop's charges hold their
  * tax (pg_order_charges_taxed()), a recipient whose goods are all without tax
  * - the tax-exempt box, a reverse charge, an address in no tax zone and on no
- * list in use - is charged the shipping without the tax inside it: what the
- * invoice of a buyer in the shop's own country shows as its net for the same
- * goods. The cart keeps the cost as the method gives it (ship_tos), as the
+ * list in use, a zone of 0 % that taxes none of them - is charged the shipping
+ * without the tax inside it: what the invoice of a buyer in the shop's own
+ * country shows as its net for the same goods. The cart keeps the cost as the method gives it (ship_tos), as the
  * buyer's tax may change until the order is placed; every total asks
  * pg_order_shipping_costs(), and the placed order keeps what was charged
  * (pg_order_shipping_costs_store()).
@@ -115,20 +115,48 @@ function pg_charge_without_tax($gross, array $lines, $settle = false, $step = 1)
 }
 
 /**
- * Whether goods sent to this address are without tax for this buyer: the
- * whole order is exempt, the reverse charge holds for the address, or it is
- * outside the shop's tax area. A zone of 0 % and an address not known yet are
- * none of them. Pure.
+ * The rate a buyer is charged on one line, the one answer to whether goods
+ * sent to this address are taxed: the checkout's tax pass writes it to the
+ * line (update_order_item_taxes()) and the shipping follows it
+ * (pg_recipient_pays_no_tax()). Pure but for the EU list.
  *
- * @param string   $mode         pg_vat_order_tax_mode()
- * @param int      $ship_to_id
- * @param string   $country      ISO code of the address
- * @param string   $state
- * @param string   $site_country ISO code of the shop
- * @param callable $in_area      (country, state) => bool, a rate stands for it
+ * @param array       $product      taxable, tax_rate and tax_class of the product
+ * @param string      $mode         pg_vat_order_tax_mode()
+ * @param int         $ship_to_id   0 for a line without a recipient
+ * @param string      $country      ISO code the line is taxed on
+ * @param string      $site_country ISO code of the shop
+ * @param mixed       $zone_rate    pg_tax_rate_for_buyer_address(), false in no zone
+ * @param string      $list_country the state whose list sets the rate, '' under a zone
+ * @param string      $date         Y-m-d
+ * @param bool        $tax_on       pg_tax_switched_on()
+ * @return float
+ */
+function pg_buyer_line_tax_rate($product, $mode, $ship_to_id, $country, $site_country, $zone_rate, $list_country, $date, $tax_on)
+{
+    if (($mode === 'exempt') || (($mode === 'reverse_charge') && pg_vat_line_reverse_charged($ship_to_id, $country, $site_country))) {
+        return 0.0;
+    }
+
+    return pg_tax_class_line_rate($tax_on, $product['taxable'] ?? 0, $product['tax_rate'] ?? null, $zone_rate, $list_country,
+        (string) ($product['tax_class'] ?? 'standard'), $date);
+}
+
+/**
+ * Whether a recipient pays no tax: the whole order is exempt, the reverse
+ * charge holds for the address, it is outside the shop's tax area, or its
+ * zone's rate is 0 and none of its goods is taxed. A zone of 0 % still taxes
+ * a product at a rate of its own, and the invoice then shares the shipping
+ * between the goods' rates. An address not known yet pays. Pure.
+ *
+ * @param string  $mode         pg_vat_order_tax_mode()
+ * @param int     $ship_to_id
+ * @param string  $country      ISO code of the address
+ * @param string  $site_country ISO code of the shop
+ * @param mixed   $zone_rate    pg_tax_rate_for_buyer_address(), false in no zone
+ * @param float[] $rates        pg_buyer_line_tax_rate() of its goods charged today
  * @return bool
  */
-function pg_recipient_pays_no_tax($mode, $ship_to_id, $country, $state, $site_country, callable $in_area)
+function pg_recipient_pays_no_tax($mode, $ship_to_id, $country, $site_country, $zone_rate, array $rates)
 {
     if ($mode === 'exempt') {
         return true;
@@ -144,7 +172,11 @@ function pg_recipient_pays_no_tax($mode, $ship_to_id, $country, $state, $site_co
         return true;
     }
 
-    return ($country !== strtoupper(trim((string) $site_country))) && !$in_area($country, (string) $state);
+    if ($zone_rate === false) {
+        return $country !== strtoupper(trim((string) $site_country));
+    }
+
+    return ((float) $zone_rate <= 0) && (max($rates ?: array(0)) <= 0);
 }
 
 /**
@@ -202,20 +234,22 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
     $addresses = ($addresses === null) ? pg_order_tax_addresses() : $addresses;
     $mode = pg_vat_order_tax_mode($order['tax_exempt'], (string) ($order['vat_id'] ?? ''));
     $today = date('Y-m-d');
-    $untaxed = array();
+    $site_country = (string) pg_erp_store_country();
+    $recipients = array();
 
     foreach ((array) db_items("SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "'") as $ship_to) {
         $address = $addresses[(int) $ship_to['id']] ?? $ship_to;
+        $country = (string) ($address['country'] ?? '');
+        $list_country = '';
+        $zone_rate = pg_tax_rate_for_buyer_address($country, (string) ($address['state'] ?? ''), $today, $list_country);
 
-        if (pg_recipient_pays_no_tax($mode, (int) $ship_to['id'], (string) ($address['country'] ?? ''), (string) ($address['state'] ?? ''),
-            (string) pg_erp_store_country(), function ($country, $state) use ($today) {
-                return pg_tax_rate_for_buyer_address($country, $state, $today) !== false;
-            })) {
-            $untaxed[(int) $ship_to['id']] = array();
+        // Its goods can only make it pay: without them it is no candidate either.
+        if (pg_recipient_pays_no_tax($mode, (int) $ship_to['id'], $country, $site_country, $zone_rate, array())) {
+            $recipients[(int) $ship_to['id']] = array('country' => $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country, 'rates' => array());
         }
     }
 
-    if (!$untaxed) {
+    if (!$recipients) {
         return array();
     }
 
@@ -239,6 +273,24 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
             'donation' => ($item['selection_type'] === 'donation'),
             'ship_to_id' => (int) $item['ship_to_id'],
         );
+
+        if (isset($recipients[(int) $item['ship_to_id']])) {
+            $to = $recipients[(int) $item['ship_to_id']];
+            $recipients[(int) $item['ship_to_id']]['rates'][] = pg_buyer_line_tax_rate($item, $mode, (int) $item['ship_to_id'],
+                $to['country'], $site_country, $to['zone_rate'], $to['list_country'], $today, true);
+        }
+    }
+
+    $untaxed = array();
+
+    foreach ($recipients as $ship_to_id => $to) {
+        if (pg_recipient_pays_no_tax($mode, $ship_to_id, $to['country'], $site_country, $to['zone_rate'], $to['rates'])) {
+            $untaxed[$ship_to_id] = array();
+        }
+    }
+
+    if (!$untaxed) {
+        return array();
     }
 
     if ($discount === null) {

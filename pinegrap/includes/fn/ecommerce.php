@@ -6343,6 +6343,7 @@ function update_order_item_taxes($ship_to_addresses = array())
         $billing_list_country = '';
         $billing_address_tax_rate = pg_tax_rate_for_buyer_address($billing_country, $billing_state, $today, $billing_list_country);
         $with_class = pg_schema_has('products', 'tax_class');
+        $site_country = (($tax_mode === 'reverse_charge') && function_exists('pg_erp_store_country')) ? (string) pg_erp_store_country() : '';
         // get all ship tos
         $query = "SELECT
 
@@ -6430,7 +6431,7 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
-                    'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), $order_item['taxable'], $order_item['tax_rate'], $zone_rate, $list_country, (string) ($order_item['tax_class'] ?? 'standard'), $today),
+                    'rate' => pg_buyer_line_tax_rate($order_item, $tax_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
@@ -6441,7 +6442,7 @@ function update_order_item_taxes($ship_to_addresses = array())
         // Under the reverse charge a line delivered outside the seller's
         // country, or without a recipient, is charged no tax.
         if ($tax_mode === 'reverse_charge') {
-            $lines = pg_vat_reverse_charge_lines($lines, $tax_mode, function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '');
+            $lines = pg_vat_reverse_charge_lines($lines, $tax_mode, $site_country);
         }
 
         // tax is left at zero. It held the unit amount and is no longer
