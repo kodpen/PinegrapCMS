@@ -12,6 +12,9 @@ description: What a channel is told of a change, field by field (value, label al
 - In the person's own talk with an assistant (`ws_ai_pk_own_talk()`) the values stay.
 - Search, exports, notices, the Decision Timeline and webhooks read the message, so they say the same.
 
+## What of a kind nobody decided about?
+- It is told by its kind, with no value and no name: `ws_change_decision_kinds()` holds every kind the proposals know, in one of three lists: `named` everywhere, `place` in the channel it is kept in, `own` in the person's own talk. A new kind goes into one, or `test_workspace_change_names_every_kind_is_decided` fails.
+
 ## Which settings read "changed"?
 - `ws_change_decision_unsaid()`: a user's E-mail; a product's two BCC addresses; a new form's E-mail to notify; a shipping method's Carrier tax number; every field of a verified shipping address; a submitted form's answers. The recipient an order is marked shipped for is not told at all (`ws_change_decision_left_out()`).
 - Shown, as every reader of the record sees them: a campaign's From and Reply-to, the organization's address in Site Settings, an event's location.
