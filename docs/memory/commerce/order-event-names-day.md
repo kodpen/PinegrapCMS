@@ -1,7 +1,7 @@
 ---
 name: order-event-names-day
 description: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
-module: widgets_starters, widgets_order_told
+module: widgets_starters
 ---
 
 ## Where does a designed order say which event was bought?
@@ -13,7 +13,7 @@ module: widgets_starters, widgets_order_told
 - The order page is the editor's starter and takes the box through `starter_add`, after `__item_short_description` ([[design-template-starter-add]]). `tests/order_event_lines_test.php` reads every template for both.
 
 ## What does a site see whose order page was saved before?
-- Its stored layout is not changed. The block above the order (`pg_order_view_told_html()`, `fn/widgets_order_told.php`) names every reserved event once, "Product: Event" with the date under it, on the page and in the mail, while the layout binds neither token. Placing one of the two silences it.
+- Its stored layout is not changed. The block above the order (`pg_order_view_told_html()`, `fn/widgets_order_told.php`) names every reserved event once a line, with its date, hour and place (`pg_order_view_told_events()`, [[yoga-studio-hunt]]), on the page and in the mail, while the layout binds neither token. Placing one of the two silences it.
 - The same block speaks for a layout made from the palette's own order view, whose starter (`style_designer.src.js`) has no event lines yet.
 
 ## In which words is the date written?

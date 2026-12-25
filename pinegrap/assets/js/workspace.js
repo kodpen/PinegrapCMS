@@ -16467,8 +16467,9 @@
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
         // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
+        // the talk is drawn ("Ask the assistant" of a row's menu). guide
+        // ({text, examples}): what the talk opens with (New flow's card).
+        showAssistant: function (key, ref, guide) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -16606,6 +16607,10 @@
                 });
 
                 if (self.assistantTalk) {
+                    if (guide) {
+                        self.assistantTalk.guide(guide);
+                    }
+
                     self.assistantTalk.focus();
                 }
 
@@ -45007,6 +45012,15 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
+                },
+                // New flow's card asks for the assistant: the talk stands on
+                // the screen beneath, so the layer closes first.
+                onAssistant: function (guide) {
+                    flowLayerClose().then(function (gone) {
+                        if (gone) {
+                            app.showAssistant(app.assistantKey || '', null, guide);
+                        }
+                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);
