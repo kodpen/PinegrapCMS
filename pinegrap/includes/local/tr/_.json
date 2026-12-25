@@ -3470,6 +3470,7 @@
     "{var:1}: set to “{var:2}” on {var:3} records ({var:4})": "{var:1}: {var:3} kayıtta “{var:2}” yapılır ({var:4})",
     "{var:1}: stylesheet \"{var:2}\" is not in the archive and was left out.": "{var:1}: \"{var:2}\" stil dosyası arşivde yok, atlandı.",
     "{var:1}: table {var:2} does not exist": "{var:1}: {var:2} tablosu yok",
+    "{var:1}: the PDF shows empty boxes in place of letters its font does not have. They are in: {var:2}.": "{var:1}: PDF, yazı tipinde bulunmayan harflerin yerinde boş kutular gösterir. Bulundukları yer: {var:2}.",
     "{var:1}: the buybox could not be read {var:2} times in a row.": "{var:1}: buybox bilgisi üst üste {var:2} kez okunamadı.",
     "{var:1}: the cheapest offer": "{var:1}: en ucuz teklif",
     "{var:1}: the custom form chosen has no field {var:2}. Send the fields of the form together with it.": "{var:1}: seçilen özel formda {var:2} alanı yok. Formun alanlarını formla birlikte gönderin.",
