@@ -6704,9 +6704,9 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     ));
 
     // Crossing the low-stock line, announced once.
-    $threshold = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0)) ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+    $threshold = pg_product_stock_low_line_of((int) $record['id']);
 
-    if (($threshold > 0) && ($quantity <= $threshold) && (((int) $record['inventory'] !== 1) || ((int) $record['inventory_quantity'] > $threshold))) {
+    if (pg_product_stock_low_crossed($threshold, ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null, $quantity)) {
         pg_announce('stock.low', array(
             'product_id' => (int) $record['id'],
             'name'       => (string) $record['name'],

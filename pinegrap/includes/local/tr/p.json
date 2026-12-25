@@ -3531,6 +3531,8 @@
     "Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).": "Ürün grubunun ({var:1}) ürünleri, {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
     "Products of the delivery": "Teslimatın ürünleri",
     "Products of the return request": "İade talebindeki ürünler",
+    "Products on sale at or under their minimum in the ERP, and those without a minimum that have {var:1} or fewer left.": "Satışta olup ERP'deki minimum stokuna inmiş ya da altına düşmüş ürünler ve minimum stoku olmayıp {var:1} veya daha az kalanlar.",
+    "Products on sale at or under their minimum in the ERP.": "Satışta olup ERP'deki minimum stokuna inmiş ya da altına düşmüş ürünler.",
     "Products on sale in no product group: the shop's lists and its search do not show them.": "Hiçbir ürün grubunda olmayan satıştaki ürünler: mağazanın listeleri ve araması bunları göstermez.",
     "Products on sale that are out of stock, including those sold out by customer orders.": "Satışta olup stokta kalmayan ürünler; müşteri siparişleriyle tükenenler dahil.",
     "Products on sale that have no picture of their own, or only a placeholder.": "Satışta olup kendi görseli olmayan ya da yalnız yer tutucu görseli olan ürünler.",

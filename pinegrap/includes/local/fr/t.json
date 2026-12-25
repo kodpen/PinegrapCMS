@@ -6558,6 +6558,7 @@
     "The loop of {var:1} has no box in it.": "La boucle de {var:1} ne contient aucun bloc.",
     "The loop of {var:1} needs an arrow on each into the boxes it repeats.": "La boucle de {var:1} a besoin d’une flèche « chacun » vers les blocs qu’il répète.",
     "The loop of {var:1} never reaches its End box {var:2}.": "La boucle de {var:1} n’atteint jamais son bloc Fin {var:2}.",
+    "The low-stock number could not be saved.": "Le nombre de stock faible n'a pas pu être enregistré.",
     "The lowest count each product should have before it is bought again; the ones at or below it are listed on the stock screen and the ERP dashboard.": "Le stock minimal que chaque produit doit avoir avant un nouvel achat ; ceux à ce niveau ou en dessous sont listés sur l’écran du stock et le tableau de bord ERP.",
     "The lowest rate a day, the number the list sorts on, without the currency.": "Le tarif le plus bas par jour, le nombre selon lequel la liste est triée, sans la devise.",
     "The lowest rate of each room for a night, room only. The reception confirms the price for your dates.": "Le tarif le plus bas de chaque chambre pour une nuit, chambre seule. La réception confirme le prix pour vos dates.",

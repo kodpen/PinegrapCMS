@@ -491,7 +491,7 @@ function api_webhook_event_payloads() {
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
 				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
-				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
+				'threshold'  => array('integer', 'The line it fell to or below: the product\'s own minimum, or the shop\'s low-stock threshold for a product without one.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample
 		)

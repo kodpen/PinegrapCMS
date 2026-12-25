@@ -3499,6 +3499,8 @@
     "Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).": "Produkte der Produktgruppe ({var:1}) wurden über die API von der Anwendung {var:2} (Schlüssel {var:3}) geändert.",
     "Products of the delivery": "Produkte der Lieferung",
     "Products of the return request": "Produkte der Rücksendeanfrage",
+    "Products on sale at or under their minimum in the ERP, and those without a minimum that have {var:1} or fewer left.": "Produkte im Verkauf, die ihren Mindestbestand im ERP erreicht oder unterschritten haben, und solche ohne Mindestbestand, von denen {var:1} oder weniger übrig sind.",
+    "Products on sale at or under their minimum in the ERP.": "Produkte im Verkauf, die ihren Mindestbestand im ERP erreicht oder unterschritten haben.",
     "Products on sale in no product group: the shop's lists and its search do not show them.": "Produkte im Verkauf ohne Produktgruppe: Die Listen und die Suche des Shops zeigen sie nicht.",
     "Products on sale that have no picture of their own, or only a placeholder.": "Produkte im Verkauf, die kein eigenes Bild oder nur ein Platzhalterbild haben.",
     "Products on sale without a picture": "Produkte ohne Bild im Verkauf",

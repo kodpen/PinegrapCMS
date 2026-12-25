@@ -483,6 +483,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
     }
 
+    // The shop's low-stock threshold; the box is not posted where config.php
+    // sets it.
+    if (array_key_exists('ecommerce_low_stock_threshold', $_POST)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+
+        if (!pg_low_stock_threshold_save(post_value('ecommerce_low_stock_threshold'))) {
+            $liveform->add_warning(lang('The low-stock number could not be saved.'));
+        }
+    }
+
     // The bonus on refunds given as store credit: a config_text row, '' is
     // none.
     if (array_key_exists('credit_refund_bonus', $_POST)) {

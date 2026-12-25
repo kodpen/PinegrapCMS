@@ -345,7 +345,7 @@ function pg_settings_categories()
                 'pgset-feeds'     => lang('Product feeds'),
             ),
             'keywords' => array(
-                'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack')),
+                'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack, low stock, stock threshold')),
                 'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure')),
                 'pgset-shipping'  => pg_settings_keywords(lang('shipping, cargo, delivery, ups, fedex, usps, recipient, address verification, units, kg, kilograms, centimetres, pounds, inches')),
                 'pgset-address-autocomplete' => pg_settings_keywords(lang('address, autocomplete, suggestions, google places, mapbox, photon, openstreetmap')),
@@ -1477,6 +1477,7 @@ function pg_settings_legacy_anchors()
         // left Payment methods for Store's Labels and Products groups.
         'pack_before_label' => array('commerce',  'pgset-store'),
         'ecommerce_custom_product_field_1_label' => array('commerce', 'pgset-store'),
+        'ecommerce_low_stock_threshold' => array('commerce', 'pgset-store'),
         'pgsub-shipping'   => array('commerce',   'pgset-shipping'),
         'pgsub-giftcards'  => array('commerce',   'pgset-giftcards'),
         // The reward programme left Gift Cards & Rewards for Rewards; an old

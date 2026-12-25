@@ -6558,6 +6558,7 @@
     "The loop of {var:1} has no box in it.": "Die Schleife von {var:1} enthält keinen Baustein.",
     "The loop of {var:1} needs an arrow on each into the boxes it repeats.": "Die Schleife von {var:1} braucht einen Pfeil „Für jedes“ in die Bausteine, die sie wiederholt.",
     "The loop of {var:1} never reaches its End box {var:2}.": "Die Schleife von {var:1} erreicht ihren Ende-Baustein {var:2} nie.",
+    "The low-stock number could not be saved.": "Die Zahl für niedrigen Bestand konnte nicht gespeichert werden.",
     "The lowest count each product should have before it is bought again; the ones at or below it are listed on the stock screen and the ERP dashboard.": "Der niedrigste Bestand, den jedes Produkt haben sollte, bevor es nachgekauft wird; Produkte auf oder unter diesem Wert erscheinen in der Lageransicht und im ERP-Dashboard.",
     "The lowest rate a day, the number the list sorts on, without the currency.": "Der niedrigste Tagespreis, die Zahl, nach der die Liste sortiert, ohne Währung.",
     "The lowest rate of each room for a night, room only. The reception confirms the price for your dates.": "Der niedrigste Preis jedes Zimmers pro Nacht, ohne Verpflegung. Die Rezeption bestätigt den Preis für Ihre Daten.",
