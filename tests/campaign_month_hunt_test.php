@@ -198,3 +198,37 @@ function test_an_sms_campaign_is_marked_before_it_is_claimed()
 
 	pg_assert_true(!in_array(false, $places, true) && ($places === $sorted), 'a run cut off at any point leaves its mark');
 }
+
+// "Make it ready" on the assistant's card answers a campaign that waits for
+// being more than a day late, as Edit Campaign and the Site API do.
+function test_the_assistant_releases_a_late_campaign_for_good()
+{
+	$run = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+date_default_timezone_set("Europe/Istanbul");
+$out = array();
+class db { public static $con = null; }
+function ws_ai_campaign_check() { return ""; }
+function ws_ai_campaign_columns($values) { $set = array(); foreach (array("status" => "status", "send_at" => "start_time") as $key => $column) { if (isset($values[$key])) { $set[$column] = $values[$key]; } } return $set; }
+function ws_change_log($text) { }
+function lang($text) { return ""; }
+function pg_email_campaign_held_clear($id) { }
+function db_q($sql, $params) { $GLOBALS["out"][] = (strpos($sql, "start_time = ?") === false) ? "kept" : round((time() - strtotime($params[1])) / 3600); return true; }
+' . str_replace(
+		array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');", '(int) mysqli_affected_rows(db::$con)'),
+		array('', '', '1'),
+		pg_test_function_source('ws_change_write_campaign')
+	) . '
+define("PG_CAMPAIGN_LATE_SECONDS", 86400);
+' . pg_test_function_source('pg_email_campaign_released_start') . pg_test_function_source('pg_campaign_too_late') . pg_test_function_source('pg_messages_campaign_start_time') . '
+$at = function ($hours) { return date("Y-m-d H:i:s", time() - $hours * 3600); };
+$record = array("id" => 3, "type" => "manual", "status" => "paused", "subject" => "S");
+ws_change_write_campaign(array("id" => 1), "update", $record + array("start_time" => $at(72)), array("status" => "ready"));
+ws_change_write_campaign(array("id" => 1), "update", $record + array("start_time" => $at(2)), array("status" => "ready"));
+ws_change_write_campaign(array("id" => 1), "update", $record + array("start_time" => $at(72)), array("status" => "cancelled"));
+ws_change_write_campaign(array("id" => 1), "update", $record + array("start_time" => $at(72)), array("status" => "ready", "send_at" => $at(-5)));
+echo json_encode($out);
+');
+
+	pg_assert_same(array(0, 'kept', 'kept', -5), $run, 'three days late goes now, a chosen time stays');
+}
