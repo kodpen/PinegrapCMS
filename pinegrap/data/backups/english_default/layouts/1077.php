@@ -621,10 +621,6 @@
                         <?php if ($paypal_express_checkout): ?>
                             data-paypal-label="Continue to PayPal"
                         <?php endif ?>
-
-                        <?php if ($pay_with_iyzico): ?>
-                            data-iyzico-label="Continue to Iyzico"
-                        <?php endif ?>
                     >
                         <?=h($purchase_now_button_label)?>
                     </button>
@@ -1442,10 +1438,6 @@
 
                     <?php if ($paypal_express_checkout): ?>
                         data-paypal-label="Continue to PayPal"
-                    <?php endif ?>
-
-                    <?php if ($pay_with_iyzico): ?>
-                        data-iyzico-label="Continue to Iyzico"
                     <?php endif ?>
                 >
                     <?=h($purchase_now_button_label)?>

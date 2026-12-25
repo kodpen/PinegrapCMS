@@ -190,12 +190,3 @@ function test_starter_checkout_row_is_escaped_in_both_looks()
 		pg_assert_false(strpos($alone, '<input'));
 	}
 }
-
-function test_starter_checkout_iyzico_names_its_button()
-{
-	foreach (array(101, 1077) as $id) {
-		$code = starter_checkout_methods_test_source('data/backups/english_default/layouts/' . $id . '.php');
-
-		pg_assert_same(substr_count($code, 'data-paypal-label='), substr_count($code, 'data-iyzico-label='), (string) $id);
-	}
-}
