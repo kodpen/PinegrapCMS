@@ -1250,7 +1250,8 @@ function api_schema() {
 				array('name' => 'carrier',          'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Written only when the address has no shipping method code yet: that code is the method the customer chose and paid for, and a fulfilment system naming the carrier it used must not overwrite it. Any text is accepted and kept on each tracking number sent in the same call, whatever the shipping method code says, and shows as that parcel\'s carrier. One of yurtici, surat, aras, mng, ptt, ups, fedex or usps (or its name, such as Aras Kargo) is what turns the tracking number into a link the customer can follow; any other name is kept as sent (at most 20 characters on the parcel) with no link, and the answer gives carrier null, carrier_name and a warning saying it was not recognised. A recognised carrier gives its key and name with warning null; no carrier gives three nulls.'),
 				array('name' => 'ship_date',        'in' => 'body', 'type' => 'datetime', 'description' => 'Kept as a date. Nothing in the store reads it as proof of dispatch.'),
 				array('name' => 'delivery_date',    'in' => 'body', 'type' => 'datetime'),
-				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails when the call records something new: a tracking number the address did not have, another carrier for one it has, or, for an address without a number, a new ship date or its first carrier. The same call sent again records nothing new and mails nobody. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer), nothing_new (the call recorded nothing the store did not have) or not_requested.')
+				array('name' => 'notify',           'in' => 'body', 'type' => 'bool', 'description' => 'true sends the store\'s "your order has shipped" mail to the customer and, for an order placed with an account, also starts the store\'s review request e-mail. It mails when the call records something new: a tracking number the address did not have, another carrier for one it has, or, for an address without a number, a new ship date or its first carrier. The same call sent again records nothing new and mails nobody. Left out it does not: a backfill of last month\'s shipments must not mail a month of customers. The answer\'s customer_notice says what the customer hears: email, flow (a flow sends instead), none (no shipping e-mail is set up), marketplace (the marketplace tells its buyer), nothing_new (the call recorded nothing the store did not have) or not_requested.'),
+				array('name' => 'proof_reason',     'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why these goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone.')
 			)
 		),
 
@@ -1356,7 +1357,8 @@ function api_schema() {
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}. Optional while the order ships to one address; required when it ships to several.'),
 				array('name' => 'is_return',  'in' => 'body', 'type' => 'bool', 'description' => 'true for a return label. Left out, the outbound label.'),
 				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.'),
-				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.')
+				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.'),
+				array('name' => 'proof_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why the goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone, and the pack is then not asked for. Not read for a return label.')
 			)
 		),
 
@@ -1658,6 +1660,114 @@ function api_schema() {
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
 				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, that refund is refused; a dry run refuses it the same way.')
+			)
+		),
+
+		/* ----- Order proofs ------------------------------------------------- */
+
+		array(
+			'id'      => 'orders.proofs.waiting',
+			'method'  => 'GET',
+			'path'    => '/order-proofs',
+			'scope'   => 'orders:read',
+			'handler' => 'api_order_proofs_list',
+			'returns' => array('list' => 'OrderProofLine'),
+			'summary' => 'Order lines that wait for a proof',
+			'description' => 'The lines made to order whose proof the buyer has not approved yet, across all orders, newest first, cursor paged: what the Orders list filters as Waiting for proof approval. state is where a line stands: to_send (no version sent), sent (the buyer has not answered) or changes (the buyer asked for changes; send the next version). proofs lists the line\'s versions, newest first. A line that waits is not shipped.',
+			'details' => 'A line waits when its product needs a proof before it is made (it keeps the mark it was sold with) or once a version was sent for it, until the newest version is approved, or until nothing of it is left to send. A basket and a cancelled order never wait. name is the line\'s name as GET /orders/{id} gives it, title the product\'s name today, \'\' for a deleted product.',
+			'params'  => array(
+				array('name' => 'state',  'in' => 'query', 'type' => 'enum', 'values' => array('to_send', 'sent', 'changes')),
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs',
+			'returns' => array('list' => 'OrderProofLine'),
+			'summary' => 'The proofs of an order',
+			'description' => 'The order\'s lines that need a proof or have one, in one page, each with its state (to_send, sent, changes, approved), whether it still waits, and every version in proofs, newest first: the file, the shop\'s note, and the buyer\'s answer. answered_by is buyer, or staff when the shop approved for the buyer. An order without such a line has an empty list.',
+			'details' => 'status of a version: sent, approved, changes (the buyer asked for changes, in answer_note) or replaced (a later version took its place before it was approved). file is null when the file is gone; file.url is GET /orders/{id}/proofs/{proof_id}/file. A version is evidence and is never changed or removed.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'order_item_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this line of the order.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs.get',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs/{proof_id}',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs_get',
+			'returns' => 'OrderProof',
+			'summary' => 'One version of a proof',
+			'description' => 'The version with its file, note and answer. newest is false once a later version was sent for the line.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'orders.proofs.file',
+			'method'  => 'GET',
+			'path'    => '/orders/{id}/proofs/{proof_id}/file',
+			'scope'   => 'orders:read',
+			'handler' => 'api_orders_proofs_file',
+			'binary'  => true,
+			'mcp'     => false,
+			'summary' => 'Download the file of a proof',
+			'description' => 'The file of the version as its own bytes, always as a download, the address file.url gives. 404 when the version is not one of this order\'s or its file is gone.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'          => 'orders.proofs.send',
+			'method'      => 'POST',
+			'path'        => '/orders/{id}/proofs',
+			'scope'       => 'orders:write',
+			'handler'     => 'api_orders_proofs_send',
+			'dry_run'     => true,
+			'form_file'   => 'file',
+			'returns'     => 'OrderProofWritten',
+			'status'      => 201,
+			'summary'     => 'Send a proof to the buyer',
+			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
+			'details'     => 'As Send a proof on the order screen. The open version before it becomes replaced; an approved one stays, and the line waits again. The file is kept as a copy of its own that only the order\'s people and the buyer open. An upload may be of any type the site takes. Over REST the file may also be a multipart/form-data part named file. Announced as order.proof.sent.',
+			'params'      => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'order_item_id',  'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}.'),
+				array('name' => 'file_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of GET /files, sent as a copy. Needs files:read.'),
+				array('name' => 'content_base64', 'in' => 'body', 'type' => 'string', 'description' => 'The file itself, base64 encoded.'),
+				array('name' => 'name',           'in' => 'body', 'type' => 'string', 'max_length' => 190, 'description' => 'The file\'s name with its extension; needed with content_base64.'),
+				array('name' => 'note',           'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The shop\'s words to the buyer, plain text.'),
+				array('name' => 'version_was',    'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The newest version you saw, 0 for none. When the line has another one, nothing is sent (409 proof_changed).')
+			)
+		),
+
+		array(
+			'id'          => 'orders.proofs.approve',
+			'method'      => 'POST',
+			'path'        => '/orders/{id}/proofs/{proof_id}/approve',
+			'scope'       => 'orders:write',
+			'handler'     => 'api_orders_proofs_approve',
+			'dry_run'     => true,
+			'returns'     => 'OrderProofWritten',
+			'summary'     => 'Approve a proof for the buyer',
+			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_busy (retry).',
+			'details'     => 'It is stored as the shop\'s answer, with the application\'s owner. buyer_mailed and not_mailed are those of POST /orders/{id}/proofs. proof_answered_often: a line takes 10 answers an hour. Asking for changes is the buyer\'s alone; send a new version instead. Announced as order.proof.approved with answered_by staff.',
+			'params'      => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'proof_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'note',     'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'required' => true, 'description' => 'How the buyer approved, such as "By phone, today at 14:20".')
 			)
 		),
 

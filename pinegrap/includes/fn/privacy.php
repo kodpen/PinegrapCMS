@@ -1002,6 +1002,14 @@ function pg_privacy_erase_tables()
         'shipment_labels' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'label_file' => '',
         )),
+        // The proofs of the order's lines keep their versions, states and
+        // days; what was written and the files, which may show the person's
+        // own words, go (_pg_privacy_erase_apply_order_item_proofs()).
+        'order_item_proofs' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'note'        => '',
+            'answer_name' => '',
+            'answer_note' => '',
+        )),
         // The ad services' events of the person's orders, sent or not: the
         // buyer's ids and what each order said; and their Lead and sign-up
         // rows, which have no order, found by the hashed e-mail they hold.
@@ -1534,6 +1542,7 @@ function pg_privacy_erase_labels()
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
         'shipment_labels'              => lang('Shipping labels'),
+        'order_item_proofs'            => lang('Proofs of order lines'),
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
         'order_item_gift_cards'        => lang('Gift card details on order lines'),
@@ -3790,6 +3799,18 @@ function _pg_privacy_erase_apply_shipment_labels($where, array $fields, array $s
 {
     pg_shipment_label_remove_files($where);
     _pg_privacy_erase_write('shipment_labels', $where, $fields, $name);
+}
+
+/**
+ * The files of an order's proofs are made for them alone, so they go with
+ * what was written on them; the versions stay with the order.
+ */
+function _pg_privacy_erase_apply_order_item_proofs($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    pg_order_proof_files_delete($where);
+    _pg_privacy_erase_write('order_item_proofs', $where, $fields, $name);
 }
 
 /**

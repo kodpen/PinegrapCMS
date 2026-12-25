@@ -336,6 +336,19 @@ function pg_explorer_file_usage_contact_item($row)
         'url' => 'edit_contact.php?id=' . (int) $row['id']);
 }
 
+// A version of an order line's proof: the order, the line's name and the
+// version as the note, linked to the line's block on View Order.
+function pg_explorer_file_usage_proof_item($row)
+{
+    $title = pg_product_title_text($row['short_description']);
+    $number = (string) $row['order_number'];
+
+    return array(
+        'name' => '#' . ((($number !== '') && ($number !== '0')) ? $number : (int) $row['order_id']),
+        'note' => trim((($title !== '') ? $title : (string) $row['product_name']) . ' · ' . lang(array('string' => 'Version {var:1}', 'vars' => array((int) $row['version'])))),
+        'url' => 'view_order.php?id=' . (int) $row['order_id'] . '#order_proof_' . (int) $row['order_item_id']);
+}
+
 // The tables of the shared list that hold one record a row, each with where
 // its rows are read from, what names them, their label and how a found row is
 // shown: its name for everyone who may ask, a link only where its own screen
@@ -895,6 +908,25 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
             'pg_explorer_file_usage_contact_item',
             function ($row) use ($user) {
                 return validate_contact_access($user, (int) $row['id']);
+            });
+    }
+
+    if ($usage_commerce && (count($usage_columns('order_item_proofs', array('file_id'))) == 1)) {
+        $usage_bound[] = array(
+            lang('Proofs of order lines'),
+            db_q(
+                "SELECT order_item_proofs.order_id, order_item_proofs.order_item_id, order_item_proofs.version, orders.order_number, order_items.product_name, products.short_description
+                FROM order_item_proofs
+                INNER JOIN orders ON orders.id = order_item_proofs.order_id
+                LEFT JOIN order_items ON order_items.id = order_item_proofs.order_item_id
+                LEFT JOIN products ON products.id = order_items.product_id
+                WHERE order_item_proofs.file_id = ?
+                ORDER BY order_item_proofs.id DESC
+                LIMIT " . $usage_window,
+                array($usage_file_id)),
+            'pg_explorer_file_usage_proof_item',
+            function ($row) {
+                return true;
             });
     }
 
