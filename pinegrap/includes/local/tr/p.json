@@ -1943,7 +1943,7 @@
     "Places needed": "Gereken yerler",
     "Places of this event are sold, so this cannot be changed.": "Bu etkinliğin yerleri satıldığı için bu ayar değiştirilemez.",
     "Places on the Map": "Haritadaki Yerler",
-    "Places per role": "Rol başına yer",
+    "Places per role": "Görev başına yer",
     "Places reserved here: {var:1}. A message with the old and the new time and place goes out only when one of them changes: by e-mail, or by text message where the order has no e-mail address.": "Burada ayrılmış yer: {var:1}. Eski ve yeni zaman ile yeri bildiren ileti yalnızca bunlardan biri değişirse gider: e-postayla, siparişinde e-posta adresi olmayanlara kısa mesajla.",
     "Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.": "Burada ayrılmış yer: {var:1}. Eski ve yeni zaman ile yeri bildiren e-posta yalnızca bunlardan biri değişirse gider.",
     "Places reserved here: {var:1}. Those who reserved are not told of the change by themselves: write to them, and refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Yer ayıranlara değişiklik kendiliğinden bildirilmez: onlara yazın, gerekirse siparişlerini iade edin.",
