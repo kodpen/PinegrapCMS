@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -1478,7 +1479,7 @@ function get_view_order_screen_body($properties)
                     $protected_gift_card_code = protect_givex_gift_card_code($applied_gift_card['code']);
                 }
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -2146,9 +2147,9 @@ function get_view_order_screen_body($properties)
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
 
-                $gift_card['old_balance_info'] = prepare_price_for_output($gift_card['old_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['old_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['old_balance'] * 100));
 
-                $gift_card['new_balance_info'] = prepare_price_for_output($gift_card['new_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
                 if ($gift_card['givex'] == 0) {
                     $gift_card['protected_code'] = protect_gift_card_code($gift_card['code']);

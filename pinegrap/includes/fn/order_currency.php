@@ -778,8 +778,8 @@ function pg_order_amount_currency($order, $base)
 
 /**
  * One of an order's amounts in base minor units: as it is when the order is
- * in the base currency, times its rate rounded when it is in another, 0 when
- * that rate is not known. Pure but for pg_order_in_move().
+ * in the base currency, times its rate rounded to the base's smallest unit
+ * when it is in another, 0 when that rate is not known. Pure but for pg_order_in_move().
  *
  * @param int    $amount  minor units of the order's currency
  * @param array  $order   charged_currency, charged_rate
@@ -798,7 +798,9 @@ function pg_order_base_amount($amount, $order, $base = null)
 
     $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
 
-    return ($rate > 0) ? (int) round((int) $amount * $rate) : 0;
+    $step = pg_currency_minor_step($base);
+
+    return ($rate > 0) ? (int) round((int) $amount * $rate / $step) * $step : 0;
 }
 
 /**
@@ -1072,9 +1074,10 @@ function pg_order_base_sql_build($expr, $base, $ready, $table = 'orders')
     $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
     $base = pg_order_currency_code($base);
     $codes = ($base === '') ? "''" : "'', '" . $base . "'";
+    $step = pg_currency_minor_step($base);
 
     return "(CASE WHEN " . $table . ".charged_currency IN (" . $codes . ") THEN (" . $expr . ")"
-        . " WHEN " . $table . ".charged_rate > 0 THEN ROUND((" . $expr . ") * " . $table . ".charged_rate)"
+        . " WHEN " . $table . ".charged_rate > 0 THEN ROUND((" . $expr . ") * " . $table . ".charged_rate" . (($step > 1) ? ' / ' . $step . ') * ' . $step : ')')
         . " ELSE 0 END)";
 }
 

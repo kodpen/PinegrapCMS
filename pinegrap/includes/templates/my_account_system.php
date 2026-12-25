@@ -215,7 +215,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</td>
 						<td><?=h($commission['status_label'])?></td>
 						<td style="text-align: right">
-							<?=pg_format_money($commission['amount'], BASE_CURRENCY_SYMBOL)?>
+							<?=$commission['amount_info']?>
 						</td>
 					</tr>
 					<?php endforeach ?>

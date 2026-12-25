@@ -212,6 +212,8 @@ function get_my_account($properties) {
                 $affiliate_commission_rate = AFFILIATE_DEFAULT_COMMISSION_RATE;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+
             $affiliate_pending_total = db_value(
                 "SELECT SUM(amount) as pending_total
                 FROM commissions
@@ -227,7 +229,7 @@ function get_my_account($properties) {
                     AND (affiliate_code = '" . e($affiliate_code) . "')") / 100;
 
             $affiliate_paid_total = db_value(
-                "SELECT SUM(amount) as paid_total
+                "SELECT SUM(" . pg_base_move_past_commission_sql(pg_base_move_past()) . ") as paid_total
                 FROM commissions
                 WHERE
                     (status = 'paid')
@@ -237,19 +239,25 @@ function get_my_account($properties) {
             $commissions = db_items(
                 "SELECT
                     reference_code,
-                    (amount / 100) AS amount,
+                    amount,
                     status,
-                    created_timestamp
+                    affiliate_code,
+                    created_timestamp,
+                    last_modified_timestamp
                 FROM commissions
                 WHERE affiliate_code = '" . e($affiliate_code) . "'
                 ORDER BY created_timestamp DESC");
 
             // The status label in the visitor's language, as the panel list
             // prints it.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
-
             foreach ($commissions as $key => $commission) {
                 $commission['status_label'] = pg_commission_status_label($commission['status']);
+
+                // One paid out before a move to another base currency prints in
+                // the currency it was paid in; amount is in the base, for a
+                // custom layout that prints it under the base's symbol.
+                $commission['amount_info'] = h(pg_base_move_past_commission_text($commission));
+                $commission['amount'] = pg_base_move_past_commission_base($commission, pg_base_move_past()) / 100;
 
                 $commissions[$key] = $commission;
             }
