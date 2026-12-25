@@ -1367,6 +1367,9 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
     while ($row = mysqli_fetch_assoc($result)) {
         $fields[] = $row;
     }
+    if ($form_type == 'custom') {
+        $fields = array_values(pg_cf_asked_fields($fields, (int) $page_id));
+    }
     // No SMS, no number, no box: outside edit mode the SMS question goes
     // when the visitor cannot be asked it.
     if (($form_type == 'custom') && ($editable == false)) {

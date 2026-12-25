@@ -98308,6 +98308,7 @@ const StyleDesigner = (function () {
         });
         var had = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         _flushDirtyShared().catch(function (err) {
             // Stopped at the question about answers: the component stays unsaved.
             if (err !== _sdFormAnswersStop) throw err;
@@ -98673,6 +98674,7 @@ const StyleDesigner = (function () {
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -98769,6 +98771,7 @@ const StyleDesigner = (function () {
         // form's fields from the widget tree it finds stored.
         var _send = function () {
             fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
+            fd.set('form_answers_keep', JSON.stringify(_sdFormAnswersKeep));
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
@@ -105567,11 +105570,14 @@ const StyleDesigner = (function () {
 
     // ── Questions with answers a save would delete
     // The server refuses such a save (code 'form_answers') and names the
-    // pages, the questions and the number of answers in its message. A yes
-    // adds the fields' ids to the word every later request of this save
-    // carries (`form_answers`), so one save asks about a field once. The
-    // word ends with the save (_saveAjaxImpl(), _sdSaveComponentOnly()).
+    // pages, the questions and the number of answers in its message. The
+    // answer adds the fields' ids to the words every later request of this
+    // save carries (`form_answers`: delete the answers, `form_answers_keep`:
+    // the question goes, its answers stay), so one save asks about a field
+    // once. The words end with the save (_saveAjaxImpl(),
+    // _sdSaveComponentOnly()).
     var _sdFormAnswersWord = [];
+    var _sdFormAnswersKeep = [];
     // What a flush the person stopped is rejected with.
     var _sdFormAnswersStop = { formAnswers: true };
 
@@ -105581,18 +105587,46 @@ const StyleDesigner = (function () {
         var others = refusals.some(function (r) {
             return (Array.isArray(r.page_ids) ? r.page_ids : []).some(function (id) { return !here || id !== parseInt(here.page_id, 10); });
         });
-        return sdChoose({
-            title: _sdT('Delete the answers?'),
-            html: '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>' +
+        // The answers can stay once the site has the column that remembers it.
+        var keep = refusals.every(function (r) { return r.keep && Array.isArray(r.questions); });
+        var questions = keep ? [].concat.apply([], refusals.map(function (r) { return r.questions; })) : [];
+        // Several questions: each has its own answer, kept until said otherwise.
+        var each = questions.length > 1;
+        var body = each
+            ? '<p>' + esc(_sdT('This save takes questions with answers out of a form. The questions are no longer asked; choose what happens to the answers of each.')) + '</p>' +
+              questions.map(function (q) {
+                  var id = 'sdFormAnswers' + parseInt(q.id, 10);
+                  return '<div class="mb-3"><label class="form-label text-break mb-1" for="' + id + '">' + esc(q.text) + '</label>' +
+                         '<select class="form-control form-control-sm" id="' + id + '" data-sd-form-answers data-field="' + parseInt(q.id, 10) + '">' +
+                             '<option value="keep">' + esc(_sdT('Keep the answers')) + '</option>' +
+                             '<option value="delete">' + esc(_sdT('Delete the answers for good')) + '</option>' +
+                         '</select></div>';
+              }).join('')
+            : '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>';
+        var choices = [{ value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' }];
+        if (each) choices.push({ value: 'save', label: _sdT('Save'), variant: 'primary', icon: 'bi-check-lg' });
+        else {
+            if (keep) choices.push({ value: 'keep', label: _sdT('Take it off the page, keep the answers'), variant: 'primary', icon: 'bi-archive' });
+            choices.push({ value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' });
+        }
+        var chosen = sdChoose({
+            title: keep ? _sdT('What happens to the answers?') : _sdT('Delete the answers?'),
+            html: body +
                   (others ? '<p class="mt-3 mb-0">' + esc(_sdT('To change the form on this page only, cancel and choose "Make a copy for this page" in the settings of its widget.')) + '</p>' : ''),
-            choices: [
-                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
-                { value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' }
-            ]
-        }).then(function (choice) {
-            if (choice !== 'delete') return false;
+            choices: choices
+        });
+        // Read after the choice: the dialog is gone by then, the boxes are not.
+        var boxes = each ? Array.prototype.slice.call(document.querySelectorAll('[data-sd-form-answers]')) : [];
+        return chosen.then(function (choice) {
+            if (choice === 'save') {
+                boxes.forEach(function (box) {
+                    (box.value === 'delete' ? _sdFormAnswersWord : _sdFormAnswersKeep).push(parseInt(box.dataset.field, 10));
+                });
+                return true;
+            }
+            if (choice !== 'delete' && choice !== 'keep') return false;
             refusals.forEach(function (r) {
-                _sdFormAnswersWord = _sdFormAnswersWord.concat(Array.isArray(r.form_answers) ? r.form_answers : []);
+                Array.prototype.push.apply(choice === 'keep' ? _sdFormAnswersKeep : _sdFormAnswersWord, Array.isArray(r.form_answers) ? r.form_answers : []);
             });
             return true;
         });
@@ -105642,7 +105676,7 @@ const StyleDesigner = (function () {
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
                     id: sid, tree_json: currentJson, token: token,
-                    form_answers: _sdFormAnswersWord
+                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {

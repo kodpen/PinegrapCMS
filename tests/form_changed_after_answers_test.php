@@ -87,9 +87,9 @@ function test_api_names_an_answer_by_its_field_today()
 // visitors' files on the server, named by nothing.
 function test_designer_field_delete_takes_its_uploads_along()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
-	$start = (int) strpos($source, 'function pg_cf_sync_page_form(');
-	$body = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+	$start = (int) strpos($source, 'function pg_form_answers_delete_field(');
+	$body = substr($source, $start, ((int) strpos($source . "\nfunction ", "\nfunction ", $start + 10)) - $start);
 	$files = strpos($body, 'pg_record_files_delete(');
 	$rows = strpos($body, 'DELETE FROM form_data');
 

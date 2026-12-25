@@ -7,7 +7,7 @@
  * prints its result and the writes it made. A process of its own, because
  * the test runner has the real db().
  * Usage: php form_answers_run.php <json: rows (id, name, label, type),
- * answers (field id => count), fields, word, bodies (the stored e-mail bodies)>
+ * answers (field id => count), fields, word, keep, bodies (the stored e-mail bodies)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -34,6 +34,7 @@ function pg_coll_ready() { return false; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
 function pg_record_files_owned($ids, $where) { return array(); }
 function pg_record_files_delete($files) { return array(); }
+function pg_record_old_file_delete($column, $id) { }
 
 function db($sql)
 {
@@ -82,6 +83,11 @@ require PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/form_option_names.php';
 
 $pg_fa_settings = isset($pg_fa_input['word']) ? array('__delete_answers' => $pg_fa_input['word']) : array();
+
+if (isset($pg_fa_input['keep'])) {
+	$pg_fa_settings['__keep_answers'] = $pg_fa_input['keep'];
+}
+
 $pg_fa_result = pg_cf_sync_page_form(7, $pg_fa_input['fields'], 'Survey', 1, $pg_fa_settings);
 
 echo json_encode(array('result' => $pg_fa_result, 'writes' => $pg_fa_writes));

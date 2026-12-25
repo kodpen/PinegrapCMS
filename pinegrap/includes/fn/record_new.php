@@ -615,12 +615,13 @@ function pg_rec_new_fields($form)
         WHERE page.page_id = '" . $form . "' LIMIT 1");
     $fields = array();
 
-    foreach ((array) db_items(
+    foreach (pg_cf_asked_fields((array) db_items(
         "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field, office_use_only,
-            contact_field, upload_folder_id, default_value, use_folder_name_for_default_value
+            contact_field, upload_folder_id, default_value, use_folder_name_for_default_value"
+            . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
         FROM form_fields
         WHERE page_id = '" . $form . "' AND type != 'information'
-        ORDER BY sort_order ASC, id ASC") as $field
+        ORDER BY sort_order ASC, id ASC"), $form) as $field
     ) {
         $field['kind'] = $kinds[(int) $field['id']]['kind'] ?? '';
         $field['control'] = pg_rec_new_control($field, $field['kind']);

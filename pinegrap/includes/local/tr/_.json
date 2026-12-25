@@ -816,6 +816,7 @@
     "{var:1} (its parent group is gone)": "{var:1} (üst grubu artık yok)",
     "{var:1} (its parent group {var:2} is in the Recycle Bin)": "{var:1} (üst grubu {var:2} Geri Dönüşüm Kutusu'nda)",
     "{var:1} (last finished {var:2})": "{var:1} (son bitiş {var:2})",
+    "{var:1} (no longer asked)": "{var:1} (artık sorulmuyor)",
     "{var:1} (no longer has access)": "{var:1} (artık erişimi yok)",
     "{var:1} (not installed)": "{var:1} (kurulu değil)",
     "{var:1} (not offered)": "{var:1} (sunulmuyor)",
