@@ -41,6 +41,13 @@ define('PG_ACCESS_WAITS_PAYMENT', '9999-12-31');
  */
 define('PG_ACCESS_WAITS_PAYMENT_CARDS_SENT', '9999-12-30');
 
+/**
+ * The same for a line whose order an app connected by sign-in had paid: its
+ * gift cards are not made by that call, and wait for a person of the store
+ * (pg_order_paid_access_open()).
+ */
+define('PG_ACCESS_WAITS_PERSON', '9999-12-29');
+
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
@@ -71,7 +78,7 @@ function pg_preorder_line_access_waits($stored)
 
 /**
  * The condition that a line waits for its order's payment, for a query on
- * order_items once the column is there. The one place that knows both days
+ * order_items once the column is there. The one place that knows every day
  * of the mark.
  *
  * @param bool|null $cards_sent true or false for only the lines whose gift
@@ -82,7 +89,7 @@ function pg_preorder_line_access_waits($stored)
 function pg_order_paid_access_waits_sql($cards_sent = null)
 {
     $days = array_merge(
-        ($cards_sent === true) ? array() : array(PG_ACCESS_WAITS_PAYMENT),
+        ($cards_sent === true) ? array() : array(PG_ACCESS_WAITS_PAYMENT, PG_ACCESS_WAITS_PERSON),
         ($cards_sent === false) ? array() : array(PG_ACCESS_WAITS_PAYMENT_CARDS_SENT));
 
     return "(IFNULL(order_items.access_from, '') IN ('" . implode("', '", $days) . "'))";

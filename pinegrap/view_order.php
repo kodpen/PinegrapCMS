@@ -235,7 +235,8 @@ if (!$_POST) {
     $head_order = $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
-    // The gift cards made only once the payment arrives.
+    // The gift cards made only once the payment arrives, or once a person of
+    // the store sends them.
     $gift_cards_waiting = pg_order_gift_cards_waiting((int) $row['id']);
 
     // The lines whose folder or membership opens only then.
@@ -2367,7 +2368,7 @@ if (!$_POST) {
     }
 
     // Gift cards that wait for the payment: the store may send them to a buyer
-    // it trusts.
+    // it trusts. Those of a paid order wait for this step alone.
     $output_send_cards_menu_item = '';
     if ($gift_cards_waiting) {
         $output_send_cards_menu_item =
@@ -2375,7 +2376,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                <button type="submit" name="submit_send_gift_cards" value="send" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_gift_cards_send_question(pg_order_money($head_order, array_sum(array_column($gift_cards_waiting, 'amount'))))) . '"><i class="bi bi-gift me-3" aria-hidden="true"></i>' . lang('Send the Gift Cards Now') . '</button>
+                <button type="submit" name="submit_send_gift_cards" value="send" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_gift_cards_send_question(pg_order_money($head_order, array_sum(array_column($gift_cards_waiting, 'amount'))), in_array(true, array_column($gift_cards_waiting, 'paid'), true))) . '"><i class="bi bi-gift me-3" aria-hidden="true"></i>' . lang('Send the Gift Cards Now') . '</button>
             </form>';
     }
 
@@ -3528,7 +3529,7 @@ if (!$_POST) {
         if (pg_order_gift_cards_send($order_id, (int) (isset($user['id']) ? $user['id'] : 0), USER_USERNAME) > 0) {
             $liveform->add_notice(lang('The gift cards were sent.'));
         } else {
-            $liveform->mark_error('_error', lang('This order has no gift card that waits for its payment.'));
+            $liveform->mark_error('_error', lang('This order has no gift card that waits to be sent.'));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));

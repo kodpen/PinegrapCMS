@@ -262,7 +262,7 @@ function test_order_access_paid_mark_is_never_a_day()
 
 	pg_assert_same(array('3'), array_map('strval', $readers['open']), 'a line with the mark is not open');
 	pg_assert_same(array(array(1, null), array(1, null), array(0, $run['today'])), $readers['fields'], 'no day for it in the API');
-	pg_assert_contains("IN ('9999-12-31', '9999-12-30')) THEN NULL", $readers['day']);
+	pg_assert_contains("IN ('9999-12-31', '9999-12-29', '9999-12-30')) THEN NULL", $readers['day']);
 	pg_assert_same(array(PG_ACCESS_WAITS_PAYMENT, PG_ACCESS_WAITS_PAYMENT, null), $readers['visit'][1], 'the pre-order steps pass over it');
 }
 

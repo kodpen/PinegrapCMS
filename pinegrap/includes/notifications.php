@@ -267,13 +267,14 @@ function pg_notification_visible($notification, $rights)
 	// way back: for whoever manages the orders (includes/fn/returns.php).
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
-	// or membership found no account to go to (pg_order_access_notify()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'subscription_no_card')) {
+	// or membership found no account to go to (pg_order_access_notify()), or
+	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()).
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
@@ -1005,6 +1006,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = lang('Order Number') . ': #' . $number;
 		$display['short']   = lang(array('string' => 'Access waits #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('Give the access by hand; the order says why.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'gift_cards_wait') {
+
+		// title is the order number (pg_order_gift_cards_held_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Gift cards wait #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The order is paid. Its gift cards wait to be sent.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
@@ -2069,7 +2083,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

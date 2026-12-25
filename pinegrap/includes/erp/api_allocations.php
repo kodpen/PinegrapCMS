@@ -51,6 +51,36 @@ function erp_api_allocations_owner()
 }
 
 /**
+ * Refuses the caller api_orders_payment_cards_gate() refuses when the call
+ * would leave an invoice paid whose order still has gift cards to make, by
+ * the rule erp_invoice_refresh_paid() applies after the write.
+ *
+ * @param int    $invoice_id
+ * @param int    $paid      money the call puts on it, minor units
+ * @param int    $returned  what a return raised by the call takes off it
+ * @param string $field     the parameter named in the refusal
+ * @return void
+ */
+function erp_api_invoice_cards_gate($invoice_id, $paid, $returned, $field)
+{
+    if (!pg_order_gift_cards_caller_closed()) {
+        return;
+    }
+
+    $invoice = db_item("SELECT order_id, grand_total, paid_total FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+
+    if (!is_array($invoice) || ((int) $invoice['order_id'] <= 0)) {
+        return;
+    }
+
+    $due = (int) $invoice['grand_total'] - erp_invoice_returned_total((int) $invoice_id) - (int) $returned;
+
+    if (erp_invoice_paid_status((int) $invoice['paid_total'] + (int) $paid, $due, (int) $invoice['grand_total']) === 'paid') {
+        api_orders_payment_cards_gate((int) $invoice['order_id'], $field);
+    }
+}
+
+/**
  * The lines of an allocate request, read strictly: a figure that is not a
  * whole number is refused, never rounded. Pure.
  *
@@ -325,6 +355,10 @@ function erp_api_receipts_allocate($params)
 
     if ($checked['error'] !== '') {
         api_fail_validation($checked['error'], $checked['field']);
+    }
+
+    foreach ($read['lines'] as $line) {
+        erp_api_invoice_cards_gate($line['invoice_id'], $line['amount'], 0, $line['field'] . '.invoice_id');
     }
 
     $amount = array_sum(array_column($read['lines'], 'amount'));

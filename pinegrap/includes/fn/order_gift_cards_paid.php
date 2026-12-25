@@ -8,6 +8,10 @@
  * making them, which cards still wait, what the buyer reads meanwhile, and
  * the store sending them from View Order without waiting for the payment.
  *
+ * A gift card is money to spend, so no call of an app connected by sign-in
+ * makes one: the API routes refuse it first (api_orders_payment_cards_gate())
+ * and what still gets here waits for a person of the store.
+ *
  * Until it is made a card is no row, no code and no debt.
  *
  * Loaded by includes/fn/order_access_paid.php.
@@ -20,6 +24,54 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/**
+ * Whether this request may make no gift card: an app connected by sign-in
+ * over MCP, the caller the money tools are closed to. False for the panel,
+ * the storefront, the REST API, an application key and a team devices
+ * session; includes/mcp/tools.php is loaded only over MCP.
+ *
+ * @return bool
+ */
+function pg_order_gift_cards_caller_closed()
+{
+    return function_exists('pg_mcp_caller_money_closed') && pg_mcp_caller_money_closed();
+}
+
+/**
+ * Leaves a line of a paid order waiting for a person of the store to send its
+ * gift cards.
+ *
+ * @param array $line pg_order_paid_access_lines()
+ * @return bool false when it waited for one already, or waits no more
+ */
+function pg_order_gift_cards_line_hold(array $line)
+{
+    db_q(
+        "UPDATE order_items SET access_from = ? WHERE (id = ?) AND (access_from = ?)",
+        array(PG_ACCESS_WAITS_PERSON, (string) $line['order_item_id'], PG_ACCESS_WAITS_PAYMENT));
+
+    return mysqli_affected_rows(db::$con) === 1;
+}
+
+/**
+ * The bell row of a paid order whose gift cards wait for a person of the
+ * store.
+ *
+ * @param int        $order_id
+ * @param string|int $order_number
+ * @return int|false the notification id, false for none
+ */
+function pg_order_gift_cards_held_notify($order_id, $order_number)
+{
+    return create_notification(array(
+        'action'   => 'gift_cards_wait',
+        'type'     => 'warning',
+        'title'    => (string) $order_number,
+        'order_id' => (int) $order_id,
+        'user'     => 'system',
+    ));
 }
 
 /**
@@ -97,8 +149,8 @@ function pg_order_gift_cards_make(array $line, array $order, $user_id = 0, $acto
 }
 
 /**
- * The lines of an order whose gift cards are not made yet because its payment
- * has not arrived: a completed order that still owes something.
+ * The lines of a completed order whose gift cards are not made yet: its
+ * payment has not arrived, or it has and they wait for a person of the store.
  *
  * @param int $order_id
  * @return array order item id => array(cards, amount) amount in minor units of
@@ -111,8 +163,8 @@ function pg_order_gift_cards_waiting($order_id)
     }
 
     $order = db_item(
-        "SELECT id FROM orders
-        WHERE (id = '" . (int) $order_id . "') AND (status IN ('complete', 'exported')) AND NOT " . pg_order_paid_access_settled_sql());
+        "SELECT id, " . pg_order_paid_access_settled_sql() . " AS settled FROM orders
+        WHERE (id = '" . (int) $order_id . "') AND (status IN ('complete', 'exported'))");
 
     if (!is_array($order) || empty($order['id'])) {
         return array();
@@ -121,10 +173,11 @@ function pg_order_gift_cards_waiting($order_id)
     $waiting = array();
 
     foreach (pg_order_paid_access_lines($order_id) as $line) {
-        $cards = empty($line['gift_card']) ? 0 : pg_order_gift_cards_left($line);
+        $waits = !empty($line['gift_card']) && (empty($order['settled']) || !empty($line['waits_person']));
+        $cards = $waits ? pg_order_gift_cards_left($line) : 0;
 
         if ($cards > 0) {
-            $waiting[(int) $line['order_item_id']] = array('cards' => $cards, 'amount' => $cards * (int) $line['price']);
+            $waiting[(int) $line['order_item_id']] = array('cards' => $cards, 'amount' => $cards * (int) $line['price'], 'paid' => !empty($order['settled']));
         }
     }
 
@@ -275,14 +328,22 @@ function pg_order_gift_card_label_with($label, array $cards, $order_item_id)
 }
 
 /**
- * The question asked before the cards of an unpaid order are sent. Plain text
+ * The question asked before the cards of an order are sent by hand. Plain text
  * the caller escapes. Pure.
  *
  * @param string $amount what the cards are worth in all, as written
+ * @param bool   $paid   the order is paid and the cards wait for a person
  * @return string
  */
-function pg_order_gift_cards_send_question($amount)
+function pg_order_gift_cards_send_question($amount, $paid = false)
 {
+    if ($paid) {
+        return lang(array(
+            'string' => 'Send the gift cards of this order now, {var:1} in all? The order is paid. A card with a later send date goes on that day.',
+            'vars'   => array((string) $amount),
+        ));
+    }
+
     return lang(array(
         'string' => 'Send the gift cards of this order now, {var:1} in all? This order is not paid: the cards can be spent before the money arrives. A card with a later send date goes on that day.',
         'vars'   => array((string) $amount),
@@ -290,10 +351,11 @@ function pg_order_gift_cards_send_question($amount)
 }
 
 /**
- * Makes and sends the gift cards of an order that is not paid, on the word of
- * the store. Each line is claimed as the payment claims it, so of the two
- * only the first makes its cards. A line that also sells access goes on
- * waiting for the payment with that alone.
+ * Makes and sends the gift cards of an order that is not paid, or that was
+ * paid without them (PG_ACCESS_WAITS_PERSON), on the word of the store. Each
+ * line is claimed as the payment claims it, so of the two only the first makes
+ * its cards. A line that also sells access goes on waiting for the payment
+ * with that alone, and opens at once when the order is paid.
  *
  * @param int    $order_id
  * @param int    $user_id
@@ -302,13 +364,13 @@ function pg_order_gift_cards_send_question($amount)
  */
 function pg_order_gift_cards_send($order_id, $user_id, $actor)
 {
-    $waiting = pg_order_gift_cards_waiting($order_id);
+    $waiting = pg_order_gift_cards_caller_closed() ? array() : pg_order_gift_cards_waiting($order_id);
 
     if ($waiting === array()) {
         return 0;
     }
 
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT *, " . pg_order_paid_access_settled_sql() . " AS settled FROM orders WHERE id = '" . (int) $order_id . "'");
     $made = 0;
 
     mysqli_begin_transaction(db::$con);
@@ -335,9 +397,14 @@ function pg_order_gift_cards_send($order_id, $user_id, $actor)
 
     if ($made > 0) {
         log_activity(pg_log_lang(array(
-            'string' => 'The gift cards of order #{var:1} were sent before its payment arrived ({var:2} card(s)).',
+            'string' => !empty($order['settled'])
+                ? 'The gift cards of order #{var:1} were sent by the store ({var:2} card(s)).'
+                : 'The gift cards of order #{var:1} were sent before its payment arrived ({var:2} card(s)).',
             'vars'   => array(pg_order_log_number($order), $made))), $actor);
     }
+
+    // The access a line sold beside its cards; nothing while the order owes.
+    pg_order_paid_access_open($order_id);
 
     return $made;
 }

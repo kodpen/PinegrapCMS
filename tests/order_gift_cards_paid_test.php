@@ -53,7 +53,7 @@ function test_order_gift_cards_paid_transfer()
 
 	pg_assert_same(array(array(), 0), $transfer['before'], 'no card and no e-mail before the payment');
 	pg_assert_same(array(0, array()), $transfer['asked early'], 'an unpaid order makes none, whoever asks');
-	pg_assert_same(array(1 => array('cards' => 1, 'amount' => 5000)), $transfer['waiting']);
+	pg_assert_same(array(1 => array('cards' => 1, 'amount' => 5000, 'paid' => false)), $transfer['waiting']);
 	pg_assert_same(array(1 => 'Sent when your payment arrives'), $transfer['label'], 'the buyer reads it on the line');
 	pg_assert_same(array(array(), array(5 => '<p>Gift card: Sent when your payment arrives</p>')), $transfer['access rows'], 'a card alone is no access that waits; the receipt names it above its lines');
 
@@ -129,7 +129,7 @@ function test_order_gift_cards_paid_cancelled_and_returned()
 
 	pg_assert_same(array(0, 0, array(), 0, array()), $run['cancelled'], 'a cancelled order makes none, by payment or by hand');
 	pg_assert_same(array(1, 1, 1), $run['restored'], 'taken up again it waits as before');
-	pg_assert_same(array(array(1 => array('cards' => 2, 'amount' => 10000)), 1, 2), $run['one returned'], 'a returned unit has no card');
+	pg_assert_same(array(array(1 => array('cards' => 2, 'amount' => 10000, 'paid' => false)), 1, 2), $run['one returned'], 'a returned unit has no card');
 }
 
 function test_order_gift_cards_paid_later_of_the_two_days()
@@ -210,6 +210,55 @@ function test_order_gift_cards_paid_line_label()
 	pg_assert_same('Pre-order - Sent when your payment arrives', pg_order_gift_card_label_with('Pre-order', $cards, 4));
 	pg_assert_same('Pre-order', pg_order_gift_card_label_with('Pre-order', $cards, 5));
 	pg_assert_same('', pg_order_gift_card_label_with('', array(), 5));
+}
+
+// An app connected by sign-in makes no gift card: the order is paid, what
+// else it sold opens, and the cards wait for a person of the store.
+function test_order_gift_cards_paid_sign_in_app_makes_none()
+{
+	if (($run = _order_gift_cards_paid_run()) === null) {
+		return;
+	}
+
+	$bell = array(array('gift_cards_wait', '1042', 1));
+	$app = $run['sign-in'];
+	pg_assert_same(array(1, array(0, array(PG_ACCESS_WAITS_PERSON, null), array(3), $bell)), array($app['paid'][0], array($app['paid'][1][0], array($app['paid'][1][1][0], null), $app['paid'][1][2], $app['paid'][1][3])), 'the course opens, no card is made, the staff are told');
+	pg_assert_true($app['paid'][1][1][1] !== PG_ACCESS_WAITS_PAYMENT, 'the course waits no more');
+	pg_assert_same(array(1 => array('cards' => 2, 'amount' => 10000, 'paid' => true)), $app['waiting']);
+	pg_assert_same(array(0, 0, $bell), array($app['again'][0], $app['again'][1][0], $app['again'][1][3]), 'paid again: nothing, and the staff are told once');
+	pg_assert_same(array(0, 0), $app['send'], 'the app does not send them either');
+	pg_assert_same(0, $app['visit'], 'no visit makes them');
+	pg_assert_same(array(2, 2, 2, 'The gift cards of order #{var:1} were sent by the store ({var:2} card(s)).'), $app['person']);
+	pg_assert_same(array(0, 0, 2, array()), $app['twice']);
+
+	pg_assert_same(array(0, array()), array($run['sign-in reads'][0], $run['sign-in reads'][2]), 'reading the order opens nothing');
+	pg_assert_same(array(1, array(3), array()), array($run['buyer visits'][0], $run['buyer visits'][2], $run['buyer visits'][3]), 'the buyer\'s visit opens what a person had paid');
+
+	pg_assert_same(array(array(false), 1, 1), $run['a person pays'], 'a payment recorded by a person makes them');
+	pg_assert_same(array(0, array(0, array(PG_ACCESS_WAITS_PERSON), array(), $bell), array()), $run['sign-in in the ERP'], 'inside the receipt\'s transaction too');
+	pg_assert_same(array(0, 0, array(0, array(PG_ACCESS_WAITS_PERSON), array(), $bell)), $run['sign-in completes'], 'an order completed already paid');
+	pg_assert_same(array(0, array(0, array(PG_ACCESS_WAITS_PERSON), array(), $bell), 1, 1, array(3)), array_slice($run['sign-in mixed'], 0, 5), 'the access sold beside a card waits with it');
+	pg_assert_true($run['sign-in mixed'][5][0] < '9999', 'and carries no mark afterwards');
+}
+
+function test_order_gift_cards_paid_send_question_of_a_paid_order()
+{
+	pg_assert_contains('This order is not paid', pg_order_gift_cards_send_question('$50.00'));
+	pg_assert_contains('The order is paid.', pg_order_gift_cards_send_question('$50.00', true));
+	pg_assert_contains('$50.00', pg_order_gift_cards_send_question('$50.00', true));
+}
+
+function test_order_gift_cards_paid_bell_line()
+{
+	$display = pg_notification_display(array('action' => 'gift_cards_wait', 'title' => '10<b>', 'order_id' => '9', 'target_user_id' => 0));
+
+	pg_assert_same('view_order.php?id=9', $display['url']);
+	pg_assert_same('gift_cards_wait', $display['action']);
+	pg_assert_contains('10&lt;b&gt;', $display['short']);
+	pg_assert_same('The order is paid. Its gift cards wait to be sent.', $display['brief']);
+	pg_assert_same('shop', pg_notification_module('gift_cards_wait'));
+	pg_assert_contains("'gift_cards_wait' => array('order', 'order_id')", _order_gift_cards_paid_source('includes/api/resources/account.php'), 'the API names the order');
+	pg_assert_true(in_array('gift_cards_wait', pg_notification_record_kinds()['order_id']['actions'], true), 'it goes with its order');
 }
 
 function test_order_gift_cards_paid_wiring()
