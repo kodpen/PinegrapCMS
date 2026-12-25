@@ -21,7 +21,9 @@ if (!pg_cron_is_background_run()) {
 }
 
 // This feature can take a long time to run for a large site,
-// so increase the allowed execution time for the PHP script.
+// so increase the allowed execution time for the PHP script. The limit it
+// had is noted first: where it cannot be lifted, the run ends before it.
+pg_cron_clock();
 pg_ini_set('max_execution_time', 0);
 pg_ini_set('memory_limit', '-1');
 
@@ -73,18 +75,31 @@ if (defined('LAST_SOFTWARE_AUTO_BACKUP') && (!defined('SOFTWARE_AUTO_BACKUP') ||
         $last_software_auto_backup = time() - 86401;
     }
 
-    // At most one backup a day, whatever starts the script.
-    if ((time() - $last_software_auto_backup) > 86400) {
+    // At most one backup a day, whatever starts the script; one that is not
+    // whole yet goes on.
+    if (((time() - $last_software_auto_backup) > 86400) || pg_backup_parts_waiting()) {
         software_auto_backup();
     }
 }
 
-// The run itself -- the archive, the retention and the remote copy -- lives in
-// includes/fn/backup.php.
+// One run of the backup (includes/fn/backup_auto.php): it writes as much as
+// its time allows, and the next run goes on from there.
 function software_auto_backup(){
+    // Asked for before the work starts: a run the server stops never gets to
+    // ask, and the next one would come a week later.
+    pg_cron_due_again('auto_backup', 60);
+
+    $answer = pg_backup_run_auto();
+
+    if (($answer === 'more') || ($answer === 'busy')) {
+        return;
+    }
+
+    pg_cron_ran('auto_backup');
+
     // A failed run is logged where it failed; the alert names the same
     // reason (pg_backup_last_error()) to whoever was not reading the log.
-    if (!pg_backup_run_auto()) {
+    if ($answer === 'failed') {
         $reason = pg_backup_last_error();
 
         pg_ops_alert('backup_failed', ($reason !== '') ? $reason : lang('The backup could not be written completely. The activity log has the details.'));

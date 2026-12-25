@@ -128,11 +128,14 @@ function test_disk_full_replacing_a_backup_keeps_the_earlier_one()
 
 	pg_backup_delete_tree($root);
 
-	foreach (array('pg_backup_run_folder', 'pg_panel_software_backup') as $writer) {
-		$source = ($writer === 'pg_backup_run_folder') ? pg_test_function_source($writer) : pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
-		pg_assert_true(strpos($source, 'pg_backup_folder_target(') < strpos($source, 'pg_backup_dump_database($'), $writer . ' asks before it writes');
-		pg_assert_contains('pg_backup_folder_finish(', $source, $writer);
-	}
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	pg_assert_true(strpos($source, 'pg_backup_folder_target(') < strpos($source, 'pg_backup_dump_database($'), 'it asks before it writes');
+	pg_assert_contains('pg_backup_folder_finish(', $source);
+
+	// The automatic one always writes beside.
+	pg_assert_contains("'/.' . \$state['name'] . '.new'", pg_test_function_source('pg_backup_run_copy'));
+	pg_assert_contains('pg_backup_folder_finish(', pg_test_function_source('pg_backup_run_unit'));
+
 }
 
 // data/temp on another disk than data/backups: rename() copies there, and a
@@ -157,7 +160,7 @@ function test_disk_full_moving_a_backup_in_keeps_the_earlier_one()
 	pg_assert_same(20000, (int) filesize($target), 'whole');
 	pg_assert_false(file_exists($other), 'moved, not copied');
 
-	foreach (array('pg_backup_run_zip', 'pg_backup_s3_fetch', 'pg_update_backup_pack') as $writer) {
+	foreach (array('pg_backup_run_unit', 'pg_backup_s3_fetch', 'pg_update_backup_pack') as $writer) {
 		pg_assert_contains('pg_backup_move_in(', pg_test_function_source($writer), $writer);
 	}
 

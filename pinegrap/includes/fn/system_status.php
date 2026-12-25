@@ -4149,6 +4149,17 @@ function get_system_status_checks()
     $backup_message = $backup_reading['remote_note']
         ? rtrim(lang($backup_reading['message'])) . ' ' . lang('The last remote backup copy failed.')
         : $backup_reading['message'];
+
+    // The date of the last whole backup, and the one that is being written.
+    // Neither changes the colour or the figure.
+    if (!$auto_backup_off) {
+        $backup_message = implode(' ', array_filter(array(
+            lang($backup_message),
+            ($backup_age_state === 'warn') ? pg_ops_backup_stale_text($backup_newest) : '',
+            pg_backup_unfinished_text(pg_backup_unfinished()),
+        )));
+    }
+
     $score -= $weights['backup'] * $backup_reading['share'];
 
     $output .= $makeIcon(

@@ -512,7 +512,10 @@ function pg_cron_jobs()
             'stale_after' => 1209600,
             'dispatch'    => true,
             'lane'        => 'heavy',
-            'lock'        => 14400,
+            // Extended after every part of the backup and before the remote
+            // copy (pg_cron_lock_extend()); a run the server stops frees the
+            // lane in minutes, and the next one goes on where it stopped.
+            'lock'        => 1200,
         ),
         'waf_ranges_job' => array(
             'label'       => lang('Bot IP lists'),
@@ -1621,6 +1624,47 @@ function pg_cron_lock_stamp($name, $stamp = null)
     }
 
     return isset($stamps[$name]) ? $stamps[$name] : 0;
+}
+
+/**
+ * Keep the lock this request's pg_cron_claim() took for another stretch from
+ * now: a job that works in parts takes a short lock and extends it after each,
+ * so a run the server stops does not hold its lane for hours. A lock that ran
+ * out and was taken by another run is left alone.
+ *
+ * @param string   $name
+ * @param int|null $seconds null for the catalogue's
+ * @return void
+ */
+function pg_cron_lock_extend($name, $seconds = null)
+{
+    static $extended = array();
+
+    $stamp = pg_cron_lock_stamp($name);
+
+    if (($stamp <= 0) || !pg_cron_lock_ready()) {
+        return;
+    }
+
+    // Once a minute is enough, whatever the size of the parts.
+    if (($seconds === null) && isset($extended[$name]) && ((time() - $extended[$name]) < 60)) {
+        return;
+    }
+
+    $extended[$name] = time();
+
+    $seconds = ($seconds !== null) ? max(60, (int) $seconds) : pg_cron_lock_seconds(pg_cron_jobs(), $name, null);
+    $until = (int) db_value("SELECT UNIX_TIMESTAMP()") + $seconds;
+
+    if ($until <= $stamp) {
+        return;
+    }
+
+    db("UPDATE cron_runs SET locked_until = " . $until . " WHERE (job_name = '" . e($name) . "') AND (locked_until = " . $stamp . ")");
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_cron_lock_stamp($name, $until);
+    }
 }
 
 /**

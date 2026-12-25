@@ -59,9 +59,9 @@ function pg_config_text($name) { return isset($GLOBALS['texts'][$name]) ? $GLOBA
 function pg_config_text_save($name, $value) { $GLOBALS['texts'][$name] = $value; }
 function pg_backup_last_error($text) { }
 function pg_backup_directory() { return sys_get_temp_dir(); }
-function pg_backup_folder_sweep($directory) { }
-function pg_backup_auto_name($now) { return 'week'; }
-function pg_backup_run_zip($name) { return '/week.zip'; }
+function pg_backup_delete_tree($path) { }
+function pg_backup_parts_save($work, $state) { }
+function pg_cron_lock_extend($name, $seconds) { }
 function pg_backup_settings() { return array('backup_keep' => 4, 'backup_remote_type' => $GLOBALS['type'], 'backup_remote_settings' => '', 'backup_remote_error' => 'refused'); }
 function pg_backup_settings_ready() { return true; }
 function pg_backup_prune($keep) { $GLOBALS['steps'][] = 'prune here'; }
@@ -75,7 +75,9 @@ function pg_backup_cloud_prune($type, $config, $keep) { $GLOBALS['steps'][] = 'p
 require $pg_dir . '/includes/fn/site_outside.php';
 eval($functions);
 
-$done = pg_backup_run_auto();
+touch($folder = sys_get_temp_dir() . '/week.zip');
+$done = (pg_backup_run_close('/work', array('name' => 'week', 'runs' => 1, 'closed' => false, 'sends' => 0), 0, 0.0) === 'done');
+@unlink($folder);
 
 echo json_encode(array('done' => $done, 'steps' => $GLOBALS['steps'], 'owner' => $GLOBALS['texts']['outside_site']));
 PHP;
@@ -84,7 +86,8 @@ PHP;
 	$functions = backup_waits_test_source('/includes/fn/backup_cloud.php', 'pg_backup_cloud_is_type') . "\n"
 		. backup_waits_test_source('/includes/fn/backup_cloud.php', 'pg_backup_cloud_types') . "\n"
 		. backup_waits_test_source('/includes/fn/backup.php', 'pg_backup_remote_shared') . "\n"
-		. backup_waits_test_source('/includes/fn/backup.php', 'pg_backup_run_auto');
+		. backup_waits_test_source('/includes/fn/backup_auto.php', 'pg_backup_run_close') . "\n"
+		. backup_waits_test_source('/includes/fn/backup_auto.php', 'pg_backup_run_remote');
 
 	file_put_contents($file, '<?php' . "\n"
 		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"

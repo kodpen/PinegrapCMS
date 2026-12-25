@@ -255,6 +255,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/errors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/js_errors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_auto.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_cloud.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_restore.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
