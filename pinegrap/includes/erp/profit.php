@@ -19,6 +19,10 @@
  *   cost today, and the report says how much of the cost was estimated so;
  *   with no average either, the line counts as of unknown cost. A line with
  *   no product (a service, shipping) has no cost of goods.
+ * - Goods lost: goods thrown away or missing, at their cost
+ *   (includes/erp/profit_goods_lost.php). They belong to no product and no
+ *   account of the report: By product and By account say what was earned on
+ *   what was sold.
  * - Costs from purchase invoices: the lines of purchase invoices that carry no
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
@@ -46,6 +50,8 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_lost.php');
 
 /**
  * The first and last year a report period may reach. A date outside them is
@@ -745,6 +751,7 @@ function erp_profit_margin_text($margin)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'goods_lost' => erp_profit_goods_lost_fold(), the parts of the goods lost,
  *     'exchange_rows' => int, how many exchange differences the period has,
  *     'rounding_rows' => int, how many rounded cash payments it has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
@@ -1151,6 +1158,16 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Goods thrown away or missing (includes/erp/profit_goods_lost.php).
+    $goods_lost = erp_profit_goods_lost($from, $to, $orders_info['included']);
+    $totals['goods_lost'] = $goods_lost['total'];
+
+    foreach ($goods_lost['months'] as $month => $amount) {
+        if (isset($months[$month])) {
+            $months[$month]['goods_lost'] += $amount;
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1211,7 +1228,8 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
-        'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
+        'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'],
+        'goods_lost' => $goods_lost,
         'exchange_rows' => $exchange_rows,
         'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
@@ -1237,9 +1255,19 @@ function erp_profit_orders_where($from, $to)
     $start = strtotime((string) $from . ' 00:00:00');
     $end = strtotime((string) $to . ' 23:59:59');
 
-    return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
-        AND NOT " . erp_order_before_books_sql('orders') . "
+    return erp_profit_order_open_sql() . "
         AND orders.order_date BETWEEN '" . (int) $start . "' AND '" . (int) $end . "'";
+}
+
+/**
+ * erp_profit_orders_where() for an order of any day.
+ *
+ * @return string  WHERE condition over orders
+ */
+function erp_profit_order_open_sql()
+{
+    return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
+        AND NOT " . erp_order_before_books_sql('orders');
 }
 
 /**
@@ -1466,6 +1494,7 @@ function erp_profit_workbook($report, $path)
         array(lang('Returns'), -$totals['returns']),
         array(lang('Net sales'), $totals['revenue']),
         array(lang('Cost of goods sold'), -$totals['cogs']),
+        array(lang('Goods lost'), -$totals['goods_lost']),
         array(lang('Gross profit'), $totals['gross']),
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
@@ -1491,6 +1520,10 @@ function erp_profit_workbook($report, $path)
         $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
     }
 
+    foreach (erp_profit_goods_lost_parts($report['goods_lost']) as $part) {
+        $summary_rows[] = array(lang(array('string' => 'Of the goods lost: {var:1}', 'vars' => array($part['label']))), -$part['amount']);
+    }
+
     if ((int) $report['uncosted_lines'] > 0) {
         $summary_rows[] = array(lang('Lines of products with no cost known (profit overstated)'), array('t' => 'int', 'v' => (int) $report['uncosted_lines']));
     }
@@ -1505,7 +1538,7 @@ function erp_profit_workbook($report, $path)
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
         $month_rows[] = array_merge(
-            array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            array($month, $figures['revenue'], $figures['cogs'], $figures['goods_lost'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
             $has_exchange ? array($figures['exchange_difference']) : array(),
             $has_rounding ? array($figures['cash_rounding']) : array(),
             array($figures['net'])
@@ -1516,6 +1549,7 @@ function erp_profit_workbook($report, $path)
         array('label' => lang('Month'), 'type' => 'text', 'width' => 10),
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
+        $money(lang('Goods lost')),
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),

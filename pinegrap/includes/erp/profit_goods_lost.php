@@ -1,0 +1,260 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * ERP - the goods lost in the profit and loss report: goods that left the
+ * shop without a sale. Read from what is stored whenever the report is, so a
+ * past month has the line too; nothing is booked.
+ *
+ * - Returns: the units a return said are not fit for sale, thrown away or
+ *   kept at a location closed to sale, in the month the goods were received:
+ *   "Lost on unfit goods" of the Returns screen (pg_return_goods_figures()).
+ *   Units whose cost still stands in the cost of goods sold are taken off:
+ *   the sale is in the report and no return invoice took its cost back, so
+ *   they would be counted twice.
+ * - Stock counts: the differences of the counts applied, in the month they
+ *   were applied, as the count's screen values them (stock_count_value.php).
+ *   Pieces found lower the line.
+ * - Short picks: the shelf counted while an order is packed, the only moves
+ *   of the stock history with the reason "count".
+ *
+ * No other reason of the stock history counts (pg_stock_reasons()): sales,
+ * cancellations, transfers and documents are not losses, and a stock figure
+ * typed, imported or sent by another system is how a shop also enters a
+ * delivery or a sale made elsewhere, so what it lost cannot be told apart.
+ *
+ * All at the average cost of today, as both screens work it out, in the base
+ * currency's smallest unit. Nothing before the day the books start counts:
+ * the sales and purchases of that time are not in the report either.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_ERP_ENTRY')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
+
+/**
+ * The goods lost in a period.
+ *
+ * @param string $from   Y-m-d
+ * @param string $to     Y-m-d
+ * @param bool   $orders the report counts the completed orders without an
+ *                       invoice, their cost of goods included
+ * @return array erp_profit_goods_lost_fold()
+ */
+function erp_profit_goods_lost($from, $to, $orders)
+{
+    $start = max((int) strtotime($from . ' 00:00:00'), function_exists('erp_books_start_time') ? erp_books_start_time(erp_books_start_date()) : 0);
+    $end = (int) strtotime($to . ' 23:59:59');
+    $lines = array();
+    $counts = array();
+    $picks = array();
+
+    if (($start <= $end) && function_exists('erp_stock_ready') && erp_stock_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
+
+        $lines = pg_return_goods_figures($start, true, '', $end)['lines'];
+        $lines = erp_profit_goods_lost_held($lines, erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders));
+
+        if (function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) {
+            foreach ((array) db_items("SELECT id, applied_at FROM erp_stock_counts
+                WHERE status = 'applied' AND applied_at BETWEEN '" . $start . "' AND '" . $end . "'
+                ORDER BY applied_at ASC, id ASC") as $count) {
+                $counts[] = array('id' => (int) $count['id'], 'at' => (int) $count['applied_at']) + erp_stock_count_applied_totals($count);
+            }
+        }
+
+        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, c.avg_cost
+            FROM stock_moves m
+            LEFT JOIN erp_product_costs c ON c.product_id = m.product_id
+            WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0");
+    }
+
+    return erp_profit_goods_lost_fold($lines, $counts, $picks, BASE_CURRENCY_CODE);
+}
+
+/**
+ * For the orders of returned goods, whose sale has its cost of goods in the
+ * report: the invoice that stands for the order, or the order itself while
+ * it has none and the report counts such orders. And what the return
+ * invoices took back of each, a set by its parts.
+ *
+ * @param int[] $order_ids
+ * @param bool  $orders   erp_profit_goods_lost()'s
+ * @return array ['sales' => order id => invoice id, or 'o' and the order's id,
+ *                'taken' => invoice id => product id => units]
+ */
+function erp_profit_goods_lost_sales(array $order_ids, $orders)
+{
+    $found = array('sales' => array(), 'taken' => array());
+
+    if (!waf_table_has_column('orders', 'erp_invoice_id')) {
+        return $found;
+    }
+
+    $components = function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready();
+
+    foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $order_ids)))), 500) as $chunk) {
+        $in = implode(',', $chunk);
+        $invoices = array();
+
+        foreach ((array) db_items("SELECT orders.id, i.id AS invoice_id FROM orders
+            INNER JOIN erp_invoices i ON i.id = orders.erp_invoice_id
+            WHERE orders.id IN (" . $in . ") AND i.status NOT IN ('draft', 'cancelled')") as $row) {
+            $found['sales'][(int) $row['id']] = (int) $row['invoice_id'];
+            $invoices[(int) $row['invoice_id']] = (int) $row['invoice_id'];
+        }
+
+        if ($orders) {
+            foreach ((array) db_values("SELECT orders.id FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql()) as $id) {
+                $found['sales'][(int) $id] = 'o' . (int) $id;
+            }
+        }
+
+        if (!$invoices) {
+            continue;
+        }
+
+        foreach ((array) db_items("SELECT i.parent_invoice_id, COALESCE(c.product_id, sold.product_id) AS product_id,
+                SUM(back.quantity * COALESCE(c.quantity, 1)) AS units
+            FROM erp_invoices i
+            INNER JOIN erp_invoice_items back ON back.invoice_id = i.id
+            INNER JOIN erp_invoice_items sold ON sold.id = back.parent_line_id
+            LEFT JOIN " . ($components
+                ? "erp_invoice_item_components c ON c.line_id = sold.id"
+                : "(SELECT 0 AS line_id, 0 AS product_id, 0 AS quantity) c ON 1 = 0") . "
+            WHERE i.parent_invoice_id IN (" . implode(',', $invoices) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
+            GROUP BY i.parent_invoice_id, COALESCE(c.product_id, sold.product_id)") as $row) {
+            $found['taken'][(int) $row['parent_invoice_id']][(int) $row['product_id']] = (int) round((float) $row['units']);
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The lost lines of the returns with the units whose cost still stands in the
+ * cost of goods sold (held): the sale is in the report and its return
+ * invoices took fewer units of the product back. The oldest return is covered
+ * first. Pure.
+ *
+ * @param array $lines pg_return_goods_fold()'s lines, oldest first
+ * @param array $sales erp_profit_goods_lost_sales()
+ * @return array the lines, held on each
+ */
+function erp_profit_goods_lost_held(array $lines, array $sales)
+{
+    $left = $sales['taken'];
+
+    foreach ($lines as $key => $line) {
+        $sale = $sales['sales'][$line['order_id']] ?? null;
+        $free = ($sale === null) ? $line['units'] : min($line['units'], max(0, $left[$sale][$line['product_id']] ?? 0));
+
+        if (($sale !== null) && ($free > 0)) {
+            $left[$sale][$line['product_id']] -= $free;
+        }
+
+        $lines[$key]['held'] = $line['units'] - $free;
+    }
+
+    return $lines;
+}
+
+/**
+ * The line's figures. Above 0 is a loss. Pure but for the time zone.
+ *
+ * @param array  $lines    erp_profit_goods_lost_held()
+ * @param array  $counts   the counts applied: id, at, and erp_stock_count_value_totals()
+ * @param array  $picks    the moves of short picks: delta, created_at, avg_cost
+ * @param string $currency the books' currency code
+ * @return array months ('Y-m' => amount), total, uncosted (lines of products
+ *               without a cost, counted as nothing), returns (amount, rows:
+ *               returns, unfit: all of them as Returns shows it, held: the
+ *               part of it left to the cost of goods sold), counts (amount,
+ *               rows: counts, id: of the only one, else 0), picks (amount,
+ *               rows: moves)
+ */
+function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $currency)
+{
+    $lost = array(
+        'months' => array(), 'total' => 0, 'uncosted' => 0,
+        'returns' => array('amount' => 0, 'rows' => count(array_unique(array_column($lines, 'return_id'))), 'unfit' => 0, 'held' => 0),
+        'counts' => array('amount' => 0, 'rows' => 0, 'id' => 0),
+        'picks' => array('amount' => 0, 'rows' => count($picks)),
+    );
+    $add = function ($part, $at, $amount) use (&$lost) {
+        $month = date('Y-m', (int) $at);
+        $lost[$part]['amount'] += $amount;
+        $lost['total'] += $amount;
+        $lost['months'][$month] = ($lost['months'][$month] ?? 0) + $amount;
+    };
+
+    foreach ($lines as $line) {
+        $held = ($line['held'] >= $line['units']) ? $line['lost']
+            : (int) pg_round_to_step($line['held'] * $line['cost'], pg_currency_minor_step($currency));
+        $lost['returns']['unfit'] += $line['lost'];
+        $lost['returns']['held'] += $held;
+        $lost['uncosted'] += ($line['cost'] > 0) ? 0 : 1;
+        $add('returns', $line['received_at'], $line['lost'] - $held);
+    }
+
+    foreach ($counts as $count) {
+        // A count that found every piece in its place has nothing to say.
+        if (((int) $count['missing'] === 0) && ((int) $count['more'] === 0) && ((int) $count['uncosted'] === 0)) {
+            continue;
+        }
+
+        $lost['counts']['rows']++;
+        $lost['counts']['id'] = ($lost['counts']['rows'] === 1) ? (int) $count['id'] : 0;
+        $lost['uncosted'] += (int) $count['uncosted'];
+        $add('counts', $count['at'], -(int) $count['net']);
+    }
+
+    foreach ($picks as $pick) {
+        $value = erp_stock_count_value($pick, (int) $pick['delta'], $currency);
+        $lost['uncosted'] += ($value === null) ? 1 : 0;
+        $add('picks', $pick['created_at'], -(int) $value);
+    }
+
+    return $lost;
+}
+
+/**
+ * The parts of the line that have something in them, for the screen and the
+ * workbook.
+ *
+ * @param array $lost erp_profit_goods_lost_fold()
+ * @return array part => ['label', 'note' ('' without one), 'amount']
+ */
+function erp_profit_goods_lost_parts(array $lost)
+{
+    $parts = array();
+
+    if ($lost['returns']['rows'] > 0) {
+        $parts['returns'] = array(
+            'label' => lang('Returned goods not fit for sale'),
+            'note' => ($lost['returns']['held'] !== 0) ? lang(array(
+                'string' => 'Lost on unfit goods: {var:1}. {var:2} of it is still in Cost of goods sold, as no return invoice has taken it back.',
+                'vars' => array(erp_money_out($lost['returns']['unfit']), erp_money_out($lost['returns']['held'])),
+            )) : '',
+            'amount' => $lost['returns']['amount'],
+        );
+    }
+
+    if ($lost['counts']['rows'] > 0) {
+        $parts['counts'] = array('label' => lang('Missing in stock counts, less what was found'), 'note' => '', 'amount' => $lost['counts']['amount']);
+    }
+
+    if ($lost['picks']['rows'] > 0) {
+        $parts['picks'] = array('label' => lang('Counted while packing an order'), 'note' => '', 'amount' => $lost['picks']['amount']);
+    }
+
+    return $parts;
+}
