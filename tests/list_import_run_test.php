@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for an import of contacts or users that is cut off and goes on
+ * Tests for an import of a list that is cut off and goes on
  * (includes/fn/list_import_run*.php): what the log says after a cut, which
  * row comes next, what is kept of the file, who finds a run again, the
  * sweep and the erasure. A cut is a run whose request ended at that point:
@@ -314,4 +314,138 @@ function test_list_import_run_both_screens_use_it()
 
 	$users = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 	pg_assert_true(strpos($users, "\$note('=', 'mailing', \$user_id, 1);") < strpos($users, 'pg_user_new_account_mail('), 'noted before the e-mail is sent, so it is sent once');
+}
+
+function test_list_import_run_key_codes_and_submitted_forms_use_it()
+{
+	foreach (array('import_key_codes.php' => 'key_codes', 'import_submitted_forms.php' => 'submitted_forms') as $file => $kind) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		foreach (array("pg_list_run_notes('" . $kind . "', \$user)", "pg_list_run_answer('" . $kind . "', \$user)", "pg_list_run_file('" . $kind . "', \$user,", 'while ($entry = pg_list_run_next($run)) {', 'pg_list_run_finish($run);', "array('rows' => \$rows, 'keys' => \$keys)") as $part) {
+			pg_assert_contains($part, $source, $file);
+		}
+
+		pg_assert_true(strpos($source, 'validate_token_field();') < strpos($source, 'pg_list_run_answer('), $file . ': the form token first');
+		pg_assert_same($file, pg_list_run_url($kind));
+	}
+
+	foreach (pg_list_run_screens() as $kind => $screen) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $screen['form']) && is_file(PG_FUNCTIONS_DIR . '/' . $screen['list']), $kind);
+	}
+}
+
+// Another character set or another form reads other cells: Begin Again takes
+// the rows as this time's choices read them.
+function test_list_import_run_begins_again_with_the_rows_of_this_time()
+{
+	$token = list_import_run_test_token('other choices');
+	$run = list_import_run_test_begin($token, 'new', list_import_run_test_rows());
+	pg_list_run_next($run);
+	pg_list_run_next($run);
+	list_import_run_test_cut($run);
+
+	$head = array('kind' => 'submitted_forms', 'post' => array('encoding' => 'windows-1254')) + $run['head'];
+	pg_assert_true(pg_list_run_keep_again(array('token' => $token, 'head' => array('total' => 0) + $head), array(2 => array('Ann', 'x', 'Şule'), 3 => array('Bob', 'x', 'Işık')), array(2)));
+	$again = pg_list_run_again_head($token);
+	pg_assert_same(array(2, 'windows-1254'), array($again['total'], $again['post']['encoding']), 'what it was read as');
+	pg_assert_same(1, pg_list_run_unfinished($token)['done'], 'the run waits as it was');
+
+	$run = array('answer' => 'again', 'refusal' => '', 'token' => $token, 'lock' => pg_list_run_lock($token), 'head' => $again);
+	pg_assert_same('', pg_list_run_begin($run, null, array(), LIST_IMPORT_RUN_TEST_TOTALS));
+	pg_assert_same(array('line' => 2, 'cells' => array(2 => 'Şule')), pg_list_run_next($run));
+	pg_assert_same(array(array(), 2), array($run['totals']['problems'], pg_list_run_head($token)['total']));
+	pg_assert_same(null, pg_list_run_again_head($token), 'and they are the run\'s own now');
+	list_import_run_test_cut($run);
+
+	pg_list_run_keep_again(array('token' => $token, 'head' => $head), array(2 => array('Ann')), array(0));
+	list_import_run_test_cut(list_import_run_test_begin($token, 'go'));
+	pg_assert_same(null, pg_list_run_again_head($token), 'Continue lets them go');
+	list_import_run_test_clean($token);
+}
+
+// A list of codes is about nobody: an erasure takes only the row that names
+// the address.
+function test_list_import_run_erasure_leaves_codes()
+{
+	$token = list_import_run_test_token('codes');
+	$run = list_import_run_test_begin($token, 'new', array(2 => array('A1', ''), 3 => array('A2', "for\nann@example.com"), 4 => array('A3', '')));
+	$run['head']['kind'] = 'key_codes';
+	pg_file_write_whole(pg_list_run_path($token, 'json'), pg_list_run_line($run['head']));
+	pg_list_run_next($run);
+	pg_list_run_next($run);
+	pg_list_run_note($run, array('=', 'doing', 'change', array(array('id' => 4, 'notes' => "for\nann@example.com"))));
+	list_import_run_test_cut($run);
+	pg_list_run_keep_again($run, array(2 => array('ann@example.com')), array(0));
+
+	pg_list_run_erase_run($token, array('ann@example.com'));
+	pg_assert_same(array('A1', null, 'A3'), array_map(function ($cells) {
+		return $cells[0] ?? null;
+	}, array_values(iterator_to_array(pg_list_run_kept_rows($token)))));
+	pg_assert_false(strpos((string) file_get_contents(pg_list_run_path($token, 'log')), 'ann@'), 'nor what a row was about to change');
+	pg_assert_same(null, pg_list_run_again_head($token), 'the rows of the question are gone');
+	list_import_run_test_clean($token);
+}
+
+// A form changed while the import stood still.
+function test_list_import_run_fills_the_fields_it_began_with()
+{
+	$columns = array('name', 'city', 'phone', 'note');
+	$before = array(0 => 11, 1 => 12, 3 => 14);
+	$field = function ($id, $key) {
+		return array('id' => (string) $id, 'key' => $key);
+	};
+
+	$same = pg_list_run_form_fields(array('fields' => array($field(11, 0), $field(12, 1), $field(14, 3))), $before, $columns);
+	pg_assert_same(array(3, array()), array(count($same['fields']), $same['lost']));
+
+	$changed = pg_list_run_form_fields(array('fields' => array($field(11, 0), $field(15, 1), $field(13, 2))), $before, $columns);
+	pg_assert_same(array('11'), array_column($changed['fields'], 'id'), 'a new field of the name is not the one that was filled, and the column left out stays out');
+	pg_assert_same(array('city', 'note'), $changed['lost'], 'both are named');
+}
+
+/** What tests/helpers/list_import_records_run.php answers, null without pdo_sqlite. */
+function list_import_run_test_records()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/list_import_records_run.php') . ' 2>&1', $lines);
+	$got = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($got), 'the run answers: ' . implode(' ', $lines));
+
+	return $got;
+}
+
+function test_list_import_run_does_a_cut_row_over_once()
+{
+	$got = list_import_run_test_records();
+
+	if (!$got) {
+		return;
+	}
+
+	// Whether the row is over, codes counted as added, as changed.
+	pg_assert_same(array(
+		'nothing written'       => array(false, 0, 0),
+		'before the insert'     => array(false, 0, 0),
+		'before its note'       => array(true, 1, 0),
+		'somebody else\'s'      => array(false, 0, 0),
+		'before it is counted'  => array(true, 1, 0),
+		'counted'               => array(true, 1, 0),
+		'deleted meanwhile'     => array(true, 1, 0),
+		'before the update'     => array(false, 0, 0),
+		'after the update'      => array(true, 0, 1),
+		'used after the update' => array(true, 0, 1),
+	), $got['key_codes']);
+
+	// The form's id, how many there are, whether an old id's history was
+	// taken away, the answers stored before.
+	pg_assert_same(array(
+		'a new row'         => array(1, 1, 1, array()),
+		'before the insert' => array(1, 1, 1, array()),
+		'before its note'   => array(9, 1, 1, array(3 => 1, 4 => 2)),
+		'noted'             => array(9, 1, 0, array(3 => 1, 4 => 2)),
+		'deleted meanwhile' => array(0, 0, 0, array()),
+	), $got['forms']);
 }

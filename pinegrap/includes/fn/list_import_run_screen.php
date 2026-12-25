@@ -31,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php');
  */
 function pg_list_run_choices(array $post)
 {
-    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'list_run', 'list_run_answer')));
+    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'saved_once_key', 'list_run', 'list_run_answer')));
 }
 
 /**
@@ -131,6 +131,8 @@ function pg_list_run_answer($kind, $user)
         $_POST = $head['post'] + array('token' => (string) ($_POST['token'] ?? ''));
     }
 
+    // A form's fields are read from the request as a whole.
+    $_REQUEST = $_POST + $_REQUEST;
     unset($head['token'], $head['done'], $head['time']);
 
     return array('answer' => $answer, 'refusal' => '', 'token' => $token, 'lock' => $lock, 'head' => $head);

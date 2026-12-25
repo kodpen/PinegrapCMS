@@ -34,7 +34,7 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 
 ## How was it tried?
 - Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued and compared with an uncut run. Two such trials on one database at once give false differences.
-- The Site API has no import of contacts or users. Products, submitted forms and key codes do not go on this way.
+- The Site API has no import of contacts or users. Key codes and submitted forms go on too: `list-import-key-codes-and-forms.md`. Import Products does not.
 
 Tests: `tests/list_import_run_test.php`.
 

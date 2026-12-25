@@ -184,7 +184,7 @@ function test_collections_rows_api_import_skips_the_rows_cell()
 	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
 	$map = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 	pg_assert_contains('return pg_coll_is_rows_field($field[\'id\'], $rows_kinds);', $map, 'the column is matched');
-	pg_assert_contains('foreach (pg_submitted_form_import_notes($map) as $note)', $import, 'the import names it');
+	pg_assert_contains('$notes = pg_submitted_form_import_notes($map);', $import, 'the import names it');
 	pg_assert_contains('These columns fill a rows field and are left out', $map);
 }
 
