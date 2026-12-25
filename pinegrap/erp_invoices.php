@@ -504,9 +504,9 @@ foreach ($invoices as $invoice) {
     $output_counter_actions = '';
 
     if (($filter === 'counter_paid') && $can_record_counter) {
-        $output_counter_actions = '<a class="btn btn-sm btn-text theme-secondary" href="add_erp_receipt.php?direction=collection&amp;invoice_id=' . $id . '" title="' . h(erp_record_receipt_label('sales')) . '" aria-label="' . h(erp_record_receipt_label('sales')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i></a>'
+        $output_counter_actions = '<a class="pg-icon-button" href="add_erp_receipt.php?direction=collection&amp;invoice_id=' . $id . '" title="' . h(erp_record_receipt_label('sales')) . '" aria-label="' . h(erp_record_receipt_label('sales')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i></a>'
             . (((int) $invoice['paid_total'] === 0)
-                ? '<button type="submit" form="erp_counter_not_taken" name="counter_invoice_id" value="' . $id . '" class="btn btn-sm btn-text theme-warning" title="' . h(lang('The money was not taken')) . '" aria-label="' . h(lang('The money was not taken')) . '" data-confirm-content="'
+                ? '<button type="submit" form="erp_counter_not_taken" name="counter_invoice_id" value="' . $id . '" class="pg-icon-button" title="' . h(lang('The money was not taken')) . '" aria-label="' . h(lang('The money was not taken')) . '" data-confirm-content="'
                     . h(lang(array('string' => 'Was no money taken at the counter for invoice {var:1}? The amount is owed again, and overdue reminders can go out for it. Access the sale opened stays open.', 'vars' => array((string) $invoice['full_number'])))) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>'
                 : '');
     }
