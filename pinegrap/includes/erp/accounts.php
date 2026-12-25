@@ -1367,12 +1367,19 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
  * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
  *
+ * With 'groups' the contacts $user_id may open are searched and answered as
+ * with 'all', every other one as with 'names'; a phone number finds such a
+ * contact too when it is the whole number, however either is written.
+ *
  * @param string $query
  * @param int    $limit
- * @param string $scope  erp_contact_search_scope()
- * @return array  Rows: id, name, company, account_id; with 'all' also email, phone, city
+ * @param string $scope    erp_contact_search_scope()
+ * @param int    $user_id  whose contact groups 'groups' asks; without one no
+ *                         contact is answered with its details
+ * @return array  Rows: id, name, company, account_id; with 'all', and for the
+ *                person's own contacts with 'groups', also email, phone, city
  */
-function erp_contact_search($query, $limit = 15, $scope = 'names')
+function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
 {
     $query = trim((string) $query);
 
@@ -1380,27 +1387,53 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
         return array();
     }
 
-    $all = ($scope === 'all');
+    $groups = ($scope === 'groups');
+    $details = $groups || ($scope === 'all');
+    $phones = array('c.mobile_phone', 'c.business_phone', 'c.home_phone');
 
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
+    $details_sql = $details
+        ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql($phones, $query)
+        : '';
+    $reach_sql = '';
+
+    if ($groups) {
+        $reach_sql = pg_contact_owner_sql((int) $user_id, 'c.id');
+        $details_sql = "(" . $reach_sql . " AND (" . $details_sql . "))";
+        $digits = pg_phone_search_national($query);
+
+        // The digits in their order are asked first: taking the separators
+        // out of every stored number is dear (pg_phone_search_or_sql()).
+        foreach (($digits !== '') ? $phones : array() as $column) {
+            $details_sql .= " OR (" . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
+                . pg_order_report_same_phone_sql(pg_sms_number_sql($column), $query) . ")";
+        }
+    }
+
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
+            . ($details ? " OR " . $details_sql : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
     $results = array();
 
     foreach ($rows as $row) {
-        // With 'names' the row holds no e-mail address, so the name of a
-        // contact that has nothing else is its number.
+        $open = $details && (!$groups || ((int) $row['in_reach'] === 1));
+
+        // Without its details the row holds no e-mail address, so the name of
+        // a contact that has nothing else is its number.
+        if (!$open) {
+            unset($row['email_address']);
+        }
+
         $name = pg_contact_heading_name($row);
 
         $result = array(
@@ -1410,7 +1443,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
             'account_id' => (int) $row['account_id'],
         );
 
-        if ($all) {
+        if ($open) {
             $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
             $result['email'] = trim((string) $row['email_address']);
             $result['phone'] = pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $query);
@@ -1427,19 +1460,23 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
  * What a viewer may read of contacts from the ERP. Every ERP place that
  * searches, lists or reads a contact for the screen asks this.
  *
- * all    with the contacts right (validate_contacts_access()): names,
- *        companies, e-mail addresses and phone numbers, answered with the
- *        details
- * names  an ERP clerk without it: names and companies, nothing else
+ * all    from the manager role up: names, companies, e-mail addresses and
+ *        phone numbers, answered with the details
+ * groups the search of a person with the user role and the contacts right
+ *        (validate_contacts_access()): the contacts of the groups given to
+ *        them (pg_contact_owner_sql()) as 'all', every other one as 'names'
+ * names  an ERP clerk without the contacts right: names and companies,
+ *        nothing else
  * none   the read-only accountant, who cannot link a contact, and anybody
  *        without the ERP right
  *
  * Asked about one contact, a contact linked to an account is 'all' for
- * everybody with the ERP right: it is that account's own person.
+ * everybody with the ERP right: it is that account's own person. Any other
+ * is 'all' for who may open it and 'names' for who may not, never 'groups'.
  *
  * @param array|null $user        validate_user() row, or null for the viewer
  * @param int        $contact_id  the contact to be read, 0 for the search
- * @return string  'all', 'names' or 'none'
+ * @return string  'all', 'groups', 'names' or 'none'
  */
 function erp_contact_search_scope($user = null, $contact_id = 0)
 {
@@ -1463,7 +1500,15 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
         return 'none';
     }
 
-    return validate_contacts_access($user, true) ? 'all' : 'names';
+    if (!validate_contacts_access($user, true)) {
+        return 'names';
+    }
+
+    if ((int) $contact_id <= 0) {
+        return 'groups';
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $contact_id . "' AND " . pg_contact_owner_sql((int) $user['id'], 'contacts.id')) > 0) ? 'all' : 'names';
 }
 
 /**

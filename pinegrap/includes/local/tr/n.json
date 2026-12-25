@@ -1774,6 +1774,7 @@
     "No contacts": "Kişi yok",
     "No contacts found.": "Kişi bulunamadı.",
     "No contacts found. Only names and companies are searched.": "Kişi bulunamadı. Yalnızca ad ve firma aranır.",
+    "No contacts found. Outside your contact groups a contact is found by its name, its company or its whole phone number.": "Kişi bulunamadı. Kişi gruplarınızın dışındaki bir kişi adıyla, firmasıyla ya da telefon numarasının tamamıyla bulunur.",
     "No contacts were deleted": "Hiçbir kişi silinmedi",
     "No contacts were merged. Contacts tied to User accounts cannot be merged.": "Hiçbir kişi birleştirilmedi. Kullanıcı hesaplarına bağlı kişiler birleştirilemez.",
     "No content change is waiting.": "Bekleyen içerik değişikliği yok.",

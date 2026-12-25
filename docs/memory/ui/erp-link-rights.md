@@ -21,7 +21,7 @@ module: auth
 - `erp_connected_records_html()` (`includes/erp/connected_records.php`): the contact's row and "Open contact" (`edit_contact.php`) link when `pg_person_contact_open()` admits the viewer, "N order(s)" (`view_orders_for_contact.php`) with the same answer, else a line of text; the user's row (`edit_user.php`) links when `pg_can_open_user()` admits the target role, else its name alone. Form and drawer alike.
 
 ## What does the contact search answer?
-- Names and companies only to a clerk without the contacts right, nothing to the read-only accountant; the linked contact stays shown in full (owner 2026-12-22): `ui/erp-contact-search-rights.md`.
+- Names and companies only of a contact the clerk may not open, nothing to the read-only accountant; the linked contact stays shown in full (owner 2026-12-22): `ui/erp-contact-search-rights.md`.
 
 ## How is it tested?
 - `tests/erp_order_link_test.php`: link with the right, plain text without, the CLI default; the six call sites.

@@ -9,7 +9,7 @@
  *
  * How much of the contact a viewer reads is erp_contact_search_scope()'s
  * answer: a linked contact in full, one not linked yet by its name and
- * company alone without the contacts right.
+ * company alone for a viewer who may not open it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

@@ -5,7 +5,8 @@
  * Tests for the "Connected records" card on the ERP's account
  * (includes/erp/connected_records.php): a contact linked to an account is
  * shown in full to whoever may open the account, one not linked yet by its
- * name and company alone without the contacts right. Also what a new account
+ * name and company alone without the contacts right and outside the contact
+ * groups given to the person. Also what a new account
  * takes from its contact, and the line a link leaves on the audit trail. Run
  * in a PHP process of its own with a fake db layer.
  *
@@ -73,7 +74,8 @@ function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function erp_query($sql) { return true; }
 function erp_edoc_postcode_valid($postcode, $country) { return ($country !== 'TR') || (preg_match('/^\d{5}$/', $postcode) === 1); }
 function validate_contacts_access($user, $only_return = false) { return ($user['role'] < 3) || !empty($user['manage_contacts']); }
-function pg_contact_owner_sql($user_id, $column) { return '1 = 1'; }
+// The contact groups of user 9 hold every contact, those of user 12 none.
+function pg_contact_owner_sql($user_id, $column) { return ((int) $user_id === 9) ? '1 = 1' : '1 = 0'; }
 function pg_can_open_user($user, $target) { return $user['role'] < 3; }
 function pg_contact_picture_address($file_id) { return '/site/face-' . $file_id . '.jpg'; }
 function pg_contact_image_address($image) { return (string) $image; }
@@ -102,6 +104,7 @@ function db_value($sql)
 	if (strpos($sql, 'COUNT(*) FROM countries') !== false) { return 1; }
 	if (strpos($sql, 'FROM countries') !== false) { return 'TR'; }
 	if (strpos($sql, 'information_schema') !== false) { return 20; }
+	if (strpos($sql, '1 = 0') !== false) { return 0; }
 	if (strpos($sql, 'COUNT(*)') !== false) { return count(db_items($sql)); }
 	$row = db_item($sql);
 	preg_match('/SELECT (\w+)/', $sql, $column);
@@ -114,6 +117,7 @@ require PG_FUNCTIONS_DIR . '/includes/erp/connected_records.php';
 $admin = array('id' => 1, 'role' => 0);
 $clerk = array('id' => 9, 'role' => 3, 'manage_erp' => true);
 $clerk_contacts = $clerk + array('manage_contacts' => true);
+$clerk_other_groups = array('id' => 12) + $clerk_contacts;
 $accountant = $clerk + array('manage_erp_readonly' => true);
 $draw = function ($account_id, $contact_id, $user) { return erp_connected_records_html(erp_connected_records($account_id, $contact_id, $user)); };
 $out = null;
@@ -132,7 +136,7 @@ PHP;
 
 function test_erp_connected_records_scope_of_one_contact()
 {
-	$run = erp_connected_records_run('foreach (array("admin", "clerk", "clerk_contacts", "accountant") as $who) { $out[$who] = array(erp_contact_search_scope($$who, 5), erp_contact_search_scope($$who, 6)); } $out["nobody"] = array(erp_contact_search_scope(array("id" => 2, "role" => 3), 5));');
+	$run = erp_connected_records_run('foreach (array("admin", "clerk", "clerk_contacts", "clerk_other_groups", "accountant") as $who) { $out[$who] = array(erp_contact_search_scope($$who, 5), erp_contact_search_scope($$who, 6)); } $out["nobody"] = array(erp_contact_search_scope(array("id" => 2, "role" => 3), 5));');
 
 	if ($run === null) {
 		return;
@@ -141,6 +145,7 @@ function test_erp_connected_records_scope_of_one_contact()
 	pg_assert_same(array('all', 'all'), $run['admin'], 'staff read every contact');
 	pg_assert_same(array('all', 'names'), $run['clerk'], 'a clerk reads the linked contact in full, another by name');
 	pg_assert_same(array('all', 'all'), $run['clerk_contacts'], 'with the contacts right as before');
+	pg_assert_same(array('all', 'names'), $run['clerk_other_groups'], 'a contact outside the person\'s groups by name, a linked one in full');
 	pg_assert_same(array('all', 'none'), $run['accountant'], 'the read-only accountant reads who is linked');
 	pg_assert_same(array('none'), $run['nobody'], 'without the ERP right nothing');
 }
@@ -171,13 +176,13 @@ function test_erp_connected_records_linked_contact_is_shown_in_full()
 
 function test_erp_connected_records_unlinked_contact_is_a_name_and_a_company()
 {
-	$run = erp_connected_records_run('$out = array($draw(71, 6, $clerk), $draw(0, 6, $clerk), $draw(71, 6, $clerk_contacts), $draw(71, 7, $clerk), $draw(71, 6, $accountant), $draw(71, 0, $admin), $draw(71, 99, $admin));');
+	$run = erp_connected_records_run('$out = array($draw(71, 6, $clerk), $draw(0, 6, $clerk), $draw(71, 6, $clerk_contacts), $draw(71, 7, $clerk), $draw(71, 6, $accountant), $draw(71, 0, $admin), $draw(71, 99, $admin), $draw(71, 6, $clerk_other_groups), $draw(70, 5, $clerk_other_groups));');
 
 	if ($run === null) {
 		return;
 	}
 
-	foreach (array($run[0], $run[1]) as $html) {
+	foreach (array($run[0], $run[1], $run[7]) as $html) {
 		pg_assert_contains('<b>Can Demir</b>', $html, 'the name');
 		pg_assert_contains('Mavi Ltd', $html, 'the company');
 		pg_assert_contains('Linked when the account is saved.', $html, 'and that it is not linked yet');
@@ -186,7 +191,8 @@ function test_erp_connected_records_unlinked_contact_is_a_name_and_a_company()
 
 	pg_assert_contains('can@example.test', $run[2], 'with the contacts right the details stand');
 	pg_assert_false(strpos($run[3], 'only@example.test') !== false, 'an e-mail address is not given for a name');
-	pg_assert_same(array('', '', ''), array_slice($run, 4), 'the accountant, no contact, a deleted contact');
+	pg_assert_same(array('', '', ''), array_slice($run, 4, 3), 'the accountant, no contact, a deleted contact');
+	pg_assert_contains('ada@example.test', $run[8], 'the linked contact stands in full outside the groups too');
 }
 
 function test_erp_connected_records_other_accounts_of_the_contact_only()
