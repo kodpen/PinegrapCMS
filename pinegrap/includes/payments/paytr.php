@@ -339,14 +339,17 @@ function pg_payment_paytr_oid_valid($oid)
  * order line with a price, base64 of the JSON. Where the prices hold their
  * tax the basket adds up to the amount charged: the discount, the shipping
  * and a gift card's part are shared over the lines, each then one piece.
+ * Where no line has a price, what is charged is the delivery, the basket's
+ * only row.
  *
- * @param array    $lines  order lines as submit_order.php reads them
- * @param int|null $amount what is charged, hundredths, for prices that hold
- *                         their tax; null for a tax added to them
- * @param string   $today  Y-m-d, today's date when ''
+ * @param array    $lines   order lines as submit_order.php reads them
+ * @param int|null $amount  what is charged, hundredths, for prices that hold
+ *                          their tax; null for a tax added to them
+ * @param string   $today   Y-m-d, today's date when ''
+ * @param int      $charged what is charged, hundredths, in either case
  * @return string
  */
-function pg_payment_paytr_basket($lines, $amount = null, $today = '')
+function pg_payment_paytr_basket($lines, $amount = null, $today = '', $charged = 0)
 {
     $items = array();
 
@@ -377,6 +380,12 @@ function pg_payment_paytr_basket($lines, $amount = null, $today = '')
 
         $name = (($name !== '') ? $name : '-');
         $items[] = array((($line['pieces'] ?? 1) > 1) ? $line['pieces'] . ' x ' . $name : $name, pg_payment_decimal($price), $quantity);
+    }
+
+    $charged = ($amount !== null) ? (int) $amount : (int) $charged;
+
+    if (empty($items) && ($charged > 0)) {
+        $items[] = array(lang('Shipping'), pg_payment_decimal($charged), 1);
     }
 
     return base64_encode((string) json_encode($items));
@@ -499,7 +508,7 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'email'             => $value('billing_email_address'),
         'payment_amount'    => pg_payment_paytr_amount($amount),
         'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array(),
-            (is_array($payment) && !empty($payment['prices_include_tax'])) ? (int) $amount : null),
+            (is_array($payment) && !empty($payment['prices_include_tax'])) ? (int) $amount : null, '', (int) $amount),
         // A single payment unless the store allows instalments; the token
         // hash covers both fields.
         'no_installment'    => ($installments > 0) ? '0' : '1',

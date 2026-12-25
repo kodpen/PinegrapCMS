@@ -440,6 +440,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('ecommerce_tax_by_country', post_value('ecommerce_tax_by_country') ? '1' : '');
     }
 
+    // Free products ordered on their own: the same, '1' on, no row off.
+    if (post_value('ecommerce_free_products_alone_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
+    }
+
     // The bonus on refunds given as store credit: a config_text row, '' is
     // none.
     if (array_key_exists('credit_refund_bonus', $_POST)) {

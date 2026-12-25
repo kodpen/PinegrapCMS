@@ -3121,7 +3121,8 @@ function submit_order($type) {
                         // If there is not a gift card discount and not a surcharge, then prepare to send optional details.
                         // We can't send this data if there is a gift card discount or surcharge, because PayPal returns an error:
                         // "The totals of the cart item amounts do not match order amounts."
-                        if (($gift_card_discount == 0) && ($surcharge == 0)) {
+                        // Goods that come to nothing send the total alone too: PayPal takes no item total of zero.
+                        if (($gift_card_discount == 0) && ($surcharge == 0) && ($subtotal > $discount)) {
                             $transaction_values['ITEMAMT'] = sprintf("%01.2lf", ($subtotal - $discount) / 100);
                             $transaction_values['SHIPPINGAMT'] = sprintf("%01.2lf", $shipping / 100);
                             // PayPal adds the three up: a tax the items hold is not told apart.
@@ -3576,7 +3577,9 @@ function submit_order($type) {
                 // there is a chance we could add the gift card discount as a line item with a negative amount (i.e. similar to the order discount),
                 // however we have decided not to do that for now because we don't know if that would work and it has not been tested
                 // For example, what if the gift card discounts more than the whole subtotal
-                if (($gift_card_discount == 0) && ($surcharge == 0)) {
+                // Goods that come to nothing (free products, a whole discount) with a delivery to pay
+                // send the total alone as well: PayPal takes no item total of zero.
+                if (($gift_card_discount == 0) && ($surcharge == 0) && ($subtotal > $discount)) {
                     $paypal_express_checkout_order_details .=
                         'PAYMENTREQUEST_0_ITEMAMT=' . sprintf("%01.2lf", ($subtotal - $discount) / 100) . '&' .
                         'PAYMENTREQUEST_0_SHIPPINGAMT=' . sprintf("%01.2lf", $shipping / 100) . '&' .

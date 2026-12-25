@@ -439,6 +439,20 @@ function pg_payment_iyzico_buyer($order, $payment)
 }
 
 /**
+ * The request's price: the goods charged today. iyzico refuses a price of
+ * 0.00, so where the goods cost nothing and the delivery does, the price is
+ * what is to be paid. Pure.
+ *
+ * @param int $subtotal the goods charged today, minor units
+ * @param int $total    the order total without an instalment charge
+ * @return int
+ */
+function pg_payment_iyzico_price($subtotal, $total)
+{
+    return ((int) $subtotal > 0) ? (int) $subtotal : max(0, (int) $total);
+}
+
+/**
  * The basket iyzico is shown: one item per order line charged today, the
  * items adding up to the request's price.
  *
@@ -449,7 +463,8 @@ function pg_payment_iyzico_buyer($order, $payment)
  * first (pg_tax_spread()): a line below zero lowers the others, and in the
  * protected currency the subtotal converted as a whole is shared instead of
  * each unit being converted and rounded on its own. A line whose share comes
- * to nothing is left out.
+ * to nothing is left out. With no line above zero the amount is the delivery
+ * (pg_payment_iyzico_price()), one item of its own.
  *
  * @param array  $lines  order lines as submit_order.php reads them
  * @param int    $amount the request's price in minor units, in the currency
@@ -488,6 +503,17 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
         $item->setPrice(sprintf('%01.2lf', $line_cents / 100));
         $item->setItemType(!empty($line['shippable']) ? \Iyzipay\Model\BasketItemType::PHYSICAL : \Iyzipay\Model\BasketItemType::VIRTUAL);
         $item->setCategory1($description);
+
+        $items[] = $item;
+    }
+
+    if (empty($items) && ((int) $amount > 0)) {
+        $item = new \Iyzipay\Model\BasketItem();
+        $item->setId('shipping');
+        $item->setName(lang('Shipping'));
+        $item->setPrice(sprintf('%01.2lf', $amount / 100));
+        $item->setItemType(\Iyzipay\Model\BasketItemType::VIRTUAL);
+        $item->setCategory1(lang('Shipping'));
 
         $items[] = $item;
     }
@@ -860,15 +886,16 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     // In the protected currency the amounts are converted at today's rate.
     $currency = $settings['currency'];
     $rate = 0.0;
-    $charged_subtotal = $subtotal;
+    $price = pg_payment_iyzico_price($subtotal, $total - $installment_charge);
+    $charged_subtotal = $price;
     $charged_total = $total;
 
     if ($settings['protected_currency'] !== '') {
         $currency = $settings['protected_currency'];
         $rate = (float) $settings['protected_rate'];
 
-        if ($subtotal > 0) {
-            $charged_subtotal = (int) round(($subtotal / 100.0) * $rate * 100);
+        if ($price > 0) {
+            $charged_subtotal = (int) round(($price / 100.0) * $rate * 100);
         }
 
         if ($total > 0) {
@@ -1597,12 +1624,13 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
 
     $total = (int) $amount;
     $subtotal = isset($payment['subtotal']) ? (int) $payment['subtotal'] : 0;
+    $price = pg_payment_iyzico_price($subtotal, $total);
     $conversation_id = pg_payment_iyzico_conversation_id();
 
     $request = new \Iyzipay\Request\CreatePayWithIyzicoInitializeRequest();
     $request->setLocale($settings['locale']);
     $request->setConversationId($conversation_id);
-    $request->setPrice(sprintf('%01.2lf', $subtotal / 100));
+    $request->setPrice(sprintf('%01.2lf', $price / 100));
     $request->setPaidPrice(sprintf('%01.2lf', $total / 100));
     $request->setCurrency($settings['currency']);
     $request->setBasketId(isset($payment['basket_id']) ? (string) $payment['basket_id'] : '');
@@ -1621,7 +1649,7 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
     $shipping->setZipCode(pg_payment_iyzico_order_value($order, 'billing_zip_code'));
     $request->setShippingAddress($shipping);
 
-    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $subtotal));
+    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $price));
     $request->setCallbackUrl(isset($payment['return_url']) ? (string) $payment['return_url'] : '');
 
     $result = \Iyzipay\Model\PayWithIyzicoInitialize::create($request, $options);
