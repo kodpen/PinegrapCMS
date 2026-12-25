@@ -543,7 +543,7 @@ function pg_sync_mysql_timezone()
 
     $done = true;
 
-    db_q("SET time_zone = ?", array((string) date('P')));
+    pg_site_session_zone_set();
 }
 
 /**

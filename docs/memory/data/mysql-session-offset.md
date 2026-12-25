@@ -15,7 +15,11 @@ module: site_time_sql
 - Symptom before (#20725): every request of such a site ended on the database error page, the settings screen too.
 
 ## What is still behind on such a site?
-- `NOW()`, `CURRENT_DATE()` and a plain `FROM_UNIXTIME()` are an hour (Chatham: 45 minutes) behind the site's clock where the server refuses the offset; `pg_site_*_sql()` is right. A date in new SQL comes from PHP or from these helpers.
+- `NOW()`, `CURRENT_DATE()`, `CURRENT_TIME()` and a plain `FROM_UNIXTIME()` are an hour (Chatham: 45 minutes) behind the site's clock where the server refuses the offset; `pg_site_*_sql()` is right. A date in new SQL comes from PHP or from these helpers.
+- What that touches: offers, key codes and shipping methods begin and end late, a shipping method is offered past its cut-off time, scheduled comments and campaigns go out late, a pre-order line's access opens late, refund and ship dates written by SQL.
 - A named zone would be exact, but most hosts have no time zone tables.
+
+## What if a list searches dates in the reader's own zone?
+- `pg_site_time_sql()` with a zone and no `$now` counts from the session's offset. Before, it took the session to be in the reader's zone, so the dates in the search of Gift Cards and Key Codes (`pg_commerce_list_moment_search()`) were the site's, not the ones the reader saw.
 
 Related: docs/memory/visitors/visitor-report-site-time.md, docs/memory/data/site-other-time-zone-hunt.md
