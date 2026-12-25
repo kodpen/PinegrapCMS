@@ -1605,8 +1605,9 @@ function erp_api_quote_answer($quote_id, $status = 200)
 {
     $quote = erp_api_quote_for_write($quote_id);
     $lines = erp_api_quote_lines(array($quote));
+    $answers = erp_quote_answers(array((int) $quote['id']));
 
-    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id'])), $status);
+    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id']), $answers[(int) $quote['id']] ?? array()), $status);
 }
 
 /**

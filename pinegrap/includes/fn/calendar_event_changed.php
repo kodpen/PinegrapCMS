@@ -209,7 +209,8 @@ function pg_calendar_event_messages_waiting($event_id)
 
 /**
  * The start or the end of one date of an event as stored now, read once for each of
- * the messages of a date.
+ * the messages of a date. A whole series starts with its first date that
+ * takes place.
  *
  * @param int    $event_id
  * @param int    $number
@@ -228,7 +229,7 @@ function pg_calendar_event_date_moment($event_id, $number, $base, $forget = fals
     $key = (int) $event_id . ':' . (int) $number;
 
     if (!isset($events[$key])) {
-        $events[$key] = get_calendar_event((int) $event_id, (int) $number);
+        $events[$key] = pg_calendar_event_reserved((int) $event_id, (int) $number, $forget);
     }
 
     return pg_calendar_event_base_time($events[$key], $base);

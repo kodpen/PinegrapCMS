@@ -443,8 +443,8 @@ function get_order_receipt_content($properties) {
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
                     
-                    // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule fieldset
-                    if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                    // if the line's payment schedule is to be told, then output recurring schedule fieldset
+                    if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
                             $output_recurring_number_of_payments = '[no limit]';
@@ -1734,9 +1734,8 @@ function get_order_receipt_content($properties) {
 
                 $item['recurring_schedule'] = false;
 
-                // If this is a recurring item and the schedule is editable
-                // by the customer, then remember that.
-                if ($item['recurring'] and $item['recurring_schedule_editable_by_customer']) {
+                // If the line's payment schedule is to be told, then remember that.
+                if (pg_order_view_schedule_told($item['recurring'], $item['recurring_schedule_editable_by_customer'], $item['recurring_number_of_payments'])) {
                     $item['recurring_schedule'] = true;
                 }
 

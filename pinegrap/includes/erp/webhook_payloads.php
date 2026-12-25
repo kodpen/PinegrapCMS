@@ -207,7 +207,17 @@ function erp_webhook_event_payloads()
 			'sample' => $quote_sample('open', 0) + array('previous_grand_total' => 212400, 'previous_currency' => 'TRY')
 		),
 		'erp.quote.accepted'  => array('fields' => $quote, 'sample' => $quote_sample('accepted', 0)),
-		'erp.quote.rejected'  => array('fields' => $quote, 'sample' => $quote_sample('rejected', 0)),
+		'erp.quote.rejected'  => array(
+			'fields' => $quote + array(
+				'answered_by' => array('string', 'customer when it was declined through its guest link, else staff.'),
+				'note'        => array('string', 'What the customer wrote declining it, empty for nothing.')
+			),
+			'sample' => $quote_sample('rejected', 0) + array('answered_by' => 'customer', 'note' => 'We found it cheaper elsewhere.')
+		),
+		'erp.quote.change_requested' => array(
+			'fields' => $quote + array('note' => array('string', 'What the customer asks to have changed.')),
+			'sample' => $quote_sample('open', 0) + array('note' => 'Can the second line be ten pieces?')
+		),
 		'erp.quote.cancelled' => array('fields' => $quote, 'sample' => $quote_sample('cancelled', 0)),
 		'erp.quote.reopened'  => array('fields' => $quote, 'sample' => $quote_sample('open', 0)),
 		'erp.quote.invoiced'  => array('fields' => $quote, 'sample' => $quote_sample('invoiced', 318)),

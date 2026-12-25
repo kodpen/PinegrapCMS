@@ -553,9 +553,12 @@ function erp_quote_status_refusal($quote, $to)
  * @param int    $quote_id
  * @param string $to       open | accepted | rejected | cancelled
  * @param int    $user_id
+ * @param string|null $customer_note  What the customer wrote declining the
+ *                         quote through its link ('' for nothing); null for
+ *                         a move of staff
  * @return array ['success' => bool, 'error' => string]
  */
-function erp_quote_set_status($quote_id, $to, $user_id)
+function erp_quote_set_status($quote_id, $to, $user_id, $customer_note = null)
 {
     $quote = erp_quote($quote_id);
 
@@ -603,10 +606,18 @@ function erp_quote_set_status($quote_id, $to, $user_id)
         return array('success' => false, 'error' => ($refusal !== '') ? $refusal : lang('The quote cannot be moved to that status.'));
     }
 
+    if ($to === 'rejected') {
+        erp_event_quote((int) $quote['id'], 'erp.quote.rejected', array(
+            'answered_by' => ($customer_note !== null) ? 'customer' : 'staff',
+            'note' => (string) $customer_note,
+        ));
+
+        return array('success' => true, 'error' => '');
+    }
+
     $events = array(
         'open' => 'erp.quote.reopened',
         'accepted' => 'erp.quote.accepted',
-        'rejected' => 'erp.quote.rejected',
         'cancelled' => 'erp.quote.cancelled',
     );
     erp_event_quote((int) $quote['id'], $events[$to]);

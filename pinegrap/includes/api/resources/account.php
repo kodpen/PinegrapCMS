@@ -920,6 +920,8 @@ function api_notification_subjects() {
 		'erp_low_stock' => array('product', 'product_id'),
 		'erp_profit_loss' => array('product', 'product_id'),
 		'erp_quote_signed' => array('erp_quote', 'form_id'),
+		'erp_quote_declined' => array('erp_quote', 'form_id'),
+		'erp_quote_change' => array('erp_quote', 'form_id'),
 		'workspace'     => array('workspace_inbox', 'reference_id')
 	);
 

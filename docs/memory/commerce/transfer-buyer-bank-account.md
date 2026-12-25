@@ -26,7 +26,9 @@ module: transfer_buyer_account
 - In a custom layout the box comes with the system part at the end of the form; the script moves it under the method's radio, or above the last purchase button when the method is the only one.
 
 ## Which doors do not say it yet?
-- The designed one-page checkout (`includes/fn/widgets_express_order.php`) and the classic Express Order page (`get_express_order.php`), whose files other work held: each needs `pg_transfer_checkout_label()` for the name and `pg_transfer_checkout_html()` for the box. Their orders' pages and e-mails say it.
+- The classic Express Order page (`get_express_order.php`): it needs `pg_transfer_checkout_label()` for the name and `pg_transfer_checkout_html()` for the box. Its orders' pages and e-mails say it.
+- The designed one-page checkout says it since #20559 (`_eo_transfer_box_html()`, under the methods and outside the box that is redrawn).
+- A shop whose country has no IBAN (Canada, the United States, Australia, India) cannot save its account number, so its buyer reads nothing: an issue, see [[new-shop-first-week-hunt]].
 
 Tests: `tests/transfer_buyer_account_test.php`.
 
