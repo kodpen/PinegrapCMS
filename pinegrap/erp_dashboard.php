@@ -84,6 +84,15 @@ if (function_exists('erp_profit_report')) {
             'bi-graph-up', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7),
             ($month_net < 0) ? 'fg-danger' : '', 'violet');
 
+    // Goods thrown away or missing: drawn only in a month that has some.
+    $month_lost = (int) $month_report['totals']['goods_lost'];
+
+    if ($month_lost !== 0) {
+        $cards_month[] = $card(lang('Goods lost this month'), erp_money_out($month_lost),
+            ($month_lost > 0) ? lang('Already off the profit') : lang('More was found than lost'),
+            'bi-box-arrow-down', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
+    }
+
     if (erp_expenses_ready()) {
         $month_expenses = $month_report['expenses']['total'];
         $expenses_open = erp_expense_unpaid_summary();
