@@ -1,6 +1,6 @@
 ---
 name: order-line-proofs-model
-description: The model of an order line's proofs (order_item_proofs, products.proof_required, includes/fn/order_proofs.php): versions, states and moves, when a line or an order waits, the signed link, the switch "Needs a proof before it is made"
+description: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made"
 module: order_proofs
 ---
 
