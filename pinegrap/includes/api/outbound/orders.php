@@ -1156,6 +1156,8 @@ function mp_order_date($package, $now) {
 // the map row.
 function mp_order_write($account, $package, $map_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
 	$lines = isset($package['lines']) ? (array)$package['lines'] : array();
 
 	if (!$lines) {
@@ -1309,6 +1311,15 @@ function mp_order_write($account, $package, $map_id) {
 
 		// A bundle line keeps the contents it was sold with against its row.
 		$matched[$index]['order_item_id'] = (int) mysqli_insert_id(db::$con);
+
+	}
+
+	// This order never passes the checkout's completion, so its lines get the
+	// proof mark of their products here, once: a known package comes back
+	// without this function. One that already left waits for nothing.
+	if (mp_order_stage($account, $package) === 'open') {
+
+		pg_order_proof_mark_lines($order_id);
 
 	}
 

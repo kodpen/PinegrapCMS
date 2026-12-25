@@ -179,6 +179,32 @@ function test_order_proofs_every_door_marks_the_lines()
 	pg_assert_false(strpos($read('includes/fn/order_reorder.php') . $read('order_history_reorder.php'), 'proof_required') !== false, 'a copy takes no mark of the old line');
 }
 
+// A marketplace order is written complete, so its import marks the lines it
+// has just written: once, and only of a package still to be sent.
+function test_order_proofs_marketplace_import()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php'));
+
+	preg_match_all('/^function (\w+)\(.*?^\}/ms', $source, $functions);
+	$bodies = array_combine($functions[1], $functions[0]);
+	$calls = function ($name) use ($bodies) {
+		return array_keys(array_filter($bodies, function ($body, $function) use ($name) {
+			return ($function !== $name) && (strpos($body, $name . '(') !== false);
+		}, ARRAY_FILTER_USE_BOTH));
+	};
+
+	pg_assert_same(array('mp_order_write'), $calls('pg_order_proof_mark_lines'), 'where the lines are inserted');
+	pg_assert_same(array('mp_import_claimed'), $calls('mp_order_write'), 'an order is written once: a later sync of it applies its status only');
+
+	$claimed = $bodies['mp_import_claimed'];
+	pg_assert_true(strpos($claimed, "=== 'cancelled'") < strpos($claimed, 'mp_order_write('), 'a cancelled package writes no order');
+
+	$write = $bodies['mp_order_write'];
+	$mark = strpos($write, "if (mp_order_stage(\$account, \$package) === 'open') {\n\n\t\tpg_order_proof_mark_lines(\$order_id);");
+	pg_assert_true($mark > strpos($write, 'INSERT INTO order_items'), 'a package already sent is not marked');
+	pg_assert_true($mark < strpos($write, 'mp_order_take_stock('));
+}
+
 function test_order_proofs_go_with_the_order()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
