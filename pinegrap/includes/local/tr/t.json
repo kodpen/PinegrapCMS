@@ -5114,6 +5114,7 @@
     "The featured items in their places. Drag an item by its handle, or use the arrow keys on it, to move it; clear its box to take it off the list.": "Öne çıkan öğeler yerlerine göre sıralı. Bir öğeyi taşımak için tutamağından sürükleyin ya da üzerindeyken ok tuşlarını kullanın; listeden çıkarmak için kutusunu boşaltın.",
     "The fee cannot be more than the sum of the payments.": "Kesinti, ödemelerin toplamından fazla olamaz.",
     "The fee in writing": "Yazılı ücret",
+    "The fee is paid, but the sender did not get what this form gives. Give it by hand.": "Ücret ödendi, ancak gönderen bu formun verdiklerini almadı. Elle verin.",
     "The fee of a designed form's record was paid": "Tasarlanmış bir formun kaydının ücreti ödendi",
     "The fee of a first visit. With a private insurer we send the bill to them; ask at reception what your policy covers.": "İlk muayene ücreti. Özel sigortanız varsa faturayı onlara göndeririz; poliçenizin neleri kapsadığını danışmaya sorun.",
     "The fee of {var:1} was not recorded: the receipts of these orders put {var:2} into the till.": "{var:1} tutarındaki kesinti kaydedilmedi: bu siparişlerin tahsilatlarıyla kasaya {var:2} girdi.",

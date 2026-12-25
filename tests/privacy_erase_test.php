@@ -179,7 +179,7 @@ function test_privacy_erase_tables_are_pinned()
 			'ws_flow_runs_open' => array('status' => 'cancelled'),
 			'ws_flow_runs' => array('subject_type' => '', 'subject_id' => 0, 'context' => ''),
 			'form_data_cells' => array('data' => ''),
-			'kept_forms' => array('user_id' => 0, 'contact_id' => 0, 'ip_address' => 0, 'tracking_code' => '', 'affiliate_code' => '', 'http_referer' => '', 'quiz_score' => 0, 'address_name' => ''),
+			'kept_forms' => array('user_id' => 0, 'contact_id' => 0, 'ip_address' => 0, 'tracking_code' => '', 'affiliate_code' => '', 'http_referer' => '', 'quiz_score' => 0, 'gives_waiting' => null, 'address_name' => ''),
 			'ws_wtable_cells' => array('cells' => ''),
 			'ws_wtable_bin_cells' => array('cells' => ''),
 			'bookings' => array('name' => '{name}', 'email' => '{token}', 'phone' => '', 'notes' => '', 'manage_token' => '', 'user_id' => 0),

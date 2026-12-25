@@ -8792,17 +8792,19 @@ function pg_cf_quiz_passed($score, $need)
 }
 
 /**
- * Whether a contact comes from submissions of a quiz that did not pass: it
- * was made by at least one, and by none that passed. Pure.
+ * Whether a contact comes from submissions of a form that gave nothing: it was
+ * made by at least one, and each did not pass the quiz or waits for its fee.
+ * Pure.
  *
- * @param array $makers the submissions that made the contact (quiz_score)
+ * @param array $makers the submissions that made the contact (quiz_score, and
+ *                      waits when the fee is owed)
  * @param int   $need   the form's pass percentage, 0 for none
  * @return bool
  */
 function pg_cf_quiz_only_failed($makers, $need)
 {
     foreach ((array) $makers as $maker) {
-        if (pg_cf_quiz_passed($maker['quiz_score'], $need)) {
+        if (empty($maker['waits']) && pg_cf_quiz_passed($maker['quiz_score'], $need)) {
             return false;
         }
     }
@@ -8812,9 +8814,9 @@ function pg_cf_quiz_only_failed($makers, $need)
 
 /**
  * Whether an e-mail address is a contact already, for an offer given to new
- * or to existing contacts. A contact that only a failed submission of the
- * same quiz made does not count, so failing first changes nothing for the
- * submission that passes. The audit trail tells which submission made a
+ * or to existing contacts. A contact that only failed or unpaid submissions of
+ * the same form made does not count, so trying first changes nothing for the
+ * submission that passes and is paid. The audit trail tells which submission made a
  * contact; without its line the contact counts.
  *
  * @param string $email_address
@@ -8826,14 +8828,19 @@ function pg_cf_quiz_address_known($email_address, $page_id, $need)
 {
     $contacts = (array) db_items("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $email_address));
 
-    if (((int) $need <= 0) || !pg_audit_ready()) {
+    $paid = pg_form_payment_ready() && pg_schema_has('forms', 'gives_waiting');
+
+    if ((((int) $need <= 0) && !$paid) || !pg_audit_ready()) {
         return (bool) $contacts;
     }
+
+    // An unpaid submission keeps what it gives (pg_form_gives_keep()).
+    $waits = $paid ? "((forms.paid_at = 0) AND (forms.gives_waiting IS NOT NULL))" : "0";
 
     foreach ($contacts as $contact) {
         // The contact is made within the request that stored the submission.
         $makers = (array) db_items(
-            "SELECT forms.quiz_score FROM audit_log
+            "SELECT forms.quiz_score, " . $waits . " AS waits FROM audit_log
             INNER JOIN forms ON (forms.contact_id = audit_log.entity_id)
                 AND (audit_log.created_at BETWEEN forms.submitted_timestamp AND forms.submitted_timestamp + 60)
             WHERE (audit_log.entity_type = 'contact')
