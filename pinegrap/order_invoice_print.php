@@ -182,7 +182,7 @@ $order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 // Billing one-liner blocks
 $billing_lines = array_merge(
     pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
-    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
+    array_filter(array((string)$order['billing_phone_number'], pg_privacy_shown_address($order['billing_email_address'])), 'strlen')
 );
 
 // The state the order page shows: an unpaid order awaits its payment.
