@@ -30,7 +30,7 @@ module: returns, store_credit_refunds, subscription_renewal, ecommerce
 ## Which places still count in hundredths?
 - The places of issue #19916 are done: `whole-units-gift-card-credit-invoice.md`.
 - So are a renewal's split, an expense's VAT, the cash forecast, points taken back, a typed part refund and a part return of a typed price: `whole-units-renewal-expense-points-refund.md`.
-- Left: the home value of a foreign document in a yen shop (`erp_to_base()`); why is in the same file.
+- And the home value of a foreign document in a yen shop: `erp/erp-home-figures-whole-units.md`.
 - A fraction typed on the panel is refused: `typed-whole-amounts.md`. The unit price of a hand-made ERP invoice stays as typed.
 
 ## What guards it?

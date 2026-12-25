@@ -1,6 +1,6 @@
 ---
 name: whole-units-renewal-expense-points-refund
-description: A renewal's split, an expense's VAT, the cash forecast, points as credit, a typed part refund and a part return count in the currency's smallest unit; a foreign document's home value not yet
+description: A renewal's split, an expense's VAT, the cash forecast, points as credit, a typed part refund and a part return count in the currency's smallest unit
 module: subscription_renewal, store_credit_points, order_currency, returns
 ---
 
@@ -28,12 +28,7 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 ## A part return of an invoice with a typed price of 333.33 yen?
 - `erp_return_build()` works in whole units as soon as the line's amounts are whole; the unit price stays as typed and price x quantity is rounded once. The last piece takes the rest.
 
-## Why is the home value of a foreign document still in hundredths?
-- $10.05 at 150.5 is booked as 1,512.53 yen by `erp_to_base()`. Rounding inside it would move figures already booked: receipts, store credit, returns, remainders and the VAT report work an invoice's home value out again and compare it with the stored one, so 47 hundredths would be posted as an exchange difference.
-- It also converts into other currencies than the home one (`erp_order_profit_from_base()`, `erp_order_profit_deduction_convert()`, a payment service's fee), where the shop's step is the wrong one.
-- So an expense's and a cheque's home value, and the forecast's of a foreign document, keep hundredths too.
-
 ## Tests?
 - `tests/currency_step_test.php`: USD, EUR, KWD and JPY for each place; the preview runs there under Node beside the server's figures.
 
-Related: docs/memory/commerce/order-part-whole-units.md, docs/memory/commerce/whole-units-gift-card-credit-invoice.md
+Related: docs/memory/commerce/order-part-whole-units.md, docs/memory/commerce/whole-units-gift-card-credit-invoice.md, docs/memory/erp/erp-home-figures-whole-units.md

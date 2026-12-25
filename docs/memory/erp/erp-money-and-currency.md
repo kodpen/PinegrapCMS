@@ -11,7 +11,7 @@ description: ERP money storage (integer minor units), the single rounding point 
 ## What is the home currency?
 - The store's main currency, not `'TRY'`: the ERP follows `BASE_CURRENCY_CODE` (`erp_base_currency()`, `includes/erp/fx.php`). Pinegrap installs worldwide; no country-specific rate source or tax rule enters the core.
 - Converted columns are `*_base` (`amount_base`, `grand_total_base`; renamed from `*_try` before 2026.4.4 shipped, migration 4.49).
-- Convert with `erp_to_base($kurus, $rate)`; rate = home currency per 1 unit of document currency. Whether to: `erp_document_in_base()`, not the code (`commerce/base-currency-move-erp.md`).
+- Convert a booked value with `erp_home_value()` (`erp-home-figures-whole-units.md`); rate = home currency per 1 unit of document currency. Whether to: `erp_document_in_base()`, not the code (`commerce/base-currency-move-erp.md`).
 - Display with `erp_money_out_currency($kurus, $code)` (symbol from `currencies`, read only for another currency); the visitor currency rate is NOT applied. `erp_money_out()` is its home-currency wrapper. Separators and other formats: erp-number-input-and-display.
 
 ## How is foreign currency switched on?
