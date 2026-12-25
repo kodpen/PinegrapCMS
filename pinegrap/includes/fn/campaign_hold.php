@@ -4,7 +4,8 @@
  *
  * A scheduled message whose time has passed: a bulk campaign more than a day
  * late is held for a person's answer, a message set to go before an event is
- * closed once the event has begun.
+ * closed once the event has begun. One whose scheduler may not send it is held
+ * too (email_campaign_right.php); how a held one is told and asked is here.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 
 // How late a bulk campaign may still go out by itself.
 if (!defined('PG_CAMPAIGN_LATE_SECONDS')) {
@@ -193,14 +195,25 @@ function pg_email_campaigns_hold_late($now, $log_user)
  * @param int    $late     seconds
  * @param array  $counts   sent, waiting
  * @param string $log_user
+ * @param string $reason    why its scheduler may not send it, '' when it is late
+ * @param int    $scheduler
  * @return void
  */
-function pg_campaign_held_tell($channel, $id, $name, $maker, $late, $counts, $log_user)
+function pg_campaign_held_tell($channel, $id, $name, $maker, $late, $counts, $log_user, $reason = '', $scheduler = 0)
 {
-    log_activity(lang(array(
-        'string' => 'Campaign "{var:1}" was not sent by itself: its start time was {var:2} ago. {var:3} sent, {var:4} waiting for "Send now" or "Cancel".',
-        'vars'   => array($name, pg_campaign_late_label($late), (int) $counts['sent'], (int) $counts['waiting']),
-    )), $log_user);
+    if ($reason !== '') {
+        $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $scheduler . "'");
+
+        log_activity(lang(array('string' => 'Campaign "{var:1}" is on hold and was not sent.', 'vars' => array($name)))
+            . ' ' . pg_email_campaign_held_text($reason)
+            . (($username !== '') ? ' ' . lang(array('string' => 'Scheduled by: {var:1}.', 'vars' => array($username))) : '')
+            . ' ' . pg_campaign_held_progress($counts['sent'], $counts['waiting']), $log_user);
+    } else {
+        log_activity(lang(array(
+            'string' => 'Campaign "{var:1}" was not sent by itself: its start time was {var:2} ago. {var:3} sent, {var:4} waiting for "Send now" or "Cancel".',
+            'vars'   => array($name, pg_campaign_late_label($late), (int) $counts['sent'], (int) $counts['waiting']),
+        )), $log_user);
+    }
 
     include_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
@@ -212,14 +225,14 @@ function pg_campaign_held_tell($channel, $id, $name, $maker, $late, $counts, $lo
 
     $targets = array(0);
 
-    if (($maker > 0) && ((int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $maker . "' AND user_role = '3' AND user_manage_emails = 'yes'") > 0)) {
+    if (($maker > 0) && ((int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $maker . "' AND user_role = '3' AND user_manage_emails = 'yes'") > 0) && !pg_user_id_is_disabled($maker)) {
         $targets[] = (int) $maker;
     }
 
     foreach ($targets as $target) {
         db_q("INSERT INTO notifications (action, type, title, order_total, target_user_id, reference_id, user, readed, timestamp)
             VALUES ('campaign_held', 'warning', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-            array(mb_substr($name, 0, 250), implode(':', array($channel, (int) $late, (int) $counts['sent'], (int) $counts['waiting'])), (string) $target, (string) (int) $id));
+            array(mb_substr($name, 0, 250), implode(':', array_merge(array($channel, (int) $late, (int) $counts['sent'], (int) $counts['waiting']), ($reason !== '') ? array($reason) : array())), (string) $target, (string) (int) $id));
     }
 }
 
@@ -272,7 +285,7 @@ function pg_campaign_held_progress($sent, $waiting)
  */
 function pg_campaign_held_bell_display($notification)
 {
-    $parts = explode(':', (string) ($notification['order_total'] ?? '')) + array('email', 0, 0, 0);
+    $parts = explode(':', (string) ($notification['order_total'] ?? '')) + array('email', 0, 0, 0, '');
 
     // The automatic e-mails that wait for the job have one line together.
     if ($parts[0] === 'auto') {
@@ -285,21 +298,31 @@ function pg_campaign_held_bell_display($notification)
         'title'       => lang(array('string' => 'Campaign "{var:1}" waits for your answer', 'vars' => array((string) ($notification['title'] ?? '')))),
         // The numbers first: the drawer cuts the text after two lines.
         'description' => pg_campaign_held_progress((int) $parts[2], (int) $parts[3])
-            . ' ' . lang(array('string' => 'Its start time was {var:1} ago, so it was not sent by itself. Send it now or cancel it.', 'vars' => array(pg_campaign_late_label((int) $parts[1])))),
+            . ' ' . (($parts[4] !== '')
+                ? pg_email_campaign_held_text($parts[4]) . ' ' . lang('Send it now, schedule it again or cancel it.')
+                : lang(array('string' => 'Its start time was {var:1} ago, so it was not sent by itself. Send it now or cancel it.', 'vars' => array(pg_campaign_late_label((int) $parts[1]))))),
         'url'         => (($parts[0] === 'sms') ? 'edit_sms_campaign.php?id=' : 'edit_email_campaign.php?id=') . (int) ($notification['reference_id'] ?? 0),
     );
 }
 
 /**
- * What the edit screen asks about a paused bulk campaign whose start time is
- * more than a day ago; null when there is nothing to ask.
+ * What the edit screen asks about a paused bulk campaign that is held for its
+ * scheduler's right, or whose start time is more than a day ago; null when
+ * there is nothing to ask.
  *
  * @param array $campaign  id, type, status, start_time
  * @param int   $now
- * @return array|null late (seconds), sent, waiting
+ * @return array|null late (seconds), sent, waiting; reason in place of late
+ *                    for one held for the right
  */
 function pg_email_campaign_held($campaign, $now)
 {
+    $reason = pg_email_campaign_held_reason($campaign['id'] ?? 0, $campaign['status'] ?? '');
+
+    if ($reason !== '') {
+        return array('reason' => $reason) + pg_email_campaign_hold_counts((int) $campaign['id']);
+    }
+
     $start = pg_messages_campaign_start_time($campaign['start_time'] ?? '');
 
     if ((($campaign['type'] ?? '') !== 'manual') || (($campaign['status'] ?? '') !== 'paused') || !pg_campaign_too_late($start, $now)) {
@@ -357,7 +380,7 @@ function pg_email_campaign_held_answer($id, $answer, $user_id, $now)
         return false;
     }
 
-    pg_campaign_held_bell_clear('email', $id);
+    pg_email_campaign_held_clear($id);
 
     return true;
 }
@@ -488,19 +511,26 @@ function pg_email_campaign_held_bells_prune()
  *
  * @param string $action  the screen's address
  * @param int    $id
- * @param array  $held    late, sent, waiting
+ * @param array  $held    late or reason, sent, waiting
+ * @param bool   $may_send whether the reader may send it
  * @return string
  */
-function pg_campaign_held_card($action, $id, $held)
+function pg_campaign_held_card($action, $id, $held, $may_send = true)
 {
+    $text = isset($held['reason'])
+        ? lang('This campaign is on hold and does not go out by itself.') . ' ' . pg_email_campaign_held_text($held['reason'])
+        : lang(array('string' => 'This campaign is paused: its start time was {var:1} ago, and a campaign more than 24 hours late is not sent by itself.', 'vars' => array(pg_campaign_late_label($held['late']))));
+    $text .= ' ' . pg_campaign_held_progress($held['sent'], $held['waiting']);
+
     return '<form class="alert theme-warning d-flex gap-3 align-items-start my-5 disable_shortcut" action="' . h($action) . '" method="post">
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . (int) $id . '">
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <div class="flex-grow-1">
-                <p>' . h(lang(array('string' => 'This campaign is paused: its start time was {var:1} ago, and a campaign more than 24 hours late is not sent by itself.', 'vars' => array(pg_campaign_late_label($held['late'])))) . ' ' . pg_campaign_held_progress($held['sent'], $held['waiting'])) . '</p>
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" name="held_answer" value="send" class="pg-button pg-button-fill"><i class="bi bi-send me-1" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>
+                <p>' . h($text) . '</p>' . ($may_send ? '' : '
+                <p>' . h(pg_email_campaign_sender_refused_text()) . '</p>') . '
+                <div class="d-flex flex-wrap gap-2">' . ($may_send ? '
+                    <button type="submit" name="held_answer" value="send" class="pg-button pg-button-fill"><i class="bi bi-send me-1" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>' : '') . '
                     <button type="submit" name="held_answer" value="cancel" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>
                 </div>
             </div>

@@ -2864,7 +2864,7 @@ function api_schema() {
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
 			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
-			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today.',
+			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today. A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. It is not sent until somebody with the right releases it.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),

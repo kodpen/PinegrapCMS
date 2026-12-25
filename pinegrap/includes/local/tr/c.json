@@ -332,6 +332,7 @@
     "Camp for the night, and the quietest lake I know.": "Gece için kamp ve bildiğim en sessiz göl.",
     "Camp shop": "Kamp marketi",
     "Campaign": "Kampanya",
+    "Campaign \"{var:1}\" is on hold and was not sent.": "\"{var:1}\" kampanyası beklemede ve gönderilmedi.",
     "Campaign \"{var:1}\" waits for your answer": "\"{var:1}\" kampanyası yanıtınızı bekliyor",
     "Campaign \"{var:1}\" was not sent by itself: its start time was {var:2} ago. {var:3} sent, {var:4} waiting for \"Send now\" or \"Cancel\".": "\"{var:1}\" kampanyası kendiliğinden gönderilmedi: başlangıç zamanının üzerinden {var:2} geçmiş. Gönderilen: {var:3}, \"Şimdi gönder\" ya da \"İptal Et\" yanıtını bekleyen: {var:4}.",
     "Campaign %": "Kampanya %",

@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The window is drawn once and its script sends the next batches through the
@@ -141,6 +142,12 @@ if ($send_refusal !== '') {
     output_error_in_popup(h($send_refusal));
 }
 $already_complete = ($status == 'complete');
+
+// Whoever presses Send Campaign is the one who sends it: it goes with their
+// right, asked at each batch.
+if (!$already_complete && ($type == 'manual') && (pg_email_campaign_sender_refusal($user['id'], array('id' => $id) + $email_campaign) !== '')) {
+    output_error_in_popup(h(pg_email_campaign_sender_refused_text()));
+}
 
 // A delivery email() refuses is stored as an attempt, as the campaign job
 // does, and the recipient waits out the mail backoff: the next batches skip
