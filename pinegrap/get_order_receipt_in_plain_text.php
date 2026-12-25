@@ -218,7 +218,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     order_items.recurrence_number,
                     products.short_description,
                     products.price as product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.selection_type,
                     products.gift_card,
