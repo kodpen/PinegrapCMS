@@ -18870,6 +18870,12 @@ const StyleDesigner = (function () {
                     var _saSample = _sdShippingAddressSectionSample(_sec, doc);
                     if (_saSample) _hint = _saSample;
                 }
+                // An Order Form row's payment schedule, likewise
+                // (_sdOrderFormSectionSample()).
+                if (!_hasChildren && _getSystemWidgetRegionType(node) === 'order_form') {
+                    var _ofSample = _sdOrderFormSectionSample(_sec, doc);
+                    if (_ofSample) _hint = _ofSample;
+                }
                 if (_hint) {
                     // Canvas decoration: never part of a text edit, never
                     // read back into the node's text.
@@ -22079,6 +22085,7 @@ const StyleDesigner = (function () {
             __height: _sdMeasure(3, 1.2), __height_with_unit: _sdMeasure(3, 1.2, _sdSizeUnit()),
             __minimum_quantity: '1', __maximum_quantity: '10', __preparation_days: '2', __extra_shipping_cost: _sdMoney(0),
             __vat_rate: '20', __payment_period: _sdT('Monthly'), __number_of_payments: '12',
+            __schedule_payments_help: '(' + _sdT('leave blank for no limit') + ')',
             __is_free_shipping: '0', __is_gift_card: '0', __is_donation: '0',
             __empty_message: _sdT('No results found.'), __result_is_featured: '1',
             // A product group's row kind in the listing (browse or select).
@@ -53814,7 +53821,8 @@ const StyleDesigner = (function () {
             ['__image_url',             _sdT('Image URL')],
             ['__image_alt',             _sdT('Image alt text')],
             ['__out_of_stock_message',  _sdT('Out of stock message')],
-            ['__preorder_label',        _sdT('Pre-order note')]
+            ['__preorder_label',        _sdT('Pre-order note')],
+            ['__schedule_payments_help', _sdT('The accepted number of payments')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__cart_url',              _sdT('Cart page address (the link drops when the site has none)')]
@@ -54883,6 +54891,7 @@ const StyleDesigner = (function () {
         if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
         if (_sdShippingMethodOpens(kind, section)) return _sdShippingMethodOpenRow();
         if (_sdShippingAddressOpens(kind, section)) return _sdShippingAddressOpenRow();
+        if (_sdOrderFormOpens(kind, section)) return _sdOrderFormOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
@@ -56330,6 +56339,92 @@ const StyleDesigner = (function () {
             '<label class="form-label">' + esc(_sdT('Select a Country:')) + '</label>' +
             '<select class="form-select"><option>' + esc(_sdT('Filled by the server')) + '</option></select></div></div>' +
             '<div class="small text-body-secondary fst-italic mt-1">' + esc(_sdT('The site lists the countries; the states, the addresses, the chosen address and the Use This Address button follow each choice.')) + '</div>';
+        return box;
+    }
+
+    // ── Order Form: a product's payment schedule ─────────────────────────
+    // The elements that take the row section recurring_schedule's place when
+    // it is opened (pg_of_part()). The server finds each control by its name,
+    // puts the product's id behind it and fills it; the option and the hint
+    // are the canvas's, the site puts its own there.
+    /* @pg-site-output */
+    function _sdOrderFormPart(section) {
+        if (section !== 'recurring_schedule') return [];
+        var field = function (name, label, control, hint) {
+            // The number's star shows by the gateway's rule, so it is an
+            // element of its own in the label's sentence.
+            var caption = (name === 'recurring_number_of_payments')
+                ? _sdPartEl('label', 'form-label small', _sdT('Label'), { text: label + '{var:1}', _sentence: true }, [
+                    _sdPartEl('span', '', _sdT('Required mark'), { text: '*', _bindings: { eo_visible_if: 'schedule_payments_required' } })])
+                : _sdPartEl('label', 'form-label small', _sdT('Label'), { text: label + '*' });
+            return _sdPartEl('div', 'col-sm-4', label, name === 'recurring_start_date' ? { _bindings: { eo_visible_if: 'schedule_start_shown' } } : {},
+                [caption, control].concat(hint || []));
+        };
+        var input = function (name, label) {
+            return _sdPartEl('input', 'form-control form-control-sm', label, { _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: name }] });
+        };
+        var period = _sdT('Frequency'), count = _sdT('Number of Payments'), start = _sdT('Start Date');
+        return [_sdPartEl('fieldset', 'border rounded p-3 mt-2', _sdT('Payment Schedule'), { _bindings: { eo_visible_if: 'has_recurring_schedule' } }, [
+            _sdPartEl('legend', 'fs-6 fw-semibold w-auto px-1', _sdT('Heading'), { text: _sdT('Payment Schedule') }),
+            _sdPartEl('div', 'row g-2', _sdT('Fields'), {}, [
+                field('recurring_payment_period', period,
+                    _sdPartEl('select', 'form-select form-select-sm', period, { _attrs: [{ name: 'name', value: 'recurring_payment_period' }] }, [
+                        _sdPartEl('option', '', _sdT('Option'), { text: _sdT('Filled by the server'), _attrs: [{ name: 'value', value: '' }] })
+                    ])),
+                field('recurring_number_of_payments', count, input('recurring_number_of_payments', count),
+                    [_sdPartEl('div', 'form-text', _sdT('Help'), { text: '(' + _sdT('leave blank for no limit') + ')', _bindings: { text: '__schedule_payments_help' } })]),
+                field('recurring_start_date', start, input('recurring_start_date', start))
+            ])
+        ])];
+    }
+
+    // Whether an Order Form section opens into elements.
+    function _sdOrderFormOpens(kind, section) {
+        return kind === 'order_form' && _sdOrderFormPart(section).length > 0;
+    }
+
+    function _sdOrderFormOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design: the heading, the frequency, the number of payments with its hint and the start date. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The Order Form section `node`, in place, as its part (as
+    // _sdShippingAddressSectionToTree()): the box keeps its classes and its
+    // other bindings. The section took its box away from a product without a
+    // schedule, so a box with no condition of its own gets that one. Returns
+    // the node, or null when it does not open.
+    function _sdOrderFormSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var section = (p._bindings || {}).section;
+        if (!_sdOrderFormOpens(_getSystemWidgetRegionType(node), section)) return null;
+        delete p._bindings.section;
+        if (!p._bindings.eo_visible_if) p._bindings.eo_visible_if = 'has_recurring_schedule';
+        node.children = _sdOrderFormPart(section);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
+    }
+
+    // The section unopened, as a canvas box: what _pg_of_schedule_html()
+    // prints; inert, never saved. null for any other section.
+    /* @pg-site-output */
+    function _sdOrderFormSectionSample(section, doc) {
+        if (section !== 'recurring_schedule') return null;
+        var field = function (label, control) {
+            return '<div class="col-sm-4"><label class="form-label small">' + esc(label) + '</label>' + control + '</div>';
+        };
+        var input = '<input type="text" class="form-control form-control-sm">';
+        var box = doc.createElement('div');
+        box.className = 'sd-section-binding-hint sd-section-sample';
+        box.setAttribute('inert', '');
+        box.style.cssText = 'pointer-events:none';
+        box.innerHTML = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' + esc(_sdT('Payment Schedule')) + '</legend><div class="row g-2">' +
+            field(_sdT('Frequency') + '*', '<select class="form-select form-select-sm"><option>' + esc(_sdT('Filled by the server')) + '</option></select>') +
+            field(_sdT('Number of Payments'), input + '<div class="form-text">(' + esc(_sdT('leave blank for no limit')) + ')</div>') +
+            field(_sdT('Start Date') + '*', input) + '</div></fieldset>';
         return box;
     }
 
@@ -59119,6 +59214,8 @@ const StyleDesigner = (function () {
             ['order_form_unavailable', _sdT('Row: the product is out of stock')],
             ['order_form_has_image',   _sdT('Row: the product has an image')],
             ['has_recurring_schedule', _sdT('Row: the visitor sets the payment schedule')],
+            ['schedule_payments_required', _sdT('Row: the payment gateway requires the number of payments')],
+            ['schedule_start_shown',   _sdT('Row: the visitor sets the start date of the payment schedule')],
             ['has_currency_choice', _sdT('The site offers more than one currency')]
         ],
         shipping_method: [
@@ -68926,7 +69023,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode) || _sdOrderFormSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -84457,10 +84554,8 @@ const StyleDesigner = (function () {
                             createNode('semantic', { tag: 'div', cssClass: 'small text-danger', text: _sdT('Out of stock message'), customName: _sdT('Out of Stock'),
                                 _bindings: { text: '__out_of_stock_message', eo_visible_if: 'order_form_unavailable' } }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
-                                _bindings: { text: '__preorder_label' } }),
-                            createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Payment Schedule'),
-                                _bindings: { section: 'recurring_schedule' } })
-                        ]),
+                                _bindings: { text: '__preorder_label' } })
+                        ].concat(_sdOrderFormPart('recurring_schedule'))),
                         createNode('semantic', { tag: 'div', cssClass: 'd-flex align-items-center gap-3', customName: _sdT('Order') }, [
                             createNode('semantic', { tag: 'span', cssClass: 'fw-semibold text-nowrap', text: _sdMoney(0), customName: _sdT('Price'),
                                 _bindings: { text: '__price_formatted' } }),
