@@ -3502,6 +3502,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             pg_express_order_offline_store($_eo_page_id, $cfg);
         }
 
+        pg_checkout_page_drawn_note('express_order', $_eo_page_id);
+
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
         // submit_order.php's success redirect lands on the designer's chosen
         // receipt page. We update on EVERY render so designer changes in the

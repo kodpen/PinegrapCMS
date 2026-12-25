@@ -2285,6 +2285,7 @@ function submit_order($type) {
                 'customer_id'              => $user_id,
                 'ip'                       => pg_auth_request_address(),
                 'basket_id'                => (string) $posted_page_id,
+                'checkout_type'            => $type_value,
                 // In the language the order was placed in (pg_lang): the
                 // return completes the order, sends its receipt and leads to
                 // the receipt page.

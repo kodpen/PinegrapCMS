@@ -182,12 +182,18 @@ function pg_payment_paytr_max_installment($value)
  * checkout page itself after a refusal, so the visitor can choose again, in the language the page was drawn in. Neither
  * address confirms anything.
  *
- * @param array $payment the checkout's values (basket_id: the checkout page)
+ * @param array $payment the checkout's values (basket_id: the checkout page,
+ *                       checkout_type: express_order or order_preview). A page
+ *                       that is no checkout any more gives way to the site's
+ *                       checkout, and its settings name no next page.
  * @return array ok_url, fail_url ('' when the page is not known)
  */
 function pg_payment_paytr_return_urls($payment)
 {
     $page_id = (is_array($payment) && isset($payment['basket_id'])) ? (int) $payment['basket_id'] : 0;
+    $type_value = (is_array($payment) && isset($payment['checkout_type'])) ? (string) $payment['checkout_type'] : '';
+    $served = ($type_value === '') || pg_checkout_page_serves($type_value, $page_id);
+    $page_id = ($type_value === '') ? $page_id : (int) pg_checkout_back_page_id($type_value, $page_id);
     $page_name = ($page_id > 0) ? (string) get_page_name($page_id) : '';
 
     if ($page_name === '') {
@@ -197,7 +203,7 @@ function pg_payment_paytr_return_urls($payment)
     // The pages in the language the order was placed in (pg_lang made it
     // LANGUAGE_PATH): their names are the same under its directory.
     $base = URL_SCHEME . HOSTNAME . (defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH);
-    $row = function_exists('pg_order_checkout_page_row') ? pg_order_checkout_page_row($page_id) : null;
+    $row = ($served && function_exists('pg_order_checkout_page_row')) ? pg_order_checkout_page_row($page_id) : null;
     $next_id = pg_checkout_next_page_id('order', $page_id, is_array($row) ? $row['next_page_id'] : 0);
     $next_name = ($next_id > 0) ? (string) get_page_name($next_id) : '';
 

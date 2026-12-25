@@ -5,11 +5,19 @@ module: checkout_next_page, offline_payment_offer
 ---
 
 ## When is a page a checkout?
-- `pg_checkout_page_now($type_value, $page_id)` (`includes/fn/checkout_next_page.php`) answers: a classic page of the type, or a page that carries the type's widget on its own live layout or in a shared component on it (`pg_checkout_page_widget()`: components inside components, eight deep, and a common region made a component). A page in the Recycle Bin or in Drafts is none; nor is one whose component was deleted.
+- `pg_checkout_page_now($type_value, $page_id)` (`includes/fn/checkout_next_page.php`) is the one answer: a classic page of the type, or a page that can show a buyer the type's widget. A page in the Recycle Bin or in Drafts is none.
 - An unpublished version is a page of its own and an earlier revision is not read: the live layout counts. A translation is the same page.
-- Asked once per request; a page's layout is read once.
 
-- Not counted: a checkout widget that reaches the page only through a pop-up, or through a `<cregion>` tag typed into a page region.
+## Which ways to a page count?
+- The layout with its components, one inside another (`pg_checkout_page_widget()`), asked first.
+- Else every text the page is drawn from (`pg_own_form_page_texts()`, `record_page_own_form.php`): the style phones get (a folder's too), a running experiment's variants, another widget's layout, a pop-up that opens on the page (also for visitors with a cart), a common region made a component, and its `<cregion>` tag in a style, a designer, dynamic, ad or login region (signed in or not) or the system region's header and footer.
+- Architect (2026-12-25): an update never takes a working thing from a running site, so every way counts. A new kind of container is added to `pg_own_form_page_texts()`, with a test named after it.
+- A tag typed into a page region draws nothing (common regions are filled in first), so it is no way.
+- What only the site's own PHP or a record's text draws is noted for the visit when it is drawn (`pg_checkout_page_drawn_note()`); the note on Payment methods cannot name such a page.
+- The texts are read as a background render: drawn plainly, a layout's messages part used up the buyer's errors.
+
+## Whose row does a checkout in a pop-up use?
+- The page's the pop-up opened on: each page has a row of its own, made at its first view.
 
 ## What does the settings row of such a page say?
 - Nothing. The row stays, so the page has its settings again once the widget, the type or the page is back.
@@ -24,7 +32,7 @@ module: checkout_next_page, offline_payment_offer
 ## And an order already at the payment service?
 - It finishes as it began: the visitor's return is served by the page its submit was served by (`placed_by_page_id` in the session), and the service's own message reads the page the order kept.
 - An order already placed keeps its page's receipt settings: a renewal's receipt still reads the row (`checkout-page-settings-row.md`).
-- PayTR's failure address still names the page the order was sent from.
+- PayTR's failure address is the page the order was sent from while it is a checkout, else the page of `pg_checkout_back_page_id()`; it is fixed when the payment starts.
 
 Tests: `tests/checkout_page_no_longer_test.php`, `tests/offline_payment_offer_test.php`.
 

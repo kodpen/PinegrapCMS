@@ -54,6 +54,18 @@ function pg_preview_as_view_access($folder) { return true; }
 function pg_preview_as_may_write() { return true; }
 function pg_payment_is_return_mode($mode) { return $mode === "stripe_return"; }
 function pg_common_regions($names) { $out = array(); foreach ($names as $n) $out[$n] = db_item("SELECT * FROM cregion WHERE cregion_name = \'" . e($n) . "\'"); return $out; }
+function db_values($sql) { return array_map(function ($r) { return reset($r); }, db_items($sql)); }
+function pg_seo_rendering($set = null) { static $on = false; if ($set !== null) $on = $set; return $on; }
+$messages_used = 0;
+function _render_tree_node($node, $level = 0) { $out = ""; if (!empty($node["messages"]) && !pg_seo_rendering()) $GLOBALS["messages_used"]++; if (isset($node["sharedId"])) $out .= "<!--pg-shared-ref:" . $node["sharedId"] . "-->"; if (isset($node["props"]["regionName"])) $out .= "<cregion>" . $node["props"]["regionName"] . "</cregion>"; foreach ($node["children"] ?? array() as $child) $out .= _render_tree_node($child); return $out; }
+function _expand_shared_refs($html) { for ($i = 0; $i < 8; $i++) $html = preg_replace_callback("/<!--pg-shared-ref:(\d+)-->/", function ($m) { $row = db_item("SELECT * FROM shared_components WHERE id = " . $m[1]); return !$row ? "" : (($row["system_region_config"] !== "") ? "<!--pg-system-widget:" . $m[1] . "-->" : _render_tree_node(json_decode($row["tree_json"], true))); }, $html); return $html; }
+function get_activated_style($p) { return array("id" => (($p["device_type"] === "mobile") && $p["page_mobile_style_id"]) ? $p["page_mobile_style_id"] : $p["page_style_id"]); }
+function pg_experiment_for_page($id) { return $GLOBALS["experiments"][$id] ?? null; }
+function pg_experiment_variant_code($id) { return (string) db_value("SELECT page_tree_code FROM page WHERE page_id = " . (int) $id); }
+function pg_design_asset_list($code) { return null; }
+function pg_hosted() { return false; }
+define("DYNAMIC_REGIONS", true); define("ADS", true);
+$experiments = array();
 function pg_common_region_components($ids) { $out = array(); foreach ($ids as $id) $out[$id] = (int) db_value("SELECT id FROM shared_components WHERE category = \'common_region:$id\'"); return $out; }
 function _pg_sw_open_widget_page_name($kind, $style = 0) { foreach (db_items("SELECT page_id, page_name FROM page WHERE page_folder <> 99 AND page_tree_json <> \'\'") as $p) if (isset(pg_checkout_page_widgets_read((int) $p["page_id"])[$kind])) return $p["page_name"]; return ""; }
 class liveform {
@@ -68,19 +80,26 @@ class liveform {
 require $pg_dir . "/includes/fn/order_completion.php";
 require $pg_dir . "/includes/fn/checkout_next_page.php";
 require $pg_dir . "/includes/fn/offline_payment_offer.php";
-db("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_type TEXT, page_folder INTEGER, page_style INTEGER, page_tree_json TEXT)");
-db("CREATE TABLE style (style_id INTEGER, style_code TEXT)");
-db("CREATE TABLE cregion (cregion_id INTEGER, cregion_name TEXT, cregion_designer_type TEXT)");
+require $pg_dir . "/includes/fn/auto_dialogs.php";
+db("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_type TEXT, page_folder INTEGER, page_style INTEGER, page_tree_json TEXT, page_tree_code TEXT, mobile_style_id INTEGER DEFAULT 0, system_region_header TEXT DEFAULT \'\', system_region_footer TEXT DEFAULT \'\')");
+db("CREATE TABLE style (style_id INTEGER, style_code TEXT, collection TEXT DEFAULT \'a\')");
+db("CREATE TABLE cregion (cregion_id INTEGER, cregion_name TEXT, cregion_designer_type TEXT, cregion_content TEXT DEFAULT \'\')");
+db("CREATE TABLE pregion (pregion_page INTEGER, pregion_content TEXT, pregion_order INTEGER DEFAULT 1, collection TEXT DEFAULT \'a\')");
+db("CREATE TABLE dregion (dregion_name TEXT, dregion_code TEXT)");
+db("CREATE TABLE ad_regions (id INTEGER, name TEXT)"); db("CREATE TABLE ads (ad_region_id INTEGER, content TEXT, sort_order INTEGER)");
+db("CREATE TABLE login_regions (name TEXT, logged_in_header TEXT, logged_in_footer TEXT, not_logged_in_header TEXT, not_logged_in_footer TEXT)");
+db("CREATE TABLE form_item_view_pages (page_id INTEGER, layout TEXT, collection TEXT)");
+db("CREATE TABLE auto_dialogs (id INTEGER, enabled TEXT, page TEXT, content TEXT, component_id INTEGER, audience TEXT DEFAULT \'all\', url TEXT DEFAULT \'\')");
 db("CREATE TABLE shared_components (id INTEGER, tree_json TEXT, system_region_config TEXT, category TEXT)");
 foreach (array("express_order", "order_preview") as $t) db("CREATE TABLE {$t}_pages (page_id INTEGER, offline_payment_always_allowed INTEGER)");
-db("INSERT INTO style VALUES (1, \'<div><cregion>Plain</cregion></div>\'), (2, \'<div><cregion>Checkout box</cregion></div>\')");
-db("INSERT INTO cregion VALUES (1, \'Plain\', \'no\'), (2, \'Checkout box\', \'no\')");
+db("INSERT INTO style (style_id, style_code) VALUES (1, \'<div><cregion>Plain</cregion></div>\'), (2, \'<div><cregion>Checkout box</cregion></div>\')");
+db("INSERT INTO cregion (cregion_id, cregion_name, cregion_designer_type) VALUES (1, \'Plain\', \'no\'), (2, \'Checkout box\', \'no\')");
 function component($id, $kind, $tree = "{}", $category = "") { db("INSERT INTO shared_components VALUES ($id, \'$tree\', \'" . ($kind ? "{\"regionType\":\"$kind\"}" : "") . "\', \'$category\')"); }
 // Every page has a row that offers offline payment on every order.
-function page($id, $tree, $type = "standard", $folder = 1, $style = 1, $table = "express_order") { db("INSERT INTO page VALUES ($id, \'p$id\', \'$type\', $folder, $style, \'$tree\')"); if ($table) db("INSERT INTO {$table}_pages VALUES ($id, 1)"); }
+function page($id, $tree, $type = "standard", $folder = 1, $style = 1, $table = "express_order") { $code = ($tree === "") ? "" : (_render_tree_node(json_decode($tree, true)) ?: "<div></div>"); db("INSERT INTO page (page_id, page_name, page_type, page_folder, page_style, page_tree_json, page_tree_code) VALUES ($id, \'p$id\', \'$type\', $folder, $style, \'$tree\', \'$code\')"); if ($table) db("INSERT INTO {$table}_pages VALUES ($id, 1)"); }
 function always($id, $kind = "express_order") { return pg_checkout_page_offline_always($kind, $id, 1); }
 component(1, "express_order"); component(2, "", "{\"children\":[{\"sharedId\":1}]}"); component(3, "", "{\"children\":[{\"sharedId\":2}]}");
-component(4, "faq"); component(5, "order_preview"); component(6, "shopping_cart");
+component(4, "faq"); component(9, "", "{\"children\":[{\"sharedId\":4},{\"sharedId\":1}]}"); component(5, "order_preview"); component(6, "shopping_cart");
 component(7, "", "{\"children\":[{\"sharedId\":1}]}", "common_region:2"); component(8, "", "{\"children\":[{\"type\":\"region\",\"props\":{\"regionType\":\"common\",\"regionName\":\"Checkout box\"}}]}");
 $out = array();
 ' . $steps . '
@@ -119,6 +138,141 @@ $out["layouts"] = max(array_count_values($trees_read));');
 
 	pg_assert_same(array('p10', 'p11', 'p12', 'p13', 'p14', 'p15'), $out['note'], 'the note names the pages a submit is served by');
 	pg_assert_same(1, $out['layouts'], 'a layout is read once a request');
+}
+
+// A page that shows the checkout by $open and no more after $close. Each half
+// is a request of its own; the page's row offers offline payment.
+function _page_no_longer_way($open, $close, $what)
+{
+	$ask = ' $out = array(always(10), pg_checkout_page_serves("express_order", "10"), array_column(pg_offline_payment_always_pages(), "page_name"));';
+	$shown = _page_no_longer_run($open . $ask);
+
+	if ($shown !== null) {
+		pg_assert_same(array(1, true, array('p10')), $shown, $what);
+		pg_assert_same(array(0, false, array()), _page_no_longer_run($open . ' ' . $close . $ask), $what . ', taken away');
+	}
+}
+
+function test_page_no_longer_way_classic_page()
+{
+	_page_no_longer_way('page(10, "", "express order");', 'db("UPDATE page SET page_type = \'standard\'");', 'a classic page of the type');
+}
+
+function test_page_no_longer_way_live_layout()
+{
+	_page_no_longer_way('page(10, "{\"sharedId\":1}");', 'db("UPDATE page SET page_tree_json = \'{}\', page_tree_code = \'<p></p>\'");', 'the widget on the page');
+}
+
+function test_page_no_longer_way_shared_component()
+{
+	_page_no_longer_way('page(10, "{\"sharedId\":3}");', 'db("DELETE FROM shared_components WHERE id = 2");', 'in a component inside a component');
+}
+
+function test_page_no_longer_way_inside_another_widget()
+{
+	_page_no_longer_way('component(20, "faq", "{\"children\":[{\"sharedId\":2}]}"); page(10, "{\"sharedId\":20}");', 'db("UPDATE shared_components SET tree_json = \'{}\' WHERE id = 20");', 'in another widget\'s layout');
+}
+
+function test_page_no_longer_way_phone_design()
+{
+	_page_no_longer_way('page(10, ""); db("UPDATE page SET mobile_style_id = 2");', 'db("UPDATE page SET mobile_style_id = 0");', 'the style phones get');
+}
+
+function test_page_no_longer_way_experiment()
+{
+	_page_no_longer_way('page(10, "{\"sharedId\":4}"); page(11, "{\"sharedId\":1}", "standard", 98, 1, ""); $experiments[10] = array("variants" => array(array("draft_page_id" => 11)));', '$experiments = array();', 'a running experiment\'s variant');
+}
+
+function test_page_no_longer_way_pop_up()
+{
+	$open = 'page(10, "{\"sharedId\":4}"); db("INSERT INTO auto_dialogs (id, enabled, page, content, component_id) VALUES (1, \'1\', \'p1\', \'component\', 9)");';
+	_page_no_longer_way($open, 'db("UPDATE auto_dialogs SET enabled = \'0\'");', 'a pop-up that opens on the page');
+	_page_no_longer_way($open, 'db("UPDATE auto_dialogs SET page = \'other\'");', 'a pop-up, now for other pages');
+	_page_no_longer_way(str_replace("'p1'", "''", $open), 'db("UPDATE auto_dialogs SET component_id = 4");', 'a pop-up of every page');
+}
+
+function test_page_no_longer_way_pop_up_for_visitors_with_a_cart()
+{
+	_page_no_longer_way('page(10, "{}"); db("INSERT INTO auto_dialogs (id, enabled, page, content, component_id, audience) VALUES (1, \'1\', \'\', \'component\', 9, \'cart\')");', 'db("DELETE FROM auto_dialogs");', 'the cart audience');
+}
+
+function test_page_no_longer_way_common_region()
+{
+	_page_no_longer_way('page(10, "", "standard", 1, 2);', 'db("UPDATE shared_components SET category = \'\'");', 'a common region of the style, made a component');
+}
+
+// Page regions are filled in after the common ones, so a tag typed into one
+// draws nothing: it is no way to the page.
+function test_page_no_longer_region_tag_in_a_page_region_draws_nothing()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	pg_assert_true(strrpos($source, "preg_match_all('/<cregion>") < strpos($source, "preg_match_all('/<pregion>"), 'no common region is filled in after the page regions');
+	$out = _page_no_longer_run('page(10, ""); db("UPDATE style SET style_code = \'<pregion></pregion>\'"); db("INSERT INTO pregion (pregion_page, pregion_content) VALUES (10, \'<cregion>Checkout box</cregion>\')"); $out = array(always(10));');
+
+	if ($out !== null) {
+		pg_assert_same(array(0), $out);
+	}
+}
+
+function test_page_no_longer_way_region_tag_in_a_designer_region()
+{
+	_page_no_longer_way('page(10, ""); db("UPDATE style SET style_code = \'<cregion>Outer</cregion>\'"); db("INSERT INTO cregion VALUES (3, \'Outer\', \'yes\', \'<cregion>Inner</cregion>\'), (4, \'Inner\', \'yes\', \'<cregion>Checkout box</cregion>\')");', 'db("UPDATE cregion SET cregion_content = \'\' WHERE cregion_id = 4");', 'a designer region in a designer region');
+}
+
+function test_page_no_longer_way_region_tag_in_dynamic_ad_and_login_regions()
+{
+	$box = '<cregion>Checkout box</cregion>';
+	_page_no_longer_way('page(10, ""); db("UPDATE style SET style_code = \'<dregion>D</dregion>\'"); db("INSERT INTO dregion VALUES (\'D\', \'echo 1; ?>' . $box . '<?php\')");', 'db("DELETE FROM dregion");', 'a dynamic region');
+	_page_no_longer_way('page(10, ""); db("UPDATE style SET style_code = \'<ad>A</ad>\'"); db("INSERT INTO ad_regions VALUES (1, \'A\')"); db("INSERT INTO ads VALUES (1, \'' . $box . '\', 1)");', 'db("DELETE FROM ads");', 'an ad region');
+
+	foreach (array("'$box', '', '', ''" => 'signed in', "'', '', '', '$box'" => 'not signed in') as $columns => $who) {
+		_page_no_longer_way('page(10, ""); db("UPDATE style SET style_code = \'<login>L</login>\'"); db("INSERT INTO login_regions VALUES (\'L\', ' . $columns . ')");', 'db("DELETE FROM login_regions");', 'a login region, ' . $who);
+	}
+}
+
+function test_page_no_longer_way_system_region_header()
+{
+	_page_no_longer_way('page(10, ""); db("UPDATE style SET style_code = \'<system></system>\'"); db("UPDATE page SET system_region_footer = \'<cregion>Checkout box</cregion>\'");', 'db("UPDATE page SET system_region_footer = \'\'");', 'the system region\'s header or footer');
+}
+
+function test_page_no_longer_way_the_sites_own_code()
+{
+	$out = _page_no_longer_run('page(10, "{\"sharedId\":4}"); page(11, "{\"sharedId\":1}"); page(12, "{\"sharedId\":4}", "standard", 99);
+$out[] = always(10);
+foreach (array(10, 11, 12) as $id) pg_checkout_page_drawn_note("express_order", $id);
+$out[] = always(10); $out[] = pg_checkout_page_serves("express_order", "10"); $out[] = array_keys($_SESSION["ecommerce"]["checkout_drawn"]["express_order"]); $out[] = always(12); $out[] = always(10, "order_preview");');
+
+	if ($out !== null) {
+		pg_assert_same(array(0, 1, true, array(10, 12), 0, 0), $out, 'drawn for this visit; a page whose stored layout says so needs no note, a binned one is none');
+	}
+
+	foreach (array('includes/fn/widgets_cart.php' => 'express_order', 'includes/fn/widgets_order_preview.php' => 'order_preview') as $file => $type_value) {
+		pg_assert_contains("pg_checkout_page_drawn_note('" . $type_value . "', ", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+function test_page_no_longer_reading_the_page_keeps_the_visitors_messages()
+{
+	$out = _page_no_longer_run('component(20, "express_order", "{\\"messages\\":1,\\"children\\":[]}"); component(21, "", "{\\"children\\":[{\\"sharedId\\":20}]}"); page(10, "{}");
+db("INSERT INTO auto_dialogs (id, enabled, page, content, component_id) VALUES (1, \'1\', \'\', \'component\', 21)");
+$out = array(always(10), $messages_used, pg_seo_rendering());');
+
+	if ($out !== null) {
+		pg_assert_same(array(1, 0, false), $out, 'the errors wait for the page that shows them');
+	}
+}
+
+function test_page_no_longer_paytr_addresses()
+{
+	$ask = 'define("URL_SCHEME", "https://"); define("HOSTNAME", "shop.test"); define("PATH", "/"); function get_page_name($id) { return (string) db_value("SELECT page_name FROM page WHERE page_id = " . (int) $id); }
+preg_match("/function pg_payment_paytr_return_urls.*?\n}\n/s", file_get_contents($pg_dir . "/includes/payments/paytr.php"), $m); eval($m[0]);
+$out = pg_payment_paytr_return_urls(array("basket_id" => "10", "checkout_type" => "express_order"))["fail_url"];$out = array($out);';
+	// The next page's row is read through mysqli; a page that serves no order asks for none.
+	$gone = _page_no_longer_run('page(10, "{\"sharedId\":4}"); page(11, "{\"sharedId\":1}"); function pg_recycle_page_binned($id) { return false; } ' . $ask);
+
+	if ($gone !== null) {
+		pg_assert_same(array('https://shop.test/p11'), $gone, 'the site\'s checkout');
+	}
 }
 
 function test_page_no_longer_widget_put_back()

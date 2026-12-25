@@ -206,9 +206,8 @@ function pg_checkout_page_widget($page_id, $kind)
 }
 
 /**
- * The settings of every system widget a page carries, by kind, the first of a
- * kind: on the page, in a component placed on it, in a component inside that
- * one, or in a common region that a component draws.
+ * The settings of the system widgets on a page's layout, by kind, the first of
+ * a kind: on the page, in a component placed on it or in one inside that.
  *
  * @param int $page_id
  * @return array regionType => system_region_config
@@ -216,12 +215,7 @@ function pg_checkout_page_widget($page_id, $kind)
 function pg_checkout_page_widgets_read($page_id)
 {
     $found = array();
-    $tree = pg_page_tree_json($page_id);
-    // A page without a layout of its own prints its style's code.
-    $ask = ($tree !== '')
-        ? array_merge(pg_sw_tree_shared_ids($tree), pg_checkout_region_component_ids($tree))
-        : pg_checkout_region_component_ids('', (string) db_value("SELECT style.style_code FROM page INNER JOIN style ON page.page_style = style.style_id WHERE page.page_id = '" . $page_id . "' LIMIT 1"));
-    $ask = array_values(array_unique($ask));
+    $ask = pg_sw_tree_shared_ids(pg_page_tree_json($page_id));
     $seen = array();
 
     // Components are drawn eight deep at most (_expand_shared_refs()).
@@ -231,13 +225,8 @@ function pg_checkout_page_widgets_read($page_id)
         $inside = array();
 
         foreach ($rows as $row) {
-            $settings = json_decode((string) $row['system_region_config'], true);
-
-            if (is_array($settings) && is_string($settings['regionType'] ?? null) && !isset($found[$settings['regionType']])) {
-                $found[$settings['regionType']] = $settings;
-            }
-
-            $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']), pg_checkout_region_component_ids((string) $row['tree_json']));
+            $found += pg_checkout_widget_kind((string) $row['system_region_config']);
+            $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']));
         }
 
         $ask = array_values(array_diff(array_unique($inside), $seen));
@@ -247,32 +236,59 @@ function pg_checkout_page_widgets_read($page_id)
 }
 
 /**
- * The shared components drawn where a layout names common regions that were
- * made components (pg_common_region_components()).
+ * A component's widget settings under its kind; empty for a component that is
+ * no system widget. Pure.
  *
- * @param string $tree_json a page's or component's layout
- * @param string $code      a style's code, whose <cregion> tags count
- * @return int[]
+ * @param string $config system_region_config
+ * @return array
  */
-function pg_checkout_region_component_ids($tree_json, $code = '')
+function pg_checkout_widget_kind($config)
 {
-    preg_match_all('/<cregion>(.*?)<\/cregion>/i', $code, $tags);
-    $names = array_map('strip_tags', $tags[1]);
+    $settings = json_decode($config, true);
 
-    if (preg_match_all('/"regionName":("(?:[^"\\\\]|\\\\.)*")/', $tree_json, $match)) {
-        $names = array_merge($names, array_map('strval', array_map('json_decode', $match[1])));
-    }
+    return (is_array($settings) && is_string($settings['regionType'] ?? null)) ? array($settings['regionType'] => $settings) : array();
+}
 
-    $names = array_values(array_unique(array_filter($names, 'strlen')));
-    $ids = array();
+/**
+ * The settings of every system widget a page can draw for a buyer, by kind,
+ * wherever a site owner can place one: pg_own_form_page_texts() puts together
+ * the page's texts as get_page_content.php does (the desktop and mobile
+ * design or style, a running experiment's variants, components, designer,
+ * common, dynamic, ad and login regions, the system region's header and
+ * footer, the pop-ups that open on it). A new kind of container is added
+ * there. A region tag typed into a page region is drawn by neither. Costs more than the layout alone, so it is asked only when that one
+ * has no such widget. Read once per request, as a background render: a
+ * layout's messages part would otherwise use up the errors and notices the
+ * visitor's own page has still to show.
+ *
+ * @param int $page_id
+ * @return array regionType => system_region_config
+ */
+function pg_checkout_page_widgets_drawn($page_id)
+{
+    static $read = array();
 
-    foreach ($names ? pg_common_regions($names) : array() as $region) {
-        if (($region !== null) && ($region['cregion_designer_type'] === 'no')) {
-            $ids[] = (int) $region['cregion_id'];
+    if (!isset($read[$page_id])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+        $read[$page_id] = array();
+        $rendering = pg_seo_rendering();
+        pg_seo_rendering(true);
+
+        try {
+            $texts = pg_own_form_page_texts($page_id, true);
+        } finally {
+            pg_seo_rendering($rendering);
+        }
+
+        preg_match_all('/<!--pg-widget-drawn:(\d+)-->/', implode("\n", $texts), $match);
+        $ids = array_unique(array_map('intval', $match[1]));
+
+        foreach ($ids ? (array) db_items("SELECT system_region_config FROM shared_components WHERE id IN (" . implode(', ', $ids) . ") ORDER BY id") : array() as $row) {
+            $read[$page_id] += pg_checkout_widget_kind((string) $row['system_region_config']);
         }
     }
 
-    return $ids ? array_values(array_filter(pg_common_region_components($ids))) : array();
+    return $read[$page_id];
 }
 
 /**
@@ -288,10 +304,11 @@ function pg_checkout_page_off_site($page_id)
 
 /**
  * What makes a page a checkout page of a type now, or null when nothing does:
- * its own page type, or the type's widget on its live layout or in a
- * component on it. A page in Drafts or in the Recycle Bin is none. The
- * settings row does not count: it stays when the page stops being a checkout.
- * Asked once per request.
+ * its own page type, or the type's widget anywhere the live page can draw it
+ * (pg_checkout_page_widgets_drawn()). A page in Drafts or in the Recycle Bin
+ * is none. The settings row does not count: it stays when the page stops being
+ * a checkout. A page whose own code drew the checkout for this visit is one
+ * too (pg_checkout_page_drawn_note()).
  *
  * @param string $type_value express_order or order_preview
  * @param mixed  $page_id
@@ -299,9 +316,28 @@ function pg_checkout_page_off_site($page_id)
  */
 function pg_checkout_page_now($type_value, $page_id)
 {
+    $page_id = pg_order_checkout_page_id($page_id);
+    $found = pg_checkout_page_found($type_value, $page_id);
+
+    if (($found === null) && !empty($_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id]) && !pg_checkout_page_off_site($page_id)) {
+        return array('widget' => array('regionType' => $type_value));
+    }
+
+    return $found;
+}
+
+/**
+ * pg_checkout_page_now() by what the site has stored. Asked once per request.
+ *
+ * @param string $type_value express_order or order_preview
+ * @param int    $page_id
+ * @return array|null
+ */
+function pg_checkout_page_found($type_value, $page_id)
+{
     static $read = array();
 
-    $page_id = pg_order_checkout_page_id($page_id);
+    $page_id = (int) $page_id;
     $key = $type_value . ' ' . $page_id;
 
     if (!array_key_exists($key, $read)) {
@@ -309,15 +345,44 @@ function pg_checkout_page_now($type_value, $page_id)
         $page_type = ($page_id > 0) ? db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'") : null;
 
         if (is_string($page_type) && !pg_checkout_page_off_site($page_id)) {
+            $classic = (pg_order_checkout_type_value($page_type) === $type_value);
             $widget = pg_checkout_page_widget($page_id, $type_value);
 
-            if (($widget !== null) || (pg_order_checkout_type_value($page_type) === $type_value)) {
+            if (($widget === null) && !$classic) {
+                $widget = pg_checkout_page_widgets_drawn($page_id)[$type_value] ?? null;
+            }
+
+            if (($widget !== null) || $classic) {
                 $read[$key] = array('widget' => $widget);
             }
         }
     }
 
     return $read[$key];
+}
+
+/**
+ * Notes for the visit that a page drew the checkout although nothing stored
+ * says so: the site's own PHP printed it, or a record's text named the region
+ * it stands in. The order sent from it is then served by the page as before.
+ *
+ * @param string $type_value express_order or order_preview
+ * @param int    $page_id the page drawn
+ * @return void
+ */
+function pg_checkout_page_drawn_note($type_value, $page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || !pg_preview_as_may_write()) {
+        return;
+    }
+
+    if (pg_checkout_page_found($type_value, $page_id) === null) {
+        $_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id] = true;
+    } else {
+        unset($_SESSION['ecommerce']['checkout_drawn'][$type_value][$page_id]);
+    }
 }
 
 /**
