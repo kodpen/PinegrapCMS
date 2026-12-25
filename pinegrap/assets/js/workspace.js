@@ -13190,7 +13190,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -37823,6 +37823,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════

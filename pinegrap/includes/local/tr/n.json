@@ -1029,6 +1029,7 @@
     "New task about it": "Bununla ilgili yeni görev",
     "New task for this day": "Bu gün için yeni görev",
     "New task in this column": "Bu sütunda yeni görev",
+    "New tasks that fall on days their person is away: {var:1}.": "Kişisinin izinli olduğu günlere denk gelen yeni görev sayısı: {var:1}.",
     "New team reply": "Yeni ekip yanıtı",
     "New template": "Yeni şablon",
     "New test drive request: ^^vehicle^^": "Yeni test sürüşü talebi: ^^vehicle^^",

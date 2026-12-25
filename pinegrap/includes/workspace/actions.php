@@ -4756,6 +4756,7 @@ function ws_handle_action($action, $request)
             if ($template) {
                 $applied = ws_template_apply($viewer, ws_channel($result['channel_id']), $template, array('new_channel' => true));
                 $made[($applied['ok'] && !$applied['warning']) ? 'notice' : 'warning'] = $applied['ok'] ? $applied['message'] : $applied['error'];
+                $made['clashes_url'] = $applied['away_url'];
             }
 
             return ws_action_ok($made);
@@ -4791,6 +4792,7 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array(
                 'message'    => $result['message'],
                 'warning'    => $result['warning'],
+                'clashes_url' => $result['away_url'],
                 'tasks'      => $result['tasks'],
                 'notes'      => $result['notes'],
                 'unassigned' => $result['unassigned'],
