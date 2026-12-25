@@ -294,6 +294,7 @@
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
+- login-as-ends-with-operator.md: A Log in as User session ends when the operator's own sign-in ends: the operator's auth_tokens selector is kept in the session (login_as_selector)
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - lone-box-people-list.md: Ticked, never subscribed (ticked_consents.php): the people who ticked a lone e-mail consent box on a designed form before it was read; who is listed, what a press writes, how long it stays [decision: here]
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), müller@ and muller@ apart, and when a record's campaign changes [decision: here]
