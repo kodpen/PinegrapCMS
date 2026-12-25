@@ -286,12 +286,17 @@ function pg_product_run_write(array &$run, $product_id = 0)
  * @param int      $product_id
  * @param int|null $before the stock before the row, null when none came in
  *                         or the product was not tracked
+ * @param bool     $changed whether the row changed the product
  * @return void
  */
-function pg_product_run_commit(array &$run, array $kept, $product_id, $before = null)
+function pg_product_run_commit(array &$run, array $kept, $product_id, $before = null, $changed = true)
 {
-    // The history of the row's prices is part of the row.
-    pg_price_history_flush();
+    // The history of the row's prices is part of the row. One that changed
+    // nothing owes none and is looked at with the others, many at a time.
+    if ($changed) {
+        pg_price_history_flush();
+    }
+
     pg_product_run_gained($run, $kept);
     $give = ($before === null) ? null : array((int) $product_id, (int) $before);
 
@@ -340,6 +345,7 @@ function pg_product_run_give($give)
  */
 function pg_product_run_pay(array $marketplace_product_ids, $again = false)
 {
+    pg_price_history_flush();
     pg_bundle_refresh_all();
 
     if ($again && pg_bundles_ready()) {

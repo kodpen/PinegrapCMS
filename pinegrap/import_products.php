@@ -387,12 +387,18 @@ if (!$_POST) {
             // country writes them.
             'prices_with_comma' => ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions),
         );
+
+        // With a price column, the products that subscriptions renew, at the
+        // price they had before the file.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = isset($money_positions['price']) ? pg_product_price_renewed(null) : array();
         $rows = pg_product_run_rows($handle, $separator);
         $keys = array_values(array_unique(array_merge(array_keys($layout['column_names']), array_column($submit_form_fields, 'column'),
             array_keys($stock_positions), array_keys($market_price_positions), array_keys($bin_positions))));
         $run = pg_list_run_file('products', $user, array('name' => $_FILES['file']['name'], 'tmp_name' => $import_path), $columns, '\\', lang('Import Products'), $csv_read, array(
             'run' => bin2hex(random_bytes(8)),
             'layout' => $layout,
+            'price_renewed' => $price_renewed,
             'numbers' => pg_number_separators(),
             'money' => pg_product_run_money($market_price_positions, $market_price_markets),
         ), array('rows' => $rows, 'keys' => $keys));
@@ -596,15 +602,6 @@ if (!$_POST) {
     // The products of the file that were on sale before it, for what those
     // it takes off sale go on being sold in.
     $on_sale_before = array();
-
-    // With a price column, the products that subscriptions renew, at the
-    // price they had before the file.
-    $price_renewed = array();
-
-    if (isset($money_positions['price'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
-        $price_renewed = pg_product_price_renewed(null);
-    }
 
     $rows_not_amounts = array();
     $rows_price_too_large = array();
@@ -1307,7 +1304,7 @@ if (!$_POST) {
                     // A higher count is goods that came in: the orders that
                     // already wait take their units first.
                     pg_product_run_commit($run, $run_kept, $product_id,
-                        ($stock_before && ((string) $stock_before['inventory'] === '1')) ? $stock_before['inventory_quantity'] : null);
+                        ($stock_before && ((string) $stock_before['inventory'] === '1')) ? $stock_before['inventory_quantity'] : null, $row_changed);
 
                 // A product an earlier row of this file created is not one the
                 // shop had: the row says so.
@@ -1869,6 +1866,8 @@ if (!$_POST) {
     }
 
     // The subscriptions that follow a price the file changed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $price_renewed = $run['head']['price_renewed'];
     $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
 
     if ($price_told !== '') {
