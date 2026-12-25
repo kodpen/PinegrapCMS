@@ -127,6 +127,7 @@
 - erp-fiscal-year-numbers.md: "Yearly document numbers (PGF-2026-0001) follow \"Fiscal year starts on\": the year printed, the counter row that goes on when the start changes in the middle of a year, GİB and continuous numbers"
 - erp-fiscal-year-periods.md: Which ERP periods follow the firm's fiscal year (report years, cash flow, letter and late fee start, assistants), what stays on the calendar year, and what an old link of a year shows
 - erp-fiscal-year-setting.md: "Fiscal year starts on" in the ERP settings: the day and month a firm's fiscal year begins, where it is kept, the module that answers which year a date is in, what follows it and what does not yet
+- erp-forecast-and-bank-statement-reads.md: What the ERP cash forecast and a bank statement cost to open: the accounts' terms, the open invoices of the lines' amounts and the accounts of one name are each read once, not once a repeat or a line
 - erp-free-over-allocated.md: Money a return left on an ERP invoice: "more than the invoice asks for" on the receipt and the invoice, the button that frees it for a later invoice, what bounds it (#19117)
 - erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows [decision: here]
 - erp-fx-rate-on-a-document.md: Which exchange rate a saved foreign-currency form takes (empty box, typed, a recorded rate shown again on edit), how its source is shown, and the rate bounds of an expense [decision: decisions-made-schema-64.md]
@@ -168,6 +169,7 @@
 - erp-list-edit-screen-pattern.md: How ERP list and add/edit screens are built (list table driver, separate edit pages, liveform fields, menu highlight), which lists stay plain tables and how they sort, list filters.
 - erp-list-invoice-date-range.md: ERP > Invoices read for a date range: Start and End by the issue date, how the days are read, what follows them (count, e-Document badges, Excel file, bulk action), where the range is kept
 - erp-list-screens-look.md: Expenses, Expense Categories, Cheques and Bank Statements in look A (E2): look cards and titles, the figures recipe, erp-list-card, cell width classes, field widths
+- erp-lists-on-a-phone.md: ERP lists drawn as a plain table (erp-list-table) at 390 px: a column's own min-width against the 6rem rule, the Name box of Expense categories, where the empty sentence stands
 - erp-local-sale.md: Counter sale (add_order.php) and the ERP: customer in the session, walk-in account opened on first need, VAT per rate, invoice from the order screen, waybill from an invoice and its write-back.
 - erp-lock-order.md: The one order in which ERP writes lock their rows (tills, invoices, series, account), why the balance updates name their index, what a wait that runs out says, and the deadlocks still open (#17603)
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
