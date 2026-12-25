@@ -5898,7 +5898,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $output_subscription_price = '';
 
     if ($pg_mode === 'edit') {
-        $output_subscription_price = pg_subscription_price_hint($pg_product_id, (string) $v('selection_type'));
+        $output_subscription_price = pg_subscription_price_hint($pg_product_id, (string) $v('selection_type'), $user);
         $output_subscription_price = ($output_subscription_price !== '') ? '<div class="col-12 mb-3">' . $output_subscription_price . '</div>' : '';
         $output_opened_values .=
             '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .

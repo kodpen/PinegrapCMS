@@ -149,15 +149,16 @@ function test_subscription_price_log_says_whether_a_mail_goes()
 // subscriptions.
 function test_subscription_price_hint_on_the_product()
 {
-	pg_assert_same('', pg_subscription_price_hint_html(44, 0, true), 'no subscription, no sentence');
+	pg_assert_same('', pg_subscription_price_hint_html(44, 0, true, true), 'no subscription, no sentence');
 
-	$html = pg_subscription_price_hint_html(44, 600, true);
+	$html = pg_subscription_price_hint_html(44, 600, true, true);
 	pg_assert_contains('600 subscriptions go on renewing it.', $html);
 	pg_assert_contains('at least 14 days', $html);
 	pg_assert_contains('view_subscriptions.php?renews=44', $html);
 	pg_assert_false(strpos($html, 'view_email_campaign_profiles.php') !== false);
-	pg_assert_contains('view_email_campaign_profiles.php', pg_subscription_price_hint_html(44, 600, false), 'nobody is mailed');
-	pg_assert_contains('1 subscription goes on renewing it.', pg_subscription_price_hint_html(44, 1, true));
+	pg_assert_contains('view_email_campaign_profiles.php', pg_subscription_price_hint_html(44, 600, false, true), 'nobody is mailed');
+	pg_assert_false(strpos(pg_subscription_price_hint_html(44, 600, false, false), 'view_email_campaign_profiles.php') !== false, 'no link for staff without the e-mail right');
+	pg_assert_contains('1 subscription goes on renewing it.', pg_subscription_price_hint_html(44, 1, true, true));
 }
 
 // A cancelled subscription cannot be resumed: the customer reads it before.

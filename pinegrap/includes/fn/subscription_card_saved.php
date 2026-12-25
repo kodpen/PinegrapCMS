@@ -180,20 +180,20 @@ function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
         $rows = pg_subscription_card_saved_rows($lines, pg_subscription_order_currency(is_array($order) ? $order : array()), $now);
     }
 
-    $renewals = array();
+    // A checkout is the signed-in customer's own, and so is the price.
+    if (!$written && pg_subscription_price_comparable(array('currency' => pg_subscription_order_currency(is_array($order) ? $order : array())))) {
+        foreach ($lines as $key => $line) {
+            $lines[$key]['product_price'] = pg_subscription_customer_price($order_id, defined('USER_CONTACT_ID') ? (int) USER_CONTACT_ID : 0, $line['product_id'], $line['product_price']);
+        }
+    }
 
-    // A checkout is the signed-in customer's own.
-    $contact_id = (!$written && defined('USER_CONTACT_ID')) ? (int) USER_CONTACT_ID : 0;
+    $renewals = array();
 
     foreach ($lines as $line) {
         $row = $rows[(int) $line['order_item_id']] ?? null;
 
         if (!is_array($row)) {
             continue;
-        }
-
-        if (!$written && pg_subscription_price_comparable($row)) {
-            $line['product_price'] = pg_subscription_customer_price($order_id, $contact_id, $line['product_id'], $line['product_price']);
         }
 
         $line['today'] = $written ? pg_subscription_price_today($row) : array(

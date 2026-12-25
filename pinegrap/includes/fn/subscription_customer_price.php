@@ -174,14 +174,15 @@ function pg_subscription_price_notices_log($noticed, $mailed)
 
 /**
  * That nobody is mailed a changed price, with the way to the campaign
- * profiles. Pure but for the language.
+ * profiles for those who may open them. Pure but for the language.
  *
+ * @param bool $link pg_user_email_access()
  * @return string HTML
  */
-function pg_subscription_price_unmailed_html()
+function pg_subscription_price_unmailed_html($link)
 {
     return h(lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.'))
-        . ' <a href="' . h(pg_product_picture_panel_url()) . 'view_email_campaign_profiles.php">' . h(lang('My Campaign Profiles')) . '</a>';
+        . ($link ? ' <a href="' . h(pg_product_picture_panel_url()) . 'view_email_campaign_profiles.php">' . h(lang('My Campaign Profiles')) . '</a>' : '');
 }
 
 /**
@@ -191,9 +192,10 @@ function pg_subscription_price_unmailed_html()
  * @param int  $product_id
  * @param int  $count  pg_subscription_operator_renewing_counts()
  * @param bool $mailed pg_subscription_price_mail_on()
+ * @param bool $link   pg_user_email_access()
  * @return string HTML, '' for a product no subscription renews
  */
-function pg_subscription_price_hint_html($product_id, $count, $mailed)
+function pg_subscription_price_hint_html($product_id, $count, $mailed, $link)
 {
     if ((int) $count <= 0) {
         return '';
@@ -202,7 +204,7 @@ function pg_subscription_price_hint_html($product_id, $count, $mailed)
     return '<div class="form-text" data-pg-subscription-price>'
         . pg_product_off_sale_sentence(array('products' => 1, 'subscriptions' => array((int) $product_id => (int) $count)))
         . '<br>' . h(lang(array('string' => 'A changed price is charged from the first renewal that is at least {var:1} days away.', 'vars' => array(pg_subscription_price_notice_days()))))
-        . ' ' . ($mailed ? h(lang('The customers are e-mailed before.')) : pg_subscription_price_unmailed_html())
+        . ' ' . ($mailed ? h(lang('The customers are e-mailed before.')) : pg_subscription_price_unmailed_html($link))
         . '</div>';
 }
 
@@ -212,11 +214,12 @@ function pg_subscription_price_hint_html($product_id, $count, $mailed)
  *
  * @param int    $product_id
  * @param string $selection_type
+ * @param array  $user           who reads it
  * @return string HTML
  */
-function pg_subscription_price_hint($product_id, $selection_type)
+function pg_subscription_price_hint($product_id, $selection_type, $user)
 {
     $count = ((string) $selection_type === 'donation') ? 0 : (pg_subscription_operator_renewing_counts(array((int) $product_id))[(int) $product_id] ?? 0);
 
-    return ($count > 0) ? pg_subscription_price_hint_html($product_id, $count, pg_subscription_price_mail_on()) : '';
+    return ($count > 0) ? pg_subscription_price_hint_html($product_id, $count, pg_subscription_price_mail_on(), pg_user_email_access($user)) : '';
 }

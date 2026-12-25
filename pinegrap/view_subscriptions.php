@@ -358,7 +358,7 @@ if ($subscription_id > 0) {
         $unmailed = $unmailed || ($pending !== null);
         $next = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_operator_next_charge($row) : 0;
         $amount = pg_list_cell($output_amount($row['amount'], $row['currency']) . (($pending === null) ? '' : '<div class="small fg-secondary">'
-            . h(lang(array('string' => 'New amount from {var:1}: {var:2}', 'vars' => array(prepare_form_data_for_output($pending['date'], 'date', false),
+            . h(lang(array('string' => 'New amount from {var:1}: {var:2}', 'vars' => array(get_absolute_time(array('timestamp' => (int) strtotime($pending['date']), 'type' => 'date', 'format' => 'plain_text')),
                 trim(pg_money_figure($pending['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency']))))) . '</div>'), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
         $amount = $one_currency ? pg_list_cell_export($amount, 'money', (int) $row['amount']) : $amount;
         $list_rows[] = array(
@@ -450,7 +450,7 @@ if ($subscription_id > 0) {
 
     // New amounts wait for their date and nothing tells the customers.
     $output_unmailed = ($unmailed && !pg_subscription_price_mail_on()) ? '
-            <div class="alert theme-warning" role="status">' . pg_subscription_price_unmailed_html() . '</div>' : '';
+            <div class="alert theme-warning" role="status">' . pg_subscription_price_unmailed_html(pg_user_email_access($user)) . '</div>' : '';
 
     $output_content = '
             ' . pg_screen_toolbar(array(
