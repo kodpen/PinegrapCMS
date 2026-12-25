@@ -7972,6 +7972,11 @@ function ws_change_write_file($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('This site has no recycle bin, so a file is not deleted from here.'), 'id' => $id);
         }
 
+        // As in the file manager: who deletes a file opens it in the bin.
+        if (pg_files_held_ids(array($id), array('id' => (int) $viewer['id']))) {
+            return array('ok' => false, 'error' => pg_file_held_message((string) $record['name']), 'id' => $id);
+        }
+
         pg_cloudflare_note_files(array($id));
         db("UPDATE files SET folder = '" . $bin_id . "' WHERE id = '" . $id . "' LIMIT 1");
 

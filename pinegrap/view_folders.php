@@ -450,6 +450,7 @@ $explorer_lang = array(
     'drop_to_upload' => lang('Drop files here to upload them into this folder'),
     'drop_to_pick_folder' => lang('Drop files here to upload them. You will choose the folder next.'),
     'no_preview' => lang('No preview is available for this item.'),
+    'file_closed' => lang('You may not open this file.'),
     'preview' => lang('Preview'),
     'details' => lang('Details'),
     'description' => lang('Description'),
@@ -7357,6 +7358,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item.kind === 'group') { openCatalogGroup(item); return; }
         if (item.kind === 'product') { window.location.href = item.edit_url + '&send_to=' + encodeURIComponent(currentSendTo()); return; }
         if (item.kind === 'folder') { load(item.id, highlightTree); return; }
+        if (item.closed) { toast(L.file_closed, false); return; }
         window.open(item.url, '_blank');
     }
 
@@ -7551,6 +7553,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         if (item.kind === 'page') { return '<iframe loading="lazy" src="' + esc(pagePreviewUrl(item.url)) + '" title="' + esc(item.name) + '" referrerpolicy="no-referrer"></iframe>'; }
+        // A file in the Recycle Bin this person may not open asks for nothing.
+        if (item.closed) {
+            return '<div class="text-center empty-note"><i class="bi bi-lock pg-display-1 d-block mb-3" aria-hidden="true"></i>' + esc(L.file_closed) + '</div>';
+        }
         // An ERP picture has no thumbnail sizes; the kept file is shown as is.
         if (item.erp && item.picture) { return '<img draggable="false" src="' + esc(item.url) + '" alt="" />'; }
         if (item.is_image) { return '<img draggable="false" src="' + esc(imageUrl(item)) + '" alt="" />'; }
@@ -7635,7 +7641,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (item.edit_url) {
                 main = { label: erpGotoLabel(item), icon: erpGotoIcon(item), style: 'quiet', onClick: function () { window.location.href = item.edit_url; } };
             }
-        } else if ((item.kind === 'file') && item.can_edit) {
+        } else if ((item.kind === 'file') && item.can_edit && !item.closed) {
             download = { onClick: function () { quickLookDownload(originalUrl(item.url), item.name); } };
             main = { label: L.edit, icon: 'bi-pencil-square', style: 'quiet', onClick: function () {
                 var editing = quickLookItem;
@@ -7648,7 +7654,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } };
         }
 
-        if (item.url) {
+        if (item.url && !item.closed) {
             menu.open = { label: L.open_in_new_tab, onClick: function () { window.open(item.url, '_blank', 'noopener'); } };
         }
 
@@ -8004,6 +8010,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         } else if (item.kind === 'page') {
             media = '<iframe loading="lazy" src="' + esc(pagePreviewUrl(item.url)) + '" title="' + esc(item.name) + '" referrerpolicy="no-referrer"></iframe>';
+        } else if (item.closed) {
+            media = '<div class="text-center empty-note my-5"><span class="bi bi-lock fs-4xl d-block mb-3" aria-hidden="true"></span>' + esc(L.file_closed) + '</div>';
         } else if (item.kind === 'file' && item.is_image) {
             media = '<a href="' + esc(imageUrl(item)) + '" target="_blank" draggable="false" aria-label="' + esc(L.open_in_new_tab + ': ' + item.name) + '"><img class="preview-media" draggable="false" src="' + esc(imageUrl(item)) + '" alt="" /></a>';
         } else if (item.kind === 'file' && item.type === 'pdf') {
@@ -9093,7 +9101,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // Nor has a binned page style, which no address ever served.
             if ((!item.short_link) && (item.kind !== 'style')) {
                 html += menuDivider();
-                html += menuItem('bi-box-arrow-up-right', item.kind === 'folder' ? L.open_folder : L.open_in_new_tab, 'open', selected.length > 1);
+                html += menuItem('bi-box-arrow-up-right', item.kind === 'folder' ? L.open_folder : L.open_in_new_tab, 'open', (selected.length > 1) || !!item.closed);
             }
         } else {
             var multi = selected.length > 1;

@@ -36,4 +36,4 @@ module: file_open, file_copy_gate
 ## Tests?
 - `tests/file_open_test.php`: the answer for six people, the paste and the folder archive run, every door asks first. `tests/file_copy_gate_test.php`: the marks, the picker, files in the object store.
 
-Related: platform/chat-attachment-access.md, workspace/workspace-file-address-gate.md, designer/site-search-document-text.md, commerce/product-form-uploads.md
+Related: platform/binned-file-keeps-its-rule.md, platform/chat-attachment-access.md, workspace/workspace-file-address-gate.md, designer/site-search-document-text.md, commerce/product-form-uploads.md
