@@ -800,3 +800,25 @@ function test_privacy_erase_screen_shows_open_requests()
 	pg_assert_contains("pg_privacy_request_open_links(\$privacy_erase_result['requests'], time())", $screen, 'the links');
 	pg_assert_contains("lang('This person has an open privacy request. Answer or refuse it first, then erase.')", $screen, 'the warning');
 }
+
+// The scope reads the orders again for their accounting accounts; it asked
+// with a variable only pg_privacy_erase_order_ids() has, so the query ended
+// in "AND " and the screen stopped for everyone with an order.
+function test_privacy_erase_scope_names_the_orders_by_the_person()
+{
+	$where = pg_privacy_erase_named_orders_where(array('contact_ids' => array(7), 'emails' => array('dora@example.test'), 'meant' => null));
+
+	pg_assert_contains('contact_id', $where, 'an order of the contact');
+	pg_assert_contains('billing_email_address', $where, 'an order billed to the address');
+	pg_assert_same('', pg_privacy_erase_named_orders_where(array('contact_ids' => array(), 'emails' => array(), 'meant' => null)), 'an account alone names no order here');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	$from = strpos($source, 'function pg_privacy_erase_scope(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+
+	preg_match_all('/\$(\w+)/', $body, $used);
+	preg_match_all('/\$(\w+)\s*=(?!=)|(?:\bas|=>)\s+\$(\w+)\s*(?==>|\))/', $body, $set);
+	$known = array_merge($set[1], $set[2], array('found'));
+
+	pg_assert_same(array(), array_values(array_diff(array_unique($used[1]), $known)), 'every variable the scope reads is set in it');
+}
