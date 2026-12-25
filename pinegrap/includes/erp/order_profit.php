@@ -210,15 +210,16 @@ function erp_order_profit_basis($order)
  * @param int        $amount  base minor units
  * @param float|null $rate    pg_order_card_rate(): base units per unit of the
  *                            order's currency, 1.0 for a base order, null when not known
+ * @param int        $step    pg_currency_minor_step() of the order's currency
  * @return int|null  null when the rate is not known
  */
-function erp_order_profit_from_base($amount, $rate)
+function erp_order_profit_from_base($amount, $rate, $step = 1)
 {
     if ($rate === null) {
         return null;
     }
 
-    return ($rate === 1.0) ? (int) $amount : erp_to_base((int) $amount, 1 / $rate);
+    return ($rate === 1.0) ? (int) $amount : erp_to_step((int) $amount, 1 / $rate, $step);
 }
 
 /**
@@ -321,6 +322,7 @@ function erp_order_profit_product_rows($input)
         return array('rows' => array(), 'incomplete' => true);
     }
 
+    $step = (int) ($input['step'] ?? 1);
     $invoice_id = (int) ($input['order']['erp_invoice_id'] ?? 0);
     $moves = array();
 
@@ -346,7 +348,7 @@ function erp_order_profit_product_rows($input)
         if ($costed) {
             return array(
                 'rows' => array(array('kind' => 'product', 'source' => 'invoice', 'ref' => 'invoice:' . $invoice_id,
-                    'amount' => erp_order_profit_from_base($total, $rate))),
+                    'amount' => erp_order_profit_from_base($total, $rate, $step))),
                 'incomplete' => false,
             );
         }
@@ -406,7 +408,7 @@ function erp_order_profit_product_rows($input)
             }
 
             $rows[] = array('kind' => 'product', 'source' => $from_snapshot ? 'bundle' : 'average', 'ref' => $ref,
-                'amount' => erp_order_profit_from_base(erp_line_total($unit, $quantity), $rate));
+                'amount' => erp_order_profit_from_base(erp_line_total($unit, $quantity), $rate, $step));
             continue;
         }
 
@@ -417,7 +419,7 @@ function erp_order_profit_product_rows($input)
 
             if ($buy > 0) {
                 $rows[] = array('kind' => 'product', 'source' => 'supplier', 'ref' => $ref,
-                    'amount' => erp_order_profit_from_base(erp_line_total($buy, $quantity), $rate));
+                    'amount' => erp_order_profit_from_base(erp_line_total($buy, $quantity), $rate, $step));
                 continue;
             }
 
@@ -429,7 +431,7 @@ function erp_order_profit_product_rows($input)
         }
 
         $rows[] = array('kind' => 'product', 'source' => 'average', 'ref' => $ref,
-            'amount' => erp_order_profit_from_base(erp_line_total($average, $quantity), $rate));
+            'amount' => erp_order_profit_from_base(erp_line_total($average, $quantity), $rate, $step));
     }
 
     return array('rows' => $rows, 'incomplete' => $incomplete);
@@ -519,6 +521,7 @@ function erp_order_profit_break_even($group, $target = null)
  *   recorded         cost rows written by others: kind, source, ref, amount
  *   rate             pg_order_card_rate(): base units per unit of the order's currency;
  *                    1.0 when left out, null when not known
+ *   step             the smallest unit of the order's currency (pg_currency_minor_step()), 1 when left out
  * @return array ['costs' => rows the pass writes, 'profit' => the erp_order_profit figures]
  */
 function erp_order_profit_compute($input)
@@ -531,7 +534,7 @@ function erp_order_profit_compute($input)
     if ($rate !== 1.0) {
         foreach ($rates as $kind => $by_key) {
             foreach ($by_key as $key => $typed) {
-                $rates[$kind][$key]['fixed'] = (int) erp_order_profit_from_base((int) ($typed['fixed'] ?? 0), $rate);
+                $rates[$kind][$key]['fixed'] = (int) erp_order_profit_from_base((int) ($typed['fixed'] ?? 0), $rate, (int) ($input['step'] ?? 1));
             }
         }
     }
@@ -855,6 +858,7 @@ function erp_order_profit_input($order, $rates)
         'marketplace' => $marketplace,
         'recorded' => $recorded,
         'rate' => $rate,
+        'step' => pg_currency_minor_step(pg_order_amount_currency($order, erp_base_currency())),
     );
 }
 
@@ -1535,7 +1539,7 @@ function erp_order_profit_day_rate($code, $date, $order_rate)
 /**
  * A payment service's fee in the order's own currency, in minor units: as
  * answered when it is in that currency; otherwise converted with
- * erp_to_base() at the rate the service converted the payment at, else at the
+ * erp_to_step() at the rate the service converted the payment at, else at the
  * day's rate. Null when it cannot be converted or is not a fee.
  *
  * @param array  $fee            pg_payment_answer(): fee, fee_currency, fee_rate
@@ -1567,7 +1571,7 @@ function erp_order_profit_fee_amount($fee, $base_currency, $day_rate)
         return null;
     }
 
-    return erp_to_base($amount, $rate);
+    return erp_to_step($amount, $rate, pg_currency_minor_step($base_currency));
 }
 
 /**
@@ -1647,7 +1651,7 @@ function erp_order_profit_label_ref($label_id)
  * A label's price in minor units of the order's currency, or null when it
  * cannot be had. The service's decimal is read at two places, half away from
  * zero (erp_decimal_units()); a price in another currency is converted at
- * the rate of the label's day (erp_to_base()). Pure.
+ * the rate of the label's day (erp_to_step()). Pure.
  *
  * @param array      $price    pg_label_price_normalize(): value, currency
  * @param string     $currency the order's currency (the unit of orders.total)
@@ -1673,7 +1677,7 @@ function erp_order_profit_label_amount($price, $currency, $rate)
         return null;
     }
 
-    return erp_to_base($amount, (float) $rate);
+    return erp_to_step($amount, (float) $rate, pg_currency_minor_step($currency));
 }
 
 /**

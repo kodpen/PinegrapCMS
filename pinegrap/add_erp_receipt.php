@@ -694,7 +694,7 @@ if ($preset_refusal !== '') {
         $refund_paid = erp_kurus($liveform->get_field_value('amount'));
         $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
             'currency' => $currency,
-            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_to_base($refund_paid, $exchange_rate),
+            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_home_value($refund_paid, $exchange_rate),
         ));
 
         if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {

@@ -194,7 +194,7 @@ function erp_remainder_limit_save($text)
  * was booked at, which is what the limit is compared with. Pure but for the
  * base currency.
  *
- * @param array $invoice  currency, exchange_rate
+ * @param array $invoice  currency, exchange_rate, grand_total_base
  * @param int   $open     minor units of the invoice's currency
  * @return int|null  null for a foreign invoice without a rate
  */
@@ -206,7 +206,7 @@ function erp_remainder_worth($invoice, $open)
 
     $rate = (float) ($invoice['exchange_rate'] ?? 0);
 
-    return ($rate > 0) ? erp_to_base((int) $open, $rate) : null;
+    return ($rate > 0) ? erp_home_value((int) $open, $rate, array((int) ($invoice['grand_total_base'] ?? 0))) : null;
 }
 
 /**
@@ -256,8 +256,10 @@ function erp_remainder_refusal($invoice, $open, $limit)
  */
 function erp_remainder_base($booked, $allocations, $rate)
 {
+    $step = erp_home_step(array((int) $booked));
+
     foreach ((array) $allocations as $amount) {
-        $booked -= erp_to_base((int) $amount, (float) $rate);
+        $booked -= erp_to_step((int) $amount, (float) $rate, $step);
     }
 
     return max(0, (int) $booked);
