@@ -8909,6 +8909,7 @@
     "The remote backup destination refused the test file: {var:1}": "Uzak yedek hedefi deneme dosyasını kabul etmedi: {var:1}",
     "The rename failed.": "Yeniden adlandırılamadı.",
     "The rendered HTML of these pages has no H1 heading, so nothing states what the page is about.": "Bu sayfaların oluşturulan HTML çıktısında H1 başlığı yok; sayfanın neyle ilgili olduğunu söyleyen bir şey bulunmuyor.",
+    "The renewal of {var:1} was refused": "{var:1} hesabının yenilenmesi reddedildi",
     "The renewal order cannot be written: the subscription's first order or its line is missing. Nothing was written.": "Yenileme siparişi yazılamıyor: aboneliğin ilk siparişi ya da satırı eksik. Hiçbir şey kaydedilmedi.",
     "The renewal order is written as paid, and the next charge is on {var:1}.": "Yenileme siparişi ödendi olarak yazılır, sonraki tahsilat {var:1} tarihinde yapılır.",
     "The renewal order is written as paid. It was the last payment, so the subscription ends.": "Yenileme siparişi ödendi olarak yazılır. Bu son ödemeydi, abonelik sona erer.",
