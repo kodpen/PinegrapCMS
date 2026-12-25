@@ -409,9 +409,15 @@ case 'membership entrance':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
+	// An account without a membership stays: it types its member number here.
 	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
 	{
-		send_user_to_login_home();
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
+
+		if (pg_membership_entrance_forwards(pg_membership_link_visitor(), USER_MEMBER == true))
+		{
+			send_user_to_login_home();
+		}
 	}
 break;
 case 'my account':
