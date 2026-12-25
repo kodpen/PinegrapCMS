@@ -545,6 +545,10 @@ function _pg_lfc_cf($f, $page_id)
         $cf['quiz_answer'] = (string)$f['quiz_answer'];
     }
     if (isset($f['type']) && $f['type'] === 'text area') $cf['wysiwyg'] = !empty($f['wysiwyg']);
+    // The rules a design left on the row; those of a group or a step around
+    // the field belong to boxes the layout does not have.
+    $rules = array_diff_key(pg_cf_visitor_rules(isset($f['rules']) ? $f['rules'] : '', isset($f['type']) ? (string)$f['type'] : ''), array('shown_with' => true));
+    if ($rules) $cf['rules'] = $rules;
     if (isset($f['translate'])) $cf['translate'] = !empty($f['translate']);
     return $cf;
 }

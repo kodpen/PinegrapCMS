@@ -1499,6 +1499,7 @@
     "Only staff can schedule actions.": "Programlanmış işlemi yalnız yöneticiler yazabilir.",
     "Only staff can talk with guests.": "Misafirle yalnızca personel görüşebilir.",
     "Only staff can write time for somebody else.": "Başkası adına süreyi yalnız yöneticiler yazabilir.",
+    "Only staff fill in this field.": "Bu alanı yalnızca personel doldurur.",
     "Only staff in the team can build flows.": "Akışları yalnız ekipteki yöneticiler kurabilir.",
     "Only staff in this room can end the conversation.": "Görüşmeyi yalnızca bu odadaki personel bitirebilir.",
     "Only staff in this room can give its guest a link.": "Misafire bağlantıyı yalnızca bu odadaki personel verebilir.",

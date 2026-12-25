@@ -2101,7 +2101,8 @@ const StyleDesigner = (function () {
      *                       JSON); absent, the field row keeps its own flag
      *                       (form_fields.translate_values, new fields on)
      *   rules               visitor rules (form_fields.rules): min_date
-     *                       'today' on a day picker, required_when and
+     *                       'today' on a day picker, not_before {field,
+     *                       same_day} on a date box, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
      *                       (or the first shape {field, answers}), and
      *                       kind {is, …} (_cfKindOf()); on the field's
@@ -3281,6 +3282,7 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        html += _cfNotBeforeHtml(w.tree, ruleLead);
         var fieldKind = _cfKindOf(ruleLead);
         // A text box that takes the address of a video, and a date and time
         // that tells when the record was updated (record_video_update.php).
@@ -3424,6 +3426,81 @@ const StyleDesigner = (function () {
     function _cfRulesOf(n) {
         var r = (n && n.props && n.props._cf && n.props._cf.rules) || null;
         return (r && typeof r === 'object' && !Array.isArray(r)) ? r : {};
+    }
+
+    /* ── "Not before this field" on a date box ───────────────────────────
+       `_cf.rules.not_before` {field, same_day}; twin of
+       pg_cf_not_before_of() (includes/fn/form_date_order.php). */
+
+    // A box holding a day: a month or a week holds none.
+    function _cfDayBox(n) {
+        return ['date', 'datetime-local'].indexOf(_cfInputType(n)) !== -1;
+    }
+
+    // What the rule of `lead` is held to: {other, why}. `why` is '' when it
+    // stands, else the reason it asks nothing: 'none' (no rule), 'gone',
+    // 'type' (no date field any more), 'staff', or 'circle' (the rules go
+    // round, and this field is the first of them in the form).
+    function _cfNotBeforeOf(fields, lead) {
+        var named = function (f) {
+            var rule = _cfRulesOf(f.lead).not_before;
+            if (!rule || typeof rule !== 'object' || !rule.field) return { other: null, why: 'none' };
+            var key = String(rule.field).trim().toLowerCase();
+            var o = fields.filter(function (x) { return x.key === key; })[0];
+            if (!o || o === f) return { other: null, why: 'gone' };
+            return { other: o, why: !_cfDayBox(o.lead) ? 'type' : (o.office_use_only ? 'staff' : '') };
+        };
+        var own = fields.filter(function (f) { return f.lead === lead; })[0];
+        if (!own) return { other: null, why: 'none' };
+        var got = named(own), circle = [own], at = got;
+        while (at.why === '') {
+            if (at.other === own) {
+                if (fields.filter(function (f) { return circle.indexOf(f) !== -1; })[0] === own) got = { other: got.other, why: 'circle' };
+                break;
+            }
+            if (circle.indexOf(at.other) !== -1) break;
+            circle.push(at.other);
+            at = _cfDayBox(at.other.lead) ? named(at.other) : { other: null, why: 'type' };
+        }
+        return got;
+    }
+
+    // The rule's row in the Form Field panel: the form's other date fields,
+    // "The same day is allowed", and why a rule asks nothing.
+    function _cfNotBeforeHtml(root, lead) {
+        if (!_cfDayBox(lead)) return '';
+        var fields = _cfFieldsOf(root), rule = _cfRulesOf(lead).not_before || null;
+        var picks = fields.filter(function (f) { return f.lead !== lead && _cfDayBox(f.lead) && !f.office_use_only; })
+            .map(function (f) { return [f.name, f.label]; });
+        if (!picks.length && !rule) return '';
+        var got = _cfNotBeforeOf(fields, lead), current = '';
+        if (rule) {
+            current = String(rule.field || '');
+            picks.forEach(function (p) { if (p[0].toLowerCase() === current.trim().toLowerCase()) current = p[0]; });
+            if (!picks.some(function (p) { return p[0] === current; })) {
+                picks.push([current, got.other ? got.other.label : _sdT('{var} (not on this form)', current)]);
+            }
+        }
+        var why = {
+            gone:   _sdT('This field is no longer in the form.'),
+            type:   _sdT('This field is no longer a date field.'),
+            staff:  _sdT('Only staff fill in this field.'),
+            circle: _sdT('The two fields name each other. The rule on the later field stands.')
+        }[got.why] || '';
+        var timed = got.other && _cfInputType(lead) === 'datetime-local' && _cfInputType(got.other.lead) === 'datetime-local';
+        var html = _cfSel('sd-cf-notbefore', current, picks, _sdT('— No other date —'))
+            .replace('<select ', '<select aria-label="' + esc(_sdT('Not before this field')) + '" ');
+        if (why) {
+            html = '<div class="sd-cf-cond is-gone">' + html +
+                   '<div class="sd-cf-cond-gone"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                   esc(why) + ' ' + esc(_sdT('The rule asks nothing.')) + '</div></div>';
+        }
+        if (rule) html += '<div class="mt-2">' + _cfSwitch('sd-cf-notbefore-same', rule.same_day !== false, _sdT('The same day is allowed')) + '</div>';
+        html += _cfHint(esc(timed
+            ? _sdT('Both fields hold a time, so date and time are compared together. Switched off, this one must be later than the other.')
+            : _sdT('A visitor cannot give a day before the one in the field chosen here. Staff can still record it in the panel.')));
+        return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(_sdT('Not before this field')) +
+               '</label><div class="sd-prop-control">' + html + '</div></div>';
     }
 
     // Write a control's visitor rules; none left removes the key, and an
@@ -4480,13 +4557,13 @@ const StyleDesigner = (function () {
         if (group.indexOf(lead) === -1) group.push(lead);
         var was = String(_cfControlName(lead) || '').toLowerCase();
         group.forEach(function (n) { _cfSetAttr(n, 'name', name); });
-        // Another field's "Required when" or "Shown when" names this field
+        // Another field's "Required when", "Shown when" or "Not before" names this field
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
         if (was && was !== name.toLowerCase()) {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
-                ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
                 // An update time counts from the field it names.
                 if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
@@ -4723,6 +4800,23 @@ const StyleDesigner = (function () {
         on('sd-cf-mindate', 'change', function (el) {
             var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
             if (el.checked) r.min_date = 'today'; else delete r.min_date;
+            _cfWriteRules(fl, r);
+            commit(false);
+        });
+        on('sd-cf-notbefore', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (el.value) {
+                r.not_before = { field: el.value, same_day: !(r.not_before && r.not_before.same_day === false) };
+            } else {
+                delete r.not_before;
+            }
+            _cfWriteRules(fl, r);
+            commit(true);
+        });
+        on('sd-cf-notbefore-same', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (!r.not_before) return;
+            r.not_before.same_day = !!el.checked;
             _cfWriteRules(fl, r);
             commit(false);
         });

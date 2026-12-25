@@ -16,7 +16,7 @@ description: Campsite template (pinegrap-campsite): kinds of stay, Pitches and C
 ## How does it work without new product behaviour?
 - Kinds of stay are fixed data drawn as cards and a page each. Pitches and cabins are a collection ([[collection-fields]]): kind, place in the park and hook-up pick lists, `photo_1`-`photo_3`, office field `featured`.
 - Seasonal prices are content: a season table (low, mid, high) with dates as words and prices through `$money()`; never a price engine.
-- A stay request is a request, never a reservation: unit, kind and season through `_cf.url_param`, arrival and departure with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Group enquiries alike, smaller form.
+- A stay request is a request, never a reservation: unit, kind and season through `_cf.url_param`, arrival and departure `min_date`, `not_before`, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view. Group enquiries alike, smaller form.
 - Not built: availability, a calendar or map picker, prices per date, payment.
 
 ## What is the pcp- look?

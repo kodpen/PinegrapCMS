@@ -1122,6 +1122,12 @@ if (!$_POST) {
             }
         }
 
+        // Nor to "Not before this field", which looks at two dates.
+        if (!$office_use_only_access) {
+            pg_submitted_form_check_date_order($liveform, $fields, $posted_answers + $rule_stored, $rule_stored, $rule_hidden,
+                array_filter(array_column($fields, 'id'), function ($field_id) { return isset($_POST[$field_id]); }), ($new_complete == 1) && !$complete);
+        }
+
         // The rows of a collection's rows fields, checked before anything is
         // written (includes/fn/collection_rows.php); a record saved
         // incomplete asks no row field to be filled. An office use only
