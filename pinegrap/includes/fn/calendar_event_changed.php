@@ -173,6 +173,53 @@ function pg_calendar_event_message_moved_start($stored, $was, $now_start, array 
 }
 
 /**
+ * What finds the message a person already waits for about a reserved date,
+ * made of the same profile: a second place taken on that date, by another
+ * line or another order, brings no second "your event is tomorrow". Only a
+ * message timed from the event is one for the date; one timed from the
+ * reservation goes for each. The contact is part of it, as the message is
+ * closed by the contact's own orders. Pure.
+ *
+ * @param array  $profile    id, schedule_base
+ * @param int    $event_id
+ * @param int    $number     the recurrence number
+ * @param int    $contact_id 0 for none
+ * @param string $email_address
+ * @return string '' when the message is not timed from the event
+ */
+function pg_calendar_event_message_waits_sql(array $profile, $event_id, $number, $contact_id, $email_address)
+{
+    if (!in_array($profile['schedule_base'] ?? '', array('calendar_event_start_time', 'calendar_event_end_time'), true)) {
+        return '';
+    }
+
+    return "SELECT email_campaigns.id
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        WHERE
+            (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.email_campaign_profile_id = '" . (int) $profile['id'] . "')
+            AND (email_campaigns.action_item_id = '" . (int) $event_id . "')
+            AND (email_campaigns.calendar_event_recurrence_number = '" . (int) $number . "')
+            AND (email_campaigns.status IN ('ready', 'paused'))
+            AND (email_recipients.contact_id = '" . (int) $contact_id . "')
+            AND (" . pg_email_address_sql('email_recipients.email_address', $email_address) . ")
+        LIMIT 1";
+}
+
+/**
+ * Whether the person already waits for this message about the date.
+ *
+ * @return bool
+ */
+function pg_calendar_event_message_waits(array $profile, $event_id, $number, $contact_id, $email_address)
+{
+    $sql = pg_calendar_event_message_waits_sql($profile, $event_id, $number, $contact_id, $email_address);
+
+    return ($sql !== '') && ((int) db_value($sql) > 0);
+}
+
+/**
  * The messages that wait for an event and are timed from its start or its
  * end, each with that moment of its date as it is now. Read before the event is saved and
  * handed to pg_calendar_event_messages_follow() after.

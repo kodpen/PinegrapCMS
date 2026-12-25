@@ -1794,6 +1794,9 @@ function pg_auto_campaigns_write($properties)
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
 
         ORDER BY email_campaign_profiles.name ASC");
+    if ($action === 'calendar_event_reserved') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    }
     // Loop through the profiles in order to create auto email campaigns.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
         // The profile's words in the order's language, before a field is filled in.
@@ -1805,6 +1808,10 @@ function pg_auto_campaigns_write($properties)
         }
         // The same for a commercial "joined" mail of a group the contact opted out of.
         if ($email_campaign_profile['purpose'] == 'commercial' and $group_opted_out) {
+            continue;
+        }
+        // A second place on the same date brings no second message about that date.
+        if (($action === 'calendar_event_reserved') && pg_calendar_event_message_waits($email_campaign_profile, $action_item_id, $calendar_event_recurrence_number, $contact['id'] ?? 0, $email_address)) {
             continue;
         }
         $subject = $properties['subject'] ? $properties['subject']($email_campaign_profile['subject']) : $email_campaign_profile['subject'];
