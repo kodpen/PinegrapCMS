@@ -167,3 +167,57 @@ function test_workspace_scheduled_change_asks_the_rule()
 	pg_assert_contains('ws_change_decision_named($viewer, $type, $record, $channel)', $source);
 	pg_assert_contains("\$text = \$said['text'];", $source, 'the run\'s sentence is read in the channel too');
 }
+
+// What a change box asks for is said by the rule of the decision that follows
+// it: a field a decision leaves out or names without a value is named alone.
+function test_workspace_scheduled_change_said_asked_as_the_decision_says()
+{
+	$types = _workspace_scheduled_said_types() + array('user' => array('label' => 'User', 'tag' => 'user_account', 'names' => array('user_username'), 'fields' => array(
+		'role' => array('role', array('manager', 'user'), 'Role', 'user_role'), 'email' => array('email', 100, 'E-mail', 'user_email'))));
+
+	$contact = ws_change_asked_said($types, 'contact', 'update', array('email' => 'ada@example.com'), array('id' => 4, 'first_name' => 'Ada', 'email_address' => ''), 4);
+	pg_assert_same('Contact #4', $contact['name']);
+	pg_assert_same(lang(array('string' => 'Change {var:1}: {var:2}', 'vars' => array('Contact #4', 'E-mail'))), $contact['text']);
+
+	$user = ws_change_asked_said($types, 'user', 'update', array('role' => 2, 'email' => 'ada@example.com'), array('id' => 9, 'user_username' => 'ada'), 9);
+	pg_assert_contains('Role → “' . ws_change_show('user', 'role', 2, 120) . '”, E-mail', $user['text']);
+	pg_assert_false(strpos($user['text'] . $user['name'], '@') !== false);
+
+	$product = ws_change_asked_said($types, 'product', 'update', array('notes' => 'new'), array('id' => 4, 'name' => 'Cable'), 4);
+	pg_assert_contains('Notes → “new”', $product['text'], 'a value the decision says is said here');
+
+	$gone = ws_change_asked_said($types, 'contact', 'delete', array(), array('id' => 4, 'first_name' => 'Ada'), 4);
+	pg_assert_same(lang(array('string' => 'Delete {var:1}', 'vars' => 'Contact #4')), $gone['text']);
+
+	// One only some people open: its number and its fields.
+	$group = ws_change_asked_said($types, 'note_group', 'update', array('name' => 'Marmara'), array('id' => 4, 'name' => 'Ege'), 4, '', false);
+	pg_assert_same(lang(array('string' => 'Change {var:1}: {var:2}', 'vars' => array('Note group #4', 'Name'))), $group['text']);
+
+	// Laid beside the decision of the same change, field by field.
+	foreach (array('contact' => 'email', 'user' => 'email', 'product' => 'notes', 'campaign' => 'email_address') as $type => $name) {
+		$asked = ws_change_asked_said($types, $type, 'update', array($name => 'the-value'), array('id' => 4), 4)['text'];
+		$said = _workspace_scheduled_said_of($types, $type, $name);
+		pg_assert_same(strpos($said, 'the-value') !== false, strpos($asked, 'the-value') !== false, $type . '.' . $name);
+	}
+}
+
+function _workspace_scheduled_said_of($types, $type, $name)
+{
+	$fields = array(array('name' => $name, 'from' => 'old', 'to' => 'the-value'));
+
+	return ws_scheduled_change_said($types, $type, 'update', $fields, array($name => 'the-value'), array('id' => 4), 4, array('ok' => true), 'Nightly', '', true)['body'];
+}
+
+// A submission's answers in a request: the fields given another answer.
+function test_workspace_scheduled_change_said_asked_answers()
+{
+	$types = ws_change_types();
+	$record = array('id' => 12, '__answers' => array('phone' => '1', 'city' => 'Bursa'), '__answer_kinds' => array(
+		'phone' => array('id' => 1, 'type' => 'text box', 'label' => 'Phone', 'staff' => false),
+		'city'  => array('id' => 2, 'type' => 'text box', 'label' => 'City', 'staff' => false)));
+	$asked = ws_change_asked_said($types, 'form', 'update', array('complete' => true, 'answers' => array('phone' => '0532', 'city' => 'Bursa')), $record, 12);
+
+	pg_assert_contains(lang('Complete') . ' → “' . ws_change_show('form', 'complete', true, 120) . '”, Phone', $asked['text']);
+	pg_assert_false(strpos($asked['text'], '0532') !== false);
+	pg_assert_false(strpos($asked['text'], 'City') !== false);
+}

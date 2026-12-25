@@ -292,6 +292,11 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
             return array((string) $option['value'], (string) $option['label']);
         }, pg_cf_option_list($field['options'] ?? array()));
     };
+    // What a field asks of a visitor: a rule the draft adds beside one the
+    // page's own field has already is a change too.
+    $asks = function ($field) {
+        return pg_cf_visitor_rules($field['rules'] ?? array(), (string) ($field['type'] ?? ''));
+    };
     $own = array();
     $out = array();
     $new = 0;
@@ -312,7 +317,7 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
             // A field that comes back into the design is asked for again, and
             // the site takes only the choices the page's own field has.
             if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
-                || (!empty($field['rules']) && empty($own[$name]['rules']))
+                || ($asks($field) !== $asks($own[$name]))
                 || ($choices($field) !== $choices($own[$name])))) {
                 $dropped++;
             }

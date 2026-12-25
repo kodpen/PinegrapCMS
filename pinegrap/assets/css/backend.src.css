@@ -7600,6 +7600,13 @@ body.pg-code-field-open {
   .erp-paper-head {
     display: block !important;
   }
+  /* The reason staff typed is the screen's; the sheet names the document. */
+  .erp-paper .erp-paper-off {
+    display: none !important;
+  }
+  .erp-paper .erp-paper-words {
+    display: inline !important;
+  }
   .erp-paper-line {
     display: flex;
     justify-content: space-between;
@@ -37249,6 +37256,11 @@ a.ws-tag-card-head:focus-visible span {
 .ws-approval-record-meta {
   font-size: .72rem;
   color: var(--pg-fg-2);
+}
+.ws-approval-change {
+  margin-bottom: .45rem;
+  font-size: var(--pg-text-base);
+  overflow-wrap: anywhere;
 }
 .ws-approval-people {
   display: grid;

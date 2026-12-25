@@ -1231,7 +1231,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
             }
-            if (($refusal = pg_money_thousandth_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency)) !== '') {
+            if (($refusal = erp_price_decimals_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency, true)) !== '') {
                 return $fail('lines[' . $index . '][unit_price]', $refusal);
             }
             // Another product than the order's: a draft may wait for the

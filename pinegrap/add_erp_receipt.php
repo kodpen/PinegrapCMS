@@ -417,6 +417,7 @@ if ($preset_refusal !== '') {
                                 ' . $liveform->output_field(array(
                                     'type' => 'text', 'id' => 'description', 'name' => 'description',
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                <div class="form-text">' . lang('The customer or supplier reads this on their statement.') . '</div>
                             </div>
                         </div>
                     </div>

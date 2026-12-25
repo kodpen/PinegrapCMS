@@ -415,6 +415,9 @@ function erp_reconciliation_data($account_id, $options)
         $rows = array_slice($rows, $folded);
     }
 
+    // The letter leaves the store: a reason staff typed stays in the books.
+    $rows = erp_outsider_statement_rows($rows);
+
     $movements = array();
     $base_currency = erp_base_currency();
     $fx_enabled = erp_fx_enabled();

@@ -253,7 +253,8 @@ function test_custom_form_rules_templates()
 	) as $c) {
 		$node = _test_cf_rules_template_node($c[0], $c[1]);
 		pg_assert_true($node !== null, $c[1] . ' exists');
-		pg_assert_same(array('min_date' => 'today'), pg_cf_rules_clean($node['props']['_cf']['rules'], 'date'), $c[0] . ' ' . $c[1]);
+		// The second of two dates also has "Not before this field" (form_date_order_test.php).
+		pg_assert_same(array('min_date' => 'today'), array_diff_key(pg_cf_rules_clean($node['props']['_cf']['rules'], 'date'), array('not_before' => true)), $c[0] . ' ' . $c[1]);
 	}
 
 	$address = _test_cf_rules_template_node('pinegrap-cafe', 'cf-quote-address');
