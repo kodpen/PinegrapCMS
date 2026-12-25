@@ -34,7 +34,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -47,6 +46,8 @@ function assistant_windows_load()
 	if (function_exists('awt_ws_ai_tools')) {
 		return;
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 
 	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
