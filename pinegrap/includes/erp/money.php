@@ -642,6 +642,25 @@ function erp_to_base($kurus, $exchange_rate)
 }
 
 /**
+ * erp_to_base() into a currency counted in the step given: whole units where
+ * it has no decimals. Rounded once, on the product, so 1512.4996 yen is 1512
+ * and not 1512.50 first; the six places take a float's last digits off a half.
+ *
+ * @param int|float $kurus
+ * @param float     $exchange_rate  units of the wanted currency per unit of the amount's
+ * @param int       $step           pg_currency_minor_step() of the wanted currency
+ * @return int  hundredths
+ */
+function erp_to_step($kurus, $exchange_rate, $step)
+{
+    if ((int) $step <= 1) {
+        return erp_to_base($kurus, $exchange_rate);
+    }
+
+    return ((int) round(round(((float) $kurus) * ((float) $exchange_rate) / (int) $step, 6))) * (int) $step;
+}
+
+/**
  * An exchange rate as the text a rate column stores: ERP_RATE_DECIMALS
  * decimals and a dot, never the scientific form a float cast gives a small
  * rate (6.13E-5).

@@ -207,7 +207,7 @@ function erp_accountant_base($kurus, $invoice)
         return (int) $kurus;
     }
 
-    return erp_to_base((int) $kurus, (float) $invoice['exchange_rate']);
+    return erp_home_value((int) $kurus, (float) $invoice['exchange_rate'], array((int) ($invoice['grand_total_base'] ?? 0)));
 }
 
 /**
@@ -306,8 +306,9 @@ function erp_accountant_words()
 
 /**
  * One document's figures: net, VAT, second tax and withholding, in its own
- * currency and in the base currency. A return that completed a foreign
- * invoice takes the rounding rest with it (erp_vat_return_rest()).
+ * currency and in the base currency (erp_home_figures() where that has no
+ * decimals). A return that completed a foreign invoice takes the rounding
+ * rest with it (erp_vat_return_rest()).
  *
  * @param array $document
  * @param array $lines
@@ -334,6 +335,12 @@ function erp_accountant_document_figures($document, $lines)
     }
 
     $rest = $document['return_rest']['figures'] ?? array();
+    $home = erp_home_figures($document, $lines) ?? array(
+        'net' => erp_accountant_base($net, $document),
+        'vat' => erp_accountant_base($vat, $document),
+        'tax2' => erp_accountant_base($tax2, $document),
+        'withholding' => erp_accountant_base($withheld, $document),
+    );
 
     return array(
         'net' => $net,
@@ -341,10 +348,10 @@ function erp_accountant_document_figures($document, $lines)
         'tax2' => $tax2,
         'withholding' => $withheld,
         'total' => (int) $document['grand_total'],
-        'net_base' => erp_accountant_base($net, $document) + (int) ($rest['net_base'] ?? 0),
-        'vat_base' => erp_accountant_base($vat, $document) + (int) ($rest['vat_base'] ?? 0),
-        'tax2_base' => erp_accountant_base($tax2, $document) + (int) ($rest['tax2_base'] ?? 0),
-        'withholding_base' => erp_accountant_base($withheld, $document) + (int) ($rest['withholding_base'] ?? 0),
+        'net_base' => $home['net'] + (int) ($rest['net_base'] ?? 0),
+        'vat_base' => $home['vat'] + (int) ($rest['vat_base'] ?? 0),
+        'tax2_base' => $home['tax2'] + (int) ($rest['tax2_base'] ?? 0),
+        'withholding_base' => $home['withholding'] + (int) ($rest['withholding_base'] ?? 0),
         'total_base' => ((int) ($document['grand_total_base'] ?? 0) !== 0) ? (int) $document['grand_total_base'] : erp_accountant_base((int) $document['grand_total'], $document),
     );
 }

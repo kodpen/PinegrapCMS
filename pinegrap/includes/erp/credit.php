@@ -345,7 +345,7 @@ function erp_credit_draft_adding($draft, $base, $recorded)
         ? (float) $draft['exchange_rate']
         : (is_array($recorded) ? (float) ($recorded['rate'] ?? 0) : 0.0);
 
-    return ($rate > 0) ? erp_to_base($total, $rate) : null;
+    return ($rate > 0) ? erp_home_value($total, $rate) : null;
 }
 
 /**

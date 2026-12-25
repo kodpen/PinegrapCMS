@@ -361,7 +361,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     $lines = array();
     foreach (array_values($built['lines']) as $index => $line) {
