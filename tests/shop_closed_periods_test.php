@@ -136,8 +136,9 @@ function test_shop_closed_period_checks()
 {
 	pg_assert_same('order', pg_shop_closed_period('2026-08-15', '2026-08-01', false));
 	pg_assert_same('date', pg_shop_closed_period('', '2026-08-01', false));
+	pg_assert_same('date', pg_shop_closed_period('2026-08-01', '', false), 'a mistyped last day arrives empty and is no single day');
 	pg_assert_same('long', pg_shop_closed_period('2026-10-01', '2027-10-01', true));
-	pg_assert_same(_scp_period('2026-08-15', '2026-08-15'), pg_shop_closed_period('2026-08-15', '', false), 'one day');
+	pg_assert_same(_scp_period('2026-08-15', '2026-08-15'), pg_shop_closed_period('2026-08-15', '2026-08-15', false), 'one day');
 	pg_assert_same(_scp_period('2026-10-01', '2027-04-30', true), pg_shop_closed_period('2026-10-01', '2026-04-30', true), 'over New Year');
 	pg_assert_same(_scp_period('2026-06-01', '2026-08-31', true), pg_shop_closed_period('2026-06-01', '2024-08-31', true));
 	pg_assert_same(_scp_period('2026-10-01', '2027-02-28', true), pg_shop_closed_period('2026-10-01', '2024-02-29', true), 'no 29 February in 2027');
@@ -214,7 +215,7 @@ function test_shop_closed_form()
 {
 	$read = pg_shop_closed_periods_from_post(array(
 		array('from' => '2026-10-01', 'to' => '2027-04-30', 'yearly' => '1'),
-		'7' => array('from' => '2026-08-10', 'to' => ''),
+		'7' => array('from' => '2026-08-10', 'to' => '2026-08-10'),
 		array('from' => '', 'to' => '', 'yearly' => '1'),
 		'junk',
 	));
@@ -235,8 +236,8 @@ function test_shop_closed_form()
 	pg_assert_same(lang('The last day is before the first day.'), $read['rows'][0]['error']);
 	pg_assert_same('2026-08-01', $read['rows'][0]['to'], 'as typed');
 	pg_assert_same('', $read['rows'][1]['error']);
-	pg_assert_same(lang('Give the first day of the period.'), $read['rows'][2]['error']);
-	pg_assert_true($read['rows'][3]['error'] !== '');
+	pg_assert_same(lang('Give the first and the last day of the period.'), $read['rows'][2]['error']);
+	pg_assert_true($read['rows'][3]['error'] === lang('Give the first and the last day of the period.'));
 	pg_assert_contains('aria-invalid="true"', pg_shop_closed_periods_row_html(0, $read['rows'][0]));
 }
 

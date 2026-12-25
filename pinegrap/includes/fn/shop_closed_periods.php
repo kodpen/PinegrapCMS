@@ -28,14 +28,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * the last day is then the next one of that name. Pure.
  *
  * @param string $from    Y-m-d
- * @param string $to      Y-m-d, '' for a single day
+ * @param string $to      Y-m-d, the first day again for a single day
  * @param bool   $yearly
  * @return array|string  from, to, yearly; else 'date', 'order' or 'long'
  */
 function pg_shop_closed_period($from, $to, $yearly)
 {
-    $to = ($to === '') ? $from : $to;
-
     foreach (array($from, $to) as $day) {
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $day, $part) || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])
             || ((int) $part[1] < 1970) || ((int) $part[1] > 2099)) {
@@ -287,7 +285,7 @@ function pg_shop_closed_periods_from_post($posted)
     $rows = array();
     $refused = false;
     $errors = array(
-        'date' => lang('Give the first day of the period.'),
+        'date' => lang('Give the first and the last day of the period.'),
         'order' => lang('The last day is before the first day.'),
         'long' => lang('A period that comes back every year is shorter than a year.'),
     );
@@ -312,7 +310,7 @@ function pg_shop_closed_periods_from_post($posted)
             $periods[] = $period;
         } else {
             $refused = true;
-            $error = (($period === 'date') && ($text['from'] !== '')) ? lang('This is not a date.') : $errors[$period];
+            $error = (($period === 'date') && ($text['from'] !== '') && ($text['to'] !== '')) ? lang('This is not a date.') : $errors[$period];
         }
 
         $rows[] = array('from' => pg_date_input_iso($text['from']), 'to' => $to, 'yearly' => $yearly, 'error' => $error);
@@ -341,7 +339,7 @@ function pg_shop_closed_periods_row_html($index, $row)
 
     return '<div class="pg-card-inner-row flex-wrap align-items-end" role="group" aria-label="' . h(lang('Closed period')) . '" data-pg-closed-row>'
         . $day('from', lang('First day')) . $day('to', lang('Last day'))
-        . '<label class="d-inline-flex align-items-center gap-2 py-2"><input type="checkbox" class="check" name="' . h($name) . '[yearly]" value="1"' . (!empty($row['yearly']) ? ' checked' : '') . '>' . h(lang('Every year')) . '</label>'
+        . '<label class="pg-field-label d-inline-flex align-items-center gap-2 mb-0 py-2"><input type="checkbox" class="check" name="' . h($name) . '[yearly]" value="1"' . (!empty($row['yearly']) ? ' checked' : '') . '>' . h(lang('Every year')) . '</label>'
         . '<button type="button" class="pg-icon-button ms-auto" data-pg-closed-remove aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'
         . (($error !== '') ? '<div class="pg-field-help pg-field-error w-100" id="' . h($id) . '_error">' . h($error) . '</div>' : '')
         . '</div>';

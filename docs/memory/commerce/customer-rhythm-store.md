@@ -20,6 +20,7 @@ module: customer_rhythm_pass
 - `pg_customer_rhythm_pass_row()`: a move is an existing row whose stage changed; `stage_before` and `stage_at` keep it. A new row, or a row going from no stage to one, is not a move.
 - H7: between orders, if yesterday's stage worked out under today's curve already equals today's, the curve alone changed it: the new stage is written the same night with no move and no event; `stage_before` and `stage_at` keep the last told move. Tested, also the next night. Before (#16219), the stored stage was kept, so a customer held in Slipping away by a curve change never reached Lost.
 - H7 holds only while the last order is the stored one: when it was refunded or cancelled since, the customer is judged from the order before it and the move is real. Before, a Regular customer whose last order was refunded stayed Regular for weeks of silence.
+- In a closed period of the shop, and once when its closed periods changed, stages are counted anew without a move (`shop-closed-periods.md`).
 - The pass file announces nothing itself (tested): each written batch goes to `pg_customer_rhythm_tell()` (`customer-rhythm-events.md`).
 
 ## What do export and erase do?

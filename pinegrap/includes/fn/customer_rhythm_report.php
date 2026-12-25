@@ -775,7 +775,7 @@ function pg_customer_rhythm_settings_html($settings, $closed_rows)
                 ' . get_token_field() . '
                 <input type="hidden" name="rhythm_settings" value="1">
                 <div class="pg-card-inner">' . $switch('rhythm_on', lang('Tell flows and webhooks'), lang('Announces stage changes and due reorders to flows and webhooks. Off, nothing is announced and no reminder is counted.'), $settings['on']) . '</div>
-                <div class="row mt-5">
+                <div class="row gy-5 mt-0">
                     ' . $number('rhythm_brake_days', lang('Days between two reorder reminders'), lang('At most one reorder reminder per customer in these days.'), $settings['brake_days'], 1, 90)
                     . $number('rhythm_lead_days', lang('Days before the due day'), lang('A product is due this many days before its due day.'), $settings['lead_days'], 0, 30) . '
                 </div>

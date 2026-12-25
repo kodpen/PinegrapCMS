@@ -48,11 +48,20 @@
             list.appendChild(row);
             show();
 
+            first.focus();
+
             if (window.pgFields) {
                 window.pgFields.init(row);
-                window.pgFields.focus(first);
-            } else {
-                first.focus();
+
+                // The calendar loads with the first date field of a page: the
+                // typed box takes the native input's place only then.
+                if (window.pgDateTime && !window.pgDateTime.ready()) {
+                    window.pgUI.ready(function () {
+                        window.pgDateTime.whenReady(function () { window.pgFields.focus(first); });
+                    });
+                } else {
+                    window.pgFields.focus(first);
+                }
             }
         } else if (button.hasAttribute('data-pg-closed-remove')) {
             var gone = button.closest('[data-pg-closed-row]');
