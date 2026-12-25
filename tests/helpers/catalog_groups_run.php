@@ -69,6 +69,8 @@ function e($value) { return escape($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+// Without the page's memory: what a page asks twice is counted twice here.
+function db_page_items($query) { return db_items($query); }
 function pg_catalog_bin_live_sql($table) { return " AND ($table.recycled = '0')"; }
 function encode_url_path($path) { return implode('/', array_map('rawurlencode', explode('/', $path))); }
 function pg_market_prices_read($products) {}
