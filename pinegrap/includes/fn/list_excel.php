@@ -281,7 +281,7 @@ function pg_list_excel_send_stream($stream)
     $stat = fstat($stream);
 
     if (!headers_sent() && isset($stat['size'])) {
-        @ini_set('zlib.output_compression', '0');
+        @pg_ini_set('zlib.output_compression', '0');
         $compressed = (bool) @ini_get('zlib.output_compression');
 
         if (!$compressed && !array_diff(ob_list_handlers(), array('default output handler', 'zlib output compression'))) {
@@ -508,12 +508,13 @@ function pg_list_excel_cell($value, $type, $delimiter, $date_format)
             $number = str_replace(',', '.', $number);
         }
 
-        if (preg_match('/^-?\d+(\.\d+)?$/', $number)) {
+        // A number of more digits than Excel holds (15) stays as it is written.
+        if (preg_match('/^-?\d+(\.\d+)?$/', $number) && (($type === 'money') || !preg_match('/^-?\d{16}/', $number))) {
             if ($type === 'money') {
                 return array('money' => (float) $number);
             }
 
-            return (strpos($number, '.') === false) && (strlen(ltrim($number, '-')) < 16) ? (int) $number : (float) $number;
+            return (strpos($number, '.') === false) ? (int) $number : (float) $number;
         }
     } elseif ($type === 'date') {
         $date = pg_list_excel_date($value, $date_format);

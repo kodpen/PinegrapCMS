@@ -260,14 +260,13 @@ if ($management == TRUE) {
                 WHERE
                     (
                         (user_id = ?)
-                        OR ((email_address = ?) AND (email_address != ''))
+                        OR ((" . pg_email_address_sql('email_address', $row['user_email']) . ") AND (email_address != ''))
                     )
                     AND (page_id = ?)
                     AND (item_id = ?)
                     AND (item_type = ?)";
             $result = db_q($query, array(
                 (string) $watcher_user_id,
-                (string) $row['user_email'],
                 (string) $page_id,
                 (string) $item_id,
                 (string) $item_type)) or output_error('Query failed.');
@@ -315,12 +314,11 @@ if ($management == TRUE) {
                     (page_id = ?)
                     AND (item_id = ?)
                     AND (item_type = ?)
-                    AND (email_address = ?)";
+                    AND (" . pg_email_address_sql('email_address', $username_or_email_address) . ")";
             $result = db_q($query, array(
                 (string) $page_id,
                 (string) $item_id,
-                (string) $item_type,
-                (string) $username_or_email_address)) or output_error('Query failed.');
+                (string) $item_type)) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
             
             // If there is already a watcher for the entered e-mail address, then output error.
@@ -494,7 +492,7 @@ if ($management == TRUE) {
                                 WHERE
                                     (
                                         (user_id = '" . USER_ID . "')
-                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                        OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                     )
                                     AND (page_id = '" . escape($page_id) . "')
                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -522,14 +520,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -575,14 +572,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
@@ -601,14 +597,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     ((user_id = ?) && (user_id != ''))
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
             (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');

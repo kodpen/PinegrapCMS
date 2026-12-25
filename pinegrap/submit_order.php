@@ -93,6 +93,47 @@ function submit_order($type) {
             go($url);
         };
 
+        // Sends the customer to the shipping step of a recipient, told what no
+        // longer holds (pg_cart_checkout_shipping_check()).
+        $ask_shipping_again = function ($recipient_id, $shipping_changes) use ($go_to_step, $type, $liveform, $page_id) {
+            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
+
+            if ($shipping_changes) {
+                $message = implode('<br>', array_merge(
+                    isset($shipping_changes[$recipient_id]) ? array() : array($message),
+                    array_map('h', array_map('pg_cart_shipping_change_text', $shipping_changes))));
+                log_activity(pg_staff_lang(function () use ($shipping_changes) {
+                    return implode(' ', array_map('pg_cart_shipping_change_text', $shipping_changes));
+                }));
+            } else {
+                log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
+            }
+
+            // If the customer came from order preview, then send customer to shipping address page.
+            if ($type == 'order preview') {
+
+                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
+                    '?ship_to_id=' . $recipient_id);
+
+            // Otherwise the customer came from PayPal, by way of express order, so send customer
+            // to express order page.
+            } else {
+
+                $liveform->mark_error('incomplete_ship_tos_error', $message);
+                go(PATH . encode_url_path(get_page_name($page_id)));
+            }
+        };
+
+        // The day or the method of a recipient may have closed while the order
+        // preview was open. Not asked on the way back from a payment: that
+        // money is authorised or taken already.
+        $shipping_changes = array();
+
+        if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+            $shipping_changes = pg_order_preview_shipping_check($_SESSION['ecommerce']['order_id'] ?? 0);
+        }
+
         // Check for an incomplete recipient: its shipping cost was not worked
         // out for the address it holds now.
         $incomplete_recipient_id = db("
@@ -104,22 +145,7 @@ function submit_order($type) {
 
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
-            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
-
-            // If the customer came from order preview, then send customer to shipping address page.
-            if ($type == 'order preview') {
-
-                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
-                    '?ship_to_id=' . $incomplete_recipient_id);
-
-            // Otherwise the customer came from PayPal, by way of express order, so send customer
-            // to express order page.
-            } else {
-
-                $liveform->mark_error('incomplete_ship_tos_error', $message);
-                go(PATH . encode_url_path(get_page_name($page_id)));
-            }
+            $ask_shipping_again($incomplete_recipient_id, $shipping_changes);
         }
 
         // Check if billing info is complete. A saved cart opened again through
@@ -173,6 +199,19 @@ function submit_order($type) {
         $contact_id = USER_CONTACT_ID;
     }
 
+    // Back from the payment page with nobody signed in: the order keeps the
+    // customer it left with. Nobody is signed in by it.
+    $return_customer = null;
+
+    if (!USER_LOGGED_IN) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_return_customer.php');
+        $return_customer = pg_payment_return_customer($_GET['mode'] ?? '', (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if ($return_customer !== null) {
+            $user_id = $return_customer['user_id'];
+            $contact_id = $return_customer['contact_id'];
+        }
+    }
 
     // If a contact has not been found, then look for one in order.
     if (!$contact_id) {
@@ -849,6 +888,10 @@ function submit_order($type) {
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
+
+    // The rule the cart is priced by, whether its prices hold their tax: its
+    // totals are taken by it and the order keeps it.
+    $include_tax = pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     
     // get all products in cart
     $query = pg_order_lines_sql();
@@ -975,7 +1018,7 @@ function submit_order($type) {
     // (pg_order_charged_tax(); never below zero). A discount is only above
     // zero when the subtotal is.
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step);
+        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step, $include_tax);
     }
     
     // get shipping total for all ship tos
@@ -992,7 +1035,7 @@ function submit_order($type) {
     // covers them; its cost is lowered when the order is placed (below), so
     // the order's pages read what was charged.
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
-        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
+        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step, $include_tax);
 
         if ($settled['shipping'] < $shipping) {
             foreach (array_reverse($shipping_costs, true) as $ship_to_id => $ship_to_cost) {
@@ -1005,7 +1048,7 @@ function submit_order($type) {
         }
     }
 
-    $total = $subtotal - $discount + $tax + $shipping;
+    $total = $subtotal - $discount + pg_order_tax_added($include_tax, $tax) + $shipping;
 
     $gift_card_discount = 0;
 
@@ -1014,7 +1057,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
@@ -1045,7 +1088,7 @@ function submit_order($type) {
             // Like the shipping, a minor unit lower where it would leave a
             // rate's total no amount reaches (pg_order_charges_reachable()).
             if (pg_order_charges_settle_rates()) {
-                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step)['surcharge'];
+                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step, $include_tax)['surcharge'];
             }
 
             $total = $total + $surcharge;
@@ -1968,7 +2011,7 @@ function submit_order($type) {
                             case 'payflow pro com object':
                             case 'pfpro extension':
                                 // set the Pay Flow Pro certificate path so that PHP can find the certificate file (f73e89fd.0)
-                                putenv('PFPRO_CERT_PATH=./certs/');
+                                function_exists('putenv') && putenv('PFPRO_CERT_PATH=./certs/');
                                 
                                 // set payment gateway host
                                 if (ECOMMERCE_PAYMENT_GATEWAY_MODE == 'test') {
@@ -2182,10 +2225,28 @@ function submit_order($type) {
 
     if (!$payment_return) {
         $payment_earlier = pg_payment_earlier($payment_order, (int) $total, $payment_driver, $_SESSION['ecommerce']['payment_state'] ?? array());
+        $shipping_changes = array();
+
+        // The first look at the shipping left an order with a started payment
+        // alone. Now that nothing was paid, a new one starts only while the
+        // day and the method still hold.
+        if (($type == 'order preview') && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            $shipping_checked = pg_order_preview_unpaid_shipping_check($payment_order, $payment_earlier, function () use ($payment_order, $total) {
+                return pg_payment_earlier($payment_order, (int) $total, '', $_SESSION['ecommerce']['payment_state'] ?? array());
+            });
+            $payment_earlier = $shipping_checked['earlier'];
+            $shipping_changes = $shipping_checked['changes'];
+        }
+
         $payment_order = $payment_earlier['order'];
 
         foreach ($payment_earlier['log'] as $payment_log_line) {
             log_activity($payment_log_line);
+        }
+
+        if ($shipping_changes) {
+            pg_stock_hold_release($stock_hold_order_id);
+            $ask_shipping_again((int) key($shipping_changes), $shipping_changes);
         }
 
         if ($payment_earlier['answer'] !== null) {
@@ -3737,9 +3798,11 @@ function submit_order($type) {
 
     // If auto-registration is enabled, or a line grants private access to a folder, which needs an
     // account, and the user is not logged in or is ghosting, then deal with auto-registration.
+    // Not for an order that came back from the payment page with its account: it keeps that one, as
+    // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
-    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {
+    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3908,6 +3971,7 @@ function submit_order($type) {
             'order_date' => $order_date,
             'user_id' => $user_id,
         )
+        + (pg_schema_has('orders', 'prices_include_tax') ? array('prices_include_tax' => $include_tax) : array())
         + $special_offer_values
         + array(
             'last_modified_timestamp' => $order_date,
@@ -4030,6 +4094,8 @@ function submit_order($type) {
         && ($liveform->get_field_value('payment_method') == 'Credit/Debit Card')
         && ($recurring_gateway != '')
     ) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_recurring_profile.php');
+
         // prepare for communicating with payment gateway in different ways depending on the selected payment gateway
         switch ($recurring_gateway) {
             case 'Authorize.Net':
@@ -4085,7 +4151,7 @@ function submit_order($type) {
 
             $price = $product['price'] * $product['quantity'];
             $tax = $product['tax_total'];
-            $amount = $price + $tax;
+            $amount = $price + pg_order_tax_added($include_tax, $tax);
             
             // prepare values in a certain way for several payment gateways
             if (
@@ -4149,6 +4215,13 @@ function submit_order($type) {
                 }
             }
             
+            // What the gateway answers about this line's profile; null for one
+            // that is asked for none (iyzico, Stripe (classic)).
+            $profile_answer = null;
+            $response_data = false;
+            $curl_errno = 0;
+            $curl_error = '';
+
             // process the recurring transaction differently based on the payment gateway
             switch ($recurring_gateway) {
                 case 'Authorize.Net':
@@ -4273,7 +4346,11 @@ function submit_order($type) {
                     }
                     
                     $response_data = curl_exec($ch);
+                    $curl_errno = curl_errno($ch);
+                    $curl_error = curl_error($ch);
                     unset($ch);
+
+                    $profile_answer = pg_recurring_profile_answer('Authorize.Net', $response_data);
                     
                     break;
                     
@@ -4397,7 +4474,11 @@ function submit_order($type) {
                     }
                     
                     $response_data = curl_exec($ch);
+                    $curl_errno = curl_errno($ch);
+                    $curl_error = curl_error($ch);
                     unset($ch);
+
+                    $profile_answer = pg_recurring_profile_answer('ClearCommerce', $response_data);
                     
                     break;
                     
@@ -4509,8 +4590,12 @@ function submit_order($type) {
                     }
                     
                     $response_data = curl_exec($ch);
+                    $curl_errno = curl_errno($ch);
+                    $curl_error = curl_error($ch);
                     unset($ch);
 
+                    $profile_answer = pg_recurring_profile_answer('First Data Global Gateway', $response_data);
+                    
                     break;
                     
                 case 'PayPal Payflow Pro':
@@ -4624,6 +4709,8 @@ function submit_order($type) {
                             }
                             
                             $response_data = curl_exec($ch);
+                            $curl_errno = curl_errno($ch);
+                            $curl_error = curl_error($ch);
                             unset($ch);
                             
                             break;
@@ -4650,10 +4737,12 @@ function submit_order($type) {
                             break;
                             
                         case 'pfpro extension':
-                            $response = pfpro_process($transaction_values, $payment_gateway_host, 443, 30);
+                            $response_data = pfpro_process($transaction_values, $payment_gateway_host, 443, 30);
                             
                             break;
                     }
+
+                    $profile_answer = pg_recurring_profile_answer('PayPal Payflow Pro', $response_data);
                     
                     break;
                     
@@ -4764,20 +4853,21 @@ function submit_order($type) {
                     }
                     
                     $response_data = curl_exec($ch);
+                    $curl_errno = curl_errno($ch);
+                    $curl_error = curl_error($ch);
                     unset($ch);
                     
-                    // parse response
-                    parse_str($response_data, $response);
+                    $profile_answer = pg_recurring_profile_answer('PayPal Payments Pro', $response_data);
                     
                     // if a recurring profile id was returned, then set recurring profile id for order item
-                    if (isset($response['PROFILEID']) == true) {
+                    if ($profile_answer['state'] === 'made') {
                         $query =
                             "UPDATE order_items
                             SET
                                 recurring_profile_id = ?,
                                 recurring_profile_enabled = '1'
                             WHERE id = ?";
-                        $result = db_q($query, array((string) $response['PROFILEID'], (string) $product['order_item_id'])) or output_error('Query failed.');
+                        $result = db_q($query, array($profile_answer['profile_id'], (string) $product['order_item_id'])) or output_error('Query failed.');
                     }
                     
                     break;
@@ -4799,8 +4889,6 @@ function submit_order($type) {
 
 
                 case 'Sage':
-                    $payment_gateway_error_message = '';
-                
                     $sage_shipping_recipient = '';
                     $sage_shipping_address = '';
                     $sage_shipping_city = '';
@@ -4896,22 +4984,10 @@ function submit_order($type) {
                     
                     unset($ch);
                     
-                    // if there was an error then prepare error message
-                    if (($response_data === FALSE) || (mb_strpos($response_data, '<CUSTOMER_ID>') === FALSE)) {
-                        $payment_gateway_error_message = pg_log_lang(array('string' => 'A recurring profile could not be created for order number {var:1} due to a communication problem with the payment gateway. The {var:2} transaction failed. The recurring profile will need to be setup manually in your payment gateway\'s control panel. The order was still accepted.', 'vars' => array($order_number, 'CREATE_RECURRING_CUSTOMER')));
-                        
-                        // if there was a cURL error, add error number and error message to payment gateway error message
-                        if ($curl_errno) {
-                            $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error)));
-                        }
-                        
-                        // if the response was not empty, then add response to the end of the error message
-                        if (trim($response_data) != '') {
-                            $payment_gateway_error_message .= ' ' . trim($response_data);
-                        }
-                        
-                    // else there was not an error, so get customer ID and continue with the rest of the recurring transactions
-                    } else {
+                    $profile_answer = pg_recurring_profile_answer('Sage', $response_data, 'CUSTOMER_ID');
+                    
+                    // if there was not an error, then get customer ID and continue with the rest of the recurring transactions
+                    if ($profile_answer['state'] === 'made') {
                         // get customer ID
                         preg_match('/<CUSTOMER_ID>(.*?)<\/CUSTOMER_ID>/', $response_data, $matches);
                         $sage_customer_id = $matches[1];
@@ -4963,22 +5039,10 @@ function submit_order($type) {
                             
                             unset($ch);
                             
-                            // if there was an error then prepare error message
-                            if (($response_data === FALSE) || (mb_strpos($response_data, '<GROUP_ID>') === FALSE)) {
-                                $payment_gateway_error_message = pg_log_lang(array('string' => 'A recurring profile could not be created for order number {var:1} due to a communication problem with the payment gateway. The {var:2} transaction failed. The recurring profile will need to be setup manually in your payment gateway\'s control panel. The order was still accepted.', 'vars' => array($order_number, 'CREATE_RECURRING_GROUP')));
-                                
-                                // if there was a cURL error, add error number and error message to payment gateway error message
-                                if ($curl_errno) {
-                                    $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error)));
-                                }
-                                
-                                // if the response was not empty, then add response to the end of the error message
-                                if (trim($response_data) != '') {
-                                    $payment_gateway_error_message .= ' ' . trim($response_data);
-                                }
-                                
-                            // else there was not an error, so get group ID
-                            } else {
+                            $profile_answer = pg_recurring_profile_answer('Sage', $response_data, 'GROUP_ID');
+                            
+                            // if there was not an error, then get group ID
+                            if ($profile_answer['state'] === 'made') {
                                 // get customer ID
                                 preg_match('/<GROUP_ID>(.*?)<\/GROUP_ID>/', $response_data, $matches);
                                 $sage_group_id = $matches[1];
@@ -4986,7 +5050,7 @@ function submit_order($type) {
                         }
                         
                         // if there was not an error getting/creating the group, then continue with the rest of the recurring transactions
-                        if ($payment_gateway_error_message == '') {
+                        if ($profile_answer['state'] === 'made') {
                             // create either a monthly or daily schedule based on the payment period
                             switch ($product['recurring_payment_period']) {
                                 case 'Monthly':
@@ -5065,22 +5129,10 @@ function submit_order($type) {
                                     
                                     unset($ch);
                                     
-                                    // if there was an error then prepare error message
-                                    if (($response_data === FALSE) || (mb_strpos($response_data, '<SCHEDULE_ID>') === FALSE)) {
-                                        $payment_gateway_error_message = pg_log_lang(array('string' => 'A recurring profile could not be created for order number {var:1} due to a communication problem with the payment gateway. The {var:2} transaction failed. The recurring profile will need to be setup manually in your payment gateway\'s control panel. The order was still accepted.', 'vars' => array($order_number, 'CREATE_RECURRING_MONTHLY_SCHEDULE')));
-                                        
-                                        // if there was a cURL error, add error number and error message to payment gateway error message
-                                        if ($curl_errno) {
-                                            $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error)));
-                                        }
-                                        
-                                        // if the response was not empty, then add response to the end of the error message
-                                        if (trim($response_data) != '') {
-                                            $payment_gateway_error_message .= ' ' . trim($response_data);
-                                        }
-                                        
-                                    // else there was not an error, so get schedule ID
-                                    } else {
+                                    $profile_answer = pg_recurring_profile_answer('Sage', $response_data, 'SCHEDULE_ID');
+                                    
+                                    // if there was not an error, then get schedule ID
+                                    if ($profile_answer['state'] === 'made') {
                                         preg_match('/<SCHEDULE_ID>(.*?)<\/SCHEDULE_ID>/', $response_data, $matches);
                                         $sage_schedule_id = $matches[1];
                                     }
@@ -5158,22 +5210,10 @@ function submit_order($type) {
                                     
                                     unset($ch);
                                     
-                                    // if there was an error then prepare error message
-                                    if (($response_data === FALSE) || (mb_strpos($response_data, '<SCHEDULE_ID>') === FALSE)) {
-                                        $payment_gateway_error_message = pg_log_lang(array('string' => 'A recurring profile could not be created for order number {var:1} due to a communication problem with the payment gateway. The {var:2} transaction failed. The recurring profile will need to be setup manually in your payment gateway\'s control panel. The order was still accepted.', 'vars' => array($order_number, 'CREATE_RECURRING_DAILY_SCHEDULE')));
-                                        
-                                        // if there was a cURL error, add error number and error message to payment gateway error message
-                                        if ($curl_errno) {
-                                            $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error)));
-                                        }
-                                        
-                                        // if the response was not empty, then add response to the end of the error message
-                                        if (trim($response_data) != '') {
-                                            $payment_gateway_error_message .= ' ' . trim($response_data);
-                                        }
-                                        
-                                    // else there was not an error, so get schedule ID
-                                    } else {
+                                    $profile_answer = pg_recurring_profile_answer('Sage', $response_data, 'SCHEDULE_ID');
+                                    
+                                    // if there was not an error, then get schedule ID
+                                    if ($profile_answer['state'] === 'made') {
                                         preg_match('/<SCHEDULE_ID>(.*?)<\/SCHEDULE_ID>/', $response_data, $matches);
                                         $sage_schedule_id = $matches[1];
                                     }
@@ -5182,7 +5222,7 @@ function submit_order($type) {
                             }
                             
                             // if there was not an error creating schedule, then continue to process the final recurring transaction
-                            if ($payment_gateway_error_message == '') {
+                            if ($profile_answer['state'] === 'made') {
                                 // create recurring bankcard payer and transaction
                                 
                                 // if the number of payments is 0, then set values so recurring profile does not expire
@@ -5263,42 +5303,22 @@ function submit_order($type) {
                                 
                                 unset($ch);
                                 
-                                // if there was an error then prepare error message
-                                if (($response_data === FALSE) || (mb_strpos($response_data, '<RECURRING_ID>') === FALSE)) {
-                                    $payment_gateway_error_message = pg_log_lang(array('string' => 'A recurring profile could not be created for order number {var:1} due to a communication problem with the payment gateway. The {var:2} transaction failed. The recurring profile will need to be setup manually in your payment gateway\'s control panel. The order was still accepted.', 'vars' => array($order_number, 'CREATE_RECURRING_BANKCARD_PAYER_AND_TRANSACTION')));
-                                    
-                                    // if there was a cURL error, add error number and error message to payment gateway error message
-                                    if ($curl_errno) {
-                                        $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error)));
-                                    }
-                                    
-                                    // if the response was not empty, then add response to the end of the error message
-                                    if (trim($response_data) != '') {
-                                        $payment_gateway_error_message .= ' ' . trim($response_data);
-                                    }
-                                }
+                                $profile_answer = pg_recurring_profile_answer('Sage', $response_data);
                             }
                         }
                     }
                     
-                    // if there was an error creating recurring profile with Sage, then log activity and e-mail administrator
-                    if ($payment_gateway_error_message != '') {
-                        $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'The order keeps only the last four digits of the card, so please ask the customer for the card.'));
-
-                        log_activity($payment_gateway_error_message, $_SESSION['sessionusername'] ?? '');
-
-                        email(array(
-                            'to' => ECOMMERCE_EMAIL_ADDRESS,
-                            'from_name' => ORGANIZATION_NAME,
-                            'from_email_address' => EMAIL_ADDRESS,
-                            'subject' => pg_log_lang(array('string' => 'Recurring profile error')),
-                            'body' => $payment_gateway_error_message,
-                            'source' => 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
-                            'queue' => true));
-
-                    }
-                    
                     break;
+            }
+
+            // The order is paid and stands: the store hears that this line
+            // has no profile, or that it may have none.
+            if (($profile_answer !== null) && ($profile_answer['state'] !== 'made')) {
+                pg_recurring_profile_tell((int) ($_SESSION['ecommerce']['order_id'] ?? 0), pg_recurring_profile_message(
+                    $recurring_gateway, $order_number,
+                    (string) (($product['short_description'] != '') ? $product['short_description'] : $product['product_name']),
+                    $profile_answer, pg_recurring_profile_secrets($card_number ?? '', $liveform->get_field_value('card_verification_number')),
+                    $curl_errno, $curl_error));
             }
         }
     }

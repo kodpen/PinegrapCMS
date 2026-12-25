@@ -333,6 +333,7 @@ function pg_subscription_operator_select_sql()
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_product_name_sql() . " AS product_name,
             COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
+            o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,

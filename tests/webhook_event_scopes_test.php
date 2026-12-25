@@ -154,7 +154,11 @@ function test_webhook_enqueue_skips_an_application_without_the_scope()
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
 	pg_assert_contains('api_apps.scopes AS app_scopes', $body, 'the application\'s scopes are read with the subscription');
-	pg_assert_contains('api_webhook_scope_lost(api_webhook_app_scopes(', $body, 'each subscription is asked for the permissions in force');
+	pg_assert_contains('api_webhook_hook_refusal(', $body, 'each subscription is asked before it is queued');
+
+	$start = strpos($source, 'function api_webhook_hook_refusal(');
+
+	pg_assert_contains('api_webhook_scope_lost(api_webhook_app_scopes(', substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start), 'for the permissions in force');
 	pg_assert_contains('api_webhook_scope_skip_note(', $body, 'a skip is told');
 	pg_assert_true(strpos($body, 'api_webhook_scope_skip_note(') < strpos($body, 'INSERT INTO api_webhook_queue'), 'before anything is queued');
 

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -78,7 +80,7 @@ function test_api_users_list_filters()
 		"user.user_role = '2'",
 		"user.user_email = 'ayse@example.com'",
 		"user.user_contact = '12'",
-	), api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin));
+	), pg_test_email_sql_plain(api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin)));
 
 	$where = api_users_where(array('role' => 'user'), array('id' => 4, 'role' => 1));
 
@@ -379,7 +381,7 @@ function test_api_users_delete_names_and_cancels_subscriptions()
 	$body = substr($source, strpos($source, 'function api_users_delete('));
 	$places = array();
 
-	foreach (array("api_require_scope('customers:write')", "'running_subscriptions' => \$running));\n\n\tif (!empty(\$params['cancel_subscriptions']))", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_delete(', "'deleted' => true, 'running_subscriptions' => \$running") as $part) {
+	foreach (array("api_require_scope('customers:write')", "'running_subscriptions' => \$running, 'shown_records' => \$shown));\n\n\tif (!empty(\$params['cancel_subscriptions']))", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_delete(', "'deleted' => true, 'running_subscriptions' => \$running, 'shown_records' => \$shown") as $part) {
 		$at = strpos($body, $part);
 		pg_assert_true($at !== false, $part);
 		$places[] = $at;
@@ -395,6 +397,7 @@ function test_api_users_delete_names_and_cancels_subscriptions()
 				$param = array_values(array_filter($endpoint['params'], function ($param) { return $param['name'] === 'cancel_subscriptions'; }));
 				pg_assert_same(array($in, 'bool', false), array($param[0]['in'], $param[0]['type'], !empty($param[0]['required'])), $id);
 				pg_assert_same('integer[]', $endpoint['returns']['running_subscriptions']);
+				pg_assert_same('integer?', $endpoint['returns']['shown_records']);
 			}
 		}
 	}

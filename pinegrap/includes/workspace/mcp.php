@@ -1820,7 +1820,7 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
     $anchor = $server ? '#ws-mcp-' . (int) $server['id'] : '#ws-mcp';
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
     }
 
     switch ($action) {

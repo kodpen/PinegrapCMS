@@ -584,11 +584,11 @@ function test_dashboard_stock_summary_from_row()
 	dashboard_v2_shop_test_widgets();
 
 	pg_assert_same(
-		array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7),
+		array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7, 'closed_pieces' => 0, 'closed_value' => 0),
 		pg_dashboard_stock_summary_from_row(array('product_count' => '248', 'quantity_total' => '9986', 'stock_value' => '128450000', 'out_of_stock_count' => '7'))
 	);
 	pg_assert_same(12346, pg_dashboard_stock_summary_from_row(array('stock_value' => '12345.5'))['value'], 'rounded, not cut');
-	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
+	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0, 'closed_pieces' => 0, 'closed_value' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
 }
 
 // The Stock part: three tiles from a fixed summary, the out of stock one a

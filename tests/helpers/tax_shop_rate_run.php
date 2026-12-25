@@ -51,6 +51,8 @@ function get_tax_rate_for_address($country, $state)
 	return $shop['states'][$state] ?? $shop['zone'];
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/cart_tax_inside.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/tax_eu_rates.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php';

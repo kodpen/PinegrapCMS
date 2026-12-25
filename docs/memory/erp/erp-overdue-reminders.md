@@ -33,4 +33,4 @@ description: ERP overdue receivable reminders (erp_overdue_check): thresholds, o
 ## Where is the `config` column rule?
 - New config fields for this feature must be TEXT, never VARCHAR: see docs/memory/data/config-table-no-varchar.md.
 
-Related: docs/memory/erp/erp-overdue-second-notice.md, docs/memory/erp/erp-overdue-hunt.md
+Related: docs/memory/erp/erp-overdue-second-notice.md, erp-overdue-hunt.md, erp-account-contact-address.md

@@ -17,7 +17,7 @@ description: Where a recipient's shipping cost is worked out (five copies of one
 
 ## What does the cart's Checkout button re-check?
 - Every complete recipient: its lines still go to the destination (`validate_product_for_destination()`), then `check_shipping_method()` (on, dates, address type, day and cut-off time, pickup location, zone still served or still the forced method, arrival date); then it stores the zone the method serves now and prices with `update_shipping_cost_for_ship_to()`. Any failure marks the recipient incomplete and sends the shopper to the shipping screens.
-- The designer cart's Checkout does the same (`pg_cart_checkout_shipping_check()`).
+- The designer cart's Checkout does the same (`pg_cart_checkout_shipping_check()`) and also checks that the arrival date is still offered; so does Purchase Now on the order preview (`order-preview-shipping-asked-again.md`).
 - Before the shipping rates hunt it ran its own copy: no address type or zone check, a zone looked up again by destination only, and zone rates carried from one recipient to the next.
 
 ## How does a zone match a state?

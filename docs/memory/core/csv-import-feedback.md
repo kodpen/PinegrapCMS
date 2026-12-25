@@ -30,4 +30,4 @@ description: Contacts, Users, Products, Submitted Forms and Campaign Profiles CS
 - Tests: `tests/csv_import_feedback_test.php`.
 
 ## Which encoding is a file read in?
-- `pg_csv_open()` hands every importer UTF-8 lines: a file that is not UTF-8 is converted from the code page of the site's own language by `pg_csv_utf8_handle()` ([[text-file-code-pages]]); UTF-8 lines stay as they are. Before, Excel's Turkish "CSV (Comma delimited)" stored `Güral` as `G`. Tests: `tests/csv_import_export_hunt_test.php`.
+- `pg_csv_open()` hands every importer UTF-8 lines: a file that is not UTF-8 is converted from the code page of the site's own language by `pg_csv_utf8_handle()` ([[text-file-code-pages]]); UTF-8 lines stay as they are. No import asks which: the character set picked above a .csv's preview is not carried over, a wrongly guessed file is saved as "CSV UTF-8" first. Before, Excel's Turkish "CSV (Comma delimited)" stored `Güral` as `G`. Tests: `tests/csv_import_export_hunt_test.php`.

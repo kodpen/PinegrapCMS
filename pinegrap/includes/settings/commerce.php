@@ -54,6 +54,7 @@ $commerce_head = '
 $commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
     || (bool) db_value(pg_tax_zone_covers_sql());
 $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
+$commerce_method_protected = !$commerce_method_set && pg_shipping_method_protected_reaches();
 
 // ── Store ──
 // The checked pack before a label (includes/fn/shipment_labels.php), a
@@ -88,6 +89,18 @@ if (pg_schema_has('config_text')) {
                         <div class="alert theme-warning mt-3 mb-0 py-3 small" id="ecommerce_tax_by_country_note"' . ($tax_by_country_on ? '' : ' hidden') . '>' . lang("Turn this on only if the shop is registered for the EU's one-stop shop (OSS). The rates come from the European Commission's table and change with updates; they are yours to check, and a wrong rate is the shop's liability.") . '</div>
                         <input type="hidden" name="ecommerce_tax_by_country_card" value="1"/>'
     );
+}
+
+// What a customer may do with an order from their account
+// (includes/fn/customer_order_switches.php): two config_text rows, saved only
+// when drawn (customer_order_switches_card).
+$customer_order_rows = '';
+
+if (pg_schema_has('config_text')) {
+    $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
+                    <input type="hidden" name="customer_order_switches_card" value="1"/>'
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
 }
 
 // The four labels a product may fill in, numbered as the product form shows
@@ -147,6 +160,7 @@ $commerce_parts['store'] = array('html' => '
                             <option value="UPC"'     . ($barcode_default_type === 'UPC'     ? ' selected' : '') . '>UPC-A</option>
                         </select>
                     </div>' . $store_custom_fields
+                    . $customer_order_rows
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
@@ -209,7 +223,7 @@ $commerce_parts['shipping'] = array('html' => '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . ($commerce_method_set ? '' : '
-                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
+                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ($commerce_method_protected ? ' ' . h(pg_shipping_method_protected_text()) : '') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Recipient mode'), 'ecommerce_recipient_mode', $commerce_seg_options('ecommerce_recipient_mode', array(
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
@@ -257,7 +271,7 @@ $commerce_parts['shipping'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set);
+    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set, $commerce_method_protected);
 
 // ── Stock locations ──
 // Where units are kept (includes/fn/stock_moves.php). A location is never

@@ -111,7 +111,7 @@ function test_lead_touch_share_rounds()
 
 function test_lead_touch_save_paths_pinned()
 {
-	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	$order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$booking = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
 	$invoice = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');

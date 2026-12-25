@@ -626,7 +626,7 @@ function pg_figma_import_start($key, $ids)
         return $fail('other');
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
     $read = pg_figma_get('/v1/files/' . rawurlencode($key) . '/nodes?ids=' . rawurlencode(implode(',', $ids)), $connection['token'], 90);
 
     if (!$read['ok']) {
@@ -774,7 +774,7 @@ function pg_figma_import_frame($id, $index, $user)
     $fetched = array();
 
     if (!$out['failed'] && $frame['pictures']) {
-        @set_time_limit(300);
+        pg_time_limit(300);
 
         if (!$data['folder']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');

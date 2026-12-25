@@ -13,8 +13,8 @@
  * (includes/fn/pack.php), and "Next order" waits in focus. "Short…" opens a
  * drawer of the lines not full and closes the pack short, a location's count
  * set to what was found where the packer asks; "Finish the pack" opens it
- * again. Scans are posted to this file with
- * request=… and answered in JSON (assets/js/pack.js). Manager and up, the
+ * again. "Print Packing Slip" stands above an open address. Scans are posted to
+ * this file with request=… and answered in JSON (assets/js/pack.js). Manager and up, the
  * orders right or the "Packing only" right; no price, total or e-mail, and
  * for the latter right alone no e-mail address among the buyer's answers and
  * no link to a file (pg_pack_rows_shown()).
@@ -301,6 +301,10 @@ $address = ($ship_to_id > 0) ? pg_pack_address($ship_to_id) : null;
 $heading = lang('Pack');
 $description = lang('Scan the order\'s code on its packing slip or pick list, then each product as it goes into the box.');
 $foot = '';
+// Outside #pack, which the last scan empties: the slip goes into the box.
+$slip = ($address && pg_pack_slip_ids($user, array($address['ship_to_id'])))
+    ? pg_screen_toolbar(array('secondary' => pg_pack_slip_button($address['ship_to_id'])))
+    : '';
 
 if ($ship_to_id > 0 && !$address) {
     $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
@@ -449,6 +453,8 @@ echo pg_page_shell(array(
     ),
 )) . '
 <main id="content" class="container-fluid">
+    <style>@media (pointer: coarse) { #content .pg-button { min-height: 44px; } }</style>
+    ' . $slip . '
     <div class="pg-pack" id="pack" data-pg-pack data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '" data-drawn="' . ($address ? h(pg_pack_drawn($pack)) : '') . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '

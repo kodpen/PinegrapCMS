@@ -809,7 +809,7 @@ function ws_api_office_edited_bytes($message, $params)
     }
 
     // A large sheet takes a few seconds to rewrite.
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edited = ws_file_office_edited($message, $mapped['changes'], (string) $params['version']);
 
@@ -1006,7 +1006,7 @@ function ws_api_office_file_copy($params)
         api_fail_validation(lang('Only an .xls file is saved as a copy here.'), 'id');
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $target = tempnam(sys_get_temp_dir(), 'pg_xls_copy_');
     // The writer makes the archive itself: an empty file left in its place

@@ -358,7 +358,7 @@ function ws_ai_wf_office_bytes($message, $what, $values)
         return $fail((string) $mapped['error']);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
     $edited = ws_file_office_edited($message, $mapped['changes'], (string) $values['version']);
 
     return $edited['ok'] ? array('ok' => true, 'error' => '', 'bytes' => (string) base64_decode($edited['data'])) : $fail((string) $edited['error']);

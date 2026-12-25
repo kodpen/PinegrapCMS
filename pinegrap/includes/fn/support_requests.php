@@ -199,8 +199,37 @@ function pg_support_request_throttled($post)
 }
 
 /**
+ * The doors by which an account sends a request itself, signed in: its form
+ * and its live chat (ws_mail_sources()). Any other conversation is tied to
+ * the account by its address. Pure.
+ *
+ * @return string[]
+ */
+function pg_support_request_own_sources()
+{
+    return array('form', 'chat');
+}
+
+/**
+ * Whether an account's e-mail address is proven (pg_proven_email_address()).
+ *
+ * @param int $user_id
+ * @return bool|null null when the account is gone
+ */
+function pg_support_request_account_proven($user_id)
+{
+    $user = db_item("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    return is_array($user) ? (pg_proven_email_address((int) $user_id, (string) $user['user_email']) !== '') : null;
+}
+
+/**
  * The conversation a link opens: the token checked against the row, which
- * must be a request of a support box answered by e-mail; null otherwise.
+ * must be a request of a support box answered by e-mail; null otherwise. The
+ * link opens that one conversation for whoever holds it: it was mailed to the
+ * conversation's address, so the account the conversation is tied to and who
+ * is signed in are not asked. The account's list has a rule of its own
+ * (pg_support_request_account_where()).
  *
  * @param mixed $conversation_id ?c=
  * @param mixed $token           ?t=
@@ -339,13 +368,15 @@ function pg_support_request_number($conversation_id)
  * boxes answered by e-mail, so WhatsApp and SMS talks and the mails of plain
  * boxes, which a member may hold many of, are not among the rows read and
  * cannot push requests out of them. pg_support_request_box_shown() still
- * decides each row.
+ * decides each row. While the account's address is not proven, only the
+ * requests it sent itself (pg_support_request_own_sources()).
  *
  * @param int   $user_id
  * @param int[] $plain_box_ids ws_mail_plain_box_ids()
+ * @param bool  $proven        the account's address is proven
  * @return string
  */
-function pg_support_request_account_where($user_id, array $plain_box_ids = array())
+function pg_support_request_account_where($user_id, array $plain_box_ids = array(), $proven = true)
 {
     $plain = array();
 
@@ -356,7 +387,8 @@ function pg_support_request_account_where($user_id, array $plain_box_ids = array
     }
 
     return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')"
-        . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '');
+        . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '')
+        . ($proven ? '' : " AND c.source IN ('" . implode("', '", pg_support_request_own_sources()) . "')");
 }
 
 /**
@@ -377,10 +409,18 @@ function pg_support_request_account_rows($user_id)
         return array();
     }
 
+    $proven = (pg_support_request_account_proven($user_id) === true);
+
+    // The column that says which door a conversation came in by is older than
+    // the one an address is proven in; without it no door can be told.
+    if (!$proven && !pg_schema_has('ws_mail_conversations', 'source')) {
+        return array();
+    }
+
     $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids()) . "
+        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 

@@ -122,7 +122,8 @@ if ($request === 'search_products') {
    GET: customer search  (?request=search_customers&q=...)
    Contacts by name, company, e-mail or phone, and tax number with the ERP on,
    each with the ERP account it is linked to; and, with the ERP on, accounts that have no contact of their
-   own. The sale is billed to whichever is picked.
+   own. The sale is billed to whichever is picked. The contacts are those a
+   sale of this operator may be made to (pg_local_order_contact_scope_sql()).
    --------------------------------------------------------- */
 if ($request === 'search_customers') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -137,13 +138,13 @@ if ($request === 'search_customers') {
         "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state"
         . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
          FROM contacts c
-         WHERE c.first_name LIKE '%" . $like . "%'
+         WHERE (c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
         . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
-        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) : '') . "
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -181,11 +182,19 @@ if ($request === 'search_customers') {
     add_order_json(array('results' => $results));
 }
 
+// Before the customer is drawn or billed: may the sale still be made to them.
+if (($request === '') || ($request === 'state')) {
+    local_sale_check_customer($user);
+}
+
 /* ---------------------------------------------------------
    GET: the whole screen state, and the recent sales drawer
    --------------------------------------------------------- */
 if ($request === 'state') {
-    add_order_json(local_sale_payload($user, local_sale_ok(), true));
+    // A screen whose cart was completed while its line was down is shown the
+    // sale, not an empty cart.
+    $finished = local_sale_finished(is_scalar($_GET['cart_id'] ?? null) ? (int) $_GET['cart_id'] : 0);
+    add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
 if ($request === 'recent') {
@@ -251,7 +260,7 @@ if ($action !== '') {
             break;
 
         case 'set_customer':
-            $res = local_sale_set_customer((int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
+            $res = local_sale_set_customer($user, (int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
             break;
 
         case 'set_separate':
@@ -273,6 +282,7 @@ if ($action !== '') {
         case 'complete':
         case 'complete_order':
             $res = local_sale_complete($user, array(
+                'cart_id' => (int) ($_POST['cart_id'] ?? 0),
                 'pay_method' => (string) ($_POST['pay_method'] ?? ''),
                 'pay_till' => (int) ($_POST['pay_till'] ?? 0),
                 'received' => (int) ($_POST['received'] ?? 0),
@@ -289,6 +299,11 @@ if ($action !== '') {
 
         default:
             $res = local_sale_fail(lang('Invalid action.'));
+    }
+
+    // The screen still shows the customer the cart lost.
+    if (local_sale_customer_left()) {
+        $res['customer_changed'] = true;
     }
 
     if ($ajax) {
@@ -336,10 +351,11 @@ $page_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_order.php';
 // else only has the till view. The choice is remembered in the browser.
 $default_mode = $can_erp ? 'belge' : 'kasa';
 
-$methods = local_sale_methods();
+$methods = local_sale_method_labels(local_sale_can_record($user) || !$erp_on);
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+    'sign' => pg_money_sign_pattern(),
     // How local_sale_money() writes amounts, for the change and the quick
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],

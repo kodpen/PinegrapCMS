@@ -122,6 +122,10 @@ function test_erp_fiscal_year_start_in_words()
 	pg_assert_same('6 de ' . $april, erp_fiscal_year_start_text(406, 'day_month', 'es'), 'Spanish');
 	pg_assert_same('6 ' . $april, erp_fiscal_year_start_text(406, 'day_month', 'fr'), 'French');
 	pg_assert_same('31 ' . lang('December'), erp_fiscal_year_start_text(1231, 'day_month', 'tr'), 'Turkish');
+	pg_assert_same('1. ' . $april, erp_fiscal_year_start_text(401, 'month_day', 'de'), 'German on a month-first site');
+	pg_assert_same('1 de ' . $april, erp_fiscal_year_start_text(401, 'month_day', 'es'), 'Spanish on a month-first site');
+	pg_assert_same('1 ' . $april, erp_fiscal_year_start_text(401, 'month_day', 'fr'), 'French on a month-first site');
+	pg_assert_same('1 ' . $april, erp_fiscal_year_start_text(401, 'month_day', 'tr'), 'Turkish on a month-first site');
 	pg_assert_same('1 ' . lang('January'), erp_fiscal_year_start_text('no day', 'day_month', 'en'), 'an impossible day is 1 January');
 }
 

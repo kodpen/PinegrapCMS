@@ -464,6 +464,12 @@ $account_widgets = array(
                         $account_request_card('bi-house-door', lang('Stay Card'), lang('Your stay enquiries'),
                             lang('Read the offers of guest services for your stay or your group, and answer them.'),
                             lang('My Enquiries'), 'my_enquiries', lang('Send an Enquiry'), 'group_enquiry'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                         $row(array(

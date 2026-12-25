@@ -1878,6 +1878,24 @@ function api_form_submission_update($params) {
 
 	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array());
 
+	// The account that sent the record stops seeing it: only with the change
+	// of the record's e-mail address, as Edit Submitted Form asks it.
+	$sender = null;
+
+	if (!empty($params['remove_sender'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+
+		if (!pg_record_sender_address_changes(pg_record_sender_addresses($id), $answers)) {
+
+			api_fail_validation(lang('remove_sender goes with a new answer to the form\'s e-mail address field that says who sent the record.'), 'remove_sender');
+
+		}
+
+		$sender = pg_record_sender($id);
+
+	}
+
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
 
 	// The item as it was, for its revision (collection items only;
@@ -1972,10 +1990,16 @@ function api_form_submission_update($params) {
 
 	pg_record_revision_after($id, $revision_before, 'api', (int)$app['owner']['id']);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+	pg_form_status_keep($id, (string)$row['reference_code'], $row['complete'], $complete_after);
+
 	log_activity(lang(array(
 		'string' => 'The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
+
+	$sender_removed = ($sender !== null)
+		&& (pg_record_sender_leave($id, (int)$sender['user_id'], $app['owner']['username'])['state'] === 'moved');
 
 	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
@@ -2003,6 +2027,8 @@ function api_form_submission_update($params) {
 		$out['replaced'][] = api_form_replaced_present($item, pg_submitted_form_replaced_found($id, $item));
 
 	}
+
+	$out['sender_removed'] = $sender_removed;
 
 	api_ok($out);
 
@@ -3620,7 +3646,8 @@ function api_form_submission_create($params) {
 			'form_id'        => $id,
 			'form_name'      => $form_name,
 			'reference_code' => $created['reference_code'],
-			'contact_id'     => null
+			'contact_id'     => null,
+			'source'         => 'api'
 		));
 
 		// A key with forms:write over this form: the record's texts go to
@@ -3638,8 +3665,10 @@ function api_form_submission_create($params) {
 	// What the rich text filter took out of the answers sent.
 	$out['removed'] = $removed;
 
-	// Only an update replaces an answer.
+	// Only an update replaces an answer or takes a sender off.
 	$out['replaced'] = array();
+
+	$out['sender_removed'] = false;
 
 	api_ok($out, 201);
 
@@ -3655,11 +3684,23 @@ function api_form_submission_delete($params) {
 
 	$id = (int)$row['id'];
 
-	api_dry_run_stop('deleted', 'form_submission', array('id' => $id, 'form_id' => (int)$row['page_id']));
-
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
 
-	if (pg_submitted_form_delete($id) === false) {
+	// The order's id is for a key that may read orders.
+	$may_id = api_has_scope(api_current_scopes(), 'orders:read');
+
+	if (api_dry_run_requested()) {
+
+		$fees = pg_form_fee_delete_read(array($id));
+
+		api_dry_run_stop('deleted', 'form_submission', array('id' => $id, 'form_id' => (int)$row['page_id'], 'fee_order' => pg_form_fee_delete_api(isset($fees[$id]) ? $fees[$id] : null, $may_id)));
+
+	}
+
+	$order_id = pg_form_payment_ready() ? (int)db_value("SELECT order_id FROM forms WHERE id = '" . $id . "'") : 0;
+
+	if (pg_submitted_form_delete($id, array('service' => true, 'mail' => !empty($params['notify_customer']), 'user_id' => (int)$app['owner']['id'])) === false) {
 
 		api_fail(500, 'server_error', lang('The submission could not be deleted.'));
 
@@ -3670,7 +3711,20 @@ function api_form_submission_delete($params) {
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	// The record's own order; a row deleted with it may have ended one too.
+	$fee_order = null;
+
+	foreach (pg_form_fee_delete_results() as $result) {
+
+		if (($order_id > 0) && ((int)$result['order_id'] === $order_id)) {
+
+			$fee_order = pg_form_fee_delete_api($result, $may_id);
+
+		}
+
+	}
+
+	api_ok(array('id' => $id, 'deleted' => true, 'fee_order' => $fee_order));
 
 }
 
@@ -3834,7 +3888,7 @@ function api_form_submission_schema() {
 // what the rich text filter took out of the answers sent, one entry per field
 // (api_form_removed_entry()), empty when nothing was; and the answers of
 // somebody else an update replaced (api_form_replaced_present()), empty for a
-// create.
+// create; and whether the update took the account that sent the record off it.
 function api_form_submission_written_schema() {
 
 	return api_form_submission_schema() + array(
@@ -3851,7 +3905,8 @@ function api_form_submission_written_schema() {
 			'user_id'     => 'integer?',
 			'user'        => 'string?',
 			'revision_no' => 'integer?'
-		))
+		)),
+		'sender_removed' => 'boolean'
 	);
 
 }

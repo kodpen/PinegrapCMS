@@ -22,6 +22,5 @@ No converter; each is a per-member list, as the opened `order_history` is.
 ## Which shop parts have no rule keeping them?
 - Catalog Detail, no converter: `product_lines` (a `ul` of name and price) and `keywords` (links), small each; `group_tree`, the catalog's nested tree, whose twin in Catalog is kept as request output: open both or neither.
 - `recipient_items` (Shipping Method, label box; `_pg_sm_items_html()`): a list of name, quantity, price, and a restriction line with a Remove link that carries the token. One step.
-- `recurring_schedule` (Order Form row, label box; `_pg_of_schedule_html()`): a fieldset with legend, Frequency, Number of Payments with its hint, Start Date; names carry the product id. One step.
 
 Related: docs/memory/designer/canvas-closed-blocks.md, docs/memory/designer/canvas-closed-blocks-widgets.md, docs/memory/designer/data-view-overview.md

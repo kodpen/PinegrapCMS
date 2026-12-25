@@ -31,6 +31,7 @@
 
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, button = X.button;
 
+    // Types without a motion: a press between keys passes through them.
     var STILL = ['redact'];
     // A dragged diamond lands on a tenth of a second; Shift on a hundredth.
     var DIAMOND_STEP = 100, DIAMOND_FINE = 10;
@@ -325,34 +326,21 @@
 
     // ---- a layer dragged at a moment ----
 
-    // The movable layer drawn under p at the playhead: its keyed place, size
-    // and turn, not its rest, is where it shows (M.restPoint()). inset: how
-    // far inside its box a press must be, in screen px (a handle: 10). A
-    // finger (pointer 'touch', no inset) takes a layer up to its box's edge
-    // and a selected one as far as its reach outside (M.touchReach()); a
-    // mouse or a pen 4 px inside, as before.
+    // The movable layer drawn under p at the playhead: Select's own hit test
+    // with the moment's values, so a layer is taken where it shows then and
+    // not where a clipping mask hides it. inset: how far inside its box a
+    // press must be, in screen px (a handle: 10). A finger (pointer 'touch',
+    // no inset) takes a layer up to its box's edge and a selected one as far
+    // as its reach outside (M.touchReach()); a mouse or a pen 4 px inside. A
+    // shape has its line to be hit on: 4 px round it, as at rest.
     Editor.prototype.keyHit = function (p, inset, pointer) {
-        var end = this.motionEnd(), now = this.motionNow(), k = this.view.k, layers = this.doc.layers, sel = this.sel;
-        var finger = !inset && (pointer === 'touch');
+        var k = this.view.k, finger = !inset && (pointer === 'touch');
 
-        for (var i = layers.length - 1; i >= 0; i--) {
-            var l = layers[i];
-
-            if (l.hidden || l.locked || (STILL.indexOf(l.type) >= 0)) {
-                continue;
-            }
-
-            // A screen px in the layer's px at rest: the view's zoom and the
-            // moment's scale.
-            var st = M.groupMotionAt(layers, l, now, end), q = M.restPoint(l, st, p[0], p[1]), px = 1 / (k * (st.scale || 1));
-            var margin = !finger ? (inset || 4) * px : ((sel.indexOf(l.id) >= 0) ? -M.touchReach(pointer, 4) * px : 0);
-
-            if ((st.opacity > 0) && q && M.insideBox(l, q[0], q[1], margin)) {
-                return l;
-            }
-        }
-
-        return null;
+        return this.pressHit(p, function (l) {
+            return (!inset && (Editor.layerTypes[l.type] || {}).hit) ? 4 / k : (finger ? 0 : -(inset || 4) / k);
+        }, finger ? { ids: this.sel, reach: M.touchReach(pointer, 4) / k } : null, {
+            t: this.motionNow(), end: this.motionEnd(), still: STILL
+        });
     };
 
     // With the playhead standing away from 0, a press on a layer (Shift not

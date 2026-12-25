@@ -669,6 +669,7 @@ function pg_audit_view_labels($kind)
             'refund'  => lang('Record refunded'),
             'export'  => lang('Record exported'),
             'erase'   => lang('Erased'),
+            'leave'   => lang('Marked as shared'),
             'merge'   => lang('Records merged'),
             'approve' => lang('Approved'),
             'run'     => lang('Rule run'),
@@ -677,6 +678,11 @@ function pg_audit_view_labels($kind)
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
             'mail_held' => lang('Automatic e-mails held back'),
+            // A form saved for later (includes/fn/form_finish.php).
+            'saved_for_later' => lang('Form saved for later'),
+            'finished'  => lang('Finished by its sender'),
+            // A fee order that stayed (includes/fn/form_fee_delete.php).
+            'record_deleted' => lang('Submitted form is gone'),
             'download' => lang('Downloaded'),
             'pack'     => lang('Packed'),
             // The application review desk (includes/fn/application_*.php).

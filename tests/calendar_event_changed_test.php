@@ -258,3 +258,21 @@ function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stan
 		pg_assert_contains('ws_flow_reservation_over_line(', $body, $function . ' asks before it writes');
 	}
 }
+
+// An exhibition made two weeks longer moved nobody's date, yet the save told
+// staff to write to those who reserved and to refund their orders.
+function test_calendar_event_longer_series_moved_nobody()
+{
+	$stored = function ($overrides = array(), $rooms = array(3)) {
+		return json_encode(array(array_merge(array('start_time' => '2027-02-02 11:00:00', 'end_time' => '2027-02-02 12:00:00', 'all_day' => '0',
+			'location' => 'East wing', 'recurrence' => '1', 'recurrence_number' => '59', 'recurrence_type' => 'day', 'recurrence_day_mon' => '0'), $overrides), $rooms));
+	};
+
+	pg_assert_false(pg_calendar_event_moved($stored(), $stored()), 'the same save again');
+	pg_assert_false(pg_calendar_event_moved($stored(), $stored(array('recurrence_number' => '71'))), 'a longer series');
+	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array('recurrence_number' => '40'))), 'a shorter series cuts dates off');
+	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array('recurrence_number' => '71', 'recurrence_day_mon' => '1'))), 'other weekdays');
+	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array('location' => 'West wing'))), 'another place');
+	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array(), array(4))), 'another room');
+	pg_assert_contains('pg_calendar_event_moved($when_and_where, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'));
+}

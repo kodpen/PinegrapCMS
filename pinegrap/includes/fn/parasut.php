@@ -997,7 +997,7 @@ function _parasut_token_cache_write($cache, $owner = null)
         return;
     }
 
-    $temporary = PARASUT_TOKEN_CACHE . '.' . getmypid() . '.tmp';
+    $temporary = PARASUT_TOKEN_CACHE . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (file_put_contents($temporary, json_encode($cache), LOCK_EX) === false) {
         return;

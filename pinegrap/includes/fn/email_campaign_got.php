@@ -351,7 +351,7 @@ function pg_email_campaign_got_rows($campaign_id)
             (" . $refused . ") AS refused,
             " . $iys . " AS iys_refused
         FROM email_recipients
-        LEFT JOIN contacts ON contacts.email_address = email_recipients.email_address
+        LEFT JOIN contacts ON " . pg_email_address_columns_sql('contacts.email_address', 'email_recipients.email_address') . "
         WHERE (email_recipients.email_campaign_id = ?) AND " . pg_email_campaign_got_condition(pg_email_retry_ready()) . "
         ORDER BY email_recipients.id, contacts.id",
         array((string) (int) $campaign_id));
@@ -444,7 +444,7 @@ function pg_email_campaign_got_facts($user, $campaign_id, $rows)
             FROM users_contact_groups_xref
             INNER JOIN contacts_contact_groups_xref ON contacts_contact_groups_xref.contact_group_id = users_contact_groups_xref.contact_group_id
             INNER JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id
-            INNER JOIN email_recipients ON (email_recipients.email_address = contacts.email_address) AND (email_recipients.email_campaign_id = '" . $campaign_id . "')
+            INNER JOIN email_recipients ON " . pg_email_address_columns_sql('contacts.email_address', 'email_recipients.email_address') . " AND (email_recipients.email_campaign_id = '" . $campaign_id . "')
             WHERE users_contact_groups_xref.user_id = '" . (int) $user['id'] . "'")), true);
     }
 
@@ -456,6 +456,7 @@ function pg_email_campaign_got_facts($user, $campaign_id, $rows)
  * included subscription group and take mail from no included group any more,
  * as pg_email_campaign_left_lists() reads one recipient at the send. A
  * correction's lists are those of the campaigns it came from as well.
+ * DISTINCT goes by the bytes: two addresses may differ by an accent alone.
  *
  * @param int $campaign_id
  * @return array address => true
@@ -468,12 +469,12 @@ function pg_email_campaign_got_left_lists($campaign_id)
         "FROM contact_groups_email_campaigns_xref
         INNER JOIN contact_groups ON contact_groups.id = contact_groups_email_campaigns_xref.contact_group_id
         INNER JOIN email_recipients ON email_recipients.email_campaign_id = '" . (int) $campaign_id . "'
-        INNER JOIN contacts ON contacts.email_address = email_recipients.email_address";
+        INNER JOIN contacts ON " . pg_email_address_columns_sql('contacts.email_address', 'email_recipients.email_address');
     $where = "(contact_groups_email_campaigns_xref.email_campaign_id IN ('" . implode("', '", $list_ids) . "')) AND (contact_groups_email_campaigns_xref.type = 'included')";
     $left = array();
 
     foreach (db_values(
-        "SELECT DISTINCT email_recipients.email_address
+        "SELECT DISTINCT CAST(email_recipients.email_address AS BINARY)
         " . $from . "
         INNER JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
         WHERE " . $where . " AND (contact_groups.email_subscription = 1) AND (opt_in.opt_in = 0)") as $address) {
@@ -485,7 +486,7 @@ function pg_email_campaign_got_left_lists($campaign_id)
     }
 
     foreach (db_values(
-        "SELECT DISTINCT email_recipients.email_address
+        "SELECT DISTINCT CAST(email_recipients.email_address AS BINARY)
         " . $from . "
         INNER JOIN contacts_contact_groups_xref ON (contacts_contact_groups_xref.contact_group_id = contact_groups.id) AND (contacts_contact_groups_xref.contact_id = contacts.id)
         LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)

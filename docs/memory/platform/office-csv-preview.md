@@ -14,8 +14,8 @@ module: office
 - Separator (`pg_office_csv_delimiter()`): of comma, semicolon and tab, the one that splits the first 20 records (of the first 64 KB) into the same number of cells, two or more, most often; then the one giving more cells; then the name's own, tab for .tsv and comma otherwise, which is also the answer for one column. A separator inside quotes is not counted, so Turkish Excel's semicolon file with decimal commas reads as semicolon.
 
 ## What does the choice above the sheet do?
-- Two segmented controls, Separator (Comma, Semicolon, Tab) and Character set (UTF-8 and the set the file was guessed to be in, for a UTF-8 file the page of the site's own language: `pg_office_csv_other_set()`, sent as `csv_other`), pressed on what the sheet was read with (the answer's `csv`).
-- A press asks the same door again with `delimiter` (comma, semicolon, tab) and `encoding` (utf-8 or `csv_other`'s), read by `pg_office_csv_choice()`; a value not offered is guessed. Nothing is stored: the next opening guesses again.
+- Separator (Comma, Semicolon, Tab) and Character set (UTF-8, the guessed set, a list of the others: `office-csv-character-sets.md`), each showing what the sheet was read with (the answer's `csv`).
+- A press asks the same door again with `delimiter` (comma, semicolon, tab) and `encoding` (utf-8 or one of `csv_sets`), read by `pg_office_csv_choice()`; a value not offered is guessed. Nothing is stored: the next opening guesses again.
 - The window gives `pgOfficeView.render()` an `options.reread(choice, done)`; without it no choice is drawn. The File Manager's side panel gives none: its 280 px box held only the choice, the tab and the find bar, no row (PR #15028); Quick Look and the file window offer it. A refusal is shown under the choice and the sheet stays.
 
 ## How are the cells read, and how much?

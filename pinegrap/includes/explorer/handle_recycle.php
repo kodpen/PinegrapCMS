@@ -239,6 +239,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
     $gone = 0;
     $errors = array();
     $live_theme_refused = false;
+    $held = pg_explorer_refused_files($items, $user, true);
 
     foreach ($items as $item) {
 
@@ -273,6 +274,12 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     || (($file['design'] == 1) && ($user['role'] > 1))
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
+                    break;
+                }
+
+                // Closed by the folder it lies in, it would open in another.
+                if (in_array((int) $file['id'], $held, true)) {
+                    $errors[] = pg_file_held_message(pg_explorer_own_name($file['name'], $item_id));
                     break;
                 }
 

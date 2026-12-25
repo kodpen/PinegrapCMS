@@ -68,6 +68,8 @@ function insert_id() { global $pg_unasked_db; return $pg_unasked_db->lastInsertI
 function output_error($message) { exit($message); }
 function pg_schema_has($table, $column = '') { global $pg_unasked_input; return ($table === 'contacts') && ($column === 'opt_in_unasked') && $pg_unasked_input['ready']; }
 function pg_audit_ready() { return false; }
+function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
+function pg_privacy_person_token($email) { return ''; }
 function pg_audit_fetch_by($table, $column, $value) { return array(4 => array(), 9 => array()); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_audit_record($action, $table, $id) { }
@@ -101,12 +103,16 @@ function pg_import_contact_joins_hold($contact_id, array $group_ids) { }
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 // The other writers, out of the modules they are in.
 foreach (array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
+	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
+	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
 	'includes/fn/contact_import.php' => array('pg_contact_import_refuse_address'),
 	'includes/fn/mail_bounces.php' => array('pg_mail_bounce_withdraw_consent'),
 	'includes/fn/mailchimp_opt_out.php' => array('pg_mailchimp_opt_out_query'),
@@ -114,7 +120,7 @@ foreach (array(
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
 	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
 	'includes/fn/contacts.php' => array('pg_contact_import_list_opt_outs', 'pg_contact_import_keep_list_opt_outs'),
-	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_precheck_contact', 'pg_import_write_contact'),
+	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_contact_sms_record', 'pg_import_precheck_contact', 'pg_import_write_contact'),
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),

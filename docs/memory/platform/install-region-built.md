@@ -5,7 +5,7 @@ module: install_region
 ---
 
 ## What does a country without a region file start with?
-- `pg_install_region_build()`: the country selected and named in the site's address, its currency as the only one (rate 1), its time zone, `default.php`'s states, no tax zone, zone or shipping method, the tax exempt box off. Before #19692 such a site had the dollar, Texas sales tax of 8.25 % and United States time.
+- `pg_install_region_build()`: the country selected and named in the site's address, its currency as the only one (rate 1), its time zone, its own states where its addresses require one (`install-region-states-data.md`), no tax zone, zone or shipping method, the tax exempt box off. Before #19692 such a site had the dollar, Texas sales tax of 8.25 % and United States time.
 - Until the owner makes a zone and a method, a shippable product cannot be checked out: the checkout says no shipping method serves the address. The first zone made takes every product that is in none (`includes/fn/store_zones.php`).
 - The tax's name on documents (`erp_tax_name`) where it is not VAT: `commerce/four-tax-countries-hunt.md`.
 - Unchanged by the country: kilograms and centimetres on every new site (`metric_units` owed step), clock and the week's first day (the language's; so is the date order but in English, `install-language-date-format.md`), automatic tax by the buyer's country (off).

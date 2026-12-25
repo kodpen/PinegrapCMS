@@ -658,43 +658,13 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 	foreach ($hooks as $hook) {
 
-		$events = json_decode((string)$hook['events'], true);
-
-		if (!is_array($events) || !in_array($event, $events, true)) {
-
-			continue;
-
-		}
-
-		// An application past its expiry date, or whose owner is disabled or
-		// deleted, is refused by the API, and is told nothing either.
-		if (!api_webhook_app_usable(api_app_state_row($hook, 'app_'), time())) {
-
-			continue;
-
-		}
-
 		if (($addressed > 0) && ((int)$hook['app_id'] !== $addressed)) {
 
 			continue;
 
 		}
 
-		$app = api_webhook_hook_app($hook);
-
-		$lost = api_webhook_scope_lost(api_webhook_app_scopes($app), $event, $scopes);
-
-		if ($lost !== '') {
-
-			api_webhook_scope_skip_note((int)$hook['id'], $app, $lost);
-
-			continue;
-
-		}
-
-		$group_id = isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0;
-
-		if ($group_id > 0) {
+		$refusal = api_webhook_hook_refusal($hook, $event, $scopes, time(), function () use (&$groups, $event, $payload) {
 
 			if ($groups === null) {
 
@@ -702,11 +672,19 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			}
 
-			if (!in_array($group_id, $groups, true)) {
+			return $groups;
 
-				continue;
+		});
 
-			}
+		if ($refusal['scope'] !== '') {
+
+			api_webhook_scope_skip_note((int)$hook['id'], api_webhook_hook_app($hook), $refusal['scope']);
+
+		}
+
+		if ($refusal['why'] !== '') {
+
+			continue;
 
 		}
 
@@ -726,6 +704,53 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	}
 
 	return $queued;
+
+}
+
+// Why $event is not queued for a subscription: why '' when it is, else
+// 'event' (it does not listen to it), 'application' (the application is
+// stopped, expired or without its owner, so the API refuses it too), 'scope'
+// (its calls may not read the event's data now; scope names the permission)
+// or 'group' (it is narrowed to a channel group the event is not in). The
+// queue asks it of every subscription, and the Workspace's @ list of those a
+// mention would go to, so what the list offers is what the queue sends.
+// $hook is a subscription's row with app_scopes, app_owner_user_id and
+// api_app_state_columns('app_'); $scopes is api_webhook_event_scopes();
+// $groups gives the ids of the event's groups and is called only for a
+// narrowed subscription.
+function api_webhook_hook_refusal($hook, $event, $scopes, $now, $groups) {
+
+	$events = json_decode((string)$hook['events'], true);
+
+	if (!is_array($events) || !in_array($event, $events, true)) {
+
+		return array('why' => 'event', 'scope' => '');
+
+	}
+
+	if (!api_webhook_app_usable(api_app_state_row($hook, 'app_'), $now)) {
+
+		return array('why' => 'application', 'scope' => '');
+
+	}
+
+	$lost = api_webhook_scope_lost(api_webhook_app_scopes(api_webhook_hook_app($hook)), $event, $scopes);
+
+	if ($lost !== '') {
+
+		return array('why' => 'scope', 'scope' => $lost);
+
+	}
+
+	$group_id = isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0;
+
+	if (($group_id > 0) && !in_array($group_id, call_user_func($groups), true)) {
+
+		return array('why' => 'group', 'scope' => '');
+
+	}
+
+	return array('why' => '', 'scope' => '');
 
 }
 

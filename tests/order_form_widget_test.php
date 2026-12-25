@@ -159,6 +159,22 @@ function test_order_form_widget_row_html()
 	pg_assert_contains('<p>Soon</p>', $html, 'its out-of-stock words');
 }
 
+// The form's own values are filled in a row too: the row's sweep of unused
+// tokens emptied the currency symbol beside a donation.
+function test_order_form_widget_row_form_tokens()
+{
+	$p = array('id' => 5, 'name' => 'Gift', 'short_description' => '', 'full_description' => '', 'image_name' => '',
+		'selection_type' => 'donation', 'default_quantity' => 0, 'available' => true, 'inventory' => 0,
+		'inventory_quantity' => 0, 'out_of_stock_message' => '', 'price_html' => '');
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'span', 'cssClass' => 'symbol', '_bindings' => array('text' => '__currency_symbol')), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'span', 'cssClass' => 'name', '_bindings' => array('text' => '__name')), 'children' => array()),
+	));
+	$html = pg_of_row_html($tree, $p, array(), true, '', 1, null, pg_of_tokens('Give', '', '&euro;', '/cart', ' EUR') + array('__name' => 'the form'));
+	pg_assert_contains('>€</span>', $html, 'the symbol beside the donation box');
+	pg_assert_contains('>Gift</span>', $html, 'the row\'s own values come first');
+}
+
 // The widget's tokens are escaped once. The symbol is stored as HTML
 // (&#8378;): it becomes its character first, or the donation box read
 // "&#8378;"; one typed as markup shows as text.

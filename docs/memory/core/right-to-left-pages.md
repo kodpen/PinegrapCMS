@@ -19,7 +19,7 @@ module: text_direction, translate
 ## What does new code have to do?
 - CSS: logical properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`). `background-position` has none: a `[dir="rtl"]` rule. Icons and the software's own texts: [[right-to-left-texts-and-icons]].
 - A script that writes a signed amount puts U+200E before it when `document.documentElement.dir === 'rtl'`.
-- A customer's name or address on a panel screen or paper: `pg_rtl_isolate(h($value))`, a `<bdi>` only when it holds right-to-left letters.
+- A customer's name or address on a panel screen or paper: `pg_rtl_isolate(h($value))`, a `<bdi>` when it holds right-to-left letters or the page is right to left ([[browser-prints-right-to-left]]).
 
 ## Arabic digits
 - `pg_posted_digits()` (`init.php`, after `initialize_user()`) writes a visitor's posted value in 0-9 when the whole value is a number; a text with words, a password and a token stay, and so does what staff post. Full-width digits too: [[unspaced-text]].

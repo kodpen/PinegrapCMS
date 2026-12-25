@@ -172,7 +172,7 @@ function pg_assistant_panel_previous($viewer, $talk)
     }
 
     $at = (int) $previous['at'];
-    $when = ($at > 0) ? trim(ws_talk_day_label($at, time()) . ' ' . date('H:i', $at)) : '';
+    $when = ($at > 0) ? trim(ws_talk_day_label($at, time()) . ' ' . pg_short_time_text($at, 'time')) : '';
 
     return array(
         'count'   => (int) $previous['count'],

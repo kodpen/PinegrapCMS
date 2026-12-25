@@ -107,54 +107,33 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
 }
 
 /**
- * The applications the @ picker offers in one channel: those a mention there
- * reaches (ws_message_tell_apps()) - an active subscription to
- * workspace.app.mentioned, everywhere or narrowed to a group the channel is
- * in, a key that hears mentions and an owner who reads the channel. Claude's
- * and Pinegrap AI's applications are left out: the picker offers them as
- * themselves. Each entry is drawn with ws_app_tag(), so the picked text is
- * the tag as it will read: a registry agent's application as the agent.
+ * The @ picker's entries for the applications a mention reaches
+ * (ws_app_mention_reached()). Claude's and Pinegrap AI's are left out: the
+ * picker offers them as themselves. Each entry is drawn with ws_app_tag(),
+ * so the picked text is the tag as it will read: a registry agent's
+ * application as the agent. Pure.
  *
  * @param array    $apps          api_apps rows (id, name) by id
- * @param array    $hooks         subscriptions: app_id, events (JSON as stored), channel_group_id (missing for 0)
- * @param int[]    $chain         the groups the channel is in, nearest first
  * @param int      $claude_app_id the application linked as Claude (0 for none)
  * @param int      $ai_app_id     Pinegrap AI's application (0 for none)
  * @param string[] $taken         handles held already (MCP servers' aliases)
- * @param bool[]   $hears         by app id: ws_app_hears_mentions()
- * @param bool[]   $reads         by app id: ws_app_reads_channel() for its owner
  * @param array    $agents        registry agents by their application: handle, name (ws_agent_tags())
  * @return array[] label, meta, icon, token, shown; by label
  */
-function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads, $agents = array())
+function ws_app_picker_entries($apps, $claude_app_id, $ai_app_id, $taken, $agents = array())
 {
-    $chain = array_map('intval', (array) $chain);
     $entries = array();
 
-    foreach ((array) $hooks as $hook) {
-        $app_id = (int) ($hook['app_id'] ?? 0);
+    foreach ((array) $apps as $app_id => $app) {
+        $app_id = (int) $app_id;
 
-        if (($app_id <= 0) || isset($entries[$app_id]) || !isset($apps[$app_id])
-            || ($app_id === (int) $claude_app_id) || ($app_id === (int) $ai_app_id)
-            || empty($hears[$app_id]) || empty($reads[$app_id])) {
+        if (($app_id <= 0) || ($app_id === (int) $claude_app_id) || ($app_id === (int) $ai_app_id)) {
             continue;
         }
 
-        $events = json_decode((string) ($hook['events'] ?? ''), true);
+        $tag = ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken, $agents);
 
-        if (!is_array($events) || !in_array('workspace.app.mentioned', $events, true)) {
-            continue;
-        }
-
-        $group_id = (int) ($hook['channel_group_id'] ?? 0);
-
-        if (($group_id > 0) && !in_array($group_id, $chain, true)) {
-            continue;
-        }
-
-        $tag = ws_app_tag($app_id, $apps[$app_id], $claude_app_id, $ai_app_id, $taken, $agents);
-
-        $entries[$app_id] = array(
+        $entries[] = array(
             'label' => $tag['label'],
             'meta'  => $tag['meta'],
             'icon'  => $tag['icon'],
@@ -173,7 +152,7 @@ function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id
 /**
  * The applications the @ picker offers in a channel: the registry agents it
  * allows (ws_agent_picker_entries()), then the applications a mention
- * reaches through their subscription.
+ * reaches through their subscription (ws_app_mention_reached()).
  *
  * @param array $channel the channel or discussion
  * @return array[]
@@ -197,25 +176,85 @@ function ws_channel_app_picker($channel)
 
 /**
  * The applications a mention reaches through their subscription
- * (ws_app_picker_entries()), read with one query for the subscriptions and
- * the conditions ws_message_tell_apps() asks before it tells an application.
+ * (ws_app_mention_reached()), as the picker offers them.
  *
  * @param array $channel the channel or discussion
  * @return array[]
  */
 function ws_channel_app_hook_picker($channel)
 {
-    if (!function_exists('ws_app_hears_mentions') || !function_exists('api_webhook_channel_groups_ready')) {
+    $reached = ws_app_mention_reached($channel);
+
+    if (empty($reached)) {
         return array();
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+    $linked = ws_app_assistant_ids();
+    // The tag of a registry agent's application reads as the agent
+    // (ws_refs_resolve()), so its entry is named the same way.
+    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
 
-    $narrowed = api_webhook_channel_groups_ready();
+    return ws_app_picker_entries($reached, $linked['claude'], $linked['ai'], ws_app_handles_taken(), $agents);
+}
+
+/**
+ * The applications Claude and Pinegrap AI write through, 0 for one not set
+ * up.
+ *
+ * @return int[] claude, ai
+ */
+function ws_app_assistant_ids()
+{
+    return array(
+        'claude' => (function_exists('ws_claude_schema_ready') && ws_claude_schema_ready()) ? (int) ws_claude_config()['app_id'] : 0,
+        'ai'     => (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready()) ? (int) ws_ai_config()['app_id'] : 0,
+    );
+}
+
+/**
+ * The handles no application's name may take: the MCP servers' aliases.
+ *
+ * @return string[]
+ */
+function ws_app_handles_taken()
+{
+    return function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
+}
+
+/**
+ * The applications a mention in a channel is sent to now, asked before
+ * anything is written. The two halves are those of the sending:
+ * ws_message_tell_apps() announces a mention to an application that hears
+ * mentions and whose owner reads the channel, and the queue then takes it
+ * for a subscription api_webhook_hook_refusal() does not refuse. A direct
+ * message is announced to nobody (ws_direct_event_quiet()).
+ *
+ * One query for the subscriptions; an application is settled once however
+ * many it has, and an owner is read once however many applications they own.
+ *
+ * @param array $channel the channel or discussion
+ * @return array api_apps rows (id, name) by id
+ */
+function ws_app_mention_reached($channel)
+{
+    $event = 'workspace.app.mentioned';
+
+    // Where the event happens, as its payload says it (ws_app_mention_payload()).
+    $thread = ws_channel_is_thread($channel) ? ws_thread($channel['id']) : null;
+    $place = array(
+        'channel_id' => (int) $channel['id'],
+        'thread'     => is_array($thread) ? array('channel_id' => (int) $thread['parent_channel_id']) : null,
+    );
+
+    if (function_exists('ws_direct_event_quiet') && ws_direct_event_quiet($event, $place)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
     $hooks = db_items("SELECT api_webhooks.app_id, api_webhooks.events"
-        . ($narrowed ? ", api_webhooks.channel_group_id" : "") . ",
-        api_apps.name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns() . "
+        . (api_webhook_channel_groups_ready() ? ", api_webhooks.channel_group_id" : "") . ",
+        api_apps.name AS app_name, api_apps.scopes AS app_scopes, api_apps.owner_user_id AS app_owner_user_id, " . api_app_state_columns('app_') . "
         FROM api_webhooks
         INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
         WHERE api_webhooks.status IN ('active', 'failing') AND api_apps.status = 'active'
@@ -225,45 +264,81 @@ function ws_channel_app_hook_picker($channel)
         return array();
     }
 
-    $claude_app_id = (function_exists('ws_claude_schema_ready') && ws_claude_schema_ready()) ? (int) ws_claude_config()['app_id'] : 0;
-    $ai_app_id = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready()) ? (int) ws_ai_config()['app_id'] : 0;
-
-    $apps = array();
-    $hears = array();
-    $reads = array();
+    $scopes = api_webhook_event_scopes();
     $chain = null;
+    $groups = function () use (&$chain, $event, $place) {
+        if ($chain === null) {
+            $chain = api_webhook_event_channel_groups($event, $place);
+        }
+
+        return $chain;
+    };
+
+    $now = time();
+    $reads = array();
+    $reached = array();
 
     foreach ($hooks as $hook) {
         $app_id = (int) $hook['app_id'];
 
-        // A narrowed subscription is matched against the channel's groups as
-        // the queue matches it (a discussion by the channel it is about);
-        // read once and only when there is one.
-        if (($chain === null) && ((int) ($hook['channel_group_id'] ?? 0) > 0)) {
-            $thread = ws_channel_is_thread($channel) ? ws_thread($channel['id']) : null;
-            $chain = ws_webhook_event_groups('workspace.app.mentioned', array(
-                'channel_id' => (int) $channel['id'],
-                'thread'     => is_array($thread) ? array('channel_id' => (int) $thread['parent_channel_id']) : null,
-            ));
-        }
-
-        if (isset($apps[$app_id]) || ($app_id === $claude_app_id) || ($app_id === $ai_app_id)) {
+        if (isset($reached[$app_id])
+            || !ws_app_hears_mentions(array('scopes' => $hook['app_scopes']) + api_app_state_row($hook, 'app_'), $now)
+            || (api_webhook_hook_refusal($hook, $event, $scopes, $now, $groups)['why'] !== '')) {
             continue;
         }
 
-        $apps[$app_id] = array('id' => $app_id, 'name' => $hook['name']);
-        $hears[$app_id] = ws_app_hears_mentions($hook);
+        $owner_id = (int) $hook['app_owner_user_id'];
 
-        if ($hears[$app_id]) {
-            $owner = pg_load_user_row((int) $hook['owner_user_id']);
-            $reads[$app_id] = ws_app_reads_channel(is_array($owner) ? ws_viewer($owner) : null, $channel);
+        if (!isset($reads[$owner_id])) {
+            $owner = pg_load_user_row($owner_id);
+            $reads[$owner_id] = ws_app_reads_channel(is_array($owner) ? ws_viewer($owner) : null, $channel);
+        }
+
+        if ($reads[$owner_id]) {
+            $reached[$app_id] = array('id' => $app_id, 'name' => $hook['app_name']);
         }
     }
 
-    $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
-    // The tag of a registry agent's application reads as the agent
-    // (ws_refs_resolve()), so its entry is named the same way.
-    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+    return $reached;
+}
 
-    return ws_app_picker_entries($apps, $hooks, (array) $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads, $agents);
+/**
+ * The applications a typed @handle may name in a channel, whether a mention
+ * reaches them or not: the tag then tells the application, or its writer
+ * that it was not told (ws_message_tell_apps()). Only one with a
+ * subscription to mentions, whatever state either is in now: the handle of
+ * any other stays text without a word, so a guess tells nobody which
+ * integrations the site has. Left out are the
+ * assistants and the registry agents, which are read by their own rules,
+ * and a handle two applications share, which names neither. None in a
+ * guest's room, a direct message and a talk with an assistant, where the
+ * picker offers no application.
+ *
+ * @param array $channel
+ * @return array[] ws_app_picker_entries()
+ */
+function ws_app_typed_entries($channel)
+{
+    if (!is_array($channel) || in_array((string) ($channel['kind'] ?? ''), array('guest', 'direct', 'assistant'), true)) {
+        return array();
+    }
+
+    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+    $apps = array();
+
+    foreach ((array) db_items("SELECT DISTINCT api_apps.id, api_apps.name
+        FROM api_apps INNER JOIN api_webhooks ON api_webhooks.app_id = api_apps.id
+        WHERE api_webhooks.events LIKE '%\"workspace.app.mentioned\"%'") as $app) {
+        if (!isset($agents[(int) $app['id']])) {
+            $apps[(int) $app['id']] = $app;
+        }
+    }
+
+    $linked = ws_app_assistant_ids();
+    $entries = ws_app_picker_entries($apps, $linked['claude'], $linked['ai'], ws_app_handles_taken());
+    $held = array_count_values(array_column($entries, 'label'));
+
+    return array_values(array_filter($entries, function ($entry) use ($held) {
+        return $held[$entry['label']] === 1;
+    }));
 }
