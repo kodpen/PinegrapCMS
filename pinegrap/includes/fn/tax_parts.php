@@ -452,13 +452,9 @@ function pg_order_line_tax_parts_save($order_id, array $lines, array $taxes, $st
  */
 function pg_tax_parts_of_lines(array $lines, array $taxes, $step = 1)
 {
-    $named = array();
+    $named = $lines ? pg_zone_taxes_by_zone() : array();
     $zones = array();
     $parts = array();
-
-    foreach (($lines && pg_schema_has('tax_zone_taxes')) ? (array) db_items("SELECT tax_zone_id, name, rate FROM tax_zone_taxes ORDER BY tax_zone_id, position, id") : array() as $row) {
-        $named[(int) $row['tax_zone_id']][] = array('name' => (string) $row['name'], 'rate' => (string) $row['rate']);
-    }
 
     if (!$named) {
         return $parts;
