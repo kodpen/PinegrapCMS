@@ -4,11 +4,13 @@
  *
  * Builds pinegrap/includes/geo/country_states.php, the states, provinces and
  * prefectures of every country whose postal addresses require one. No country
- * is picked here: the source says which ones require it ("require" holds S)
- * and lists them. Read by pinegrap/includes/fn/country_states.php.
+ * is picked here: the source says which ones require it ("require" holds S in
+ * its Java file, the one includes/geo/address_order.php is built from) and
+ * lists them (its text file, whose own "require" is older). Read by pinegrap/includes/fn/country_states.php.
  *
- * Usage:  php tools/build_country_states.php <countryinfo.txt>
- * Needs:  PHP only, and testdata/countryinfo.txt of
+ * Usage:  php tools/build_country_states.php <countryinfo.txt> <RegionDataConstants.java>
+ * Needs:  PHP only, and testdata/countryinfo.txt and common/src/main/java/com/
+ *         google/i18n/addressinput/common/RegionDataConstants.java of
  *         github.com/google/libaddressinput at the commit
  *         PG_COUNTRY_STATES_COMMIT.
  * Prints: the countries written, and those that require a state the source
@@ -26,13 +28,23 @@ if (PHP_SAPI !== 'cli') {
     exit('Forbidden');
 }
 
+require_once(__DIR__ . '/build_address_order.php');
+
 const PG_COUNTRY_STATES_COMMIT = '81eb9628382b07d371d8ea0b11badf7de3857fd5';
 const PG_COUNTRY_STATES_COMMIT_DAY = '2026-05-15';
 const PG_COUNTRY_STATES_READ = '2026-12-24';
 
-// Countries whose list is written although the source requires no state: Mexico's
-// addresses name one.
-const PG_COUNTRY_STATES_ADDED = array('MX');
+// Vietnam's list is left out: its provinces were merged on 2025-07-01 and the
+// source still has the ones before, so a buyer would have to pick one that is
+// gone.
+const PG_COUNTRY_STATES_OUTDATED = array('VN');
+
+// Provinces the source's list lacks, so that every address finds its own: five
+// of Indonesia's 38, by ISO 3166-2:ID (pycountry 26.2.16) and the government's
+// indonesiabaik.id, "Daftar 38 Provinsi di Indonesia".
+const PG_COUNTRY_STATES_MISSING = array(
+    'ID' => array('Kalimantan Utara', 'Papua Barat Daya', 'Papua Pegunungan', 'Papua Selatan', 'Papua Tengah'),
+);
 
 // Entries of a country's list that are countries of their own in the software's
 // countries table (TW, HK, MO).
@@ -40,11 +52,9 @@ const PG_COUNTRY_STATES_COUNTRIES = array('CN' => array('台湾', '香港', '澳
 
 // Names of today where the source keeps an older or misspelt one; the code stays
 // the source's. Each was read on PG_COUNTRY_STATES_READ in:
-// AD the constitution, article 1.5 (faolex.fao.org, and72567.pdf);
 // MX the constitution, article 43 (diputados.gob.mx, CPEUM.pdf);
 // TW the Ministry of the Interior on the change of 2014-12-25 (moi.gov.tw).
 const PG_COUNTRY_STATES_NAMES = array(
-    'AD' => array('ESCALDES ENGORDANY' => 'Escaldes-Engordany', 'LAMASSANA' => 'La Massana', 'SANT JULIA DE LORIA' => 'Sant Julià de Lòria'),
     'MX' => array('D.F.' => 'Ciudad de México', 'SLP' => 'San Luis Potosí', 'SIN' => 'Sinaloa'),
     'TW' => array('桃園縣' => '桃園市 (Taoyuan City)'),
 );
@@ -96,9 +106,7 @@ function pg_country_states_cased($name)
  */
 function pg_country_states_list(array $country)
 {
-    $listed = (strpos($country['require'] ?? '', 'S') !== false) || in_array($country['key'], PG_COUNTRY_STATES_ADDED, true);
-
-    if (!$listed || !isset($country['sub_keys'])) {
+    if ((strpos($country['require'] ?? '', 'S') === false) || !isset($country['sub_keys']) || in_array($country['key'], PG_COUNTRY_STATES_OUTDATED, true)) {
         return array();
     }
 
@@ -126,6 +134,10 @@ function pg_country_states_list(array $country)
         }
 
         $states[$code] = $name;
+    }
+
+    foreach (PG_COUNTRY_STATES_MISSING[$country['key']] ?? array() as $name) {
+        $states[$name] = $name;
     }
 
     return $states;
@@ -156,16 +168,17 @@ function pg_country_states_file(array $lists)
  *
  * Source, read on {$read}: Google's address data, as
  * github.com/google/libaddressinput carries it at commit {$commit} of
- * {$day} (testdata/countryinfo.txt: "require", "sub_keys", "sub_names",
- * "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
+ * {$day} (RegionDataConstants.java: "require"; testdata/countryinfo.txt:
+ * "sub_keys", "sub_names", "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
- * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
- * of China's list as countries of their own, the Latin form stands in brackets after
- * the name, a name written in capitals alone is written in small letters, and
- * seven names are today's: AD (3) by the constitution, article 1.5; MX (3) by
- * the constitution, article 43; TW (1) by the Ministry of the Interior.
- * Venezuela's Distrito Federal and Vargas stay as the source has them: no
- * official page could be opened.
+ * whose "require" holds S are kept; Vietnam is not, as the source still has
+ * its provinces of before 2025-07-01; Taiwan, Hong Kong and Macau are left out
+ * of China's list as countries of their own; five provinces of Indonesia are
+ * added (ISO 3166-2:ID; indonesiabaik.id); the Latin form stands in brackets
+ * after the name; a name written in capitals alone is written in small
+ * letters; four names are today's: MX (3) by the constitution, article 43, TW
+ * (1) by the Ministry of the Interior. Venezuela's Distrito Federal and Vargas
+ * stay as the source has them: no official page could be opened.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -200,14 +213,18 @@ if (defined('PG_TEST_RUNNER')) {
     return;
 }
 
-$path = $argv[1] ?? '';
-
-if (!is_file($path)) {
-    fwrite(STDERR, "Usage: php tools/build_country_states.php <countryinfo.txt>\n");
+if (!is_file($argv[1] ?? '') || !is_file($argv[2] ?? '')) {
+    fwrite(STDERR, "Usage: php tools/build_country_states.php <countryinfo.txt> <RegionDataConstants.java>\n");
     exit(1);
 }
 
-$source = pg_country_states_source((string) file_get_contents($path));
+$source = pg_country_states_source((string) file_get_contents($argv[1]));
+
+foreach (pg_address_order_regions((string) file_get_contents($argv[2])) as $code => $region) {
+    if ($code !== 'ZZ') {
+        $source[$code] = array('key' => $code, 'require' => $region['require'] ?? '') + ($source[$code] ?? array());
+    }
+}
 $lists = array_filter(array_map('pg_country_states_list', $source));
 $unlisted = array_keys(array_filter($source, function ($country) {
     return (strpos($country['require'] ?? '', 'S') !== false) && !isset($country['sub_keys']);

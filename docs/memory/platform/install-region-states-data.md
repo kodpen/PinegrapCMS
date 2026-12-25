@@ -9,13 +9,13 @@ module: country_states, install_region
 - `pg_install_region_filled()` takes them from `pg_country_states()` where the region file lists none. A file's own list wins: AU, CA, US (same codes as the data), ES and IN (newer), TR (81 provinces).
 
 ## Which countries have a list, and by which rule?
-- First Google's address data: the countries whose `require` holds `S` and that have a list there: AD, AU, BR, CA, CN, ES, HK, IN, IT, JM, JP, KN, KR, KY, NR, SO, SV, TW, US, VE; and MX, whose addresses name the state although the data does not require it.
+- First Google's address data: the countries whose `require` holds `S` and that have a list there: AU, BR, CA, CN, ES, HK, ID, IN, IT, JM, JP, KN, KR, KY, MX, NR, SO, SV, TW, US, VE. The `require` is the Java file's, which `address_order.php` is built from too; the text file with the lists has an older one.
 - Then ISO 3166-2, where the data has no list and a carrier or a tax paper of the country names the subdivision: RO (41 counties, Bucharest), AE (seven emirates).
-- No list, the state stays a text box: AS, FM, GU, HN, IQ, MH, MP, PF, PG, PW, UM, VI (required in the data, not listed there) and every other country.
+- No list, the state stays a text box: AS, CO, CR, FM, HN, IQ, MH, MP, PF, PG, PW, RU, UM, VI (required, not listed), VN (listed as before its merger of 2025-07-01) and every other country.
 - A country is added by a data file, no code: a row block in `includes/geo/country_states_more.php` with its source in the head.
 
 ## Where do the files come from?
-- `includes/geo/country_states.php`: written by `tools/build_country_states.php` from google/libaddressinput (CC-BY 4.0; commit and day in its head), never by hand. China's list leaves out Taiwan, Hong Kong and Macau, countries of our table; seven names are today's, each with its source in the tool. Venezuela's Distrito Federal and Vargas stay as the data has them (no official page could be opened).
+- `includes/geo/country_states.php`: written by `tools/build_country_states.php` from google/libaddressinput (CC-BY 4.0; commit and day in its head), never by hand. China's list leaves out Taiwan, Hong Kong and Macau, countries of our table; Indonesia gets its five newest provinces; four names are today's (MX, TW). Each has its source in the tool. Venezuela's Distrito Federal and Vargas stay as the data has them (no official page could be opened).
 - `includes/geo/country_states_more.php`: the ISO lists, by hand.
 
 ## What are the code and the name?

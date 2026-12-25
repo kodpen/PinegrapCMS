@@ -30,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
 // Country => number of states in the source.
 function country_states_test_counts()
 {
-	return array('AD' => 7, 'AU' => 8, 'BR' => 27, 'CA' => 13, 'CN' => 31, 'ES' => 52, 'HK' => 3, 'IN' => 35, 'IT' => 113,
+	return array('AU' => 8, 'BR' => 27, 'CA' => 13, 'CN' => 31, 'ES' => 52, 'HK' => 3, 'ID' => 38, 'IN' => 35, 'IT' => 113,
 		'JM' => 14, 'JP' => 47, 'KN' => 2, 'KR' => 17, 'KY' => 3, 'MX' => 32, 'NR' => 14, 'SO' => 18, 'SV' => 14, 'TW' => 22, 'US' => 62, 'VE' => 25);
 }
 
@@ -66,7 +66,7 @@ function test_country_states_data_file()
 	pg_assert_false(isset($lists['CN']['台湾']) || isset($lists['CN']['香港']) || isset($lists['CN']['澳门']), 'countries of their own');
 	pg_assert_same('Ciudad de México', $lists['MX']['D.F.']);
 	pg_assert_same('桃園市 (Taoyuan City)', $lists['TW']['桃園縣']);
-	pg_assert_same('La Massana', $lists['AD']['LAMASSANA']);
+	pg_assert_true(isset($lists['ID']['Papua Pegunungan']) && isset($lists['ID']['Kalimantan Utara']), 'every province of today');
 	pg_assert_same('St. Kitts', $lists['KN']['ST. KITTS']);
 	pg_assert_same("L'Aquila", $lists['IT']['AQ']);
 
@@ -153,7 +153,7 @@ function test_country_states_a_new_site_lists_its_own()
 
 function test_country_states_a_country_that_requires_none_lists_none()
 {
-	foreach (array('DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ') as $country) {
+	foreach (array('AD', 'DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ', 'CO', 'RU', 'VN') as $country) {
 		pg_assert_same(array(), pg_country_states($country), $country);
 		pg_assert_same(array(), country_states_test_own($country), $country);
 	}

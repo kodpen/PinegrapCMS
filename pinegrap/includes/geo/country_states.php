@@ -8,16 +8,17 @@
  *
  * Source, read on 2026-12-24: Google's address data, as
  * github.com/google/libaddressinput carries it at commit 81eb9628382b of
- * 2026-05-15 (testdata/countryinfo.txt: "require", "sub_keys", "sub_names",
- * "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
+ * 2026-05-15 (RegionDataConstants.java: "require"; testdata/countryinfo.txt:
+ * "sub_keys", "sub_names", "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
- * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
- * of China's list as countries of their own, the Latin form stands in brackets after
- * the name, a name written in capitals alone is written in small letters, and
- * seven names are today's: AD (3) by the constitution, article 1.5; MX (3) by
- * the constitution, article 43; TW (1) by the Ministry of the Interior.
- * Venezuela's Distrito Federal and Vargas stay as the source has them: no
- * official page could be opened.
+ * whose "require" holds S are kept; Vietnam is not, as the source still has
+ * its provinces of before 2025-07-01; Taiwan, Hong Kong and Macau are left out
+ * of China's list as countries of their own; five provinces of Indonesia are
+ * added (ISO 3166-2:ID; indonesiabaik.id); the Latin form stands in brackets
+ * after the name; a name written in capitals alone is written in small
+ * letters; four names are today's: MX (3) by the constitution, article 43, TW
+ * (1) by the Ministry of the Interior. Venezuela's Distrito Federal and Vargas
+ * stay as the source has them: no official page could be opened.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,15 +33,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Country => code => name, in the source's order. The code is what an address
 // of the country holds.
 return array(
-    'AD' => array(
-        'ANDORRA LA VELLA' => 'Andorra la Vella',
-        'CANILLO' => 'Canillo',
-        'ENCAMP' => 'Encamp',
-        'ESCALDES ENGORDANY' => 'Escaldes-Engordany',
-        'LAMASSANA' => 'La Massana',
-        'ORDINO' => 'Ordino',
-        'SANT JULIA DE LORIA' => 'Sant Julià de Lòria',
-    ),
     'AU' => array(
         'ACT' => 'Australian Capital Territory',
         'NSW' => 'New South Wales',
@@ -186,6 +178,46 @@ return array(
         '九龍' => '九龍 (Kowloon)',
         '香港島' => '香港島 (Hong Kong Island)',
         '新界' => '新界 (New Territories)',
+    ),
+    'ID' => array(
+        'Aceh' => 'Aceh',
+        'Bali' => 'Bali',
+        'Banten' => 'Banten',
+        'Bengkulu' => 'Bengkulu',
+        'Daerah Istimewa Yogyakarta' => 'Daerah Istimewa Yogyakarta',
+        'Daerah Khusus Ibukota Jakarta' => 'Daerah Khusus Ibukota Jakarta',
+        'Gorontalo' => 'Gorontalo',
+        'Jambi' => 'Jambi',
+        'Jawa Barat' => 'Jawa Barat',
+        'Jawa Tengah' => 'Jawa Tengah',
+        'Jawa Timur' => 'Jawa Timur',
+        'Kalimantan Barat' => 'Kalimantan Barat',
+        'Kalimantan Selatan' => 'Kalimantan Selatan',
+        'Kalimantan Tengah' => 'Kalimantan Tengah',
+        'Kalimantan Timur' => 'Kalimantan Timur',
+        'Kepulauan Bangka Belitung' => 'Kepulauan Bangka Belitung',
+        'Kepulauan Riau' => 'Kepulauan Riau',
+        'Lampung' => 'Lampung',
+        'Maluku' => 'Maluku',
+        'Maluku Utara' => 'Maluku Utara',
+        'Nusa Tenggara Barat' => 'Nusa Tenggara Barat',
+        'Nusa Tenggara Timur' => 'Nusa Tenggara Timur',
+        'Papua' => 'Papua',
+        'Papua Barat' => 'Papua Barat',
+        'Riau' => 'Riau',
+        'Sulawesi Barat' => 'Sulawesi Barat',
+        'Sulawesi Selatan' => 'Sulawesi Selatan',
+        'Sulawesi Tengah' => 'Sulawesi Tengah',
+        'Sulawesi Tenggara' => 'Sulawesi Tenggara',
+        'Sulawesi Utara' => 'Sulawesi Utara',
+        'Sumatera Barat' => 'Sumatera Barat',
+        'Sumatera Selatan' => 'Sumatera Selatan',
+        'Sumatera Utara' => 'Sumatera Utara',
+        'Kalimantan Utara' => 'Kalimantan Utara',
+        'Papua Barat Daya' => 'Papua Barat Daya',
+        'Papua Pegunungan' => 'Papua Pegunungan',
+        'Papua Selatan' => 'Papua Selatan',
+        'Papua Tengah' => 'Papua Tengah',
     ),
     'IN' => array(
         'Andaman and Nicobar Islands' => 'Andaman & Nicobar',
