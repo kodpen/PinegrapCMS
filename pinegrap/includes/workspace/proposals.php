@@ -40,6 +40,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
 /**
  * The most proposals one application makes for one person in an hour. An
  * application's messages are not held to a person's twenty a minute
@@ -156,11 +158,13 @@ function ws_change_agent_key($agent)
 
 /**
  * The read scopes the kinds of record these changes name are read with
- * elsewhere in the API (ws_ai_type_scope()): a proposal answers with what
+ * elsewhere in the API (ws_change_own_scope()): a proposal answers with what
  * the record holds now, so a caller must be able to read the kind it
  * proposes for. Read from the body as sent, before any record is looked up;
  * a change that is not an object or names no known kind is left to
- * ws_changes_input(), which refuses it.
+ * ws_changes_input(), which refuses it. A record a change's values name asks
+ * no scope: without it the answer gives its kind and number
+ * (change_scopes.php).
  *
  * @param mixed $changes the changes, as sent
  * @param array $types   ws_change_types()
@@ -174,8 +178,7 @@ function ws_proposal_scopes($changes, $types)
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
-            // A kind with no tag names the scope it is read with.
-            $out[] = isset($types[$type]['scope']) ? (string) $types[$type]['scope'] : ws_ai_type_scope((string) $types[$type]['tag']);
+            $out[] = ws_change_own_scope($types[$type]);
         }
 
         // The card's answer names the customer of a new submission.
