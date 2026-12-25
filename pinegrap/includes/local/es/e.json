@@ -3430,6 +3430,7 @@
     "everyone": "todos",
     "everyone gets the offer's own code.": "todos reciben el código propio de la oferta.",
     "exchange, refund, change date, cancel": "cambio, reembolso, cambiar fecha, cancelar",
+    "exchange_product_id is the id of the product wanted instead, or null for money back.": "exchange_product_id es el id del producto que se quiere a cambio, o null para la devolución del dinero.",
     "exclusive, one wedding a day, planner, team, prices": "exclusivo, una boda al día, organizador, equipo, precios",
     "exemption code {var:1}": "código de exención {var:1}",
     "exhibition": "exposicion",

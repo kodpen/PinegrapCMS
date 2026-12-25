@@ -107,7 +107,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
 
-foreach (array('returns', 'return_pieces') as $module) {
+foreach (array('returns', 'return_pieces', 'return_exchange') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgReturnsTakenUp; ' . preg_replace('/^<\?php/', '', $source));
 }
@@ -125,7 +125,7 @@ function shop(array $return = array(), array $items = array(11 => 1), $status = 
 	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT)");
 	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
-	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)");
+	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)");
 	db::$con->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT DEFAULT 'changed_mind', customer_note TEXT DEFAULT '',
 		decision_note TEXT DEFAULT '', carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', source TEXT DEFAULT 'customer',
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 1, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,

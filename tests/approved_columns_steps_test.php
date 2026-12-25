@@ -187,6 +187,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps[] = 'upgrade_2026_11_0_campaign_action_text';
 	$steps[] = 'upgrade_2026_11_0_campaign_base_text';
 	$steps[] = 'upgrade_2026_11_0_order_item_proofs';
+	$steps[] = 'upgrade_2026_11_0_order_exchanges';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -288,6 +289,27 @@ function test_approved_columns_order_contact_index()
 
 	$answer = approved_columns_test_run('upgrade_2026_11_0_order_contact_index', array('orders' => array('PRIMARY', 'idx_contact')), true);
 	pg_assert_same(false, $answer['paused'][0], 'an index that is there is not waited for');
+}
+
+// The variant a return wishes for, the order that follows another.
+function test_approved_columns_order_exchanges()
+{
+	$step = 'upgrade_2026_11_0_order_exchanges';
+	$tables = array('order_return_items' => array('id'), 'order_returns' => array('id'), 'orders' => array('id', 'PRIMARY'));
+	$answer = approved_columns_test_run($step, $tables);
+
+	pg_assert_same(array(
+		'ALTER TABLE `order_return_items` ADD `exchange_product_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		'ALTER TABLE `order_returns` ADD `exchange_order_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		'ALTER TABLE `orders` ADD `follows_order_id` INT UNSIGNED NOT NULL DEFAULT 0',
+		"ALTER TABLE `orders` ADD `follows_kind` VARCHAR(16) NOT NULL DEFAULT ''",
+		'ALTER TABLE `orders` ADD INDEX idx_follows_order (follows_order_id)',
+	), $answer['writes'][0]);
+	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
+
+	$answer = approved_columns_test_run($step, $tables, true);
+	pg_assert_same(true, $answer['paused'][0], 'a spent pass leaves the orders table to the next one');
+	pg_assert_same(array(), preg_grep('/`orders`/', $answer['writes'][0]));
 }
 
 // The action columns as the steps before 11.0.366 leave them, or as text.

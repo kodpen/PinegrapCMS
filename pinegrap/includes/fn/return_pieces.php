@@ -353,25 +353,28 @@ function pg_return_piece_label(array $line, $piece)
 /**
  * What a returned line says of its pieces: the ones that come back, or the
  * answers of the one form they share; for tickets both. Nothing when it was
- * not said. Pure.
+ * not said. Last the variant wished for instead, where there is one. Pure.
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
- *                    come back)
+ *                    come back), exchange (pg_return_items_of())
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
-    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
+    $wish = ((string) ($line['exchange'] ?? '') !== '')
+        ? array(lang(array('string' => 'Wants instead: {var:1}', 'vars' => array((string) $line['exchange'])))) : array();
 
     if (((int) ($line['forms'] ?? 0) === 1) && empty($line['tickets'])) {
-        return array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen'));
+        return array_merge(array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $wish);
     }
+
+    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
 
     foreach (pg_return_pieces_list($line['pieces'] ?? array()) as $piece) {
         $told[] = pg_return_piece_label($line, $piece);
     }
 
-    return $told;
+    return array_merge($told, $wish);
 }
 
 /**

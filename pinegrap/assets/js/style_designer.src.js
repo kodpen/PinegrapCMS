@@ -78273,7 +78273,7 @@ const StyleDesigner = (function () {
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
                 ['__return_item_qty',       _sdT('Quantity entered')],
                 ['__return_item_qty_invalid', _sdT('Error class of the quantity box')],
-                ['__return_item_pieces_html', _sdT('Pieces that carry their own details, to tick (HTML)')]
+                ['__return_item_pieces_html', _sdT('Pieces to tick, and money back or another size or colour (HTML)')]
             ]
         },
         'account.orders': {

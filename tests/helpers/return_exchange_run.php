@@ -1,0 +1,188 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs includes/fn/return_exchange.php over an SQLite database held in
+ * memory: what a line can be exchanged for, and which wish is refused.
+ * Prints what each story answers as JSON after @@RESULT@@.
+ *
+ * Not a test file: tests/return_exchange_test.php runs it as a process of
+ * its own. The module is read into a namespace where the stand-ins below
+ * take the place of the database helpers, the web stock and the market.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+namespace PgReturnExchange;
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+
+class db
+{
+	public static $con = null;
+	public static $queries = array();
+	public static $ready = true;
+	public static $offers = array();
+	public static $refused = array();
+	public static $market = '';
+}
+
+function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+
+function lang($text)
+{
+	if (!is_array($text)) {
+		return $text;
+	}
+
+	foreach (array_values($text['vars']) as $at => $value) {
+		$text['string'] = str_replace('{var:' . ($at + 1) . '}', (string) $value, $text['string']);
+	}
+
+	return $text['string'];
+}
+
+// PHP 7.1 gives every column as text.
+function db_items($sql)
+{
+	db::$queries[] = $sql;
+
+	return array_map(function ($row) {
+		return array_map(function ($value) { return ($value === null) ? null : (string) $value; }, $row);
+	}, db::$con->query($sql)->fetchAll(\PDO::FETCH_ASSOC));
+}
+
+function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
+function pg_schema_has($table, $column = '') { return ($column !== 'exchange_product_id') || db::$ready; }
+function pg_catalog_bin_ready() { return true; }
+function pg_stock_web_sql($table, $asker) { return $table . '.inventory_quantity'; }
+function pg_product_preorder_ready() { return false; }
+function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
+function pg_preorder_today() { return '2026-12-25'; }
+function pg_preorder_full($row, $today) { return (int) $row['id'] === 8; }
+function pg_preorder_wanted_refusal($id, $wanted) { return isset(db::$refused[$id]) && ($wanted > db::$refused[$id]) ? 'full' : ''; }
+function pg_product_several_rows($ids) { return array(); }
+function pg_product_option_texts($rows) { return array(); }
+function pg_tr_data_text($text) { return $text; }
+function pg_market_cart($order_id) { return null; }
+function pg_market_cart_codes($order_id) { return db::$market; }
+function pg_market_visitor_offers($for_member) { return db::$offers; }
+function pg_market_product_price_for($state, $base, $fixed, $offers) { return array('price' => (int) $base - (int) ($offers['amount'] ?? 0)); }
+function pg_order_money($order, $amount) { return '$' . number_format($amount / 100, 2); }
+
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php'));
+eval('namespace PgReturnExchange; ' . preg_replace('/^<\?php/', '', $source));
+
+db::$con = new \PDO('sqlite::memory:');
+db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT)');
+db::$con->exec("INSERT INTO orders VALUES (5, ''), (6, '')");
+db::$con->exec('CREATE TABLE marketplace_order_map (id INT, order_id INT)');
+db::$con->exec('INSERT INTO marketplace_order_map VALUES (1, 6)');
+db::$con->exec('CREATE TABLE product_groups (id INT, display_type TEXT)');
+db::$con->exec("INSERT INTO product_groups VALUES (1, 'browse'), (2, 'select'), (3, 'select'), (4, 'select')");
+db::$con->exec('CREATE TABLE products_groups_xref (product INT, product_group INT, sort_order INT)');
+db::$con->exec('CREATE TABLE products (id INT, name TEXT, short_description TEXT, price INT, enabled INT, selection_type TEXT, gift_card INT, inventory INT, backorder INT, recycled INT, inventory_quantity INT)');
+
+// The shirt's set: S (1), M (2), L (3, dearer), XL (4, sold out), XXL (5, off
+// sale), 3XL (6, in the bin), 4XL (7, sold out but on back order), 5XL (8,
+// its pre-orders are full), M again under another code (9, one left).
+// A mug (20) in no set, a set of its own alone (21), another set (30, 31).
+foreach (array(
+	array(1, 'S', 'Small', 2000, 1, 5, 0, 0), array(2, 'M', 'Medium', 2000, 1, 3, 0, 0), array(3, 'L', 'Large', 2500, 1, 5, 0, 0),
+	array(4, 'XL', 'Extra large', 2000, 1, 0, 0, 0), array(5, 'XXL', 'Double', 2000, 0, 5, 0, 0), array(6, '3XL', 'Triple', 2000, 1, 5, 0, 1),
+	array(7, '4XL', 'Four', 1500, 1, 0, 1, 0), array(8, '5XL', 'Five', 2000, 1, 5, 0, 0), array(9, 'M-B', 'Medium', 2000, 1, 1, 0, 0),
+	array(20, 'MUG', 'Mug', 900, 1, 5, 0, 0), array(21, 'ONE', 'Alone', 900, 1, 5, 0, 0), array(30, 'CAP-R', 'Red cap', 700, 1, 5, 0, 0), array(31, 'CAP-B', 'Blue cap', 700, 1, 5, 0, 0),
+) as $at => list($id, $name, $title, $price, $enabled, $stock, $backorder, $recycled)) {
+	db::$con->exec("INSERT INTO products VALUES (" . $id . ", '" . $name . "', '" . $title . "', " . $price . ", " . $enabled . ", 'quantity', 0, 1, " . $backorder . ", " . $recycled . ", " . $stock . ")");
+	db::$con->exec('INSERT INTO products_groups_xref VALUES (' . $id . ', ' . (($id < 10) ? 2 : (($id === 20) ? 1 : (($id === 21) ? 3 : 4))) . ', ' . $at . ')');
+}
+
+function line($id, $product, array $change = array())
+{
+	return $change + array('id' => $id, 'name' => 'Line ' . $id, 'product_id' => $product, 'quantity' => 4, 'returnable' => 4, 'gift_card' => 0);
+}
+
+function wish(array $quantities, array $sent, array $products = array(11 => 1, 12 => 1, 13 => 20, 14 => 21), $order_id = 5, array $change = array())
+{
+	$lines = array();
+
+	foreach ($products as $id => $product) {
+		$lines[$id] = line($id, $product, $change);
+	}
+
+	db::$queries = array();
+	$answer = pg_return_exchange_check(array('ok' => true, 'error' => '', 'lines' => $quantities, 'pieces' => array()), $lines, $sent, $order_id);
+
+	return array('ok' => $answer['ok'], 'error' => $answer['error'], 'exchange' => $answer['exchange'], 'lines' => $answer['lines'], 'queries' => count(db::$queries),
+		'writes' => count(preg_grep('/^\s*(?!SELECT)/', db::$queries)));
+}
+
+$out = array();
+$lines = array(line(11, 1), line(13, 20), line(14, 21), line(15, 30), line(16, 1, array('returnable' => 0)), line(17, 1, array('gift_card' => 1)));
+$got = pg_return_exchange_lines($lines, 5);
+$out['offers'] = array($got[0]['exchanges'], $got[3]['exchanges']);
+$out['queries'] = count(db::$queries);
+$out['untouched'] = array($got[1] === $lines[1], $got[2] === $lines[2], $got[4] === $lines[4], $got[5] === $lines[5]);
+
+// As many queries for thirty lines.
+db::$queries = array();
+$many = array();
+
+for ($at = 1; $at <= 30; $at++) {
+	$many[] = line(100 + $at, ($at % 2) ? 1 : 30);
+}
+
+pg_return_exchange_lines($many, 5);
+$out['queries_many'] = count(db::$queries);
+db::$queries = array();
+$plain = array(line(13, 20));
+$out['plain'] = array(pg_return_exchange_lines($plain, 5) === $plain, count(db::$queries));
+$out['marketplace'] = pg_return_exchange_lines($lines, 6) === $lines;
+
+db::$offers = array(3 => array('amount' => 300));
+$out['with_offer'] = array_column(pg_return_exchange_lines(array(line(11, 1)), 5)[0]['exchanges'], 'difference', 'product_id')[3];
+db::$market = 'eu';
+$out['not_priceable'] = array_unique(array_column(pg_return_exchange_lines(array(line(11, 1)), 5)[0]['exchanges'], 'difference_text'));
+db::$market = '';
+db::$offers = array();
+
+db::$ready = false;
+$out['before_update'] = array(pg_return_exchange_lines($lines, 5) === $lines, wish(array(11 => 1), array(11 => 2)), wish(array(11 => 1), array(11 => 0)));
+db::$ready = true;
+
+$out['taken'] = wish(array(11 => 2, 12 => 1), array(11 => 3, 12 => 0, 99 => 2));
+$out['money_back'] = wish(array(11 => 2), array(11 => 0));
+$out['refused'] = array(
+	'not named'           => wish(array(11 => 1), array(11 => -1)),
+	'nothing comes back'  => wish(array(11 => 1), array(11 => 2, 12 => 2)),
+	'its own product'     => wish(array(11 => 1), array(11 => 1)),
+	'of another product'  => wish(array(11 => 1), array(11 => 30)),
+	'no such product'     => wish(array(11 => 1), array(11 => 4000)),
+	'sold out'            => wish(array(11 => 1), array(11 => 4)),
+	'off sale'            => wish(array(11 => 1), array(11 => 5)),
+	'in the bin'          => wish(array(11 => 1), array(11 => 6)),
+	'pre-orders full'     => wish(array(11 => 1), array(11 => 8)),
+	'no variants'         => wish(array(13 => 1), array(13 => 1)),
+	'alone in its set'    => wish(array(14 => 1), array(14 => 20)),
+	'more than are left'  => wish(array(11 => 4), array(11 => 2)),
+	'two lines, one left' => wish(array(11 => 1, 12 => 1), array(11 => 9, 12 => 9)),
+	'gift card'           => wish(array(11 => 1), array(11 => 2), array(11 => 1), 5, array('gift_card' => 1)),
+	'marketplace order'   => wish(array(11 => 1), array(11 => 2), array(11 => 1), 6),
+);
+db::$refused = array(7 => 1);
+$out['refused']['more than can be pre-ordered'] = wish(array(11 => 2), array(11 => 7));
+$out['back_order'] = wish(array(11 => 1), array(11 => 7));
+$out['names'] = array(pg_return_exchange_names(array(2, 9, 0, 777)), pg_return_exchange_names(array(0)));
+
+echo '@@RESULT@@' . json_encode($out);

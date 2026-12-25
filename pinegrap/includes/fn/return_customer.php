@@ -60,12 +60,13 @@ function pg_return_customer_used_up($user_id)
  * @param string $note
  * @param mixed  $pieces     order item id => pieces
  * @param string $username   for the activity line; '' for the signed-in one
+ * @param mixed  $exchange   order item id => the variant wished for instead
  * @return array pg_return_create()'s
  */
-function pg_return_customer_request($order, $user_id, $ship_to_id, $quantities, $reason, $note, $pieces, $username = '')
+function pg_return_customer_request($order, $user_id, $ship_to_id, $quantities, $reason, $note, $pieces, $username = '', $exchange = array())
 {
     $created = pg_return_create((int) $order['id'], (int) $ship_to_id, $quantities, $reason, $note,
-        array('source' => 'customer', 'user_id' => (int) $user_id, 'pieces' => $pieces));
+        array('source' => 'customer', 'user_id' => (int) $user_id, 'pieces' => $pieces, 'exchange' => $exchange));
 
     if (!$created['ok'] || !empty($created['repeat'])) {
         return $created;

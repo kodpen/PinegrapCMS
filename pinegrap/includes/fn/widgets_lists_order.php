@@ -284,7 +284,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
                 array('__return_item_qty_invalid', lang('Error class of the quantity box')),
-                array('__return_item_pieces_html', lang('Pieces that carry their own details, to tick (HTML)')),
+                array('__return_item_pieces_html', lang('Pieces to tick, and money back or another size or colour (HTML)')),
             ),
         ),
         'account.orders' => array(
@@ -1388,7 +1388,9 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
 // Raw words: the pass escapes them once, the reasons are markup.
 function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     $out = array('order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
+    $rule = true;
     $deliveries = is_array($deliveries) ? $deliveries : array();
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
     $reasons = pg_return_reasons();
@@ -1405,6 +1407,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         $lines = array();
         $any = false;
         foreach ((array)$delivery['lines'] as $line) {
+            $wish = pg_return_exchange_form_html($line, $mine ? ($sent['exchange'][(int)$line['id']] ?? 0) : 0, false, $rule);
+            $rule = $rule && ($wish === '');
             $left = max(0, (int)$line['returnable']);
             if ($left > 0) $any = true;
             $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
@@ -1417,8 +1421,9 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
-                // The system's own ticks (pg_sw_order_return_pieces_wire()).
-                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                // The system's own fields (pg_sw_order_return_pieces_wire()):
+                // the pieces to tick, and money back or another variant.
+                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()) . $wish,
             );
         }
         if (!$any) continue;

@@ -1,12 +1,14 @@
 ---
 name: columns-ahead-of-their-readers
-description: Columns and one index that 2026.11.0 adds before the code that reads them: each one's poll and reader, and what a dropped job takes out before the release
+description: Columns and indexes that 2026.11.0 adds before the code that reads them: each one's poll and reader, and what a dropped job takes out before the release
 ---
 
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
+| `order_returns.exchange_order_id` | 496 | EX2 of `plans/order-exchanges.md`: the exchange order of a return |
+| `orders.follows_order_id` with its index, `orders.follows_kind` | 496 | EX2 and EX3 of the same plan: the order an exchange or a parcel sent again follows |
 
 ## What happens when such a job is dropped?
 - It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect reads the table above before the release is cut; a job that lands removes its row.

@@ -376,6 +376,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_order_exchanges();        // 11.0.990
 
 }
 
@@ -13540,5 +13541,46 @@ function upgrade_2026_11_0_address_columns_exact() {
 	}
 
 	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.990 - What a buyer wants for a returned line, and which order an order
+// follows. order_return_items.exchange_product_id is the variant wished for
+// instead (0 = money back; includes/fn/return_exchange.php),
+// order_returns.exchange_order_id the order that sends it.
+// orders.follows_order_id is the order this one comes after and follows_kind
+// why (exchange, resend_broken, resend_lost, resend_wrong, resend_other; the
+// code checks it). Every column comes empty: nothing recorded changes.
+function upgrade_2026_11_0_order_exchanges() {
+
+	install_add_column('order_return_items', 'exchange_product_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_add_column('order_returns', 'exchange_order_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	foreach (array('follows_order_id' => "INT UNSIGNED NOT NULL DEFAULT 0", 'follows_kind' => "VARCHAR(16) NOT NULL DEFAULT ''") as $column => $definition) {
+
+		if (!install_add_columns_instant('orders', array($column => $definition))) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('orders', 'idx_follows_order')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'orders.idx_follows_order')));
+
+	}
+
+	install_add_index('orders', 'idx_follows_order', 'INDEX idx_follows_order (follows_order_id)');
+
+	install_note(lang('Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back.'));
 
 }

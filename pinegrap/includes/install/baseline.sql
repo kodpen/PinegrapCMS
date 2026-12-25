@@ -4549,6 +4549,7 @@ CREATE TABLE `order_return_items` (
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pieces` text DEFAULT NULL,
+  `exchange_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -4580,6 +4581,7 @@ CREATE TABLE `order_returns` (
   `refund_reference` varchar(255) NOT NULL DEFAULT '',
   `refund_unclear` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `exchange_order_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status` (`status`,`requested_at`),
@@ -4691,6 +4693,8 @@ CREATE TABLE `orders` (
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
   `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `follows_order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `follows_kind` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -4705,7 +4709,8 @@ CREATE TABLE `orders` (
   KEY `idx_order_date` (`order_date`),
   KEY `idx_erp_invoice` (`erp_invoice_id`),
   KEY `idx_erp_on_account` (`erp_on_account`,`erp_account_id`),
-  KEY `idx_contact` (`contact_id`)
+  KEY `idx_contact` (`contact_id`),
+  KEY `idx_follows_order` (`follows_order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page` (
   `page_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
