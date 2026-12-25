@@ -415,7 +415,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
 
     $contact_ids = pg_export_ids("SELECT contacts.id
-             " . $list_filter['from'] . "
+             " . $list_filter['from_ids'] . "
              " . $list_filter['where'] . "
              GROUP BY contacts.id
              ORDER BY contacts.last_name, contacts.first_name, contacts.id", $list_filter['params']);
@@ -518,7 +518,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // get all contacts that need to be deleted
     $query =
         "SELECT contacts.id
-        " . $list_filter['from'] . "
+        " . $list_filter['from_ids'] . "
         " . $list_filter['where'] . "
         GROUP BY contacts.id";
     $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
