@@ -2214,6 +2214,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// The products' gallery pictures, read once (empty under the
 				// Structured data switch turned off).
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
+				// The products' own pictures and their groups', read once: none whose file was deleted.
+				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
+				$rss_group_pictures = array_column(pg_shop_rows_pictures(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
 				// loop through all products in order to prepare RSS
 				foreach ($products as $product)
 				{
@@ -2264,7 +2267,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					$product['address_name'] = $row['address_name'];
 					$product['meta_description'] = $row['meta_description'];
 					$product['full_description'] = $row['full_description'];
-					$product['image_name'] = $row['image_name'];
+					$product['image_name'] = $rss_product_pictures[(int) $product['id']] ?? '';
 					$product['price'] = $row['price'];
 					$product['name'] = $row['name'];
 					$product['google_product_category'] = $row['google_product_category'];
@@ -2378,7 +2381,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						else
 						{
-							$image_name = $parent_product_group['image_name'];
+							$image_name = (string) ($rss_group_pictures[(int) $product['product_group_id']] ?? '');
 						}
 						$output_image_link = '';
 						// if the image name is not blank, then output image link

@@ -91,6 +91,7 @@ if (!$_POST) {
                                     ' . pg_upload_limit_hint() . '
                                     <div id="import_units" role="status"></div>
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 <div class="my-3">
                                     <div class="form-field">
                                         <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'update_existing_products', 'id'=>'update_existing_products', 'value'=>'1', 'class'=>'no-bs')) . '</div>
@@ -168,6 +169,9 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // A refused file brings the form back with its choices.
+    $liveform->add_fields_to_session();
+
     // An answer to the sheet question puts the kept workbook back in the
     // field, so the checks below see it as on the first post.
     $import_sheet = pg_sheet_import_workbook_answer('file', $sheet_refusal);
@@ -244,10 +248,11 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($import_path, $open_error);
+    // The rows of a spreadsheet were written as UTF-8 above: no pick is theirs.
+    $handle = pg_csv_open($import_path, $open_error, ($import_temp_path != '') ? '' : pg_csv_set_posted(), $csv_read);
 
     if (!$handle) {
-        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
 
         if ($import_temp_path != '') { unlink($import_temp_path); }
 
@@ -1777,6 +1782,12 @@ if (!$_POST) {
         $liveform_view_products->add_notice( lang(array('string'=>'No {var:1} have been imported or updated.','vars'=>array(lang('product')))) );
     }
     
+    if (pg_csv_read_text($csv_read) !== '') {
+        $liveform_view_products->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
+    $liveform->remove_form();
+
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_products.php');
 }
 

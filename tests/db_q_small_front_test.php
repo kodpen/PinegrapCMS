@@ -139,7 +139,7 @@ function db_q_small_front_test_files()
 		'get_update_address_book.php' => 1,
 		'get_form_list_view.php' => 3,
 		'get_custom_form_confirmation_screen_content.php' => 4,
-		'get_catalog_detail.php' => 4,
+		'get_catalog_detail.php' => 2,
 		'order_form.php' => 4,
 		'remove_recipient.php' => 3,
 		'reserve_calendar_event.php' => 3,
