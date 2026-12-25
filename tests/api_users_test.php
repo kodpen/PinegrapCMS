@@ -561,5 +561,5 @@ function test_api_users_create_declares_the_invitation_field()
 
 	pg_assert_same('UserCreated', $returns['users.create'], 'the create');
 	pg_assert_same('User', $returns['users.get'], 'the read');
-	pg_assert_same('User', $returns['users.update'], 'the update');
+	pg_assert_same('UserUpdated', $returns['users.update'], 'the update has a warning of its own');
 }

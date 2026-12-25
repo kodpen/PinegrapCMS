@@ -230,9 +230,10 @@ function pg_push_subscription_save($user_id, $endpoint, $p256dh, $auth, $user_ag
 	$now = time();
 
 	// Which browser this is, in the software's own terms: the selector half of
-	// the remember-me cookie. Stored so that signing out here - or an operator
-	// ending this session from the list - can take the subscription with it.
-	$selector = pg_sign_in_cookie_selector();
+	// the remember-me cookie, or the row a session without one is bound to.
+	// Stored so that signing out here - or an operator ending this session from
+	// the list - can take the subscription with it.
+	$selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
 	$selector_column = (pg_push_has_selector()) ? ', auth_selector' : '';
 	$selector_value = (pg_push_has_selector()) ? ", '" . escape($selector) . "'" : '';

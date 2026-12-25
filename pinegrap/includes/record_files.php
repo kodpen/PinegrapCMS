@@ -55,7 +55,8 @@
  * and pg_auth_column_exists() of includes/authentication.php, get_file.php's
  * initialize_timezone() behind function_exists(), pg_site_datetime_sql() of
  * includes/fn/site_time_sql.php (which needs nothing else and is loaded where
- * it is used), and PHP itself. Queries go
+ * it is used), the pure functions of includes/fn/duration_field.php (the
+ * same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
  * instead of ending the request.
@@ -480,6 +481,17 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
             && pg_record_file_reference_field($fields[$key])) {
             return $closed;
+        }
+
+        // A length of time is compared by its seconds, as the list does it.
+        $kind = (isset($fields[$key]['collection_kind']) && is_string($fields[$key]['collection_kind'])) ? $fields[$key]['collection_kind'] : '';
+        if ($type === 'text box' && stripos($kind, 'duration') !== false) {
+            require_once(dirname(__FILE__) . '/fn/duration_field.php');
+            $duration_sql = pg_duration_filter_sql($field_id, pg_duration_unit($kind), $operator, $value);
+            if ($duration_sql !== '') {
+                $out['where'] .= ' AND ' . $duration_sql;
+                continue;
+            }
         }
 
         if (($type === 'pick list' && $multiple === 1) || $type === 'check box') {

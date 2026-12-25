@@ -105,6 +105,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// The day a running pre-order ships from (YYYY-MM-DD), null when the
 		// product is not on pre-order (includes/fn/preorder.php).
 		'preorder_date'     => api_product_preorder_date($row),
+		// How many may be pre-ordered while it runs, null for no limit.
+		'preorder_limit'    => (isset($row['preorder_limit']) && pg_preorder_active($row, pg_preorder_today())) ? (int)$row['preorder_limit'] : null,
 		'inventory' => array(
 			'tracked'      => ((int)$row['inventory'] === 1),
 			'quantity'     => (int)$row['inventory_quantity'],
@@ -434,6 +436,14 @@ function api_products_list($params) {
 
 	}
 
+	// The products that ship nowhere, by the products list's own condition.
+	if (isset($params['without_zone'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+		$where[] = ($params['without_zone'] ? '' : 'NOT ') . '(' . pg_product_no_zone_where() . ')';
+
+	}
+
 	// The cursor is kept apart from the filters because the count, when it is
 	// asked for, answers "how many rows match" and not "how many are left after
 	// the point you have reached".
@@ -562,47 +572,11 @@ function api_products_name_or_fail($raw, $except_id = 0) {
 // starts its variants from it too.
 function api_products_create_defaults($owner_id) {
 
-	// Defaults for a product nobody described in full. taxable and shippable
-	// are on because that is what the product screen starts from and what a
-	// physical article normally is; enabled is off so an import can be looked
-	// at before the shop starts selling it.
-	return array(
-		'enabled'           => '0',
-		'price'             => 0,
-		'taxable'           => '1',
-		'shippable'         => '1',
-		'free_shipping'     => '0',
-		'title'             => '',
-		'short_description' => '',
-		'meta_description'  => '',
-		'brand'             => '',
-		'gtin'              => '',
-		'mpn'               => '',
-		'keywords'          => '',
-		'weight'            => 0,
-		'length'            => 0,
-		'width'             => 0,
-		'height'            => 0,
-		'inventory'         => '0',
-		'inventory_quantity'=> 0,
-		'user'              => $owner_id,
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
 
-		// NOT NULL text columns with no database default. MySQL is asked for a
-		// permissive sql_mode elsewhere in the application and would fill these
-		// in itself, but a row that only inserts because the mode is loose is a
-		// row that stops inserting the day somebody tightens it.
-		'full_description'      => '',
-		'meta_keywords'         => '',
-		'notes'                 => '',
-		'details'               => '',
-		'seo_analysis'          => '',
-		'code'                  => '',
-		'out_of_stock_message'  => '',
-		'order_receipt_message' => '',
-		'add_comment_message'   => '',
-		'gift_card_email_body'  => '',
-		'google_product_category' => ''
-	);
+	// enabled is off, so an import can be looked at before the shop starts
+	// selling it.
+	return pg_new_product_row($owner_id);
 
 }
 
@@ -968,8 +942,23 @@ function api_products_tickets_param($params) {
 // The pre-order columns a write's preorder_date asks for, as the product
 // screen stores them: a date after today puts the product on pre-order and
 // turns the back order on with it; null or an empty value ends it. 422 for
-// any other date, 503 before the 11.0.151 step has added the columns.
+// any other date, 503 before the 11.0.151 step has added the columns. A
+// preorder_limit goes with a date of the same request, 422 without one.
 function api_products_preorder_read($params) {
+
+	$limit = isset($params['preorder_limit']) ? pg_preorder_limit_parse($params['preorder_limit']) : null;
+
+	if (($limit !== null) && (pg_preorder_date_parse($params['preorder_date'] ?? null) === '')) {
+
+		return api_product_field_refusal('preorder_limit', lang('A limit needs a pre-order: send preorder_date with it.'));
+
+	}
+
+	if (($limit !== null) && !pg_preorder_limit_ready()) {
+
+		return api_product_field_refusal('preorder_limit', lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+	}
 
 	if (!array_key_exists('preorder_date', $params)) {
 
@@ -987,7 +976,7 @@ function api_products_preorder_read($params) {
 
 	if ($date === '') {
 
-		return array('preorder' => 0, 'preorder_date' => null);
+		return pg_preorder_from_post(array());
 
 	}
 
@@ -999,7 +988,7 @@ function api_products_preorder_read($params) {
 
 	}
 
-	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date));
+	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date) + array_intersect_key($params, array('preorder_limit' => 1)));
 
 }
 
@@ -2381,6 +2370,14 @@ function api_products_delete($params) {
 
 	}
 
+	// The subscriptions that go on renewing it: said in warnings, in a
+	// rehearsal too.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+	$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($id)), false);
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	if (!$permanent) {
 
 		if (!api_catalog_bin_ready()) {
@@ -3008,6 +3005,7 @@ function api_product_schema() {
 		'hs_code'           => 'string?',
 		'origin_country'    => 'string?',
 		'preorder_date'     => 'date?',
+		'preorder_limit'    => 'integer?',
 		'inventory'         => array(
 			'tracked'      => 'boolean',
 			'quantity'     => 'integer',

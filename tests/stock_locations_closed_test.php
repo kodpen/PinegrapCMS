@@ -107,7 +107,7 @@ function test_stock_closed_what_may_lower_a_closed_location()
 	$may = array_values(array_filter(pg_stock_reasons(), 'pg_stock_reason_lowers_closed'));
 	sort($may);
 
-	pg_assert_same(array('bulk_edit', 'count', 'import', 'panel', 'transfer'), $may, 'no order, scan, sale, marketplace or program');
+	pg_assert_same(array('bulk_edit', 'count', 'import', 'panel', 'return', 'transfer'), $may, 'no order, scan, sale, marketplace or program');
 
 	$change = stock_closed_test_function('includes/fn/stock_locations.php', 'pg_stock_change');
 	$hold = strpos($change, '$closed = pg_stock_closed_hold();');

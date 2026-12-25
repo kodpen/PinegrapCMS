@@ -1892,7 +1892,13 @@ function pg_device_session_ttl()
 // then it gets a session cookie (dies on browser close) and a short-lived token
 // so it, too, counts as one device. With the limit off this is a no-op for
 // non-remembered logins, so default behaviour is unchanged.
-function pg_login_set_device_cookie($user_id, $remember)
+//
+// $send_cookie false binds the session to its row and gives the browser no
+// cookie: a form's own sign-in (pg_form_account_opened_session()) lasts as
+// long as its session. An earlier sign-in's cookie is cleared then, as the
+// new one would have replaced it: it names another row, and the binding check
+// would end the session on its next request.
+function pg_login_set_device_cookie($user_id, $remember, $send_cookie = true)
 {
     // Upgrade bridge: no auth_tokens table yet means no token to mint. The
     // sign-in still completes as a plain session; the caller that reads the
@@ -1928,7 +1934,11 @@ function pg_login_set_device_cookie($user_id, $remember)
         }
     }
 
-    pg_sign_in_cookie_set($auth_cookie, $cookie_expiry);
+    if ($send_cookie) {
+        pg_sign_in_cookie_set($auth_cookie, $cookie_expiry);
+    } elseif (pg_sign_in_cookie() !== '') {
+        pg_sign_in_cookie_clear();
+    }
 
     // The session is bound to the row just minted (pg_session_bind_token()),
     // so revoking the row ends the session whether or not the browser keeps
@@ -5168,7 +5178,9 @@ function initialize_user()
     // the account over) is revoked here - the oldest excess device signs
     // itself out on its own next request. A token merely close to expiring
     // while its session is active is slid forward, so an active visitor is
-    // never swept out from under themselves.
+    // never swept out from under themselves. A session a form opened has no
+    // cookie by design; its row is the one it is bound to, and the same rules
+    // apply to it.
     //
     // Upgrade bridge: none of this while the auth_tokens table is not there.
     // That is not only the moment right after a file update - a database
@@ -5192,8 +5204,9 @@ function initialize_user()
 
         if ($auth_bind_reason !== '') {
             $auth_bind_kick = true;
-        } elseif (pg_sign_in_cookie() !== '') {
-            $auth_bind_selector = pg_sign_in_cookie_selector();
+        } elseif ((pg_sign_in_cookie() !== '')
+            || (pg_form_account_opened_session($_SESSION) && !empty($_SESSION['software']['auth_selector']))) {
+            $auth_bind_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
             if (($auth_bind_selector !== '') && preg_match('/^[a-f0-9]{24}$/', $auth_bind_selector)) {
                 $auth_bind_row = db_item(
@@ -5278,8 +5291,9 @@ function initialize_user()
             // check above passed) is not minted another. Nor is a "log in
             // as" session: the token would be the account's, written into the
             // operator's cookie, and logout() keeps that cookie.
+            // A session a form opened is bound without a cookie here too.
             $_SESSION['software']['auth_bind_attempted'] = time();
-            pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
+            pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false, !pg_form_account_opened_session($_SESSION));
         }
 
         if ($auth_bind_kick) {
@@ -6458,6 +6472,7 @@ function pg_registration_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . $send_to . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $guest_field;
@@ -6567,6 +6582,7 @@ function pg_membership_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             ' . $hidden;
 
     foreach (array(
@@ -7160,10 +7176,28 @@ function pg_order_new_account_entry()
     $entry = pg_order_receipt_new_account();
 
     if ($entry === null) {
-        $entry = $_SESSION['software']['auto_registration'] ?? null;
+        $entry = pg_form_account_note('auto_registration', 0);
     }
 
     return is_array($entry) ? $entry : null;
+}
+
+/**
+ * Whether the receipt page drawn now says that the account's set password
+ * link went by e-mail (kiosk mode, where the page never draws the link). The
+ * page tells it once: this takes the note out of the session.
+ *
+ * @return bool
+ */
+function pg_order_new_account_link_mailed()
+{
+    if ((pg_order_receipt_audience() !== 'screen') || (pg_order_receipt_new_account() !== null)) {
+        return false;
+    }
+
+    $entry = pg_form_account_note('auto_registration', 0, true);
+
+    return is_array($entry) && !empty($entry['link_mailed']);
 }
 
 /**
@@ -7193,7 +7227,8 @@ function pg_order_new_account_drawn_for_customer()
 
 /**
  * The set password link of that account for the customer, or '' (someone
- * else's copy, no account, or the link was used or expired).
+ * else's copy, no account, a page in kiosk mode, or the link was used or
+ * expired).
  *
  * @return string
  */
@@ -7202,6 +7237,10 @@ function pg_order_new_account_link()
     $entry = pg_order_new_account_entry();
 
     if (!is_array($entry) || empty($entry['user_id']) || !pg_order_new_account_drawn_for_customer()) {
+        return '';
+    }
+
+    if ((pg_order_receipt_audience() === 'screen') && (!empty($entry['kiosk']) || pg_form_account_in_kiosk($_SESSION))) {
         return '';
     }
 
@@ -7218,9 +7257,10 @@ function pg_order_new_account_link()
  * @param string $set_password_url '' when there is no live link
  * @param bool   $for_customer
  * @param bool   $html
+ * @param bool   $link_mailed pg_order_new_account_link_mailed()
  * @return string '' without an account
  */
-function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html)
+function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7248,7 +7288,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
         $out .= ($set_password_url !== '')
             ? '<p><a href="' . h($set_password_url) . '">' . lang('Set your password') . '</a></p>' . "\n"
-            : '<p>' . h(lang('You can set a password with "Forgot password" on the sign-in page.')) . '</p>' . "\n";
+            : '<p>' . h(pg_form_account_no_link_text($link_mailed)) . '</p>' . "\n";
 
         return $out . '</div>';
     }
@@ -7261,7 +7301,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
     return $out . (($set_password_url !== '')
         ? lang(array('string' => 'Set your password: {var:1}', 'vars' => array($set_password_url)))
-        : lang('You can set a password with "Forgot password" on the sign-in page.'));
+        : pg_form_account_no_link_text($link_mailed));
 }
 
 /**

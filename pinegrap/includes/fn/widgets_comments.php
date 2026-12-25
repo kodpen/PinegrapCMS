@@ -6281,7 +6281,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // name when the name is left empty (add_comment.php); the box says so.
     $name_hint = !$questions && pg_comment_signed_by_site(
         pg_comment_is_conversation($post_type, $record, 0),
-        $name_mode, $user_id, ($record !== null) ? $record['form']['user_id'] : 0);
+        $name_mode, $user_id,
+        ($record !== null) ? pg_comment_conversation_sender($record['form']['id'], $record['form']['user_id'], $user_id) : 0);
 
     $options_html = '';
 

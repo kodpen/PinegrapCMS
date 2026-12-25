@@ -24,7 +24,7 @@ module: subscription_renewal_ask, subscription_renewal, payments
 - The reference is Stripe's idempotency key (alone, without card or amount) and `metadata.renewal`, and iyzico's conversation id. A repeat of one attempt carries the same one.
 - The daily run first asks about every row held as pending or unclear (driver operation `renewal_result`), then charges. Paid: the order. Refused: the 1/3/7 days. No such charge, 35 minutes after it was sent: back to its date and charged again. Refunded or another amount: unclear.
 - A due row that still has the event (a run cut short) is asked about, not charged.
-- Not answered on a later day: the alert names the subscriptions, so staff can look before the 7 days end them (`subscriptions-held-renewal.md`). The panel has no button to settle one.
+- Not answered on a later day: the alert names the subscriptions, so staff can look before the 7 days end them (`subscriptions-held-renewal.md`). They settle one on its page: `subscriptions-held-settled-in-panel.md`.
 - A charge sent before the update: Stripe is asked by number and time, iyzico cannot be.
 
 ## Whose renewal message is taken?

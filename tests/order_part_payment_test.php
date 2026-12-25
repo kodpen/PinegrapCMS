@@ -154,3 +154,140 @@ function test_order_part_payment_record_the_rest()
 	$cancelled = order_part_payment_test_order(array('erp_invoice_id' => 7, 'status' => 'cancelled'));
 	pg_assert_same('', pg_order_part_payment_receipt_url($cancelled, pg_order_part_payment($cancelled, 5000000), true));
 }
+
+/**
+ * Orders with receipts on their invoices in SQLite, amounts in a currency
+ * without decimals (yen). Null without pdo_sqlite.
+ */
+function _order_part_payment_db()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, gift_card_short INT, erp_on_account INT, erp_invoice_id INT, order_date INT)');
+	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT)');
+	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT)');
+	$db->exec('CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, parent_invoice_id INT, doc_type TEXT, status TEXT, grand_total INT)');
+	$db->exec("INSERT INTO erp_account_transactions VALUES (1, 'collection'), (2, 'gift_card')");
+	// status, method, paid_at, total, gift_card_short, on account, receipts, gift card, returned
+	$orders = array(
+		1 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0),
+		2 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 0, 0, 0),
+		3 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 0, 2000, 0),
+		4 => array('exported', 'Offline Payment', 0, 9800, 0, 0, 3000, 2000, 0),
+		5 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 9800, 0, 0),
+		6 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 6800),
+		7 => array('complete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 800),
+		8 => array('complete', 'Offline Payment', 1765000000, 9800, 0, 0, 3000, 0, 0),
+		9 => array('cancelled', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0),
+		10 => array('cancelled', 'Offline Payment', 0, 9800, 0, 0, 0, 0, 0),
+		11 => array('complete', 'Offline Payment', 0, 9800, 0, 1, 3000, 0, 0),
+		12 => array('complete', 'Offline Payment', 0, 9800, 500, 0, 3000, 0, 0),
+		13 => array('complete', 'Credit/Debit Card', 1765000000, 9800, 0, 0, 3000, 0, 0),
+		14 => array('incomplete', 'Offline Payment', 0, 9800, 0, 0, 3000, 0, 0),
+	);
+
+	foreach ($orders as $id => $o) {
+		$db->prepare("INSERT INTO orders VALUES (?, ?, ?, '', ?, ?, 0, ?, ?, ?, 1790000000)")->execute(array($id, $o[0], $o[1], $o[2], $o[3], $o[4], $o[5], 100 + $id));
+		foreach (array(1 => $o[6], 2 => $o[7]) as $txn => $amount) {
+			if ($amount) {
+				$db->prepare('INSERT INTO erp_settlements VALUES (?, ?, ?)')->execute(array(100 + $id, $txn, $amount));
+			}
+		}
+		if ($o[8]) {
+			$db->prepare("INSERT INTO erp_invoices VALUES (?, ?, 'return', 'issued', ?), (?, ?, 'return', 'cancelled', 9999)")->execute(array(200 + $id, 100 + $id, $o[8], 300 + $id, 100 + $id));
+		}
+	}
+
+	return $db;
+}
+
+// The orders list reads the receipts of its rows in one query, and that
+// query says of each what the reader of one order says.
+function test_order_part_payments_of_a_list_are_those_of_each_order()
+{
+	$db = _order_part_payment_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$orders = $db->query('SELECT * FROM orders')->fetchAll(PDO::FETCH_ASSOC);
+	$many = array();
+
+	foreach ($db->query(pg_order_part_payments_sql(array_column($orders, 'id')))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		$many[(int) $row['id']] = array((int) $row['received'], (int) $row['returned']);
+	}
+
+	foreach ($orders as $order) {
+		$id = (int) $order['id'];
+		$one = array((int) $db->query(pg_order_erp_received_sql($id))->fetchColumn(), (int) $db->query(pg_order_erp_returned_sql($id))->fetchColumn());
+		pg_assert_same($one, $many[$id], 'order ' . $id);
+	}
+
+	pg_assert_same(array(3000, 0), $many[4], 'a gift card is not a transfer');
+	pg_assert_same(array(3000, 800), $many[7], 'a cancelled return is not counted');
+}
+
+// The search box finds the word the Payment pill shows.
+function test_order_list_payment_search_says_partially_paid_as_the_pill_does()
+{
+	$db = _order_part_payment_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+
+	$word = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', pg_order_gift_card_short_waits_sql('orders'),
+		pg_order_list_quick_sql('awaiting_payment', '2026-11-22', true, true, false, false, false, true), '', pg_order_part_payment_unmarked_sql());
+	$labels = array('part' => lang('Partially paid'), 'offline' => lang('Awaiting bank transfer'), 'account_waits' => lang('On account'), 'paid' => lang('Paid'), 'not_received' => lang('No payment received'), '' => '');
+	$partly = array();
+
+	foreach ($db->query('SELECT orders.*, ' . $word . ' AS word FROM orders')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		$id = (int) $row['id'];
+		$row['part_payment'] = pg_order_part_payment(array('returned' => (int) $db->query(pg_order_erp_returned_sql($id))->fetchColumn()) + $row, (int) $db->query(pg_order_erp_received_sql($id))->fetchColumn());
+		$pill = pg_order_view_states($row, array(), '2026-11-22')['payment'];
+
+		if ($row['word'] === 'short') {
+			pg_assert_same(12, $id, 'the gift cards\' part comes first');
+			continue;
+		}
+
+		pg_assert_same(($pill === null) ? '' : $pill[0], $labels[$row['word']], 'order ' . $id);
+
+		if ($row['word'] === 'part') {
+			$partly[] = $id;
+		}
+	}
+
+	pg_assert_same(array(1, 4, 7), $partly);
+}
+
+// The Order View widget and the printed order summary.
+function test_order_part_payment_is_the_customers_state()
+{
+	$order = order_part_payment_test_order(array('transaction_id' => '', 'order_date' => time()));
+	$part = pg_order_part_payment($order, 5000000);
+
+	pg_assert_same(array('text' => lang('Partially paid'), 'stage' => 'pending'), pg_order_customer_state(array('part_payment' => $part) + $order, true));
+	pg_assert_same(lang('Awaiting Payment'), pg_order_customer_state($order, true)['text'], 'nothing came');
+	pg_assert_same(lang('Awaiting Payment'), pg_order_customer_state(array('part_payment' => $part, 'erp_on_account' => 1) + $order, true)['text'], 'on the customer\'s account');
+	pg_assert_same(lang('Complete'), pg_order_customer_state(array('part_payment' => pg_order_part_payment(array('paid_at' => 5) + $order, 5000000), 'paid_at' => 5) + $order, true)['text'], 'marked paid');
+	pg_assert_same(lang('Cancelled'), pg_order_customer_state(array('status' => 'cancelled', 'part_payment' => pg_order_part_payment(array('status' => 'cancelled') + $order, 5000000)) + $order, true)['text'], 'cancelled');
+}
+
+// One query for a page of rows, never one a row.
+function test_order_list_rows_read_the_part_payments_together()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_order_part_payments($rows)'));
+	pg_assert_same(false, strpos($source, 'pg_order_part_payment_of('), 'not one order at a time');
+	pg_assert_same(array(), pg_order_part_payments(array(array('id' => 1, 'payment_method' => 'Credit/Debit Card'))), 'no transfer, no query');
+}

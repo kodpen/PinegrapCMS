@@ -161,7 +161,8 @@ function pg_stock_closed_hold()
 
 /**
  * Whether a change of this reason may lower the units at a location closed
- * to sale: a person correcting the shelf, a count, an import or a transfer.
+ * to sale: a person correcting the shelf, a count, an import, a transfer or
+ * a return put right (its units leave the shelf it had put them on).
  * Whatever sells or scans goods out, and a program over the API, may not.
  * Units may be added there for any reason. Pure.
  *
@@ -170,7 +171,7 @@ function pg_stock_closed_hold()
  */
 function pg_stock_reason_lowers_closed($reason)
 {
-    return in_array((string) $reason, array('panel', 'bulk_edit', 'import', 'count', 'transfer'), true);
+    return in_array((string) $reason, array('panel', 'bulk_edit', 'import', 'count', 'transfer', 'return'), true);
 }
 
 /**

@@ -88,6 +88,66 @@ function test_email_in_text_edges()
 	pg_assert_true((microtime(true) - $start) < 2, 'no runaway pattern');
 }
 
+// Protection keeps every word of a long text.
+function test_email_in_text_long_texts()
+{
+	$words = str_repeat('oak table ', 6000);
+	$row = str_repeat('info@firm.com, ', 6000);
+	$gap = str_repeat(' ', 40000);
+	$labels = str_repeat('1.', 20000);
+
+	pg_assert_same($words . '… ' . trim($words), pg_text_without_email($words . 'info@firm.com ' . trim($words)));
+	pg_assert_same('Write to … now', pg_text_without_email('Write to ' . $row . 'a@b.com now'));
+	pg_assert_same('a' . $gap . 'b … c', pg_text_without_email('a' . $gap . 'b info@firm.com c'));
+	pg_assert_same('…' . $gap . 'c', pg_text_without_email('info@firm.com' . $gap . 'c'));
+	pg_assert_same($labels . ' …', pg_text_without_email($labels . ' info@firm.com'));
+	pg_assert_same('Ask … now', pg_text_without_email('Ask jo@a.b.c.d.e.f.g.example.co.uk now'));
+
+	$links = pg_html_without_email(str_repeat('<a href="mailto:info@firm.com">us ', 3000) . 'end');
+	pg_assert_same(false, strpos($links, 'info@'));
+	pg_assert_true(strpos($links, 'end') !== false, 'the text after the links stays');
+
+	pg_assert_same('Ask … now', pg_html_without_email('Ask <a href="mailto:info@firm.com">info</a>@firm.com now'));
+
+	pg_assert_same('5 < 6 <us', pg_html_without_email('5 < 6 <<a href="mailto:info@firm.com">us</a>'));
+
+	$full = '<p>' . str_repeat('oak table ', 150000) . '</p>';
+	$item = '<item><title>Oak</title><content:encoded><![CDATA[' . $full . '<p>Ask <a href="mailto:a@b.com">a@b.com</a></p>]]></content:encoded></item>';
+	$out = pg_feed_items_without_email($item . '<item><title>b@c.com</title></item>', true);
+	pg_assert_same(str_replace('<a href="mailto:a@b.com">a@b.com</a>', '…', $item) . '<item><title>…</title></item>', $out);
+}
+
+// The plain walk beside the pattern.
+function test_email_in_text_plain_walk()
+{
+	pg_assert_same("Write to \u{FDD0} or \u{FDD0} (\u{FDD0}) for a quote", pg_text_email_words_marked('Write to info@firm.com or mailto:a@b.com (c@d.com) for a quote', "\u{FDD0}"));
+	pg_assert_same('No address', pg_text_email_words_marked('No address', "\u{FDD0}"));
+
+	$limit = ini_get('pcre.backtrack_limit');
+	$jit = ini_get('pcre.jit');
+	ini_set('pcre.jit', '0');
+
+	try {
+		foreach (array('1', '5', '20', '100', '1000') as $low) {
+			ini_set('pcre.backtrack_limit', $low);
+			$text = pg_text_without_email('راسلنا على sales@firm.com (jo@firm.com) الآن');
+			$html = pg_html_without_email('<p>Ask <a href="mailto:a@b.com">a@b.com</a> or c@d.com today</p>');
+			$feed = pg_feed_items_without_email('<item><title>Ask a@b.com today</title><content:encoded><![CDATA[<p>c@d.com today</p>]]></content:encoded></item>', true);
+			ini_set('pcre.backtrack_limit', $limit);
+
+			foreach (array($text, $html, $feed) as $out) {
+				pg_assert_same(false, strpos($out, '@'), 'no address at a limit of ' . $low);
+			}
+
+			pg_assert_true((strpos($text, 'راسلنا') !== false) && (strpos($text, 'الآن') !== false), 'the text stays at a limit of ' . $low);
+			pg_assert_true((strpos($html, 'today') !== false) && (strpos($feed, 'today') !== false), 'the HTML stays at a limit of ' . $low);
+		}
+	} finally {
+		ini_set('pcre.backtrack_limit', $limit);
+		ini_set('pcre.jit', $jit);
+	}
+}
+
 // The body's rule: on unless switched off, never in an e-mail or the editor.
 function test_email_in_text_protection_rule()
 {

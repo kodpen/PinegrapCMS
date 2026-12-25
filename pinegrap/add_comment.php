@@ -646,7 +646,7 @@ $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
         ($comments_allow_user_to_select_name == 1)
     ),
     $user_id,
-    $submitted_form['submitter_user_id']
+    pg_comment_conversation_sender($item_id, $submitted_form['submitter_user_id'], $user_id)
 );
 $name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
 

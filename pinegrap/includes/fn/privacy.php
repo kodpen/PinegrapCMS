@@ -596,10 +596,8 @@ function pg_consent_contact_opt_in($asked, $new_contact, $answer)
  * while its tree draws the box, and nothing without it. Without 'true' the
  * contact is not written, or starts at 0 when the checkout made it
  * (pg_consent_contact_opt_in()). A custom billing
- * information or express order layout edited to leave the box out still
- * posts 'true', because the server prints the marker from the contact, not
- * from the layout: its post looks like an unticked box, so its 0 is
- * recorded as a refusal. While staff are ghosting, the box is answered by
+ * information or express order layout edited to leave the box out posts ''
+ * (pg_layout_opt_in_marker()). While staff are ghosting, the box is answered by
  * the staff member, not by the customer.
  *
  * @param mixed $opt_in_displayed  the posted opt_in_displayed
@@ -853,7 +851,8 @@ function pg_consent_sms_contact_known($contact_id)
  * A column not listed is kept: amounts, dates, statuses, products, payment
  * and carrier references, the country (tax reports read it). An entry keyed
  * otherwise than its table names it in 'table'; one that replaces only a
- * part of the inventory's categories names that part in 'categories'.
+ * part of the inventory's categories names that part in 'categories'. An
+ * entry with 'files' has no table: that function finds and removes.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -1083,6 +1082,11 @@ function pg_privacy_erase_tables()
         // The revisions of every item the erasure deletes or blanks: an old
         // copy would still hold what the record no longer does.
         'record_revisions'             => array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The files an import of corrected records keeps to undo it hold the
+        // records as they were (includes/fn/record_import_erase.php). No
+        // table: the entry's function counts the files and takes out of them
+        // the same records whose revisions go.
+        'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
@@ -1411,6 +1415,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
+        'record_imports'               => lang('Copies of the records in import files (number of files)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
@@ -2663,6 +2668,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             continue;
         }
 
+        if (isset($spec['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+
+            // Called with nothing to find too: an erasure ends the previews
+            // that wait, whose new lines name no record.
+            $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+
+            if ($rows > 0) {
+                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
+            }
+
+            continue;
+        }
+
         $table = isset($spec['table']) ? $spec['table'] : $key;
 
         if (!pg_schema_has($table)) {
@@ -2820,13 +2839,14 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
+    $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
 
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables']), '');
+        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $result['left'], $marks), '');
     }
 
     return $result;
@@ -2996,13 +3016,17 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
 /**
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
- * and no name. Pure.
+ * and no name. With records of a shared address left out also how many
+ * (left) and the marks of those addresses: pg_privacy_address_kept() reads
+ * them. Pure.
  *
- * @param array $scope
- * @param array $tables  see pg_privacy_erase_run()
+ * @param array    $scope
+ * @param array    $tables  see pg_privacy_erase_run()
+ * @param int      $left    pg_privacy_address_left()
+ * @param string[] $marks   pg_privacy_address_marks()
  * @return array
  */
-function pg_privacy_erase_audit_entry(array $scope, array $tables)
+function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, array $marks = array())
 {
     $entry = array(
         'person'      => $scope['tokens'] ? (string) reset($scope['tokens']) : '',
@@ -3016,7 +3040,7 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables)
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
     }
 
-    return $entry;
+    return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
 }
 
 /**

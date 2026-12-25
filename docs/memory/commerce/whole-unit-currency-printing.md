@@ -9,7 +9,7 @@ module: order_currency, ecommerce
 - An amount stored with a fraction in such a currency (an older order, a price typed as 19.99) prints it in the panel: ¥19.99. It is never hidden behind a rounded one.
 - The shop's own pages print what is charged: that price is charged as ¥20 (`pg_market_own_minor()`), so the customer reads ¥20.
 - An average is worked out, not stored, so the dashboard's Orders box rounds it to whole units.
-- KWD, BHD, TND, JOD and OMR have three decimals but are stored in hundredths: they print two, as before. Euros, dollars and lira print what they printed before PR #19980.
+- The seven currencies counted in thousandths print three decimals, the third always 0 (`three-decimal-currencies.md`). Euros, dollars and lira print what they printed before PR #19980.
 
 ## How does a money function know the currency?
 - `pg_format_money()` and `pg_money_text()` take the code as their fourth parameter. Without it `pg_money_code_of()` infers it: the code after the figure, then the base currency's symbol, then the visitor's.
