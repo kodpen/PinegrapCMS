@@ -96,7 +96,7 @@ function test_transfer_words_name_only_what_is_filled_in()
 	pg_assert_same(array(lang('Sort code'), '12-34-56'), $british['rows']['code'], 'a code beside an IBAN');
 }
 
-function test_transfer_is_said_on_every_payment_step()
+function test_transfer_is_said_on_the_classic_payment_steps()
 {
 	$read = function ($file) {
 		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -107,10 +107,6 @@ function test_transfer_is_said_on_every_payment_step()
 		pg_assert_contains('pg_transfer_checkout_html();', $read($file), $file);
 		pg_assert_contains('pg_transfer_checkout_html(true)', $read($file), $file);
 	}
-
-	$designed = $read('includes/fn/widgets_express_order.php');
-	pg_assert_contains('pg_transfer_checkout_label($method)', $designed);
-	pg_assert_same(4, substr_count($designed, '_eo_transfer_account_html($methods)'), 'the function, and each way the methods are drawn');
 }
 
 function test_transfer_account_pick_never_offers_another_currency()

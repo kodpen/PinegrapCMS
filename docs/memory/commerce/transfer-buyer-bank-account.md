@@ -12,8 +12,11 @@ module: transfer_buyer_account
 
 ## What does the buyer read, and where?
 - Bank, IBAN in groups of four (the Copy button copies it without spaces) or the account number as written (copied as written), the bank's code and the SWIFT code where filled in, the order number as "Payment reference", "Amount to pay" in the order's own currency, and "Please pay within N day(s) of your order." while the setting that cancels unpaid transfer orders is on and those days are not over.
-- Payment step (Order Preview, classic Express Order and the designed one-page checkout, #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount.
+- Payment step (Order Preview, and classic Express Order since #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount.
 - Order page (My Account's and the receipt page, classic and designed) and order e-mail (HTML and plain text): above the order. The page draws it and not the layout, so a custom layout saved earlier has it.
+
+## What on a page read from right to left?
+- The account number and the codes carry `dir="ltr"`, and in the plain-text e-mail a mark (U+200E) before them: groups of digits alone would be shown in the wrong order.
 
 ## When is the method called "Bank transfer"?
 - While such an account exists for the order. It takes the place of the standard "Offline Payment" only: an Offline Payment Label the shop wrote on its page stays (`pg_transfer_checkout_label()`, `pg_transfer_order_name()`).
@@ -26,8 +29,8 @@ module: transfer_buyer_account
 - The classic sample site's theme checks the radio itself and clicks it with jQuery: no `change` comes, and jQuery stops the click before it reaches the form. A listener for `change` alone never showed the box there.
 - In a custom layout the box comes with the system part at the end of the form; the script moves it under the method's radio, or above the last purchase button when the method is the only one.
 
-## What on a page read from right to left?
-- The account number and the codes carry `dir="ltr"`, and in the plain-text e-mail a mark (U+200E) before them: groups of digits alone would be shown in the wrong order.
+## Which doors do not say it yet?
+- The designed one-page checkout (`includes/fn/widgets_express_order.php`) and the classic Express Order page (`get_express_order.php`), whose files other work held: each needs `pg_transfer_checkout_label()` for the name and `pg_transfer_checkout_html()` for the box. Their orders' pages and e-mails say it.
 
 Tests: `tests/transfer_buyer_account_test.php`.
 
