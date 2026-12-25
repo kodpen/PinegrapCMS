@@ -248,7 +248,8 @@ function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
         ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
         : array();
 
-    return pg_submitted_form_rule_hidden_in($fields, $rows, $given);
+    // A rule that names a question no longer asked is skipped, as on the site.
+    return pg_submitted_form_rule_hidden_in(pg_cf_asked_fields($fields, $page_id), $rows, $given);
 }
 
 /**
@@ -864,7 +865,8 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 spacing_above,
                 spacing_below,
                 contact_field,
-                office_use_only" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
+                office_use_only,
+                name" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
              FROM form_fields
              WHERE page_id = ?
              ORDER BY sort_order";
@@ -874,6 +876,26 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
     while ($row = mysqli_fetch_assoc($result)) {
         $fields[] = $row;
+    }
+
+    // A question no longer asked is shown where it was answered, and says so;
+    // a submission without an answer, and a new one, leave it out.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $retired_fields = pg_form_answers_retired($fields, (int) $page_id);
+
+    if ($retired_fields) {
+        $answered_fields = $existing ? array_flip(array_map('intval', (array) db_values(
+            "SELECT DISTINCT form_field_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (data <> '' OR file_id > 0)"))) : array();
+
+        foreach ($fields as $i => $field) {
+            if (isset($retired_fields[(int) $field['id']])) {
+                if (isset($answered_fields[(int) $field['id']])) {
+                    $fields[$i]['label'] = pg_form_answers_label($field['label'], true);
+                } else {
+                    unset($fields[$i]);
+                }
+            }
+        }
     }
 
     $wysiwyg_fields = array();

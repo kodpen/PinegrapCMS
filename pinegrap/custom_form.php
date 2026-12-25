@@ -320,6 +320,9 @@ while ($row = mysqli_fetch_assoc($result)) {
     $fields[] = $row;
 }
 
+// A question taken off the page with its answers kept is not asked here.
+$fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
+
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
 // (body) is left out: anything in it, an array too, marks the submitter a bot.
