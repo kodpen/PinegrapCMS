@@ -1758,27 +1758,14 @@ function get_shipping_methods($properties) {
             AND (order_items.ship_to_id = '" . e($ship_to_id) . "')
         ORDER BY order_items.id");
 
-    // Loop through the items for this recipient in order to determine if any are not valid for
-    // the destination.
-    foreach ($items as $item) {
-        // If product is not valid for destination then return error
-        if (!validate_product_for_destination($item['product_id'], $country, $state)) {
+    // Every product that may not go to the address is named at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+    $refused_names = pg_shipping_refused_names($items, $country, $state);
 
-            // If product restriction message is set, then use it
-            if (ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE) {
-                $message = ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE;
-
-            // Otherwise product restriction message is not set, so use default message
-            } else {
-                $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
-            }
-
-            $message .= ' (' . pg_product_pair_name($item['name'], $item['short_description']) . ')';
-
-            return array(
-                'status' => 'error',
-                'message' => $message);
-        }
+    if (!empty($refused_names)) {
+        return array(
+            'status' => 'error',
+            'message' => pg_shipping_refused_text($refused_names, ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE));
     }
 
     /* begin: find all valid shipping methods for this recipient's shipping address and requested arrival date */

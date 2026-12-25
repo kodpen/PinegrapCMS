@@ -1465,9 +1465,11 @@ function erp_stock_uncosted_count()
 
     // A product in the catalogue's Recycle Bin is left out: no purchase
     // invoice can take it, so it can never be given the cost the note asks for.
+    // So is a bundle: its parts carry the cost.
     return (int) db_value("SELECT COUNT(*) FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL");
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL"
+        . (pg_bundles_ready() ? ' AND p.bundle = 0' : ''));
 }
 
 /**

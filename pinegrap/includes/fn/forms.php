@@ -1911,6 +1911,34 @@ function pg_product_form_answer_row(array $field, $order_id, $order_item_id, $qu
 }
 
 /**
+ * SQL for the question a form_data answer was given to: the field's label,
+ * '' when the field is gone. The caller aliases it.
+ *
+ * @return string
+ */
+function pg_form_data_label_sql()
+{
+    return "COALESCE((SELECT form_fields.label FROM form_fields"
+        . " WHERE form_fields.id = form_data.form_field_id LIMIT 1), '')";
+}
+
+/**
+ * What an answer is headed with on the staff's screens and papers: the
+ * question as the customer read it, without a colon of its own; the field's
+ * name in words when the field is gone or has no label. Plain text.
+ *
+ * @param string|null $label pg_form_data_label_sql()
+ * @param string      $name  the stored name of the field
+ * @return string
+ */
+function pg_form_answer_question($label, $name)
+{
+    $label = rtrim(trim((string) $label), ": \t");
+
+    return ($label !== '') ? $label : ucfirst(str_replace('_', ' ', trim((string) $name)));
+}
+
+/**
  * SQL for a form_data answer's name: the stored name, or the field's name
  * when the stored one is empty (designer cart answers saved before the cart
  * wrote it), or '' when the field is gone. The caller aliases it.

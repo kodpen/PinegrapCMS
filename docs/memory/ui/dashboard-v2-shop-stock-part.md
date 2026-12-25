@@ -17,4 +17,7 @@ description: The Stock part of the new dashboard's Ecommerce Summary card (DP2):
 ## Which tests hold it?
 - `tests/dashboard_v2_shop_test.php`: the summary row cleaned and rounded, the tiles from a fixed summary, zero, no link without the gate, the part in the registry. `tests/dashboard_counts_match_lists_test.php` counts the live filter in widget 9 now, none in widget 3.
 
+## Are bundles counted?
+- Not in products tracked, pieces and value: a bundle's stock is worked out from its parts, which are counted (#20264). Out of stock counts them.
+
 Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-edit-mode.md, docs/memory/ui/dashboard-card-parts-drawing.md

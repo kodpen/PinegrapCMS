@@ -602,7 +602,7 @@ if ($output_custom_billing_form != '') {
                 ' . lang('Custom Billing Information') . '
             </div>
             <div class="card-body">
-                <table>' . $output_custom_billing_form . '</table>
+                ' . $output_custom_billing_form . '
             </div>
         </div>';
 }
@@ -665,6 +665,7 @@ if ($ship_to_exists == true) {
             ship_to_id,
             data,
             name,
+            " . pg_form_data_label_sql() . " AS label,
             type
         FROM form_data
         WHERE
@@ -691,6 +692,7 @@ if ($ship_to_exists == true) {
         if ((isset($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]) == FALSE) || ($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] == '')) {
             $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] = $field['data'];
             $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['type'] = $field['type'];
+            $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['label'] = $field['label'];
             
         // else there is already form data for this field, so this is probably a field that supports multiple values,
         // so just append this additional value
@@ -788,7 +790,7 @@ if ($ship_to_exists == true) {
                 $field = $ship_tos_for_custom_fields[$ship_tos[$key]['ship_to_id']][$custom_field_name];
 
                 // An html field's data is already markup.
-                $shipping_card_rows[$custom_field_name] = prepare_form_data_for_output($field['data'], $field['type'], $field['type'] != 'html');
+                $shipping_card_rows = pg_print_order_answer_row($shipping_card_rows, $field['label'], $custom_field_name, prepare_form_data_for_output($field['data'], $field['type'], $field['type'] != 'html'));
             }
 
             $output_order_details .=

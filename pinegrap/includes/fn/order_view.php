@@ -713,6 +713,30 @@ function pg_print_order_shipping_card(array $rows)
 }
 
 /**
+ * Adds one shipping form answer to the rows of pg_print_order_shipping_card():
+ * headed with the question, and with the field's name behind it where another
+ * row has that heading already.
+ *
+ * @param array       $rows
+ * @param string|null $label      the field's label
+ * @param string      $name       the field's stored name
+ * @param string      $value_html
+ * @return array
+ */
+function pg_print_order_answer_row(array $rows, $label, $name, $value_html)
+{
+    $question = pg_form_answer_question($label, $name);
+
+    if (isset($rows[$question])) {
+        $question .= ' (' . $name . ')';
+    }
+
+    $rows[$question] = $value_html;
+
+    return $rows;
+}
+
+/**
  * A recipient's tracking numbers as the printed order lists them: every
  * number, one a line, its carrier in brackets when known. Paper takes no
  * link, so unlike the order screen a number is printed whether or not its
