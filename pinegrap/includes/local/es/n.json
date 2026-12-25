@@ -1262,6 +1262,8 @@
     "Next delivery note number": "Próximo número de nota de entrega",
     "Next due": "Próximo vencimiento",
     "Next due day": "Próximo día de vencimiento",
+    "Next entries": "Próximas entradas",
+    "Next entries: {var:1}": "Próximas entradas: {var:1}",
     "Next free drop-off": "Próxima entrega libre",
     "Next free time": "Próxima hora libre",
     "Next headline": "Titular siguiente",

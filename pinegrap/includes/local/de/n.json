@@ -1262,6 +1262,8 @@
     "Next delivery note number": "Nächste Lieferscheinnummer",
     "Next due": "Als Nächstes fällig",
     "Next due day": "Nächster Fälligkeitstag",
+    "Next entries": "Nächste Termine",
+    "Next entries: {var:1}": "Nächste Termine: {var:1}",
     "Next free drop-off": "Nächster freier Abgabetermin",
     "Next free time": "Nächste freie Zeit",
     "Next headline": "Nächste Schlagzeile",

@@ -25,7 +25,7 @@ module: checkout_reserved_events, event_check_in, calendar_event_changed
 
 ## What was left?
 - No function for: kinds of ticket sharing places, a reserved date moved to another, one closed day over all events, "today" as one choice at the door, a membership card or number at the door, a gift membership, a place reserved by staff for a school, fewer pieces on an unpaid order, visitors counted by kind.
-- The site's calendar on a phone writes a month of 25 entries a day as one page of some 70,000 pixels.
+- The site's calendar on a phone wrote a month of 25 entries a day as one page of some 70,000 pixels: the widget's Day with times view shows one day (`designer/calendar-day-with-times.md`).
 - A free entry for members is held only by placing its event on a members' page; a membership that ends before the reserved day is not noticed.
 - Not tried: a card payment, a refund at a payment service, a mail server, the camera.
 
