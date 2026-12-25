@@ -436,7 +436,7 @@ function pg_coll_ref_fill($refs, &$by_form, $by_form_source)
         } elseif ($target === 'page') {
             $loaded[$target] = pg_coll_ref_load_pages($codes);
         } else {
-            $loaded[$target] = pg_coll_ref_load($target, $codes);
+            $loaded[$target] = pg_reference_told_loaded($target, pg_coll_ref_load($target, $codes));
         }
     }
 
@@ -756,16 +756,20 @@ function pg_coll_input_attrs($kind, $type)
  * form on $page_id, reference code => label (pg_coll_reference_labels()).
  * The label is the record's Title field, else its reference code. At most 500 are read,
  * the most recent; a form with more is better pointed at by a text box.
+ * A visitor's form asks pg_reference_visitor_options() instead.
  *
- * @param int $page_id
+ * @param int         $page_id
+ * @param string|null $shown   a condition on `forms` the records keep to
+ *                             (pg_reference_shown_sql()), null for none
  * @return array
  */
-function pg_coll_reference_options($page_id)
+function pg_coll_reference_options($page_id, $shown = null)
 {
     static $cache = array();
     $page_id = (int)$page_id;
     if ($page_id <= 0) return array();
-    if (isset($cache[$page_id])) return $cache[$page_id];
+    $key = $page_id . '|' . $shown;
+    if (isset($cache[$key])) return $cache[$key];
 
     $options = array();
     foreach ((array)db_items(
@@ -781,7 +785,7 @@ function pg_coll_reference_options($page_id)
          FROM forms
          WHERE forms.page_id = '$page_id'
            AND forms.complete = 1
-           AND forms.reference_code != ''
+           AND forms.reference_code != ''" . (($shown !== null) ? " AND $shown" : '') . "
          ORDER BY forms.id DESC
          LIMIT 500") as $row) {
         $code  = (string)$row['reference_code'];
@@ -789,7 +793,7 @@ function pg_coll_reference_options($page_id)
         $options[$code] = ($title !== '') ? $title : $code;
     }
 
-    return $cache[$page_id] = pg_coll_reference_labels($options);
+    return $cache[$key] = pg_coll_reference_labels($options);
 }
 
 /**
@@ -1200,3 +1204,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/duration_field.php');
 
 // A rows field's spec, its records in order and the writer of a posted list.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
+
+// The records a reference field offers a visitor and may name to them.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choices.php');

@@ -976,6 +976,7 @@ function get_catalog_detail($properties) {
                     ' . $output_hidden_product_id_field . '
                     ' . $output_hidden_require_cookies_field . '
                     ' . $output_product_attribute_table . '
+                    ' . pg_product_several_page_html($products, $output_product_attribute_table != '') . '
                     <table class="product_selection" style="margin-bottom: 1em">
                         ' . $output_product_row . '
                         ' . $output_recipient_rows . '
@@ -1620,6 +1621,7 @@ function get_catalog_detail($properties) {
             'available_products' => $available_products_exist,
             'form_attributes' => $form_attributes,
             'attributes' => $attributes,
+            'qualities' => pg_product_several_page_html($products, (bool) $attributes),
             'product_row' => $product_row,
             'product_pick_list' => $product_pick_list,
             'recipient' => $recipient,

@@ -181,7 +181,8 @@ function pg_cf_form_mails_settings($page_id)
  * field is not stored and gets no copy; a new account's set password link
  * is given only while the session that opened it is the one paying.
  *
- * @param array $record forms row: id, page_id, user_id, contact_id, reference_code
+ * @param array $record forms row: id, page_id, user_id, contact_id,
+ *                      reference_code; legal_acceptance of the fee's order
  * @return void
  */
 function pg_cf_form_mails_send_for_record(array $record)
@@ -245,6 +246,7 @@ function pg_cf_form_mails_send_for_record(array $record)
         'contact_id'                    => (int) ($record['contact_id'] ?? 0),
         'key_code'                      => $key_code,
         'fee_owed'                      => false,
+        'order'                         => array('legal_acceptance' => $record['legal_acceptance'] ?? null),
     ));
 }
 
@@ -367,7 +369,10 @@ function pg_submitted_form_mails_drop(array $form_ids)
  * @param array $settings pg_cf_form_mails_columns() values
  * @param array $mail     submitter_email_address, watcher_email_address,
  *                        administrator_email_addresses, contact_id,
- *                        key_code, fee_owed, address_held
+ *                        key_code, fee_owed, address_held; order (the row
+ *                        with legal_acceptance of the order that paid the
+ *                        fee, whose language the sender's copy takes; none
+ *                        when the request is the sender's own)
  * @return void
  */
 function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
@@ -400,12 +405,20 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     $submitter_email_format = (string) $settings['submitter_email_format'];
     $submitter_email_body = (string) $settings['submitter_email_body'];
 
-    // The sender's copy reads in the language the form was sent in, its
-    // subject and plain-text body too: pg_tr_extract_forms() offers both for
-    // translation as they are stored, before any field value is filled in.
+    // The sender's copy reads in the language the form was sent in: the
+    // page's, or the paid order's when the payment sends it, else the site's
+    // source language, never the panel's.
+    $in_sender_language = function (callable $build) use ($mail) {
+        return isset($mail['order']) ? pg_order_mail_lang((array) $mail['order'], $build) : pg_site_lang($build, true);
+    };
+
+    // Its subject and plain-text body too: pg_tr_extract_forms() offers both
+    // for translation as they are stored, before any field value is filled in.
     if (function_exists('pg_tr_text')) {
-        $submitter_email_subject = (string) pg_tr_text($submitter_email_subject);
-        $submitter_email_body = (string) pg_tr_text($submitter_email_body);
+        $in_sender_language(function () use (&$submitter_email_subject, &$submitter_email_body) {
+            $submitter_email_subject = (string) pg_tr_text($submitter_email_subject);
+            $submitter_email_body = (string) pg_tr_text($submitter_email_body);
+        });
     }
     $submitter_email_page_id = (int) $settings['submitter_email_page_id'];
     $administrator_email_bcc_email_address = (string) $settings['administrator_email_bcc_email_address'];
@@ -443,42 +456,23 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             pg_cf_mail_links_context(false);
         }
 
-        $mail_link_values = pg_cf_mail_link_values();
+        list($subject, $body, $mail_link_values, $subject_name) = $in_sender_language(function () use ($page_id, $form_id, $form_name, $offer, $key_code, $to_email_address, $submitter_email_address, $submitter_email_subject, $submitter_email_format, $submitter_email_body, $submitter_email_page_id) {
+            $mail_link_values = pg_cf_mail_link_values();
 
-        // The link fields are filled into the template before the submitted
-        // values go in, so a value holding "[[" or "]]" cannot open or close
-        // a block around other text. $submitter_email_subject stays the
-        // template for the next recipient.
-        $subject = pg_cf_fill_mail_links($submitter_email_subject, $mail_link_values, 'plain_text');
+            // The link fields are filled into the template before the submitted
+            // values go in, so a value holding "[[" or "]]" cannot open or close
+            // a block around other text. $submitter_email_subject stays the
+            // template for the next recipient.
+            $subject = pg_cf_fill_mail_links($submitter_email_subject, $mail_link_values, 'plain_text');
 
-        // check the subject line for variable data and replace any variables with content from the submitted form
-        $subject = get_variable_submitted_form_data_for_content($page_id, $form_id, $subject, $prepare_for_html = FALSE);
-
-        // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
-        // with the key code that was created, or a blank value if no key code was created.
-        if ($offer) {
-            $subject = replace_variables(array(
-                'content' => $subject,
-                'fields' => array(array(
-                    'name' => 'key_code',
-                    'data' => $key_code,
-                    'type' => '')),
-                'format' => 'plain_text'));
-        }
-
-        // if the format of the e-mail should be plain text, then prepare that
-        if ($submitter_email_format == 'plain_text') {
-
-            // Check the body for variable data and replace any variables with content from the submitted form.
-            // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-            // The link fields go into the template first (see the subject).
-            $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $submitter_email_body, true), $mail_link_values, 'plain_text'), $prepare_for_html = FALSE);
+            // check the subject line for variable data and replace any variables with content from the submitted form
+            $subject = get_variable_submitted_form_data_for_content($page_id, $form_id, $subject, $prepare_for_html = FALSE);
 
             // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
             // with the key code that was created, or a blank value if no key code was created.
             if ($offer) {
-                $body = replace_variables(array(
-                    'content' => $body,
+                $subject = replace_variables(array(
+                    'content' => $subject,
                     'fields' => array(array(
                         'name' => 'key_code',
                         'data' => $key_code,
@@ -486,54 +480,81 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                     'format' => 'plain_text'));
             }
 
-            // If a user account was created via the auto-registration feature,
-            // and this is the email for the submitter (i.e. not the email for the watcher)
-            // then name the account and give the link to set its password.
-            if ($to_email_address == $submitter_email_address) {
-                $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true);
+            // if the format of the e-mail should be plain text, then prepare that
+            if ($submitter_email_format == 'plain_text') {
+
+                // Check the body for variable data and replace any variables with content from the submitted form.
+                // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
+                // The link fields go into the template first (see the subject).
+                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $submitter_email_body, true), $mail_link_values, 'plain_text'), $prepare_for_html = FALSE);
+
+                // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
+                // with the key code that was created, or a blank value if no key code was created.
+                if ($offer) {
+                    $body = replace_variables(array(
+                        'content' => $body,
+                        'fields' => array(array(
+                            'name' => 'key_code',
+                            'data' => $key_code,
+                            'type' => '')),
+                        'format' => 'plain_text'));
+                }
+
+                // If a user account was created via the auto-registration feature,
+                // and this is the email for the submitter (i.e. not the email for the watcher)
+                // then name the account and give the link to set its password.
+                if ($to_email_address == $submitter_email_address) {
+                    $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true);
+                }
+
+            // else the format of the e-mail should be HTML, so prepare that
+            } else {
+
+                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+                // A new account's set password link goes into the sender's copy only.
+                pg_cf_new_account_recipient($to_email_address == $submitter_email_address);
+
+                $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+
+                pg_cf_new_account_recipient(true);
+
+                // The sender's copy reads in the language they wrote in.
+                if (function_exists('pg_tr_email')) {
+                    $body = pg_tr_email($body);
+                }
+
+                // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
+                // with the key code that was created, or a blank value if no key code was created.
+                if ($offer) {
+                    $body = replace_variables(array(
+                        'content' => pg_mail_decode_merge_fields($body, array('key_code')),
+                        'fields' => array(array(
+                            'name' => 'key_code',
+                            'data' => $key_code,
+                            'type' => '')),
+                        'format' => 'html'));
+                }
+
+                // Bare link fields outside the form item view (other regions of the
+                // e-mail page); the body already holds the submitted values, so no
+                // [[...]] block is evaluated here.
+                $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
+
             }
 
-        // else the format of the e-mail should be HTML, so prepare that
-        } else {
+            return array(
+                $subject,
+                $body,
+                $mail_link_values,
+                function_exists('pg_tr_text') ? (string) pg_tr_text($form_name) : $form_name);
+        });
 
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-
-            // A new account's set password link goes into the sender's copy only.
-            pg_cf_new_account_recipient($to_email_address == $submitter_email_address);
-
-            $body = get_page_content($submitter_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
-
-            pg_cf_new_account_recipient(true);
-
-            // The sender's copy reads in the language they wrote in.
-            if (function_exists('pg_tr_email')) {
-                $body = pg_tr_email($body);
-            }
-
-            // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
-            // with the key code that was created, or a blank value if no key code was created.
-            if ($offer) {
-                $body = replace_variables(array(
-                    'content' => pg_mail_decode_merge_fields($body, array('key_code')),
-                    'fields' => array(array(
-                        'name' => 'key_code',
-                        'data' => $key_code,
-                        'type' => '')),
-                    'format' => 'html'));
-            }
-
-            // Bare link fields outside the form item view (other regions of the
-            // e-mail page); the body already holds the submitted values, so no
-            // [[...]] block is evaluated here.
-            $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
-
-        }
-        
         $sent = email(array(
             'to' => $to_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
-            'subject' => pg_cf_form_mail_subject($subject, function_exists('pg_tr_text') ? (string) pg_tr_text($form_name) : $form_name),
+            'subject' => pg_cf_form_mail_subject($subject, $subject_name),
             'format' => $submitter_email_format,
             'body' => $body,
             // The sender's copy may carry the set password link or a signed

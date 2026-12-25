@@ -189,6 +189,7 @@ if (!$_POST) {
     </form>
 </main>' . ($fx_on ? '
 <script type="application/json" id="erp_transfer_currencies">' . json_encode((object) $till_currencies, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
 <script>
 (function () {
     // Two tills in two currencies need what left and what arrived; the rate is
@@ -201,8 +202,13 @@ if (!$_POST) {
     var inTill = leftCode.textContent;
 
     // The last separator with at most two digits behind it is the decimal
-    // one, as erp_kurus() reads the box.
-    var read = function (box) {
+    // one, as erp_kurus() reads the box; in a currency counted in thousandths
+    // three digits behind the site mark are a fraction too (1.250).
+    var thousandths = ' . json_encode(pg_currency_thousandths_codes(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    var read = function (box, code) {
+        if (thousandths.indexOf(code) !== -1) {
+            return window.pgTypedAmount(box.value, { decimal: mark }) || 0;
+        }
         var text = box.value.replace(/[^0-9.,]/g, "");
         var at = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
         var whole = text, fraction = "";
@@ -231,7 +237,7 @@ if (!$_POST) {
         label.textContent = label.getAttribute(two ? "data-two" : "data-one");
         leftCode.textContent = two ? a : inTill;
         get("erp_transfer_received_currency").textContent = two ? b : inTill;
-        rate.textContent = two ? rateText(read(left), a, read(arrived), b) : "";
+        rate.textContent = two ? rateText(read(left, a), a, read(arrived, b), b) : "";
     };
 
     from.addEventListener("change", show);
@@ -274,19 +280,21 @@ if (!$_POST) {
 
     // What left is in the currency of the From till, what arrived in that of
     // the To till.
+    $sent = array();
     foreach (array('amount' => array('from_id', lang('Amount')), 'amount_received' => array('to_id', lang('Amount that arrived'))) as $field => $side) {
         $side_currency = (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . (int) $liveform->get_field_value($side[0]) . "' LIMIT 1");
-        if (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field)), $side_currency)) !== '') {
+        if (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field), $side_currency), $side_currency, null, $liveform->get_field_value($field))) !== '') {
             $liveform->mark_error($field, h($refusal));
             go($back);
         }
+        $sent[$field] = erp_kurus($liveform->get_field_value($field), $side_currency);
     }
 
     $result = erp_post_transfer(array(
         'from_id' => (int) $liveform->get_field_value('from_id'),
         'to_id' => (int) $liveform->get_field_value('to_id'),
-        'amount' => erp_kurus($liveform->get_field_value('amount')),
-        'amount_received' => erp_kurus($liveform->get_field_value('amount_received')),
+        'amount' => $sent['amount'],
+        'amount_received' => $sent['amount_received'],
         'doc_date' => ($doc_date !== '') ? prepare_form_data_for_input($doc_date, 'date') : date('Y-m-d'),
         'description' => trim((string) $liveform->get_field_value('description')),
         'created_by' => (int) $user['id'],

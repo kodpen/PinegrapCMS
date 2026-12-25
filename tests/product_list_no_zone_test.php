@@ -76,13 +76,19 @@ function test_product_no_zone_condition_on_stored_rows()
 	$db->exec('CREATE TABLE products (id INTEGER, shippable TEXT)');
 	$db->exec('CREATE TABLE zones (id INTEGER, name TEXT)');
 	$db->exec('CREATE TABLE products_zones_xref (product_id INTEGER, zone_id INTEGER)');
-	// 1 in a zone, 2 in none, 3 in a deleted one, 4 not shipped, 5 in a deleted and a real one.
-	$db->exec("INSERT INTO products VALUES (1, '1'), (2, '1'), (3, '1'), (4, '0'), (5, '1')");
-	$db->exec("INSERT INTO zones VALUES (7, 'Contiguous US'), (8, 'Alaska and Hawaii')");
-	$db->exec('INSERT INTO products_zones_xref VALUES (1, 7), (1, 8), (3, 99), (5, 99), (5, 8)');
+	$db->exec('CREATE TABLE countries (id INTEGER)');
+	$db->exec('CREATE TABLE zones_countries_xref (zone_id INTEGER, country_id INTEGER)');
+	// 1 in a zone, 2 in none, 3 in a deleted one, 4 not shipped, 5 in a deleted
+	// and a real one, 6 in a zone without a country, 7 in that and a real one,
+	// 8 in a zone whose only country was deleted.
+	$db->exec("INSERT INTO products VALUES (1, '1'), (2, '1'), (3, '1'), (4, '0'), (5, '1'), (6, '1'), (7, '1'), (8, '1')");
+	$db->exec("INSERT INTO zones VALUES (7, 'Contiguous US'), (8, 'Alaska and Hawaii'), (10, 'Emptied'), (11, 'Old')");
+	$db->exec('INSERT INTO countries VALUES (840)');
+	$db->exec('INSERT INTO zones_countries_xref VALUES (7, 840), (8, 840), (99, 840), (11, 555)');
+	$db->exec('INSERT INTO products_zones_xref VALUES (1, 7), (1, 8), (3, 99), (5, 99), (5, 8), (6, 10), (7, 10), (7, 8), (8, 11)');
 
 	$ids = array_map('intval', $db->query('SELECT products.id FROM products WHERE ' . pg_product_no_zone_where() . ' ORDER BY products.id')->fetchAll(PDO::FETCH_COLUMN));
-	pg_assert_same(array(2, 3), $ids, 'a link to a zone that is gone is no zone');
+	pg_assert_same(array(2, 3, 6, 8), $ids, 'a zone that is gone or matches no address is no zone');
 }
 
 function test_product_no_zone_pill_of_a_row()
@@ -111,6 +117,10 @@ function test_store_without_a_zone_is_told_once()
 	$html = pg_product_list_store_no_zone_html(true, false, 40);
 	pg_assert_contains('href="add_zone.php"', $html);
 	pg_assert_contains(h(lang('Create a zone')), $html);
+
+	$emptied = pg_product_list_store_no_zone_html(true, false, 40, true);
+	pg_assert_contains('href="view_zones.php"', $emptied, 'zones without a country are given one, a new zone goes to no product');
+	pg_assert_false(strpos($emptied, 'add_zone.php') !== false);
 }
 
 // The cells an edit draws again: the mark's cell with the three values that

@@ -271,6 +271,12 @@ function ws_bulk_table_rows($table)
                         return $fail(lang(array('string' => 'Row {var:1}: {var:2} is not a price.', 'vars' => array($number, $cell))));
                     }
 
+                    $refusal = pg_money_cell_refusal(lang('Price'), $cell, pg_shop_currency_code());
+
+                    if ($refusal !== '') {
+                        return $fail(lang(array('string' => 'Row {var:1}: {var:2}', 'vars' => array($number, $refusal))));
+                    }
+
                     $cell = $read['cents'];
                 }
 
@@ -301,6 +307,12 @@ function ws_bulk_table_rows($table)
 
                 if ($read['too_large']) {
                     return $fail(lang(array('string' => 'Row {var:1}: {var:2} is too large for a price.', 'vars' => array($number, trim((string) $cell)))));
+                }
+
+                $refusal = pg_money_cell_refusal(lang('Price'), $cell, pg_shop_currency_code());
+
+                if ($refusal !== '') {
+                    return $fail(lang(array('string' => 'Row {var:1}: {var:2}', 'vars' => array($number, $refusal))));
                 }
 
                 $row['price'] = $read['cents'];

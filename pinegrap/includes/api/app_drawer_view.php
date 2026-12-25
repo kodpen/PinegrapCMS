@@ -2,11 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The markup of Application Access's edit drawer: its head (the
- * application's icon, name, kind and who it acts as), the tabs, the Overview
- * and Connect tabs, and the connection guides of includes/api/app_guides.php
+ * The markup of Application Access's edit window: its head (the
+ * application's icon, name, kind and who it acts as), the tabs, the
+ * General and Connect tabs, and the connection guides of includes/api/app_guides.php
  * drawn as folded rows of numbered steps, here and in step 3 of New
- * application's sheet. One drawer serves every application; the screen's
+ * application's sheet. One window serves every application; the screen's
  * script fills it from the row that was clicked.
  *
  * @author      Erdal Güral (Kodpen)
@@ -21,16 +21,16 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/../settings/fold.php');
 
-// The tab of the drawer that holds the field a refused Save names: Send
+// The tab of the window that holds the field a refused Save names: Send
 // e-mail without approval sits on Permissions, every other field the
-// update branch checks on Overview. Pure.
+// update branch checks on General. Pure.
 function api_app_drawer_fault_tab($fault) {
 
 	return ($fault === 'mail') ? '#d_perms' : '#d_general';
 
 }
 
-// The fold of Overview that holds the field a refused Save names: the IP
+// The fold of General that holds the field a refused Save names: the IP
 // list and the rate limit sit in Advanced, which is shut by default; ''
 // for a field outside a fold. Pure.
 function api_app_drawer_fault_fold($fault) {
@@ -39,8 +39,8 @@ function api_app_drawer_fault_fold($fault) {
 
 }
 
-// The id of the drawer's field a refused Save names, for the focus once the
-// drawer is open; '' for none. Pure.
+// The id of the window's field a refused Save names, for the focus once the
+// window is open; '' for none. Pure.
 function api_app_drawer_fault_field($fault) {
 
 	$fields = array(
@@ -56,9 +56,9 @@ function api_app_drawer_fault_field($fault) {
 
 }
 
-// What a refused drawer Save typed, for the drawer to open again with it:
+// What a refused Save typed, for the window to open again with it:
 // array('app_id', 'tab', 'fold', 'focus', 'message', 'rejected', 'values'):
-// the refusal's sentence, written under the field once the drawer is open,
+// the refusal's sentence, written under the field once the window is open,
 // and for the IP list every value that failed the check, whose chips are
 // marked; the values in the shape of the screen's
 // APPS rows (name, description, status, ip, expires, rate, scopes and, when
@@ -66,7 +66,7 @@ function api_app_drawer_fault_field($fault) {
 // read, so no secret or token is ever handed back; each text is cut to 5000
 // characters to keep the session small. $group_keys are the permission
 // groups of api_scope_groups(), $box_ids the mailboxes that exist now: one
-// removed since the drawer was opened is not handed back, so with none left
+// removed since the window was opened is not handed back, so with none left
 // the section reads Off and asks for a mailbox again. Pure.
 function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids, $message = '', $rejected = array()) {
 
@@ -123,8 +123,8 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids, $me
 
 }
 
-// A refused drawer Save: keeps what was typed for the screen's next draw
-// (session api_drawer_typed, read once), which opens the drawer again on
+// A refused Save: keeps what was typed for the screen's next draw
+// (session api_drawer_typed, read once), which opens the window again on
 // the tab of $fault with it and writes $message (plain text) under that
 // field; $rejected are the IP list's values that failed the check.
 function api_app_drawer_refused($app_id, $post, $fault, $message = '', $rejected = array()) {
@@ -135,7 +135,7 @@ function api_app_drawer_refused($app_id, $post, $fault, $message = '', $rejected
 
 // A Copy button for the text of a <code>, with its status beside it. Every
 // button says only "Copy", so it is named by itself and the caption of what
-// it copies ("Copy Key"). The status sits in the same box: the drawer is a
+// it copies ("Copy Key"). The status sits in the same box: the window is a
 // modal dialog, so a region outside it would never be heard.
 function api_settings_copy_button($id, $caption_id, $button_class) {
 
@@ -169,7 +169,7 @@ function api_app_acts_text($acts) {
 }
 
 // A guide's numbered steps (Bootstrap's stepper, .pg-stepper-cards), the MCP
-// clients' own steps and the notes. $prefix keeps the ids of the drawer and
+// clients' own steps and the notes. $prefix keeps the ids of the window and
 // the sheet apart; $skip leaves out steps by value id (the sheet's step 3
 // gives the credentials in its own first step).
 function api_app_guide_body_html($guide, $prefix, $skip = array()) {
@@ -258,9 +258,17 @@ function api_app_guides_fold_html($guides, $prefix, $open, $skip = array()) {
 
 }
 
-// The drawer. $parts:
+// The sign on the label of a tab that holds a change not saved yet: a dot,
+// and its words for a screen reader. The window's script shows it.
+function api_app_tab_mark($pane) {
+
+	return '<span class="api-tab-mark" data-mark-of="' . $pane . '" title="' . h(lang('Unsaved changes')) . '" hidden><span class="visually-hidden">' . lang('Unsaved changes') . '</span></span>';
+
+}
+
+// The window an application opens in. $parts:
 //   guides          api_app_guides()
-//   permission_rows the permission picker for the drawer
+//   permission_rows the permission picker for the window
 //   hook_secret     the Events tab's one-time signing secret ('' for none)
 //   hook_bounds     api_webhook_store()'s limits (url, events)
 //   fields_script   the date and chips fields' script
@@ -277,10 +285,13 @@ function api_app_drawer_view($parts) {
 	$hook_bounds = $parts['hook_bounds'];
 
 	return '
-<!-- The drawer. One of them, filled from the row that was clicked: a drawer per
+<!-- The window. One of them, filled from the row that was clicked: a window per
      application would put every application\'s settings into the page at once. -->
-<dialog class="drawer drawer-end" id="api_drawer" aria-labelledby="d_title" style="width:min(760px,100%)">
-	<form method="post" action="api_settings.php" autocomplete="off" class="disable_shortcut d-flex flex-column h-100">
+<dialog class="dialog md-down:dialog-fullscreen" id="api_window" aria-labelledby="d_title" style="--bs-dialog-width:980px"
+	data-unsaved="' . h(lang('Unsaved changes')) . '" data-discard="' . h(lang('Discard the changes')) . '" data-keep="' . h(lang('Keep editing')) . '"
+	data-loses-close="' . h(lang('Close without saving? What you changed in this window is lost.')) . '"
+	data-loses-post="' . h(lang('This button does not save what you changed in this window. Continue without saving it?')) . '">
+	<form method="post" action="api_settings.php" autocomplete="off" class="disable_shortcut d-flex flex-column">
 		<!-- Return in a text field presses the first submit button of the form.
 		     This one stands first and has no name, so Return posts the hidden
 		     api_action=update and saves; it never issues a new secret or deletes
@@ -293,30 +304,30 @@ function api_app_drawer_view($parts) {
 		<input type="hidden" name="device_id" value="" id="d_device_id">
 		<input type="hidden" name="app_id" id="d_app_id" value="">
 
-		<div class="drawer-header d-block">
+		<div class="dialog-header d-block">
 			<div class="d-flex align-items-start gap-3">
 				<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" id="d_tile" aria-hidden="true"><i class="bi bi-key" id="d_tile_icon"></i></span>
 				<div class="flex-grow-1 min-w-0">
-					<h5 class="drawer-title mb-0" id="d_title"></h5>
+					<h5 class="dialog-title text-break mb-0" id="d_title"></h5>
 					<p class="small fg-2 mb-0 mt-1" id="d_sub"></p>
 				</div>
 				<span class="pg-pill pg-tone-teal" id="d_state"></span>
-				<button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
+				<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
 			</div>
 		</div>
 
 		<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">
-			<button class="pg-seg-item active" role="tab" data-bs-toggle="tab" data-bs-target="#d_general" type="button" id="d_general_label" aria-controls="d_general" aria-selected="true">' . lang('Overview') . '</button>
+			<button class="pg-seg-item active" role="tab" data-bs-toggle="tab" data-bs-target="#d_general" type="button" id="d_general_label" aria-controls="d_general" aria-selected="true">' . lang('General') . api_app_tab_mark('d_general') . '</button>
+			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_perms" type="button" id="d_perms_label" aria-controls="d_perms" aria-selected="false">' . lang('Permissions') . ' <span class="pg-seg-count" id="d_perms_count"></span>' . api_app_tab_mark('d_perms') . '</button>
+			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_hooks" type="button" id="d_hooks_label" aria-controls="d_hooks" aria-selected="false">' . (lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')) . api_app_tab_mark('d_hooks') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_connect" type="button" id="d_connect_label" aria-controls="d_connect" aria-selected="false">' . lang('Connect') . '</button>
-			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_perms" type="button" id="d_perms_label" aria-controls="d_perms" aria-selected="false">' . lang('Permissions') . ' <span class="pg-seg-count" id="d_perms_count"></span></button>
 			' . (isset($parts['agent_tab']) ? $parts['agent_tab'] : '') . '
-			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_hooks" type="button" id="d_hooks_label" aria-controls="d_hooks" aria-selected="false">' . lang('Events') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_devices" type="button" id="d_devices_label" aria-controls="d_devices" aria-selected="false"
 				data-device="' . h(lang('Devices')) . '" data-oauth="' . h(lang('Connections')) . '">' . lang('Devices') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_log" type="button" id="d_log_label" aria-controls="d_log" aria-selected="false">' . lang('Logs') . '</button>
 		</div></div>
 
-		<div class="drawer-body tab-content flex-grow-1 overflow-auto">
+		<div class="dialog-body tab-content">
 
 			' . api_app_drawer_overview_html($parts['fields_script']) . '
 
@@ -328,6 +339,10 @@ function api_app_drawer_view($parts) {
 					. api_app_guides_fold_html($parts['guides'], 'dg', '') . '
 				</div>
 				<p class="pg-text-meta mt-3 mb-0">' . lang('Guides that do not suit this application\'s kind are faded and say why.') . '</p>
+				<div class="d-flex flex-wrap gap-5 mt-5">
+					<a class="pg-text-meta fg-2 text-decoration-none" href="api_docs.php"><i class="bi bi-book me-1" aria-hidden="true"></i>' . lang('API Documentation') . '</a>
+					<a class="pg-text-meta fg-2 text-decoration-none" href="connections.php"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('For the services the site reaches: Connections') . '</a>
+				</div>
 			</div>
 
 			<div class="tab-pane fade" id="d_perms" role="tabpanel" aria-labelledby="d_perms_label">
@@ -375,11 +390,10 @@ function api_app_drawer_view($parts) {
 
 		</div>
 
-		<div class="drawer-footer d-flex align-items-center gap-3">
-			<a class="pg-text-meta fg-2 text-decoration-none" href="connections.php" id="d_foot_connections"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('For the services the site reaches: Connections') . '</a>
-			<a class="pg-text-meta fg-2 text-decoration-none" href="api_docs.php" id="d_foot_docs" hidden><i class="bi bi-book me-1" aria-hidden="true"></i>' . lang('API Documentation') . '</a>
-			<span class="flex-grow-1"></span>
-			<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer" id="d_close" hidden>' . lang('Close') . '</button>
+		<div class="dialog-footer d-flex align-items-center gap-3">
+			<span class="pg-text-meta flex-grow-1 min-w-0" id="d_foot_count" data-text="' . h(lang(array('string' => '{var:1} of {var:2} permissions', 'vars' => array('{1}', '{2}')))) . '"></span>
+			<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog" id="d_close" hidden>' . lang('Close') . '</button>
+			<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog" id="d_cancel">' . lang('Cancel') . '</button>
 			<button type="submit" class="pg-button pg-button-fill" id="d_save">' . lang('Save') . '</button>
 		</div>
 	</form>
@@ -387,7 +401,7 @@ function api_app_drawer_view($parts) {
 
 }
 
-// The Overview tab: the facts (the figure cards' compact form), the details, the switch and the key, a
+// The General tab: the facts (the figure cards' compact form), the details, the switch and the key, a
 // summary that leads to the other tabs with Advanced folded in it, and the
 // danger rows at the foot.
 function api_app_drawer_overview_html($fields_script) {
@@ -449,13 +463,13 @@ function api_app_drawer_overview_html($fields_script) {
 
 				<div class="pg-text-meta mb-2">' . lang('Summary') . '</div>
 				<div class="pg-card-inner mb-5">
-					<div class="pg-card-inner-row">
+					<div class="pg-card-inner-row flex-wrap">
 						<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
 						<div class="flex-grow-1 min-w-0">
 							<div class="pg-list-row-title">' . lang('Permissions') . '</div>
 							<div class="pg-text-meta" id="d_sum_perms" data-text="' . h(lang(array('string' => '{var:1} of {var:2} chosen', 'vars' => array('{1}', '{2}')))) . '"></div>
 						</div>
-						<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-go-tab="#d_perms">' . lang('Go to permissions') . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+						<button type="button" class="pg-button pg-button-ghost pg-button-sm ms-auto" data-go-tab="#d_perms">' . lang('Go to permissions') . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button>
 					</div>
 					' . pg_settings_fold_row(array(
 						'key'  => 'd-advanced',
@@ -625,7 +639,7 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 					<div class="pg-list-row-title">' . ($has_secret ? lang('Copy the key and the secret where the client reads them') : lang('Give the client the key')) . '</div>
 					<div class="pg-text-meta">' . ($has_secret
 						? lang('A client that asks for a single token takes the token instead.')
-						: lang('The key is not a secret: it stays readable on the application\'s Overview.')) . '</div>
+						: lang('The key is not a secret: it stays readable on the application\'s General tab.')) . '</div>
 					<div class="pg-card-inner mt-2">' . $rows . '
 					</div>
 				</div></li>';

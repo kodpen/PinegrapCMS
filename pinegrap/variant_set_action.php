@@ -81,6 +81,11 @@ switch ($action) {
         $status = (isset($_POST['status']) && $_POST['status'] === 'enabled') ? 'enabled' : 'disabled';
 
         require_once(dirname(__FILE__) . '/update_product_group_status.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+        // Read for all the sets together: a product two of them list goes
+        // off with the second.
+        $going_off = ($status === 'disabled') ? pg_product_groups_going_off($group_ids) : array();
 
         foreach ($group_ids as $group_id) {
             // This helper already walks child groups and the products inside
@@ -99,6 +104,13 @@ switch ($action) {
 
         $liveform->add_notice($updated_text);
 
+        // Their products that go on being sold: one sentence for all the sets.
+        $off_sale_warning = pg_product_off_sale_sentence(pg_products_switched_off_facts_named($going_off));
+
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
+        }
+
         break;
 
     /* -------------------------------------------------------- deleting */
@@ -109,6 +121,7 @@ switch ($action) {
         $deleted_products = 0;
         $kept_products    = 0;
         $refused          = 0;
+        $deleted_ids      = array();
 
         // To the Recycle Bin when the catalogue has one, set and variants
         // together, so a set deleted by mistake comes back whole from the
@@ -125,6 +138,7 @@ switch ($action) {
                 $deleted_sets++;
                 $deleted_products += $result['products'];
                 $kept_products += $result['kept'];
+                $deleted_ids = array_merge($deleted_ids, $result['product_ids']);
                 log_activity(
                     $binning
                         ? lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $result['name']))
@@ -145,6 +159,14 @@ switch ($action) {
 
         foreach ($messages['errors'] as $field => $message) {
             $liveform->mark_error($field, $message);
+        }
+
+        // The subscriptions that go on renewing the deleted products.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
+
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
         }
 
         break;

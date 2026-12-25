@@ -44,6 +44,7 @@ function pg_install_ui_summary_step($reinstall, $run)
         . pg_install_ui_summary_row('pg_review_design', 4, 'amber', 'bi-palette', lang('Design'))
         . pg_install_ui_summary_row('pg_review_backup', 1, 'gray', 'bi-folder2-open', lang('Restored backup'), true)
         . '</div>'
+        . '<p class="pg-field-help d-none" id="pg_review_currency_note" data-codes="' . h(implode(' ', pg_currency_thousandths_codes())) . '">' . h(pg_currency_thousandths_note()) . '</p>'
         . '<p class="pg-field-help pg-install-reset-note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ' . h(lang('The installation resets the Pinegrap tables in the database that you entered. If you are restoring an existing site, it is recommended that you make a backup first.')) . '</p>'
         . $reinstall
         . '<div class="d-none" id="pg_design_prepare"></div>';

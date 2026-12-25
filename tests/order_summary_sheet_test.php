@@ -46,7 +46,7 @@ function test_order_summary_sheet_and_page_ask_one_function()
 
 	pg_assert_contains('pg_order_customer_state_of($order)', $sheet, 'the sheet');
 	pg_assert_same(false, strpos($sheet, "'complete'   => lang('Complete')"), 'no list of its own');
-	pg_assert_contains('pg_order_customer_state($order, $_order_view_has_paid_at_col)', _order_summary_sheet_source('includes/fn/widgets.php'), 'the order page');
+	pg_assert_contains('pg_order_customer_state_of($order)', _order_summary_sheet_source('includes/fn/widgets.php'), 'the order page');
 }
 
 function test_order_summary_sheet_is_no_invoice()

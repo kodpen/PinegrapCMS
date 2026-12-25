@@ -1,0 +1,388 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The options a product has of an attribute marked "A product can have
+ * several of these" (product_attribute_several.php): what a save of the
+ * product screen leaves in products_attributes_xref, and the line "Fits: A,
+ * B, C" the product page and the product lists print. The ticks themselves
+ * are drawn by includes/forms/product_several_form.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_parts.php');
+
+/* ------------------------------------------------------------------ *
+ * The save of the product screen
+ * ------------------------------------------------------------------ */
+
+/**
+ * What the product screen posted of its ticks. Pure.
+ *
+ * @param array $post
+ * @return array picked: the option ids ticked; shown: the attributes drawn
+ *               as ticks; were: the options the product had when the screen
+ *               was opened, of any attribute
+ */
+function pg_product_several_posted($post)
+{
+    $ids = function ($value) {
+        $value = is_array($value) ? array_filter($value, 'is_scalar') : array();
+
+        return array_values(array_unique(array_filter(array_map('intval', $value))));
+    };
+    $list = function ($name) use ($post, $ids) {
+        return $ids((isset($post[$name]) && is_string($post[$name])) ? explode(',', $post[$name]) : array());
+    };
+
+    return array(
+        'picked' => $ids($post['several_options'] ?? array()),
+        'shown'  => $list('several_shown'),
+        'were'   => $list('several_were'),
+    );
+}
+
+/**
+ * The options a save of the product screen leaves. A plain attribute has the
+ * one posted. Of a marked attribute only what was ticked or unticked on the
+ * screen changes: an option another person gave the product meanwhile stays,
+ * also where the attribute was no marked one yet when the screen was opened.
+ * An attribute whose mark was taken off meanwhile keeps one of its ticks, the
+ * one the product already had if it is among them. Pure.
+ *
+ * @param array      $stored pairs (attribute_id, option_id) the product has now, in order
+ * @param array|null $plain  pairs chosen on the attribute cards, null when none were posted
+ * @param array      $picked attribute id => option ids ticked
+ * @param int[]      $shown  attributes the screen drew as ticks
+ * @param int[]      $were   options the product had when the screen was opened
+ * @param int[]      $marked attributes marked now
+ * @return array pairs: the plain attributes first; cut: the attributes that kept one tick of several
+ */
+function pg_product_options_after($stored, $plain, $picked, $shown, $were, $marked)
+{
+    $by_attribute = function ($pairs) {
+        $out = array();
+
+        foreach ((array) $pairs as $pair) {
+            $out[(int) $pair['attribute_id']][(int) $pair['option_id']] = (int) $pair['option_id'];
+        }
+
+        return $out;
+    };
+
+    $has = $by_attribute($stored);
+    $posted = $by_attribute($plain);
+
+    foreach ($picked as $attribute_id => $option_ids) {
+        foreach ($option_ids as $option_id) {
+            $posted[(int) $attribute_id][(int) $option_id] = (int) $option_id;
+        }
+    }
+
+    // The order of the attributes: as posted, or as stored without a post.
+    $order = array_keys(($plain === null) ? $has + $posted : $posted + $has);
+    $pairs = array(false => array(), true => array());
+    $cut = array();
+
+    foreach ($order as $attribute_id) {
+        $now = $has[$attribute_id] ?? array();
+        $new = $posted[$attribute_id] ?? array();
+        $several = in_array($attribute_id, $marked, true);
+        $asked = ($plain !== null) || isset($posted[$attribute_id]) || in_array($attribute_id, $shown, true);
+
+        if (!$asked) {
+            $left = $now;
+        } elseif ($several) {
+            $were_here = array_combine($were, $were) ?: array();
+            $left = array_diff_key($now, array_diff_key($were_here, $new)) + array_diff_key($new, $were_here);
+        } else {
+            $left = $new;
+
+            if (count($left) > 1) {
+                $left = array_slice(array_intersect_key($left, $now) ?: $left, 0, 1);
+                $cut[] = $attribute_id;
+            }
+        }
+
+        foreach ($left as $option_id) {
+            $pairs[$several][] = array('attribute_id' => $attribute_id, 'option_id' => $option_id);
+        }
+    }
+
+    return array('pairs' => array_merge($pairs[false], $pairs[true]), 'cut' => $cut);
+}
+
+/**
+ * Writes the options the product screen posted, under the lock a change of a
+ * mark takes and with the marks read again under it. Nothing is written when
+ * the product already has them.
+ *
+ * @param int        $product_id
+ * @param array|null $plain pairs chosen on the attribute cards, null to keep the product's
+ * @param array      $post
+ * @return string what the operator has to be told (plain text), or ''
+ */
+function pg_product_options_screen_write($product_id, $plain, $post)
+{
+    $product_id = (int) $product_id;
+    $posted = pg_product_several_posted($post);
+    $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+    $marked = pg_product_attribute_several_ids(true);
+    $stored = db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $product_id . "' ORDER BY sort_order, attribute_id, option_id");
+
+    // Not read, nothing is known to keep: the options stay as they are.
+    if (!is_array($stored)) {
+        if ($locked) {
+            pg_product_attribute_several_unlock();
+        }
+
+        return '';
+    }
+
+    // The ticked options that still exist, and the order marked ones are
+    // kept in: the attribute's own.
+    $places = array();
+    $picked = array();
+    $ids = array_merge($posted['picked'], array_map('intval', array_column($stored, 'option_id')), array_map('intval', array_column((array) $plain, 'option_id')));
+
+    foreach ($ids ? (array) db_items("SELECT product_attribute_options.id, product_attribute_options.product_attribute_id
+        FROM product_attribute_options
+        INNER JOIN product_attributes ON product_attributes.id = product_attribute_options.product_attribute_id
+        WHERE product_attribute_options.id IN (" . implode(',', array_unique($ids)) . ")
+        ORDER BY product_attributes.name, product_attributes.id, product_attribute_options.sort_order, product_attribute_options.id") : array() as $row) {
+        $places[(int) $row['id']] = count($places);
+
+        if (in_array((int) $row['id'], $posted['picked'], true)) {
+            $picked[(int) $row['product_attribute_id']][] = (int) $row['id'];
+        }
+    }
+
+    $in_order = function ($pairs) use ($marked, $places) {
+        $plain = array();
+        $several = array();
+
+        foreach ($pairs as $pair) {
+            $pair = array((int) $pair['attribute_id'], (int) $pair['option_id']);
+
+            if (in_array($pair[0], $marked, true)) {
+                $several[($places[$pair[1]] ?? count($places)) . '-' . $pair[1]] = $pair;
+            } else {
+                $plain[] = $pair;
+            }
+        }
+
+        ksort($several, SORT_NATURAL);
+
+        return array_map(function ($pair) {
+            return array('attribute_id' => $pair[0], 'option_id' => $pair[1]);
+        }, array_merge($plain, array_values($several)));
+    };
+
+    $after = pg_product_options_after($stored, $plain, $picked, $posted['shown'], $posted['were'], $marked);
+    $pairs = $in_order($after['pairs']);
+
+    if ($pairs !== $in_order($stored)) {
+        foreach (pg_product_options_statements($product_id, $pairs) as $sql) {
+            db($sql);
+        }
+    }
+
+    if ($locked) {
+        pg_product_attribute_several_unlock();
+    }
+
+    if (!$after['cut']) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach ((array) db_items("SELECT name, label FROM product_attributes WHERE id IN (" . implode(',', $after['cut']) . ") ORDER BY name") as $row) {
+        $names[] = rtrim(pg_product_attribute_title($row['label'], $row['name']), ': ');
+    }
+
+    return lang('The mark "A product can have several of these" was taken off while this screen was open, so only one of the options you ticked was saved for:')
+        . ' ' . pg_product_attribute_several_names($names);
+}
+
+/* ------------------------------------------------------------------ *
+ * What a visitor reads
+ * ------------------------------------------------------------------ */
+
+/**
+ * Options in one line, with the comma of the language: Arabic, Persian and
+ * Urdu have their own, Japanese and Chinese the enumeration comma. Pure when
+ * the language is given.
+ *
+ * @param string[]    $labels
+ * @param string|null $language null for the page's
+ * @return string plain text
+ */
+function pg_product_several_join($labels, $language = null)
+{
+    if ($language === null) {
+        $language = pg_tr_active() ? pg_tr_language() : pg_tr_source_language();
+    }
+
+    $language = strtolower(substr((string) $language, 0, 2));
+    $commas = array('ar' => '، ', 'fa' => '، ', 'ur' => '، ', 'ja' => '、', 'zh' => '、');
+
+    return implode($commas[$language] ?? ', ', $labels);
+}
+
+/**
+ * The attribute rows of one product with one row for each marked attribute,
+ * after the plain ones: its options joined in the attribute's own order.
+ * Title and options are taken in the page's language here, since the joined
+ * line is no text of the Translations screen. Without a marked attribute the
+ * rows come back as they are.
+ *
+ * @param array $rows each attribute_id, name, label, option_id, option_label, option_sort, no_value, sort_order
+ * @return array
+ */
+function pg_product_several_fold_rows($rows)
+{
+    $marked = pg_product_attribute_several_ids();
+    $plain = array();
+    $several = array();
+
+    foreach ((array) $rows as $row) {
+        if (!in_array((int) $row['attribute_id'], $marked, true)) {
+            $plain[] = $row;
+        } elseif (empty($row['no_value']) && (trim((string) $row['option_label']) !== '')) {
+            $several[(int) $row['attribute_id']][(int) $row['option_id']] = $row;
+        }
+    }
+
+    foreach ($several as $options) {
+        uasort($options, function ($a, $b) {
+            return array((int) $a['option_sort'], (int) $a['option_id']) <=> array((int) $b['option_sort'], (int) $b['option_id']);
+        });
+
+        $row = reset($options);
+        $row['label'] = pg_tr_data_text(pg_product_attribute_title($row['label'], $row['name']), 'text', 'option');
+        $row['option_label'] = pg_product_several_join(array_map(function ($option) {
+            return pg_tr_data_text(trim((string) $option['option_label']), 'text', 'option');
+        }, $options));
+        $row['sort_order'] = PHP_INT_MAX;
+        $plain[] = $row;
+    }
+
+    return $plain;
+}
+
+/**
+ * The attribute rows of products as pg_product_several_fold_rows() takes
+ * them, in the order the products' attributes were given.
+ *
+ * @param int[] $product_ids
+ * @return array product id => rows
+ */
+function pg_product_several_rows($product_ids)
+{
+    $by_product = array();
+    $ids = array_unique(array_filter(array_map('intval', (array) $product_ids)));
+
+    foreach ($ids ? (array) db_items(
+        "SELECT pax.product_id, pax.attribute_id, pax.option_id, pax.sort_order, pa.name, pa.label,
+                pao.label AS option_label, pao.no_value, pao.sort_order AS option_sort
+         FROM products_attributes_xref pax
+         INNER JOIN product_attributes pa ON pa.id = pax.attribute_id
+         INNER JOIN product_attribute_options pao ON pao.id = pax.option_id
+         WHERE pax.product_id IN (" . implode(',', $ids) . ")
+         ORDER BY pax.product_id ASC, pax.sort_order ASC, pa.id ASC, pao.sort_order ASC") : array() as $row) {
+        $by_product[(int) $row['product_id']][] = $row;
+    }
+
+    return $by_product;
+}
+
+/**
+ * One product's marked attributes as "Fits: A, B, C".
+ *
+ * @param array $rows the product's of pg_product_several_rows()
+ * @return string[] plain text
+ */
+function pg_product_several_lines_of($rows)
+{
+    $marked = pg_product_attribute_several_ids();
+    $lines = array();
+
+    foreach (pg_product_several_fold_rows($rows) as $row) {
+        if (in_array((int) $row['attribute_id'], $marked, true)) {
+            $lines[] = pg_product_attribute_choice_text($row['label'], $row['name'], $row['option_label']);
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The lines of a classic product page. Of a group's products, what all of
+ * them share is printed once; the rest hidden until the attribute system
+ * finds the product chosen (software.init_product_attributes()), or, where
+ * products are picked from one list, after the product's name. Pure.
+ *
+ * @param array $lines  product id => its lines
+ * @param array $names  product id => the name a shopper reads
+ * @param bool  $chosen whether the page has a selector for each attribute
+ * @return string HTML
+ */
+function pg_product_several_lines_html($lines, $names, $chosen)
+{
+    $shared = $lines ? reset($lines) : array();
+
+    foreach ($lines as $own) {
+        $shared = array_intersect($shared, $own);
+    }
+
+    $html = '';
+
+    foreach ($shared as $line) {
+        $html .= '<div class="product_quality">' . h($line) . '</div>';
+    }
+
+    foreach ($lines as $product_id => $own) {
+        foreach (array_diff($own, $shared) as $line) {
+            $html .= $chosen
+                ? '<div class="product_quality" data-pg-quality-of="' . (int) $product_id . '" hidden>' . h($line) . '</div>'
+                : '<div class="product_quality">' . h($names[$product_id] . ' – ' . $line) . '</div>';
+        }
+    }
+
+    return ($html === '') ? '' : '<div class="product_qualities" style="margin-bottom: 1em">' . $html . '</div>';
+}
+
+/**
+ * pg_product_several_lines_html() for the products a classic page shows, ''
+ * on a site with no marked attribute.
+ *
+ * @param array $products each id, name, short_description
+ * @param bool  $chosen
+ * @return string HTML
+ */
+function pg_product_several_page_html($products, $chosen)
+{
+    if (!pg_product_attribute_several_ids()) {
+        return '';
+    }
+
+    $rows = pg_product_several_rows(array_column((array) $products, 'id'));
+    $lines = array();
+    $names = array();
+
+    foreach ((array) $products as $product) {
+        $lines[(int) $product['id']] = pg_product_several_lines_of($rows[(int) $product['id']] ?? array());
+        $names[(int) $product['id']] = pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
+    }
+
+    return pg_product_several_lines_html($lines, $names, $chosen);
+}

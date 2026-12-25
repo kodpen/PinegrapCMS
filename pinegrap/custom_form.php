@@ -359,7 +359,8 @@ if (
 
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
-$collection_kinds = pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0);
+// A reference takes the records the form offered this visitor.
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default
@@ -1007,7 +1008,8 @@ if ($liveform->check_form_errors() == false) {
                 (string) $form_data_type)) or output_error('Query failed.');
             
             // if this field is connected to a contact field, and if connect to contact is on, prepare SQL for updating contact
-            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']])) {
+            // An e-mail question the form did not draw is no answer: the contact keeps its own.
+            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']]) && !pg_form_opt_in_undrawn($field, $_POST)) {
                 // Only a choice the visitor saw holds the visitor's answer.
                 // An office-use-only field is filled by staff in edit mode
                 // or carries its default, a designed hidden input is
@@ -1350,10 +1352,11 @@ if ($liveform->check_form_errors() == false) {
                 pg_session_sign_in($user_id, $username);
                 pg_form_account_mark($user_id);
 
-                // Bind this fresh session to a device token while the device
-                // limit is on, so it counts toward the limit and can be signed
-                // out from another device. No-op when the limit is off.
-                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
+                // Bind this fresh session to a device token, so it is in the
+                // session lists, counts toward the device limit and can be signed
+                // out from another device. The browser gets no cookie: this
+                // sign-in ends with its session.
+                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false, false);
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
