@@ -10,7 +10,7 @@ module: install_region
 
 ## What does a region file hold?
 - One array: `country` (the `default_selected` code), `transit_days` (all 240 codes in the baseline's order; left out, 0 for every country), `states` (country code, code, name, optional `plate_code`), `currencies` (the base currency only, rate 1).
-- Then `tax_zones` (name, `tax_rate`, optional `taxes`: `commerce/tax-named-parts-zone.md`, country codes, state codes by country), optional `provincial_taxes` (Canada: `install-region-own-states.md`), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format: `install-language-date-format.md`, the sample address, `ecommerce_tax_exempt`).
+- Then `tax_zones` (name, `tax_rate`, optional `taxes`: `commerce/tax-named-parts-zone.md`, country codes, state codes by country), `provincial_taxes` (`ca.php` alone), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format: `install-language-date-format.md`, the sample address, `ecommerce_tax_exempt`).
 - Currency, tax zone and zone names and a shipping method's name and description are `array('string' => English)`: written through `lang()` in the site's language, Turkish added with `tr_add.php`. Codes, state names and the sample address are written as the file has them.
 - `default.php` is `english_default`'s rows after every version, `tr.php` `turkish_default`'s Turkish ones, measured on a sandbox 2026-12-11; its US states and the Texas zone went on 2026-12-25 (`install-region-shipping.md`). The US territory MP reads Northern Mariana Islands in both.
 
