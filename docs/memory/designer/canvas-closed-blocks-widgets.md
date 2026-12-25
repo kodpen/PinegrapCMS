@@ -4,7 +4,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 ---
 
 ## How is a slot inside a widget closed or open?
-- A node bound to `section` (`_bindings.section`, `_sdSectionOptions()`): the server puts its own HTML inside. Unopened, the canvas draws a true sample or, for a slot no step took up, a label box. Children printed as designed: `_SD_SECTION_KEEPS_CHILDREN` (recipient picker, watcher list, password rules, step buttons).
+- A node bound to `section` (`_bindings.section`, `_sdSectionOptions()`): the server puts its own HTML inside. Unopened, the canvas draws a true sample or, for a slot no step took up, a label box. Children kept: `_SD_SECTION_KEEPS_CHILDREN` (recipient picker, watcher list, password rules, step buttons).
 - A `pg_sw_raw_token_keys()` value that is markup: the canvas draws its preview (`_SD_HTML_PREVIEW_TOKENS`, `canvas-sample-overview.md`).
 - Tree: "Convert to design elements" on the section's panel; a saved page keeps its section (rules: [[canvas-closed-blocks]]).
 
@@ -13,7 +13,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - Custom form (CB4, #9806, [[custom-form-open-slots]]): step buttons a tree (`form_step_nav`), the steps' progress and CAPTCHA drawn true.
 
 ## Sign-in and sign-up?
-- CB7 (#9895, [[member-widgets-open-slots]]): password rules and the sign-in, sign-up and forgotten password links as elements; the social sign-in and sign-up buttons drawn true (settings only).
+- CB7 (#9895, [[member-widgets-open-slots]]): password rules and the sign-in, sign-up and forgotten password links as elements; the social buttons drawn true (settings only).
 
 ## Shop?
 - Catalog detail (CB6a, #9849, #9871): payment methods, `group_tree`, price block and variant picker drawn true ([[catalog-detail-variant-price-blocks]]); recipient picker keeps children; `product_lines`, `keywords`: [[catalog-detail-lines-keywords-open]].
@@ -34,6 +34,6 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - A form's own answers: `billing_form`, `custom_shipping_form`, `custom_billing_form`, `__ship_to_form_html`, `__line_forms_html`, drawn as their form draws them.
 - A section's forms with their token: `__subscription_actions_html`, a volunteer's buttons and forms (`__volunteer_…_html`), `store_credit_convert` (points).
 - A select's option list (`__return_reason_options_html`, `__field_options_html`, `__schedule_period_options_html`): one control.
-- The ad's own markup (`__ad_content_html`, `__ad_caption_html`, made in the ad screen); operator rich text is content.
+- The ad's own markup (`__ad_content_html`, `__ad_caption_html`, made in the ad screen).
 - Drawn per visitor by other code: the booking calendar's date control, the deposit payment box.
 - No step took up: the express order's legacy `eo_*` blocks (the starter uses `eo_field` controls).
