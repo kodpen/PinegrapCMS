@@ -187,7 +187,7 @@ if ($_POST) {
             $go_card('guest-link');
         }
 
-        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_url($issued['token']);
+        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_for_account(erp_quote_link_url($issued['token']), (int) $quote['account_id']);
         $go_card('guest-link');
     }
 
@@ -204,6 +204,7 @@ if ($_POST) {
         // drops the new link and leaves the customer's earlier link working.
         $link_url = '';
         $link_id = 0;
+        $had_link = false;
 
         // An e-mail that did not go gives back what was typed, the guest
         // link switch included: sent again without it, the customer would
@@ -218,6 +219,7 @@ if ($_POST) {
         };
 
         if (!empty($_POST['mail_guest_link'])) {
+            $had_link = (erp_quote_link_live($quote_id) !== null);
             $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
 
             if (!$issued['success']) {
@@ -244,7 +246,7 @@ if ($_POST) {
         if ($link_id > 0) {
             erp_quote_link_revoke($quote_id, $link_id);
             erp_quote_link_log_issued((string) $quote['full_number']);
-            $liveform->add_notice(h(lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.')));
+            $liveform->add_notice(h($had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
             $go_card('mail');
         }
 

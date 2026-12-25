@@ -558,7 +558,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,7 +578,7 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
@@ -1718,7 +1718,7 @@ function ws_scheduled_addresses($given, $required = true)
     $list = is_array($given) ? $given : preg_split('/[\s,;]+/', (string) $given, -1, PREG_SPLIT_NO_EMPTY);
 
     foreach ($list as $address) {
-        $address = mb_strtolower(trim((string) $address));
+        $address = mb_strtolower(pg_email_one_spelling(trim((string) $address)));
 
         if ($address === '') {
             continue;
@@ -2446,10 +2446,12 @@ function ws_scheduled_event_rule($row)
  * "Tomorrow 16:05", "24.12 16:05". Only for a text drawn when it is read: a
  * line that is kept takes pg_short_time_text().
  *
- * @param int $time
+ * @param int  $time
+ * @param bool $words the month in words (ws_day_words()), for the answer to a
+ *                    date somebody typed
  * @return string
  */
-function ws_scheduled_moment($time)
+function ws_scheduled_moment($time, $words = false)
 {
     $time = (int) $time;
 
@@ -2470,6 +2472,10 @@ function ws_scheduled_moment($time)
 
     if ($day === date('Y-m-d', strtotime('-1 day'))) {
         return lang('Yesterday') . ' ' . $clock;
+    }
+
+    if ($words) {
+        return ws_day_words($day) . ' ' . $clock;
     }
 
     return pg_short_time_text($time, (date('Y', $time) === date('Y')) ? 'day_and_time' : 'date_and_time');
@@ -5808,6 +5814,11 @@ function ws_scheduled_change($viewer, $row, $action)
     }
 
     $change = $input['rows'][0];
+
+    // Nobody reads a card here: the booking of a cancelled order goes with it
+    // only when the action itself says so.
+    $change['fields'] = ws_order_booking_unasked($change['fields'], (array) $action['fields']);
+
     $record = ws_change_record($type, (int) $action['id']);
 
     if ($record === null) {
@@ -5865,8 +5876,21 @@ function ws_scheduled_change($viewer, $row, $action)
         $text = $said['text'];
     }
 
+    // A product taken off sale that goes on being sold: nobody is at the
+    // screen, so the run's line and the log say it. The log and a flow's box
+    // name the bundles; in a channel a tag does, which the plain text gives by
+    // its number.
+    $off_sale = ws_off_sale_facts_after($type, $change['action'], $record, $values, $done);
+    $goes_on = ws_off_sale_said($off_sale);
+
+    if ($goes_on !== '') {
+        $plain = pg_product_off_sale_sentence($off_sale, false);
+        $log .= '. ' . $plain;
+        $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = $said['body'];
+        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '');
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {

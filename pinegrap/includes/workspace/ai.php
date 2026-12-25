@@ -3100,15 +3100,10 @@ function ws_ai_drafts_input($tasks)
             return array('ok' => false, 'error' => 'A proposed task needs a title.', 'rows' => array());
         }
 
-        // Ids, or tags a model copied from the conversation.
-        $people = array();
+        $asked = ws_ai_assignees_read($task['assignees'] ?? array(), $team);
 
-        foreach ((array) ($task['assignees'] ?? array()) as $person) {
-            $id = (int) preg_replace('/[^0-9]/', '', (string) $person);
-
-            if (in_array($id, $team, true)) {
-                $people[] = $id;
-            }
+        if ($asked['unread']) {
+            return array('ok' => false, 'error' => 'assignees: ' . implode(', ', array_slice($asked['unread'], 0, 5)) . ' is no user id. Write whole ids from the list of people.', 'rows' => array());
         }
 
         $due = (string) ($task['due_date'] ?? '');
@@ -3118,7 +3113,7 @@ function ws_ai_drafts_input($tasks)
         $rows[] = array(
             'title'       => $title,
             'description' => ws_tokens_normalise(trim(mb_substr((string) ($task['description'] ?? ''), 0, 4000))),
-            'assignees'   => implode(',', array_slice(array_unique($people), 0, 20)),
+            'assignees'   => implode(',', array_slice($asked['people'], 0, 20)),
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
         ) + array_intersect_key($task, array('new' => 1, 'replaces' => 1));
@@ -3571,6 +3566,10 @@ function ws_ai_propose_change($row, &$state, $args)
         if (($id <= 0) || !$known) {
             if ($type === 'mail_state') {
                 return array('error' => 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.');
+            }
+
+            if (isset(ws_ai_tw_scopes()[$type])) {
+                return array('error' => 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.');
             }
 
             if ($type === 'own_plan') {
@@ -4514,7 +4513,8 @@ function ws_ai_variant_attributes_guide()
         }
 
         $name = pg_product_attribute_title($attribute['label'], $attribute['name']);
-        $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')';
+        $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')'
+            . (in_array((int) $attribute['id'], pg_product_attribute_several_ids(), true) ? ', a quality of a product and never an option of a variant' : '');
     }
 
     return 'An attribute or option the shop has not is named by its word and made with the set; use the shop\'s own where one fits. The shop\'s attributes: ' . implode('; ', $parts);
@@ -5123,6 +5123,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             $asked[] = $heard_line;
         }
 
+        // The notes pinned on the canvas ask too: the answer's language and
+        // the tools are chosen by their words as well.
+        $request_text = ws_talk_canvas_notes_beside($row, $request_text);
+
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
         // read_file (ai_files.php). Pinegrap AI is shown the pictures instead,
@@ -5305,6 +5309,7 @@ function ws_ai_start($row)
     // The records the conversation names are the ones changes may be
     // proposed for without looking them up first.
     ws_ai_seen_add($state, implode("\n", $parts));
+    ws_ai_tw_seen($state, implode("\n", $parts));
 
     // A designer may have pages changed from a channel as well. A page the
     // message names comes with the request, already read. A run on a task
@@ -5554,8 +5559,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
 
     // The screens the person who asked may open, to name as links
-    // (assistant_talk_screens.php): a request of a channel or a talk.
-    if (!$note && !$task && $asker) {
+    // (assistant_talk_screens.php).
+    if ($asker) {
         $tools[] = ws_talk_find_screen_tool($tool);
     }
 
@@ -6077,6 +6082,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         }
     }
 
+    // What the window lacks is not run either, whatever the model wrote
+    // (assistant_windows.php).
+    if (ws_assistant_window_refuses($name, ws_assistant_window_of($row))) {
+        return array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.');
+    }
+
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
@@ -6220,6 +6231,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60));
             ws_ai_seen_add($state, $context);
+            ws_ai_tw_seen($state, $context);
 
             return array('channel' => $context);
 
@@ -6362,7 +6374,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_ai_reads_read($row, $asker, (array) $args);
 
         case 'find_screen':
-            return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
+            return ws_talk_find_screen_run($asker, (array) $args);
 
         case 'search_messages':
             return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');

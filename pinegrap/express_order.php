@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // An order with a File Upload field posts multipart: a body over
 // post_max_size arrives empty and would read as a missing token.
@@ -69,12 +70,12 @@ require_cookies();
 
 // The form names the express order page it was posted from, and the order is
 // checked and placed with that page's settings (custom forms and fields,
-// terms, receipt e-mail, next page). An id that names no such page (unknown,
-// empty or posted as an array) stops here, as on the shipping address and
-// arrival step, instead of placing the order without them. A gateway callback
-// brings back the id its submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'express order')) {
-    output_error(lang('An express order page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// terms, receipt e-mail, next page). An id that names no such page the visitor
+// may open (unknown, empty or posted as an array) stops here instead of placing
+// the order without them. A gateway callback brings back the id its submit was
+// checked with.
+if (!pg_checkout_step_page_known('express order', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before
@@ -158,9 +159,10 @@ if (!$is_gateway_return) {
     // Identity / tax number for the invoice (contacts.tax_number, read by the
     // ERP and the e-document integrations): optional, but when a Turkish
     // billing address carries one it has to be a real one, 10 digits for a
-    // company, 11 for a person. Spaces and dots typed as separators go.
+    // company, 11 for a person. A Turkish number is kept as its digits, any
+    // other as the buyer wrote it (pg_checkout_tax_number()).
     if ($liveform->field_in_session('tax_number')) {
-        $pg_tax_number = preg_replace('/[\s.\-]+/', '', (string) $liveform->get_field_value('tax_number'));
+        $pg_tax_number = pg_checkout_tax_number((string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('billing_country'));
         $liveform->set('tax_number', $pg_tax_number);
         if (($pg_tax_number !== '') && (strtoupper((string) $liveform->get_field_value('billing_country')) === 'TR')
             && !preg_match('/^[0-9]{10,11}$/', $pg_tax_number)) {
@@ -310,10 +312,11 @@ if (!empty($_POST['quick_add'])) {
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -365,6 +368,7 @@ $query =
         order_items.quantity,
         order_items.price,
         order_items.added_by_offer,
+        order_items.recurring_number_of_payments,
         products.name,
         products.required_product,
         products.recurring,
@@ -518,10 +522,11 @@ if ($order_submitted == false) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
 
-            // A gift card line over its unit limit keeps its quantity: the line
-            // would be charged for cards it never issues.
-            } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-                $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+            // A gift card line, or one with a product form for each piece, over its
+            // limit keeps its quantity: the line would be charged for cards it never
+            // issues or pieces nobody is asked about.
+            } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+                $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
             // else if new quantity is different from old quantity, then update quantity
             } elseif ($posted_quantity != $order_item['quantity']) {
@@ -1180,7 +1185,7 @@ if ($order_submitted == false) {
                 // The card is not updated from the billing block, but a card with no
                 // tax number still takes the one typed here: the order keeps none of
                 // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
             }
 
             // So does a card without a phone, when the form had no "Update my
@@ -1254,24 +1259,11 @@ foreach ($order_items as $order_item) {
                 }
             }
             
-            // if credit/debit card is selected as a payment method and a payment gateway is selected and there is not already an error for the number of payments field,
-            // then perform validation that is specific to payment gateways for number of payments
-            if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) != '')) {
-                switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                    case 'ClearCommerce':
-                        // if the value is not 2-999, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 999)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 2-999.'));
-                        }
-                        break;
-                        
-                    case 'First Data Global Gateway':
-                        // if the value is not 1-99, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 99)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 1-99.'));
-                        }
-                        break;
-                }
+            // A whole number (blank is no limit) in the gateway's range. What cannot
+            // be read is refused and the line keeps the number it had.
+            $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+            if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
+                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
             }
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -1308,7 +1300,7 @@ foreach ($order_items as $order_item) {
                 $liveform->mark_error('recurring_payment_period_' . $order_item['id'], lang('Frequency is required.'));
                 $recurring_payment_period = '';
             }
-            $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']);
+            $recurring_number_of_payments = ($payments_check[1] === '') ? $payments_check[0] : $order_item['recurring_number_of_payments'];
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
             if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
@@ -1476,7 +1468,11 @@ foreach ($order_items as $order_item) {
             }
         }
 
-        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+        // A cart filled before the limit of one line keeps what was typed
+        // for the pieces above it until the quantity is lowered.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {

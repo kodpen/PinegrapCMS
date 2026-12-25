@@ -63,7 +63,7 @@ function account_blocks_test_run($expr)
 		. "function _sdT(s) { return s; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
-		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
+		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountSubscriptionAddressHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
 		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdAccountReferralHtml', '_sdAccountReferralLinkHtml', '_sdSentenceIsMark') as $fn) {
 		$script .= account_blocks_test_function($source, $fn) . "\n";
 	}
@@ -318,7 +318,7 @@ function account_blocks_test_credit_as_development_printed(array $view)
 			. '<label for="pg_sw_reward_points_convert" class="form-label">'
 			. h(lang(array('string' => 'Reward points: {var:1}', 'vars' => array(pg_format_number($convert['points'], 0))))) . '</label>'
 			. '<div class="input-group" style="max-width: 24rem">'
-			. '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="' . (int) $convert['minimum'] . '" max="' . (int) $convert['points'] . '" step="1" value="' . (int) $convert['points'] . '" required>'
+			. '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' . (int) $convert['points'] . '" required>'
 			. '<button type="submit" class="btn btn-outline-primary">' . h(lang('Convert to store credit')) . '</button>'
 			. '</div>'
 			. '<div class="form-text">' . h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($convert['value_info'], ENT_QUOTES, 'UTF-8'))))) . '</div>'
@@ -434,6 +434,8 @@ function test_account_blocks_subscription_credit_sections_unchanged()
 function test_account_blocks_subscription_credit_parts()
 {
 	$view = pg_subscription_customer_view_rows(account_blocks_test_subscriptions(), '/s/subscription_action.php', '/account', 'tok"x');
+	$view[0]['address'] = 'Delivery address: Ada, Lyon';
+	$view[0]['address_note'] = 'Back to the first one';
 	$old = pg_subscription_customer_view_html($view);
 	$new = account_blocks_test_draw('subscriptions', pg_sw_list_account_subscription_rows(7, $view), array('has_subscriptions' => true));
 	pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), 'subscriptions: the same words');
@@ -908,13 +910,15 @@ function test_account_blocks_twins()
 	pg_assert_same(pg_booking_customer_view_html($view), $drawn[5], 'bookings');
 	pg_assert_same('', $drawn[6], 'no booking');
 
-	$subs = pg_subscription_customer_view_rows(account_blocks_test_subscriptions(), '/s/subscription_action.php', '/account', 'tok');
+	$rows = account_blocks_test_subscriptions();
+	$rows[0]['delivery'] = array('address' => 'Delivery address: Ada <b>, Lyon', 'address_note' => 'Gone & back', 'changeable' => true);
+	$subs = pg_subscription_customer_view_rows($rows, '/s/subscription_action.php', '/account', 'tok');
 	$credit = account_blocks_test_credit_view();
 	$drawn = account_blocks_test_run('[_sdAccountPart("store_credit"), _sdAccountPart("store_credit_convert"), '
 		. '_sdAccountSubscriptionsHtml(' . json_encode($subs) . '), _sdAccountSubscriptionsHtml([]), '
 		. '_sdAccountStoreCreditHtml(' . json_encode($credit['balance_info']) . ', ' . json_encode(pg_credit_account_convert_html($credit['convert'])) . ', '
 		. json_encode($credit['cards']) . '), _sdAccountStoreCreditHtml("x", "", []), '
-		. '["active", "paused", "past_due", "cancelled"].map(_sdAccountSubscriptionActionsHtml)]');
+		. '["active", "paused", "past_due", "cancelled"].map(_sdAccountSubscriptionActionsHtml), _sdAccountSubscriptionAddressHtml("Coffee & Tea")]');
 	pg_assert_same(json_decode(json_encode(pg_acct_part('store_credit')), true), $drawn[0], 'the store credit part');
 	pg_assert_same(array(), $drawn[1], 'the conversion form stays the section\'s');
 	pg_assert_same(pg_subscription_customer_view_html($subs), $drawn[2], 'subscriptions');
@@ -929,6 +933,8 @@ function test_account_blocks_twins()
 		$site = preg_replace('/<input type="hidden"[^>]*>/', '', pg_subscription_customer_actions_html($row, '#', '/account', 'tok'));
 		pg_assert_same($site, $drawn[6][$i], 'the forms of a ' . $status . ' row');
 	}
+	pg_assert_same(preg_replace('/href="[^"]*"/', 'href="#"', pg_subscription_address_account_html(array('changeable' => true), 4, 'Coffee & Tea', '#', '/account', 'tok')),
+		$drawn[7], 'the link to the address form');
 }
 
 // The widget publishes the booking rows with the orders, the starter opens

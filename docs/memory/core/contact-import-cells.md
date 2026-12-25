@@ -20,6 +20,7 @@ module: ecommerce, contact_import
 
 ## Which headings are known?
 - `convert_column_name()` folds the heading with `pg_list_search_fold()` (İ, I, ı are i; lower case), drops spaces, `_` and `-`, then looks in a Turkish map (Ad, Soyad, E-posta, Şirket, Unvan, Cep Telefonu, İş Telefonu, Adres, Şehir/İlçe = city, İl = state, Posta Kodu, Ülke, Açıklama/Not, İleti İzni, Üye Kimliği, Bitiş Tarihi, …) and then the English names (#5332).
+- What neither list knows goes to `pg_contact_import_heading()` (`includes/fn/contact_import.php`): a lead scanner's English (Given name, Surname, Telephone, Postcode, Town) and German, French and Spanish, without case, accents or signs. Import Users asks it too. "Name" beside "Vorname" is the surname (`pg_contact_import_columns()`). Before, a German scanner's file made contacts with no name.
 - The file box takes `accept=".csv,.txt,text/csv"` and a hint says the first row names the columns, an export imports as it is, and which headings are known.
 
 Related: docs/memory/core/export-import-columns.md

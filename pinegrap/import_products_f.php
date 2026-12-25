@@ -58,6 +58,30 @@ function pg_products_import_read_row($handle, $separator)
     return fgetcsv($handle, 0, $separator, '"', '\\');
 }
 
+// Whether an uploaded CSV file writes its prices with a decimal comma
+// (pg_products_import_comma_prices()). Reads the rows below the header once and
+// leaves the handle where it was.
+function pg_products_import_file_comma($handle, $separator, $money_positions)
+{
+    $start = ftell($handle);
+
+    if (($start === false) || !$money_positions) {
+        return false;
+    }
+
+    $cells = (function () use ($handle, $separator, $money_positions) {
+        while ($row = pg_products_import_read_row($handle, $separator)) {
+            foreach ($money_positions as $position) {
+                yield (string) ($row[$position] ?? '');
+            }
+        }
+    })();
+    $comma = pg_products_import_comma_prices($cells);
+    fseek($handle, $start);
+
+    return $comma;
+}
+
 // Write one row of a converted spreadsheet for pg_products_import_read_row():
 // a cell ending in a backslash keeps its closing quote
 // (pg_sheet_import_csv_line(), includes/fn/sheet_import.php). fputcsv() left
@@ -116,7 +140,7 @@ function pg_products_import_flag_columns()
         'recurring_profile_disabled_perform_actions',
         'recurring_profile_disabled_expire_membership',
         'recurring_profile_disabled_revoke_private_access',
-        'recurring_profile_disabled_email', 'grant_private_access',
+        'recurring_profile_disabled_email', 'grant_private_access', 'access_when_paid',
         'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
         'add_comment', 'add_comment_only_for_submit_form_update');
 }
@@ -182,12 +206,15 @@ function pg_products_import_flag_row($row, $positions)
     return $row;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
 // What a row's image_name cell writes: 'cell' ('' leaves the stored picture)
 // and 'problem' ('' or why it is named in the result). A product's picture is
 // the name of a file of the site, so
 // - this site's own address of a file is read as that file's name;
 // - an address on another site is never written ('address'): every page would
-//   ask this site for it and show a broken picture;
+//   ask this site for it and show a broken picture; the file it is fetched
+//   into is (pg_products_import_picture_row());
 // - a name no file has ('missing') leaves a picture that works, and is stored
 //   on a product without one, whose file may be uploaded after the import.
 // $stored is the product's picture, $base the site's address, $exists
@@ -196,9 +223,7 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
 {
     $cell = trim((string) $cell);
 
-    if (($cell !== '') && ($base !== '') && (strpos($cell, $base) === 0)) {
-        $cell = rawurldecode(substr($cell, strlen($base)));
-    }
+    $cell = pg_product_picture_own_name($cell, $base);
 
     if ($cell === '') {
         return array('cell' => '', 'problem' => '');
@@ -233,6 +258,54 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
     $keeps = ($stored !== '') && call_user_func($exists, $stored);
 
     return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
+// pg_products_import_picture_cell(), with an address on another site made a
+// file: 'url' is the address to fetch after the row is written ('' for none).
+// The address the product is stored with stays as it is, and one that was
+// fetched before is the file it became. $ready is
+// pg_product_picture_fetch_ready(), $fetched answers address => file name
+// (pg_product_pictures_fetched()).
+function pg_products_import_picture_row($cell, $stored, $base, $exists, $ready, $fetched)
+{
+    $read = pg_products_import_picture_cell($cell, $stored, $base, $exists) + array('url' => '');
+
+    if ($read['problem'] !== 'address') {
+        return $read;
+    }
+
+    $url = pg_product_picture_fetch_address($cell);
+
+    if (($url !== '') && ($url === pg_product_picture_fetch_address($stored))) {
+        return array('cell' => '', 'problem' => '', 'url' => '');
+    }
+
+    if (($url === '') || !$ready) {
+        return $read;
+    }
+
+    $names = call_user_func($fetched, array($url));
+
+    return isset($names[$url])
+        ? array('cell' => $names[$url], 'problem' => '', 'url' => '')
+        : array('cell' => '', 'problem' => '', 'url' => $url);
+}
+
+// After a row was written: its address goes on the waiting list, in the place
+// of the main picture with the gallery behind it; a file named instead takes
+// the product off the list. $picture is pg_products_import_picture_row().
+// Whether an address waits now.
+function pg_products_import_picture_after($product_id, $picture, $user_id)
+{
+    if (($picture['url'] === '') && ($picture['cell'] === '')) {
+        return false;
+    }
+
+    $slots = ($picture['url'] === '') ? array() : array_merge(
+        array(array('url' => $picture['url'])),
+        pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+
+    return pg_product_picture_fetch_queue($product_id, $slots, $user_id) && ($picture['url'] !== '');
 }
 
 // Takes a product's new main picture out of its other pictures: named in the

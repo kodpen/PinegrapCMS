@@ -685,6 +685,25 @@ function pg_list_search_filled($where)
 }
 
 /**
+ * The condition that a visitor's search text stands in a column, for a query
+ * built as text. I, İ, ı and i are one letter, as in the shop's search
+ * (pg_catalog_search_condition()): "ışık" and "ISIK" find "Işık". Folding
+ * only adds matches, so it runs whatever the site's language. Pure apart
+ * from e() when $charset is given.
+ *
+ * @param string      $column  SQL expression, written into the query as it is
+ * @param string      $query   as typed
+ * @param string|null $charset null asks pg_list_search_connection_charset()
+ * @return string '(…)'
+ */
+function pg_list_search_text_sql($column, $query, $charset = null)
+{
+    $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
+
+    return pg_list_search_filled(pg_list_search_where(array((string) $query), array((string) $column), array(), $charset));
+}
+
+/**
  * The search condition of a list: every word must be found in one of the
  * columns, or name one of the labels a column shows for a stored value (a
  * role number shown as "Manager"). Answers '' and no values when there is
@@ -724,6 +743,8 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
     foreach ((array) $terms as $term) {
         $term = (string) $term;
         $alternatives = array();
+        // An address with a domain like 例え.jp is stored in its xn-- form.
+        $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
             if (is_array($column) && !isset($column['term'])) {
@@ -755,6 +776,11 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // COLLATE alone, so a numeric or utf8 (mb3) expression takes it too.
             $alternatives[] = $column . ' LIKE ?';
             $params[] = pg_list_like_pattern($column_term);
+
+            if ($plain && ($address !== '') && ((strpos($address, '@') !== false) || (stripos($column, 'mail') !== false))) {
+                $alternatives[] = $column . ' LIKE ?';
+                $params[] = pg_list_like_pattern($address);
+            }
 
             if ($plain && ($turkish !== '') && preg_match('/[Iı]/u', $column_term)) {
                 $alternatives[] = 'CONVERT(' . $column . ' USING ' . $turkish . ') COLLATE ' . $turkish . '_turkish_ci LIKE ?';

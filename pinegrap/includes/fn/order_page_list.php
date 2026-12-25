@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
 
 /**
  * Who may read the list: the same right the screen asks for
@@ -42,7 +43,7 @@ function pg_order_page_list_allowed($user)
 function pg_order_page_list_state($state)
 {
     $state = is_array($state) ? $state : array();
-    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles');
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles', 'card_data');
 
     if (!empty($state['advanced_filters'])) {
         $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
@@ -437,6 +438,14 @@ function pg_order_page_list_filter(array $state, $user)
     $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
     $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
 
+    // The orders that need only their card's last four digits, as System
+    // Status links to them; read for whoever may see card data.
+    $filter['card_data'] = pg_order_card_data_filter_on($state, $user);
+
+    if ($filter['card_data']) {
+        $filter['where'] .= ' AND ' . pg_order_card_data_kept_where();
+    }
+
     // An open order nobody put a line in is no cart: on no status, and in no
     // count of what the filters hide.
     $filter['where'] .= ' AND ' . pg_order_cart_lines_sql();
@@ -799,7 +808,7 @@ function pg_order_page_list_row(array $row, array $context)
         $cancel = '<li><button type="button" class="menu-item fg-emphasis-danger pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '"><i class="bi bi-x-octagon me-3" aria-hidden="true"></i>' . h(lang('Cancel Order')) . '</button></li>';
     }
 
-    $output_customer = pg_order_list_customer_text($row['billing_first_name'], $row['billing_last_name'], $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
+    $output_customer = pg_order_list_customer_text($row['billing_first_name'], $row['billing_last_name'], $row['billing_company'], $row['contact_first_name'], $row['contact_last_name'], $row['billing_country'] ?? '');
 
     // An unfinished order has no number yet: its link is named by the
     // customer, else by the id.
@@ -846,7 +855,7 @@ function pg_order_page_list_row(array $row, array $context)
 /** The columns the rows are drawn from. */
 function pg_order_page_list_select($paid_known)
 {
-    return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
+    return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_country, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
         . ' orders.status, orders.payment_method, orders.transaction_id, ' . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate, ' : '')
         . ($paid_known ? 'orders.paid_at, ' : '0 AS paid_at, ')
         . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ', '

@@ -720,20 +720,29 @@ function pg_payment_notify_refund_known($answer, $order)
  * @param array $outcome pg_payment_notify_outcome()
  * @param array $answer  pg_payment_answer() of notify(), status refunded
  * @param array $order   pg_payment_notify_order()
+ * @param array|null $back pg_order_auto_receipt_back(): what the till of the
+ *                       order's automatic receipt gave back for this message
  * @return array the outcome
  */
-function pg_payment_notify_elsewhere($outcome, $answer, $order)
+function pg_payment_notify_elsewhere($outcome, $answer, $order, $back = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
+    // The till paid it out, now or at an earlier message: the ERP knows.
+    $known = is_array($back) && (!empty($back['done']) || (($back['skipped'] ?? '') === 'nothing'));
 
     // A message without an amount says a refund and not how much: the whole
     // order is looked at.
     $amount = is_numeric($answer['amount'] ?? null) ? (int) $answer['amount'] : (int) round((float) $order['total']);
-    $elsewhere = pg_refund_elsewhere((int) $order['id'], $amount - (int) round((float) ($order['refunded_amount'] ?? 0)));
+    $elsewhere = $known ? pg_refund_elsewhere_gone((int) $order['id'], true)
+        : pg_refund_elsewhere((int) $order['id'], $amount - (int) round((float) ($order['refunded_amount'] ?? 0)));
 
     if ($elsewhere['amount'] > 0) {
-        $said = ' ' . pg_staff_lang(function () use ($elsewhere) {
-            return pg_refund_elsewhere_text($elsewhere);
+        $said = ' ' . pg_staff_lang(function () use ($elsewhere, $known) {
+            // Nothing is taken off by itself. The note with its button stands
+            // on the invoice once the ERP knows that the money went out.
+            return pg_refund_elsewhere_text($elsewhere, false) . ' '
+                . ($known ? lang('The payment to the customer is recorded in the ERP; the invoice and the account show a note about this money.') : lang('The payment to the customer has to be recorded on the order\'s "Invoice and delivery documents" card; the invoice and the account then show a note about this money.'));
         });
         $outcome['alert'] .= $said;
 
@@ -1035,7 +1044,7 @@ function pg_payment_callback_receive()
             $answer['amount'] = 0;
         }
 
-        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
+        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'card_last4' => $answer['card_last4'], 'card_exp_month' => $answer['card_exp_month'], 'card_exp_year' => $answer['card_exp_year'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
 
         if ($completion['status'] === 'completed') {
             // The visitor may never come back from the payment page: the
@@ -1043,7 +1052,11 @@ function pg_payment_callback_receive()
             // the card the message carries.
             pg_subscription_checkout_record((int) $order['id'], $key, $answer);
             $outcome['status'] = 'completed';
-            $outcome['log'] = array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], 'completed', array('number' => $completion['order_number'])));
+            // The driver's further lines (a saved card whose digits could not
+            // be read) go with it.
+            $outcome['log'] = array_merge(
+                array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], 'completed', array('number' => $completion['order_number']))),
+                array_slice($answer['log'], 1));
         } elseif ($completion['status'] === 'nothing') {
             $outcome['status'] = 'nothing';
             $outcome['log'] = array();
@@ -1065,25 +1078,34 @@ function pg_payment_callback_receive()
         }
     }
 
+    $back = null;
+
+    // A refund made on the service's own screen is not on the order, but the
+    // money left the till all the same. The message counts everything
+    // refunded on the payment so far.
+    if (($answer['status'] === 'refunded') && is_array($order) && in_array($outcome['status'], array('alerted', 'nothing'), true)) {
+        $back = pg_order_auto_receipt_back((int) $order['id'], (int) $answer['amount']);
+    }
+
     // A refund the store did not make has happened already: when part of its
-    // money pays another invoice, the line and the alert say which.
+    // money pays another invoice, the line and the alert say which. After the
+    // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
-        $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order);
+        $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }
 
     foreach ($outcome['log'] as $line) {
         log_activity($line, 'SYSTEM');
     }
 
-    if ($outcome['mark_paid']) {
-        pg_order_mark_paid((int) $order['id'], 0);
+    // Made on the service's own screen, it is not on the order; the staff of a
+    // booking whose whole deposit went back that way are told.
+    if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        pg_booking_deposit_order_refunded((int) $order['id'], (int) $answer['amount']);
     }
 
-    // A refund made on the service's own screen is not on the order, but the
-    // money left the till all the same. The message counts everything
-    // refunded on the payment so far.
-    if (($answer['status'] === 'refunded') && is_array($order) && in_array($outcome['status'], array('alerted', 'nothing'), true)) {
-        pg_order_auto_receipt_back((int) $order['id'], (int) $answer['amount']);
+    if ($outcome['mark_paid']) {
+        pg_order_mark_paid((int) $order['id'], 0);
     }
 
     if ($outcome['alert'] !== '') {

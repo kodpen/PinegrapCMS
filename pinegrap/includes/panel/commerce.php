@@ -494,6 +494,9 @@ function pg_panel_get_product($request, $action)
                 gtin,
                 brand,
                 weight,
+                length,
+                width,
+                height,
                 shippable,
                 taxable,
                 reward_points,
@@ -682,10 +685,9 @@ function pg_panel_get_product($request, $action)
     // detail page path.
     $_pg_addr = (string)($product['address_name'] ?? '');
 
-    // The weight in the site's Units choice, as the page's own bindings print
-    // it: the variant chooser writes both over them.
-    $product['weight_with_unit'] = pg_sw_entity_measure($product['weight'], 'weight', true);
-    $product['weight'] = pg_sw_entity_measure($product['weight'], 'weight');
+    // The weight and the sizes in the site's Units choice, as the page's own
+    // bindings print them: the variant chooser writes them over those.
+    $product = array_merge($product, pg_sw_entity_variant_measures($product));
 
     $product['price']           = number_format($_pg_price_dec, 2, '.', '');
     $product['price_cents']     = $_pg_price_cents;
@@ -781,7 +783,7 @@ function pg_panel_eo_tax_totals($request, $action)
 
     // The lines as the page's render reads them for its totals.
     $items = db_items(
-        "SELECT oi.price, oi.quantity, oi.tax_total,
+        "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total,
                 " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
                 p.shippable, p.gift_card, p.recurring, p.start AS recurring_start_days,
                 p.selection_type, oi.recurring_start_date
@@ -873,15 +875,25 @@ function pg_panel_update_product_group_status($request, $action)
     validate_ecommerce_access($user);
 
     require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    // The switch takes any other word for off, so this does too.
+    $going_off = ($request['status'] != 'enabled') ? pg_product_groups_going_off(array($request['id'])) : array();
 
     $items = update_product_group_status(array(
         'id' => $request['id'],
         'status' => $request['status']
     ));
 
+    // Its products that go on being sold: one sentence for the group, plain
+    // and with its links, '' when there is nothing to say.
+    $off_sale_facts = pg_products_switched_off_facts_named($going_off);
+
     $response = array(
         'status' => 'success',
-        'items' => $items
+        'items' => $items,
+        'message' => pg_product_off_sale_sentence($off_sale_facts, false),
+        'message_html' => pg_product_off_sale_sentence($off_sale_facts)
     );
 
     echo encode_json($response);

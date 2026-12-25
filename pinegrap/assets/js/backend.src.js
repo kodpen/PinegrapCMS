@@ -210,14 +210,18 @@ window.pgLicenseKeyMask = function () {
     };
 };
 
-// Folds text for the panel's live filters: lowercase, then the dot that
-// toLowerCase() leaves on a capital İ (i + U+0307) removed and ı, ğ, ü, ş, ö,
-// ç folded to their plain letters, so "ist" finds "İstanbul" and "cerez"
-// finds "Çerez". String() first: a stray number must not stop a filter.
+// Folds text for the panel's live filters: lowercase, the marks of every
+// alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
+// U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
+// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
-    return String(s).toLowerCase().replace(/\u0307/g, '')
-        .replace(/\u011f/g, 'g').replace(/\u00fc/g, 'u').replace(/\u015f/g, 's')
-        .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
+    s = String(s).toLowerCase();
+    // The marks off (NFD), then composed again so that a Korean syllable,
+    // which NFD takes apart, is one letter as before.
+    s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
+
+    // The dotless i is no letter with a mark.
+    return s.replace(/\u0131/g, 'i');
 };
 
 // The line a search box shows when a request fails (assets/js/
@@ -5021,6 +5025,7 @@ function get_notifications(keep_place) {
 
         // Four skeleton rows under a heading stand where the list will be.
         pgBellState = 'loading';
+        pgBellOpening = true;
         pg_bell_filter_apply();
         notifications_body.prepend(pg_bell_skeleton());
     }
@@ -5123,6 +5128,12 @@ function get_notifications(keep_place) {
                     restore_place();
                 } else {
                     scroll_area.scrollTop(0);
+                }
+                // The unread poll can redraw the list while the opening's
+                // own load is on its way, and only the later one is drawn.
+                if (pgBellOpening) {
+                    pgBellOpening = false;
+                    pg_bell_chip_in_sight();
                 }
             } else {
                 // No row at all: pg_bell_filter_apply() shows the empty state.
@@ -5397,6 +5408,9 @@ var pgBellFilters = ['all', 'shop', 'erp', 'content', 'team', 'system'];
 var pgBellViews = ['all', 'unread', 'ask'];
 pg_bell_kept_upgrade();
 var pgBellFilter = pg_bell_filter_kept();
+// A list the reader opened is not drawn yet; its chosen chip is then put in
+// sight (pg_bell_chip_in_sight()).
+var pgBellOpening = false;
 var pgBellView = pg_bell_view_kept();
 var pgBellSearch = '';
 // The folded runs the reader opened, kept across the unread poll's redraw.
@@ -5468,6 +5482,29 @@ function pg_bell_view_kept() {
     var kept = String(pg_bell_store_get('pg-bell-view') || 'all');
 
     return (pgBellViews.indexOf(kept) > -1) ? kept : 'all';
+}
+
+// How far a line that scrolls sideways has to be scrolled for one of its
+// items to stand whole in it: 0 while it does, the start of an item wider
+// than the line first. Pure; the edges are those of the screen, so it holds
+// for a line that runs from right to left too.
+function pg_bell_scroll_by(line, item) {
+    if (item.left < line.left) {
+        return Math.floor(item.left - line.left);
+    }
+
+    return (item.right > line.right) ? Math.ceil(Math.min(item.right - line.right, item.left - line.left)) : 0;
+}
+
+// The chosen module chip stands in sight when the drawer opens: a chip kept
+// from the last visit can be past the end of the line on a phone.
+function pg_bell_chip_in_sight() {
+    var line = document.querySelector('#notifications .pg-bell-chips');
+    var chip = line ? line.querySelector('[data-pg-bell-filter][aria-pressed="true"]') : null;
+
+    if (chip) {
+        line.scrollLeft += pg_bell_scroll_by(line.getBoundingClientRect(), chip.getBoundingClientRect());
+    }
 }
 
 // Text made comparable for the search: lower case, with the dotted and
@@ -7400,6 +7437,7 @@ function change_email_campaign_profile_action() {
     $('#schedule_base').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
+    $('#shipment_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
     $('#credit_fields_row').removeClass('show');
     $('#access_fields_row').removeClass('show');
@@ -7458,6 +7496,12 @@ function change_email_campaign_profile_action() {
         case 'subscription_cancelled':
         case 'subscription_price_changed':
             $('#subscription_fields_row').addClass('show');
+            $('#standard_schedule_period_and_base').addClass('show');
+            break;
+
+        case 'order_shipped':
+        case 'order_delivered':
+            $('#shipment_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
             break;
 
@@ -10127,14 +10171,50 @@ function initSettingsAnchors() {
 //   { sel, min, max }            → dynamic mode: counter div auto-created after each input (id = "seo_c_" + input.id)
 //   { sel, counterId, min, max } → static mode:  uses a pre-existing div with the given counterId
 //
+// The wide letters, code points and ranges in hexadecimal: East Asian Width W
+// or F of Unicode 17.0.0. The same list as pg_seo_wide_letters()
+// (includes/fn/seo.php).
+var PG_SEO_WIDE =
+    '1100-115F 231A-231B 2329-232A 23E9-23EC 23F0 23F3 25FD-25FE 2614-2615 2630-2637 2648-2653 267F ' +
+    '268A-268F 2693 26A1 26AA-26AB 26BD-26BE 26C4-26C5 26CE 26D4 26EA 26F2-26F3 26F5 26FA 26FD 2705 ' +
+    '270A-270B 2728 274C 274E 2753-2755 2757 2795-2797 27B0 27BF 2B1B-2B1C 2B50 2B55 2E80-2E99 2E9B-2EF3 ' +
+    '2F00-2FD5 2FF0-303E 3041-3096 3099-30FF 3105-312F 3131-318E 3190-31E5 31EF-321E 3220-3247 3250-A48C ' +
+    'A490-A4C6 A960-A97C AC00-D7A3 F900-FAFF FE10-FE19 FE30-FE52 FE54-FE66 FE68-FE6B FF01-FF60 FFE0-FFE6 ' +
+    '16FE0-16FE4 16FF0-16FF6 17000-18CD5 18CFF-18D1E 18D80-18DF2 1AFF0-1AFF3 1AFF5-1AFFB 1AFFD-1AFFE ' +
+    '1B000-1B122 1B132 1B150-1B152 1B155 1B164-1B167 1B170-1B2FB 1D300-1D356 1D360-1D376 1F004 1F0CF ' +
+    '1F18E 1F191-1F19A 1F200-1F202 1F210-1F23B 1F240-1F248 1F250-1F251 1F260-1F265 1F300-1F320 ' +
+    '1F32D-1F335 1F337-1F37C 1F37E-1F393 1F3A0-1F3CA 1F3CF-1F3D3 1F3E0-1F3F0 1F3F4 1F3F8-1F43E 1F440 ' +
+    '1F442-1F4FC 1F4FF-1F53D 1F54B-1F54E 1F550-1F567 1F57A 1F595-1F596 1F5A4 1F5FB-1F64F 1F680-1F6C5 ' +
+    '1F6CC 1F6D0-1F6D2 1F6D5-1F6D8 1F6DC-1F6DF 1F6EB-1F6EC 1F6F4-1F6FC 1F7E0-1F7EB 1F7F0 1F90C-1F93A ' +
+    '1F93C-1F945 1F947-1F9FF 1FA70-1FA7C 1FA80-1FA8A 1FA8E-1FAC6 1FAC8 1FACD-1FADC 1FADF-1FAEA ' +
+    '1FAEF-1FAF8 20000-2FFFD 30000-3FFFD';
+
 // Length of a title or description as the SEO score measures it
-// (pg_seo_normalize_entity() trims, then mb_strlen()): PHP's trim() set is
-// removed from both ends and a character outside the BMP counts once.
+// (pg_seo_normalize_entity() trims, then pg_seo_text_length()): PHP's trim()
+// set is removed from both ends, a character outside the BMP counts once and
+// a wide letter twice.
 function pgSeoMeasuredLength(value) {
-    return String(value == null ? "" : value)
-        .replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, "")
-        .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "_")
-        .length;
+    var letters = pgSeoLetters(value);
+
+    return letters.length + letters.filter(pgSeoIsWide).length;
+}
+
+function pgSeoLetters(value) {
+    return Array.from(String(value == null ? "" : value).replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, ""));
+}
+
+function pgSeoIsWide(letter) {
+    pgSeoIsWide.ranges = pgSeoIsWide.ranges || PG_SEO_WIDE.split(' ').map(function (range) {
+        var ends = range.split('-');
+        return [parseInt(ends[0], 16), parseInt(ends[1] || ends[0], 16)];
+    });
+
+    var code = letter.codePointAt(0);
+
+    // Every wide letter stands past U+1100: Latin text is not searched.
+    return code >= 0x1100 && pgSeoIsWide.ranges.some(function (range) {
+        return code >= range[0] && code <= range[1];
+    });
 }
 
 function initSeoCounters(rules) {
@@ -10166,6 +10246,11 @@ function initSeoCounters(rules) {
         else if (len <= max) { cls = "success"; icon = " \u2713"; said = range(pgLang('{var:1} characters, good length. Aim for {var:2} to {var:3}.')); }
         else if (len <= max + 10) { cls = "warning"; icon = " \u2193"; said = range(pgLang('{var:1} characters, too long. Aim for {var:2} to {var:3}.')); }
         else { cls = "danger"; icon = " \u2717"; said = range(pgLang('{var:1} characters, too long. Aim for {var:2} to {var:3}.')); }
+        // Why the count is higher than the letters typed.
+        var wide = pgSeoLetters($input.val()).some(pgSeoIsWide)
+            ? pgLang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.') : "";
+        said += wide ? " " + wide : "";
+        var wideNote = wide ? "<span class='pg-text-meta fg-secondary w-100' aria-hidden='true'>" + h(wide) + "</span>" : "";
         if (words) {
             // In words, as Site Settings > SEO draws it: "52 characters ·
             // 50 to 60 reads best", the count in the state's colour.
@@ -10174,7 +10259,8 @@ function initSeoCounters(rules) {
                 "<b class='fg-" + cls + " fw-medium'>" + h(pgLang('{var:1} characters').replace("{var:1}", len)) + "</b> \u00b7 " +
                 h(pgLang('{var:1} to {var:2} reads best').replace("{var:1}", min).replace("{var:2}", max)) +
                 "</span>" +
-                "<span class='visually-hidden'>" + h(said) + "</span>"
+                "<span class='visually-hidden'>" + h(said) + "</span>" +
+                (wide ? "<div>" + wideNote + "</div>" : "")
             );
             return;
         }
@@ -10186,8 +10272,8 @@ function initSeoCounters(rules) {
             "<span class='visually-hidden'>" + h(said) + "</span>" +
             "<div class='progress flex-grow-1' style='height:3px' aria-hidden='true'>" +
             "<div class='progress-bar bg-" + cls + "' style='width:" + pct + "%;transition:width .15s'></div>" +
-            "</div>"
-        );
+            "</div>" + wideNote
+        ).toggleClass("flex-wrap", wide !== "");
     }
 
     rules.forEach(function (r) {

@@ -339,7 +339,7 @@ function pg_email_preferences_signature($email_address, $contact_id = 0)
         return '';
     }
 
-    $address = strtolower(trim((string) $email_address));
+    $address = strtolower(pg_email_one_spelling(trim((string) $email_address)));
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
@@ -1554,9 +1554,8 @@ function pg_mail_merge_contact_fields($contact)
         return trim((string) $contact[$key]);
     };
 
-    $name = ($part('nickname') !== '') ? $part('nickname') : trim($part('salutation')
-        . (($part('first_name') !== '') ? ' ' . $part('first_name') : '')
-        . (($part('last_name') !== '') ? ' ' . $part('last_name') : '')
+    $name = ($part('nickname') !== '') ? $part('nickname') : trim(pg_person_name($contact['first_name'], $contact['last_name'],
+        $contact['business_country'] ?? '', $contact['salutation'])
         . (($part('suffix') !== '') ? ', ' . $part('suffix') : ''));
 
     return array(
@@ -1623,6 +1622,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
+// subject: A closure that is given a profile's subject and returns the one to fill in, for a
+// built-in subject that says more in this one mail (pg_booking_mail_subject()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1645,6 +1646,7 @@ function pg_auto_campaigns_write($properties)
     $properties = $properties + array(
         'action_item_id'                   => '',
         'campaign_item_id'                 => null,
+        'subject'                          => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1754,6 +1756,8 @@ function pg_auto_campaigns_write($properties)
         ORDER BY email_campaign_profiles.name ASC");
     // Loop through the profiles in order to create auto email campaigns.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
+        // The profile's words in the order's language, before a field is filled in.
+        $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {
@@ -1763,7 +1767,7 @@ function pg_auto_campaigns_write($properties)
         if ($email_campaign_profile['purpose'] == 'commercial' and $group_opted_out) {
             continue;
         }
-        $subject = $email_campaign_profile['subject'];
+        $subject = $properties['subject'] ? $properties['subject']($email_campaign_profile['subject']) : $email_campaign_profile['subject'];
         // If there are mail-merge fields, then replace in subject.
         if ($fields) {
             $subject = replace_variables(array(

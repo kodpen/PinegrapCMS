@@ -9,12 +9,11 @@ description: Columns of 2026.11.0 on orders, order reports, form list views, sto
 | `orders.erp_invoiced_outside` | 444 | an order invoiced outside Pinegrap leaves Invoice an Order (PR #19568) |
 | table `form_old_file` | 458 | the old address of a record's replaced picture leads to the new one (issue #19358) |
 | `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the level `offer` (PR #19038); `payment_driver` is offered once the columns can keep it |
-| `stock_locations.closed_to_sale`, `order_return_items.fit_quantity` and `fit_location_id` | 454 | a location for damaged goods, and how much of a return came back fit for sale |
 | `form_list_view_pages.order_by_1_standard_field` to `_3`, `form_list_view_filters.standard_field` as VARCHAR(40) | 468 | the order by stars; the check stands already (`ui/form-list-view-field-columns.md`) |
 
 ## What do the jobs have to do?
 - They read the column behind `pg_schema_has()` and leave the migration file and `baseline.sql` alone.
-- A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
+- A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, the `CREATE TABLE` that holds it too (`open-version-creates-last-shape.md`), `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
 
 ## Why do the three columns of `orders` not share one ALTER?
 - Where the server adds a column in place they take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.

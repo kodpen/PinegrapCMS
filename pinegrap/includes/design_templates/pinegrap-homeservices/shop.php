@@ -100,7 +100,7 @@ $shop_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not think about it each year?'), 'phs-display h6 mb-1'),
-                                $para(lang('Choose Home Care Plan, Renewed Yearly: your card is charged once a year and the plan carries on until you cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose Home Care Plan, Renewed Yearly: you pay once a year and the plan carries on until you cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('hs-yearly-renewal', lang('subscription, auto-renew, yearly payment, cancel'))),
                     ), '', '6'),
@@ -180,6 +180,7 @@ $plan_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($v['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),

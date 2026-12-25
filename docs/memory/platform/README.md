@@ -33,10 +33,12 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
 - `cookie-consent-*`: 7 files.
+- `encryption-key-*`: 6 files.
 - `file-manager-*`: 6 files.
 - `get-file-*`: 7 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
+- `install-region-*`: 6 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
 - `new-site-*`: 6 files.

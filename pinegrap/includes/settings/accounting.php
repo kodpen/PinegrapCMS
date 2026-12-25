@@ -122,6 +122,8 @@ if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
     $accounting_walkin_name = (string) $accounting_walkin_title;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
         <div class="card">
@@ -138,7 +140,8 @@ $accounting_parts['erp-sales'] = array('html' => '
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
                     ), lang('Product prices are kept without tax and the amount charged is the same.'))
-                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.'))) . '
+                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')))
+                    . pg_cash_rounding_setting() . '
                 </div>
             </div>
         </div>
@@ -186,7 +189,8 @@ $accounting_parts['erp-orders'] = array('html' => '
                         array('value' => '', 'label' => lang('By the store\'s country'), 'line' => lang('Untaxed in the United States, included everywhere else.'), 'on' => $erp_shipping_tax === ''),
                         array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Included in the amount charged, at the rate of the goods'), lang('The tax is taken out of the amount charged; the invoice total stays the same.'), lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.')), 'on' => $erp_shipping_tax === 'included'),
                         array('value' => 'none', 'label' => lang('Not taxed'), 'line' => lang('The charge is written on the invoice without tax.'), 'on' => $erp_shipping_tax === 'none'),
-                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')) . '
+                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')
+                        . ' ' . lang('Where they hold tax, a buyer who pays none (tax-exempt, reverse charge, or delivered outside your tax area) pays them without it. Before version 2026.11.0 such a buyer paid the full amount.')) . '
                 </div>
             </div>
         </div>

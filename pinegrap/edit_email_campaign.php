@@ -21,6 +21,7 @@ require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(dirname(__FILE__) . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
@@ -130,6 +131,12 @@ if ($_POST) {
         $new_status = pg_email_campaign_kept_status($posted_status, $_POST['status_was'] ?? null, $status);
         $status_moved = ($new_status !== $posted_status);
         $new_purpose = pg_email_campaign_allowed_value('purpose', $_POST['purpose'] ?? null);
+
+        foreach (array('from_email_address', 'reply_email_address', 'bcc_email_address') as $address_field) {
+            if (is_string($_POST[$address_field] ?? null)) {
+                $_POST[$address_field] = pg_email_address_pasted(trim($_POST[$address_field]));
+            }
+        }
 
         $checked_fields = array(
             'subject' => $_POST['subject'] ?? '',
@@ -259,6 +266,14 @@ if (!$_POST || $refusals) {
         ));
     }
     
+    // A campaign that reached somebody and is not going out: New Campaign
+    // opens with its people chosen.
+    if (pg_email_campaign_got_id($user, $id) > 0) {
+        $output_button_bar .= pg_screen_toolbar(array(
+            'secondary' => array(array('label' => lang('Send a correction'), 'url' => 'add_email_campaign.php?got_campaign_id=' . $id, 'icon' => 'bi-envelope-exclamation')),
+        ));
+    }
+
     // A campaign held for being more than a day late asks what to do with it.
     $held = pg_email_campaign_held(array('id' => $id, 'type' => $type, 'status' => $status, 'start_time' => $start_time), time());
 
@@ -541,13 +556,27 @@ if (!$_POST || $refusals) {
             
             // if an entered e-mail address was found, then prepare to output it
             if (mysqli_num_rows($result) > 0) {
-                $row = mysqli_fetch_assoc($result);
-                $output_entered_email_address = h($row['email_address']);
-                
+                // More than one when the people of a campaign that had a typed
+                // address were taken.
+                $entered_email_addresses = array();
+
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $entered_email_addresses[] = h($row['email_address']);
+                }
+
+                $output_entered_email_address = implode(', ', $entered_email_addresses);
+
             // else an entered e-mail address was not found, so prepare to output notice
             } else {
                 $output_entered_email_address = '[' . lang('None') . ']';
             }
+
+            // The campaign whose people were taken as recipients, when one was.
+            $made_for = db_item("SELECT action, action_item_id FROM email_campaigns WHERE id = '" . (int) $id . "'");
+            $got_source_id = pg_email_campaign_got_source($made_for['action'] ?? '', $made_for['action_item_id'] ?? 0);
+            $output_got_row = ($got_source_id > 0)
+                ? pg_email_campaign_value_row('violet', 'bi-envelope-check', lang('People who got a campaign'), pg_email_campaign_got_source_html($got_source_id, $user))
+                : '';
 
             // The recipients are fixed once the campaign is created: the look's
             // alert says so, and each list is a value row (Design examples ›
@@ -558,6 +587,7 @@ if (!$_POST || $refusals) {
                     <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The recipients were picked when the campaign was created. A contact added to an included group since then does not get it, and one added to an excluded group since then still does.')) . '</div>
                     <div class="pg-card-inner">
                         ' . pg_email_campaign_value_row('teal', 'bi-people', lang('Include'), $output_included_contact_groups) . '
+                        ' . $output_got_row . '
                         ' . pg_email_campaign_value_row('amber', 'bi-person-dash', lang('Exclude'), $output_excluded_contact_groups) . '
                         ' . pg_email_campaign_value_row('blue', 'bi-envelope', lang('Also send message to the following e-mail address'), $output_entered_email_address) . '
                     </div>

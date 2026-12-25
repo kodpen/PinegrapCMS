@@ -80,6 +80,13 @@ function add_to_cart($request) {
         WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
 
     if ($stock_row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        $form_refusal = pg_product_form_add_refusal($product_id, $quantity);
+
+        if ($form_refusal !== '') {
+            return error_response(h($form_refusal));
+        }
+
         $stock_refusal = pg_cart_add_stock_refusal($stock_row, $quantity);
 
         if ($stock_refusal === 'unavailable') {
@@ -88,6 +95,13 @@ function add_to_cart($request) {
 
         if ($stock_refusal === 'short') {
             return error_response(lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $stock_row['inventory_quantity']))));
+        }
+
+        // A pre-order takes no more than its limit.
+        $preorder_refusal = pg_preorder_add_refusal($product_id, $quantity);
+
+        if ($preorder_refusal !== '') {
+            return error_response($preorder_refusal);
         }
     }
 
@@ -122,9 +136,11 @@ function add_to_cart($request) {
 
         $message = lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.');
 
-        // A gift card line over its unit limit is refused with its own error.
-        if (pg_gift_card_quantity_refusal_take()) {
-            $message = pg_gift_card_line_quantity_error();
+        // A line over its quantity limit is refused with its own error.
+        $quantity_refusal = pg_line_quantity_refusal_take();
+
+        if ($quantity_refusal !== '') {
+            $message = h($quantity_refusal);
         }
 
         if ($form) {

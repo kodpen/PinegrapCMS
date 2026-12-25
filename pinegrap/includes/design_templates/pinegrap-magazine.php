@@ -2295,7 +2295,7 @@ $plans = array(
         'perks'  => array(
             lang('Every story stays free to read, for you and for everyone'),
             lang('Independent long reads, essays and photography, paid for by readers'),
-            lang('Pause, cancel or change your card in My Account'),
+            lang('Pause or cancel in My Account'),
         ),
     ),
     'yearly' => array(
@@ -2349,11 +2349,11 @@ $pages[] = array(
                     $el('ol', 'list-unstyled pm-measure mb-0', lang('Steps'), array(
                         $el('li', 'border-top py-3', lang('Step'), array(
                             $heading('h3', lang('Choose a plan and pay at the checkout'), 'pm-title h5 mb-1'),
-                            $para(lang('Pay by card as for any order; the receipt comes by e-mail at once.'), 'pm-dek mb-0'),
+                            $para(lang('Pay at the checkout as for any order; the receipt comes by e-mail at once.'), 'pm-dek mb-0'),
                         )),
                         $el('li', 'border-top py-3', lang('Step'), array(
                             $heading('h3', lang('It renews by itself'), 'pm-title h5 mb-1'),
-                            $para(lang('The same card is charged again each month or each year, on the day you first paid.'), 'pm-dek mb-0'),
+                            $para(lang('The same amount is charged again each month or each year, on the day you first paid.'), 'pm-dek mb-0'),
                         )),
                         $el('li', 'border-top border-bottom py-3', lang('Step'), array(
                             $heading('h3', lang('Stop whenever you like'), 'pm-title h5 mb-1'),
@@ -4644,6 +4644,7 @@ foreach ($plans as $key => $p) {
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                             $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $span($p['per'], 'pm-meta', lang('Label')),
                 )),
@@ -4758,7 +4759,7 @@ $widgets += array(
                 $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
-                $mail_para(lang('Your subscription renews by itself each month or each year with the same card. Pause it, cancel it or change the card in My Account, under My Subscriptions.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Your subscription renews by itself each month or each year. Pause it or cancel it in My Account, under My Subscriptions.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to My Account'), '{{page:my_account}}'),
         )),
@@ -4801,7 +4802,7 @@ $catalog = array(
     'folder'  => 'pinegrap_magazine_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('The subscription starts when the order is paid and renews by itself with the same card each period.'),
+        lang('The subscription starts when the order is paid and renews by itself each period.'),
         lang('Pause or cancel it in My Account, under My Subscriptions; it runs to the end of the period you paid for.'),
     ),
     'groups'  => $plan_groups,
@@ -4884,7 +4885,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.3',
+    'version'     => '1.6.4',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

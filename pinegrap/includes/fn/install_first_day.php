@@ -446,7 +446,8 @@ function pg_install_order_shipped_choice($profiles)
 // pg_email_campaign_profile_save(). Sent as soon as an order is marked
 // shipped, for every order, from the site's name and e-mail address (as the
 // installer addresses the starter's profiles), with no blind copy. The
-// tracking lines drop out when the shipment has none. Pure but for lang().
+// tracking lines drop out when the shipment has none, the recipients' line
+// when the order goes to one address. Pure but for lang().
 function pg_install_order_shipped_profile($language, $from_name, $email_address)
 {
     $language = pg_software_language_offered($language) ? $language : 'en';
@@ -457,6 +458,7 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 
     $body = $t('Hello,') . "\n\n"
         . $t('Your order {var:1} has been shipped.', array('^^order_number^^'))
+        . '[[' . "\n" . $t('For: {var:1}', array('^^recipient_names^^')) . '||]]'
         . '[[' . "\n\n" . $t('Tracking number: {var:1}', array('^^tracking_numbers^^')) . '||]]'
         . '[[' . "\n" . $t('Track your parcel: {var:1}', array('^^tracking_url^^')) . '||]]'
         . "\n\n" . $t('Thank you for shopping with us.');
@@ -517,7 +519,13 @@ function pg_install_order_shipped_mail($language, $user_id)
             "UPDATE email_campaign_profiles SET enabled = 1, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
             array((string) (int) $user_id, (string) $choice['id']));
 
-        return $done ? 'enable' : '';
+        if (!$done) {
+            return '';
+        }
+
+        pg_email_campaign_profile_texts_read($choice['id'], $user_id);
+
+        return 'enable';
     }
 
     if ($choice['do'] === 'add') {

@@ -22,7 +22,7 @@ module: lang
 
 ## What do `lang` and `dir` on `<html>` follow?
 - The same choice: `pg_guest_page_html_attrs()` writes both, `dir="rtl"` for Arabic, Persian and Hebrew.
-- The percent sign follows it too: `erp_percent_text()` asks the language `lang()` answers in.
+- The percent sign follows it too: `erp_percent_text()` asks `pg_page_language()` ([[page-language-figures]]).
 - A page drawn by `output_header_secure()` (jurors, an application's correction, feedback, launch summary, confirmation pages) gets its language there but no `dir` (#19767).
 
 ## Where is the list of these pages?

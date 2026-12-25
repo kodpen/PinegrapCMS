@@ -35,6 +35,7 @@ require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
@@ -68,6 +69,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'gtin'              => $row['gtin'],
 		'mpn'               => $row['mpn'],
 		'images'            => isset($extras['images'][$id]) ? $extras['images'][$id] : array(),
+		// Addresses given for images that are not in Files yet, or failed.
+		'images_pending'    => isset($extras['images_pending'][$id]) ? $extras['images_pending'][$id] : array(),
 		// What makes this row a variant rather than a product on its own.
 		// Empty on a product that has no attributes, which is most catalogues.
 		'attributes'        => isset($extras['attributes'][$id]) ? $extras['attributes'][$id] : array(),
@@ -102,6 +105,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// The day a running pre-order ships from (YYYY-MM-DD), null when the
 		// product is not on pre-order (includes/fn/preorder.php).
 		'preorder_date'     => api_product_preorder_date($row),
+		// How many may be pre-ordered while it runs, null for no limit.
+		'preorder_limit'    => (isset($row['preorder_limit']) && pg_preorder_active($row, pg_preorder_today())) ? (int)$row['preorder_limit'] : null,
 		'inventory' => array(
 			'tracked'      => ((int)$row['inventory'] === 1),
 			'quantity'     => (int)$row['inventory_quantity'],
@@ -256,6 +261,8 @@ function api_product_extras($ids) {
 		}
 
 	}
+
+	$extras['images_pending'] = pg_product_pictures_pending($ids);
 
 	// Attributes. Each product row in this catalogue is one variant, and these
 	// are the choices that variant stands for - Size: Large, Colour: Red. The
@@ -753,7 +760,9 @@ function api_products_create($params) {
 
 	}
 
-	$images = api_products_images($params);
+	$image_slots = array();
+
+	$images = api_products_images($params, 0, $image_slots);
 
 	$barcode = api_products_barcode($params);
 
@@ -789,6 +798,8 @@ function api_products_create($params) {
 		api_fail_server(lang('The product could not be created.'));
 
 	}
+
+	api_products_images_wait($id, $image_slots);
 
 	pg_market_prices_save($id, $fields['market_prices']);
 
@@ -959,8 +970,23 @@ function api_products_tickets_param($params) {
 // The pre-order columns a write's preorder_date asks for, as the product
 // screen stores them: a date after today puts the product on pre-order and
 // turns the back order on with it; null or an empty value ends it. 422 for
-// any other date, 503 before the 11.0.151 step has added the columns.
+// any other date, 503 before the 11.0.151 step has added the columns. A
+// preorder_limit goes with a date of the same request, 422 without one.
 function api_products_preorder_read($params) {
+
+	$limit = isset($params['preorder_limit']) ? pg_preorder_limit_parse($params['preorder_limit']) : null;
+
+	if (($limit !== null) && (pg_preorder_date_parse($params['preorder_date'] ?? null) === '')) {
+
+		return api_product_field_refusal('preorder_limit', lang('A limit needs a pre-order: send preorder_date with it.'));
+
+	}
+
+	if (($limit !== null) && !pg_preorder_limit_ready()) {
+
+		return api_product_field_refusal('preorder_limit', lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+	}
 
 	if (!array_key_exists('preorder_date', $params)) {
 
@@ -978,7 +1004,7 @@ function api_products_preorder_read($params) {
 
 	if ($date === '') {
 
-		return array('preorder' => 0, 'preorder_date' => null);
+		return pg_preorder_from_post(array());
 
 	}
 
@@ -990,7 +1016,7 @@ function api_products_preorder_read($params) {
 
 	}
 
-	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date));
+	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date) + array_intersect_key($params, array('preorder_limit' => 1)));
 
 }
 
@@ -1296,7 +1322,12 @@ function api_products_create_attributes($params) {
 // one the product ($product_id) already has: it is kept as it is stored.
 // Answers null when the request did not mention images, so an update leaves
 // them alone.
-function api_products_images($params, $product_id = 0) {
+//
+// With $slots an array, an address on another site is taken too: it goes
+// into $slots in its place among the names, as array('url' => address), and is
+// fetched into Files after the product was written
+// (includes/fn/product_picture_fetch.php). One fetched before is its file.
+function api_products_images($params, $product_id = 0, &$slots = null) {
 
 	if (!array_key_exists('images', $params)) {
 
@@ -1324,15 +1355,40 @@ function api_products_images($params, $product_id = 0) {
 
 				if (!in_array($stored, $names, true)) { $names[] = $stored; }
 
+				if (is_array($slots)) { $slots[] = $stored; }
+
 				continue;
 
 			}
 
 		}
 
-		if (strpos($name, $base) === 0) {
+		$name = pg_product_picture_own_name($name, $base);
 
-			$name = rawurldecode(substr($name, strlen($base)));
+		if (is_array($slots) && (pg_product_picture_outside($name) !== '') && pg_product_picture_fetch_ready()) {
+
+			$url = pg_product_picture_fetch_address($name);
+
+			if ($url === '') {
+
+				api_fail_validation(lang(array(
+					'string' => 'The address {var:1} is not one a picture can be fetched from: it starts with https:// and is at most {var:2} characters long.',
+					'vars'   => array(mb_substr($name, 0, 100), PG_PRODUCT_PICTURE_ADDRESS_MAX)
+				)), 'images');
+
+			}
+
+			$fetched = pg_product_pictures_fetched(array($url));
+
+			if (!isset($fetched[$url])) {
+
+				$slots[] = array('url' => $url);
+
+				continue;
+
+			}
+
+			$name = $fetched[$url];
 
 		}
 
@@ -1364,9 +1420,25 @@ function api_products_images($params, $product_id = 0) {
 
 		$names[] = $name;
 
+		if (is_array($slots)) { $slots[] = $name; }
+
 	}
 
 	return $names;
+
+}
+
+// Leaves the addresses among a written product's pictures to the general job;
+// a list without one takes the product off the waiting list.
+function api_products_images_wait($product_id, $slots) {
+
+	$app = api_current_app();
+
+	if (!pg_product_picture_fetch_queue($product_id, $slots, (int)$app['owner']['id'])) {
+
+		api_fail_server(lang('The addresses of the pictures could not be stored. Send the images again.'));
+
+	}
 
 }
 
@@ -1660,7 +1732,13 @@ function api_products_update($params) {
 
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
-	$images = api_products_images($params, $id);
+	$image_slots = array();
+
+	$images = api_products_images($params, $id, $image_slots);
+
+	// Nothing but addresses to fetch: the pictures the product has stay until
+	// the first of them is here.
+	if (!$images && $image_slots) { $images = null; }
 
 	$barcode = api_products_barcode($params, $id);
 
@@ -1691,7 +1769,7 @@ function api_products_update($params) {
 
 	// A barcode the product already carries is a field that was sent and
 	// needs no write, not an empty request.
-	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params) && !$fields['sent']
+	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params) && !$fields['sent'] && !$image_slots
 		&& (($bundle === null) || ($bundle['items'] === null))) {
 
 		api_fail_validation(lang('No writable field was sent.'));
@@ -1776,6 +1854,12 @@ function api_products_update($params) {
 	if ($images !== null) {
 
 		pg_product_images_write($id, $images, 'api_exec');
+
+	}
+
+	if (array_key_exists('images', $params)) {
+
+		api_products_images_wait($id, $image_slots);
 
 	}
 
@@ -2314,6 +2398,14 @@ function api_products_delete($params) {
 
 	}
 
+	// The subscriptions that go on renewing it: said in warnings, in a
+	// rehearsal too.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+	$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($id)), false);
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	if (!$permanent) {
 
 		if (!api_catalog_bin_ready()) {
@@ -2618,7 +2710,7 @@ function api_price_history_entry_present($row) {
 	return array(
 		'id'              => (int)$row['id'],
 		// 'web' for the shop's own price; a price kept per sales channel is
-		// 'pos' or 'marketplace:<account id>'.
+		// 'pos', 'marketplace:<account id>' or 'market:<market id>'.
 		'channel'         => (string)$row['channel'],
 		'price'           => api_money($row['price']),
 		'currency'        => (string)$row['currency'],
@@ -2667,7 +2759,7 @@ function api_products_price_history($params) {
 	// client mistake and says so rather than matching nothing quietly.
 	if (($channel !== '') && (pg_price_history_channel($channel) === null)) {
 
-		api_fail_validation(lang('channel must be web, pos or marketplace:<code>.'), 'channel');
+		api_fail_validation(lang('channel must be web, pos, marketplace:<code> or market:<market id>.'), 'channel');
 
 	}
 
@@ -2911,6 +3003,12 @@ function api_product_schema() {
 		'gtin'              => 'string',
 		'mpn'               => 'string',
 		'images'            => 'string[]',
+		'images_pending'    => array(array(
+			'url'    => 'string',
+			// waiting or failed.
+			'state'  => 'string',
+			'reason' => 'string'
+		)),
 		'attributes'        => array(array(
 			'attribute_id' => 'integer',
 			'name'         => 'string',
@@ -2935,6 +3033,7 @@ function api_product_schema() {
 		'hs_code'           => 'string?',
 		'origin_country'    => 'string?',
 		'preorder_date'     => 'date?',
+		'preorder_limit'    => 'integer?',
 		'inventory'         => array(
 			'tracked'      => 'boolean',
 			'quantity'     => 'integer',

@@ -20,7 +20,9 @@
  * array('t' => type, 'v' => string), type s (text), n (a number, as the file
  * writes it), b (a boolean, v '1' or '0'), d (a date: v is the day count
  * from 30 December 1899, a fraction of a day for a time alone) or e (an
- * error such as #DIV/0!). A missing cell is null.
+ * error such as #DIV/0!). A date cell that holds an elapsed time of a day or
+ * more ([h]:mm:ss, an .ods duration) also says 'elapsed' => true. A missing
+ * cell is null.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -224,6 +226,33 @@ function pg_sheet_cell_text($cell, $time_format = 'Y-m-d H:i:s')
     }
 
     return (string) $cell['v'];
+}
+
+/**
+ * A cell's text as pg_sheet_import_csv() writes it: pg_sheet_cell_text(),
+ * but a time without a day as HH:MM:SS. As a date it stood on 30 December
+ * 1899, and a text field kept "1899-12-30 01:59:07" for a runner's 1:59:07.
+ * An elapsed time keeps all its hours (26:10:03).
+ *
+ * @param array|null $cell a cell of pg_sheet_rows()
+ * @return string
+ */
+function pg_sheet_import_cell_text($cell)
+{
+    $elapsed = is_array($cell) && !empty($cell['elapsed']);
+
+    if (!is_array($cell) || (($cell['t'] ?? '') !== 'd') || (!$elapsed && (((float) $cell['v'] < 0) || ((float) $cell['v'] >= 1)))) {
+        return pg_sheet_cell_text($cell);
+    }
+
+    $seconds = (int) round((float) $cell['v'] * 86400);
+
+    // The last half second of a day is no hour 24.
+    if (!$elapsed) {
+        $seconds = min($seconds, 86399);
+    }
+
+    return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60);
 }
 
 /**
@@ -467,7 +496,7 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
 
             $type = (string) $reader->getAttribute('t');
             $style = (int) $reader->getAttribute('s');
-            $cell = pg_sheet_xlsx_cell($type, pg_office_xlsx_cell_parts($reader), $strings, isset($date_styles[$style]), $date1904);
+            $cell = pg_sheet_xlsx_cell($type, pg_office_xlsx_cell_parts($reader), $strings, $date_styles[$style] ?? false, $date1904);
 
             if (isset($zero_styles[$style])) {
                 $cell = pg_sheet_zero_pad($cell, $zero_styles[$style]);
@@ -639,7 +668,9 @@ function pg_sheet_xlsx_part($zip, $type, $default)
  * @param string $type     its t attribute
  * @param array  $parts    pg_office_xlsx_cell_parts()
  * @param array  $strings  the shared strings
- * @param bool   $is_date  its number format shows a date or a time
+ * @param string|bool $is_date what its number format shows
+ *                         (pg_office_xlsx_format_kind()), false for no date
+ *                         and no time
  * @param bool   $date1904 the workbook counts its days from 1904
  * @return array|null
  */
@@ -688,6 +719,12 @@ function pg_sheet_xlsx_cell($type, $parts, $strings, $is_date, $date1904)
     }
 
     if ($is_date) {
+        // An elapsed time counts its days as hours, whatever day the
+        // workbook counts from.
+        if (in_array($is_date, array('hours', 'hours_s'), true) && ((float) $value >= 1)) {
+            return array('t' => 'd', 'v' => $value, 'elapsed' => true);
+        }
+
         // A time alone (under one day) stays a fraction of a day; a date
         // of a workbook counting from 1904 moves to the 1900 count.
         return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : pg_sheet_excel_serial($value));
@@ -1174,7 +1211,7 @@ function pg_sheet_ods_cell($reader)
             $serial = pg_sheet_ods_time_serial((string) $time);
 
             if ($serial !== null) {
-                return array('t' => 'd', 'v' => $serial);
+                return array('t' => 'd', 'v' => $serial) + (((float) $serial >= 1) ? array('elapsed' => true) : array());
             }
             break;
 
@@ -1372,7 +1409,7 @@ function pg_sheet_head_is_html($head)
  * DOM ceiling (PG_OFFICE_MAX_DOM) and its cells to the .ods ceilings
  * (PG_SHEET_ODS_MAX_CELLS, PG_SHEET_ODS_MAX_RANGE); past them $error is
  * large. Its charset is the byte order mark's, then UTF-8 when 8-bit bytes
- * are valid UTF-8, then the meta tag's, else Windows-1254
+ * are valid UTF-8, then the meta tag's, else the site language's page
  * (pg_sheet_html_charset()).
  *
  * @param string $path
@@ -1505,7 +1542,7 @@ function pg_sheet_html_document($bytes)
  * the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's
  * in the first 8 KB (charset= in either form; UTF-16/UTF-32 without a mark
  * read as UTF-8); else '' (pg_mail_charset_to_utf8() then keeps valid UTF-8
- * and reads anything else as Windows-1254). Only a 7-bit file follows its
+ * and reads anything else in the site language's page). Only a 7-bit file follows its
  * meta whatever it says: Windows-1254 Turkish is in practice never valid
  * UTF-8, while a file converted to UTF-8 often keeps its template's old meta.
  *

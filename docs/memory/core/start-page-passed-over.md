@@ -29,6 +29,9 @@ module: panel_entry
 ## What does the administrator read?
 - Create User and Edit User still warn about such a start page (`pg_user_rights_warnings()`): signing in passes it over; a members' page has a sentence of its own.
 
+## Which start page does a link give a new account?
+- `do.php?action=set_start_page&page_id=…` keeps the number in the session; the sign-up asks `pg_sign_up_start_page_id()`: a page the visitor may open now or with that sign-up. A registration or guest folder opens to every account, a membership folder to a contact whose membership runs. A private, archived, binned or deleted page is not stored; the administrator chooses a private one on Edit User once access is given.
+
 ## What is not covered?
 - The page after a new password (`set_password.php`) or a sign-up that a widget names is opened once, closed or not.
 - A start page is a page id, so it is never an address of another site.

@@ -252,7 +252,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     if (array_key_exists('ops_alerts', $row) && function_exists('pg_ops_alert_recipients')) {
 
-        $ops_alert_recipients_posted = trim((string) post_value('ops_alert_recipients'));
+        $ops_alert_recipients_posted = trim(pg_email_list_spelling(post_value('ops_alert_recipients')));
         $ops_alert_recipients_invalid = pg_ops_alert_recipients_invalid($ops_alert_recipients_posted);
 
         if ($ops_alert_recipients_invalid) {

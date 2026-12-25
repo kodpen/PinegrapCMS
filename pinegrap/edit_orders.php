@@ -405,8 +405,13 @@ if (!empty($_POST['orders'])) {
         // if the user selected to remove card data for orders, then do that
         case 'remove_card_data':
             // The number is masked to its last four digits and the security
-            // code emptied (pg_order_card_data_clear()).
-            foreach ($_POST['orders'] as $order_id) {
+            // code emptied (pg_order_card_data_clear()). The orders of
+            // pg_order_card_data_kept_where() only by somebody who may see
+            // card data.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+            $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+
+            foreach ($card_data_split['ids'] as $order_id) {
                 if (pg_order_card_data_clear($order_id)) {
                     $number_of_orders++;
                 }
@@ -419,6 +424,12 @@ if (!empty($_POST['orders'])) {
             
             $liveform_view_orders = new liveform('view_orders');
             $liveform_view_orders->add_notice( lang(array('string'=>'Card data was removed from {var:1} order(s).','vars'=>array(pg_format_number($number_of_orders, 0)))) );
+
+            if ($card_data_split['left'] > 0) {
+                $liveform_view_orders->add_warning(h(pg_order_card_data_left_alone_text($card_data_split['left'])));
+            }
+
+            pg_order_card_data_recount();
             
             break;
             
@@ -493,6 +504,10 @@ if (!empty($_POST['orders'])) {
             $bulk_cancelled_refunds = array();
             // The cancelled orders whose stock went back.
             $bulk_put_back = array();
+            // The one switch for the bookings the orders are the deposits of,
+            // null when the question drew none; what became of each.
+            $bulk_cancel_booking = pg_order_cancel_stock_asked($_POST['cancel_booking_shown'] ?? '', $_POST['cancel_booking'] ?? '');
+            $bulk_bookings = array();
 
             foreach ($_POST['orders'] as $order_id) {
                 $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -511,7 +526,8 @@ if (!empty($_POST['orders'])) {
                     null,
                     null,
                     null,
-                    false                     // money that pays another invoice is confirmed on the order's screen
+                    false,                    // money that pays another invoice is confirmed on the order's screen
+                    $bulk_cancel_booking
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -522,6 +538,9 @@ if (!empty($_POST['orders'])) {
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                     );
+                    if (is_array($res['booking'] ?? null)) {
+                        $bulk_bookings[] = $res['booking'];
+                    }
                     $bulk_subscription_notices = array_merge($bulk_subscription_notices, pg_order_subscriptions_cancel_notices($res['subscriptions'] ?? array()));
                 }
                 switch ($res['status']) {
@@ -564,6 +583,9 @@ if (!empty($_POST['orders'])) {
             };
             foreach ($bulk_subscription_notices as $subscription_notice) {
                 $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
+            foreach (pg_booking_deposit_bulk_notices($bulk_bookings, $user) as $booking_notice) {
+                $liveform_view_orders->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
             }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(

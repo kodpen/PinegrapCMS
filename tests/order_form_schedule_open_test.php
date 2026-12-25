@@ -72,6 +72,7 @@ class of_schedule_test_form
 	private $posted;
 	public function __construct($posted) { $this->posted = $posted; }
 	public function get_field_value($name) { return isset($this->posted[$name]) ? $this->posted[$name] : ''; }
+	public function check_field_error($name) { return !empty($this->posted['refused'][$name]); }
 }
 
 function of_schedule_test_product($id, $change = array())
@@ -151,7 +152,7 @@ function of_schedule_test_rows()
 		'until cancelled'        => of_schedule_test_product(5, array('number_of_payments' => 0)),
 		'out of stock'           => of_schedule_test_product(6, array('available' => false)),
 	);
-	$posted = array('recurring_payment_period_2' => 'Weekly', 'recurring_number_of_payments_2' => '3"<b>', 'recurring_start_date_2' => '31/2/20',
+	$posted = array('refused' => array('recurring_number_of_payments_2' => true), 'recurring_payment_period_2' => 'Weekly', 'recurring_number_of_payments_2' => '3"<b>', 'recurring_start_date_2' => '31/2/20',
 		'donation_2' => '25', 'recurring_payment_period_4' => '', 'recurring_number_of_payments_4' => '0', 'recurring_start_date_4' => '');
 	$out = array();
 	foreach ($products as $name => $p) {
@@ -177,6 +178,14 @@ function test_order_form_schedule_open_prints_the_same()
 	foreach ((array) of_schedule_test_run($shops, of_schedule_test_rows()) as $shop => $rows) {
 		foreach ($rows as $name => $html) {
 			pg_assert_same(of_schedule_test_shape($html[0]), of_schedule_test_shape($html[1]), $shop . ': ' . $name);
+		}
+		foreach (array('the elements' => 1, 'the section' => 0) as $drawn => $at) {
+			$box = function ($row) use ($rows, $at) {
+				return preg_match('/<input[^>]*name="recurring_number_of_payments_\d"[^>]*>/', $rows[$row][$at], $m) ? $m[0] : '';
+			};
+			pg_assert_contains('is-invalid', $box('a monthly donation, refused'), $shop . ': ' . $drawn . ' mark the refused number');
+			pg_assert_false(strpos($box('a yearly product, refused') . $box('a monthly donation'), 'is-invalid') !== false, $shop . ': ' . $drawn . ' mark no other');
+			pg_assert_contains('inputmode="numeric"', $box('a monthly donation'), $shop . ': ' . $drawn . ' ask for the number keys');
 		}
 		$fields = ($shop === 'a gateway that starts itself') ? 2 : 3;
 		pg_assert_same($fields, preg_match_all('/name="recurring_\w+_2"/', $rows['a monthly donation'][1]), $shop . ': every control is there');

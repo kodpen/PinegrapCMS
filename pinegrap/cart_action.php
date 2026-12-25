@@ -49,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 if (pg_post_body_discarded()) {
     $lf = new liveform('shopping_cart');
     $limits = pg_upload_limits();
-    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'])));
+    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])));
     session_write_close();
     go(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
 }
@@ -131,10 +131,11 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // charge its shipping), and a gift is not put straight back.
             pg_cart_remove_line($iid);
             $applied++;
-        } elseif (!pg_order_item_quantity_allowed($iid, $q)) {
-            // A gift card line over its unit limit keeps its quantity: it
-            // would be charged for cards it never issues.
-            $lf->mark_error('quantities[' . $iid . ']', pg_gift_card_line_quantity_error());
+        } elseif (($q_refusal = pg_order_item_quantity_refusal($iid, $q, 'cart')) !== '') {
+            // A gift card line, or one with a product form for each piece,
+            // over its limit keeps its quantity: it would be charged for
+            // cards it never issues or pieces nobody is asked about.
+            $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
         } else {
             db("UPDATE order_items SET quantity = '$q' WHERE id = '$iid' AND order_id = '$oid'");
             // The files of the units the line no longer holds go with them.
@@ -252,6 +253,9 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // A piece the line does not hold takes no answer: the page drawn
         // before a lowered quantity still posts its boxes.
         if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        // form_data numbers a line's pieces up to 127: a later one (a cart
+        // filled before the limit of 100 pieces) would take that piece's place.
+        if ($qn > 127) continue;
         $_pg_form_seen[$iid][$qn][$fid] = true;
 
         // Resolve field type for proper storage of date / datetime / time.
@@ -459,7 +463,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 }
             }
 
-            // Number of payments: digits only; the gateway sets the range.
+            // Number of payments: a whole number; the gateway sets the range.
             $_c = trim(is_string($_POST[$_n_payments] ?? null) ? $_POST[$_n_payments] : '');
             if ($_c === '') {
                 if ($_rec_cc && ($_rec_gateway === 'ClearCommerce' || $_rec_gateway === 'First Data Global Gateway')) {
@@ -468,16 +472,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 } else {
                     $_payments = 0;
                 }
-            } elseif (!ctype_digit($_c)) {
-                $lf->mark_error($_n_payments, lang('Number of Payments must be a whole number.'));
-                $_row_ok = false;
             } else {
-                $_payments = (int)$_c;
-                if ($_rec_cc && $_rec_gateway === 'ClearCommerce' && ($_payments < 2 || $_payments > 999)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 2-999.'));
-                    $_row_ok = false;
-                } elseif ($_rec_cc && $_rec_gateway === 'First Data Global Gateway' && ($_payments < 1 || $_payments > 99)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 1-99.'));
+                list($_payments, $_c_error) = pg_of_payments_check($_c, $_rec_cc, $_rec_gateway);
+                if ($_c_error !== '') {
+                    $lf->mark_error($_n_payments, $_c_error);
                     $_row_ok = false;
                 }
             }
@@ -697,10 +695,11 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
                     $qa_added = true;
             }
 
-            // A gift card line over its unit limit was refused by add_order_item().
-            if (pg_gift_card_quantity_refusal_take()) {
+            // A line over its quantity limit was refused by add_order_item().
+            $quantity_refusal = pg_line_quantity_refusal_take();
+            if ($quantity_refusal !== '') {
                 $qa_added = false;
-                $lf->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                $lf->mark_error('quick_add_quantity', h($quantity_refusal));
             }
 
             if ($qa_added) {

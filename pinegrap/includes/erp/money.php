@@ -436,8 +436,8 @@ function erp_number_separators()
 }
 
 /**
- * A percentage for the screen and the documents, the way the language lang()
- * answers in writes it: %20 in Turkish, 20% in English and most other languages. Up to
+ * A percentage for the screen and the documents, the way the language being
+ * written (pg_page_language()) writes it: %20 in Turkish, 20% in English and most other languages. Up to
  * three decimals, trailing zeros dropped.
  *
  * @param float|string $rate
@@ -449,7 +449,7 @@ function erp_percent_text($rate)
     $number = rtrim(rtrim(number_format((float) $rate, 3, $separators['decimal'], ''), '0'), $separators['decimal']);
     // The language the words around it are in: a customer's page may be in
     // another one than the panel's.
-    $language = function_exists('lang') ? strtolower(substr((string) lang(array('info' => '')), 0, 2)) : 'en';
+    $language = function_exists('pg_page_language') ? strtolower(substr(pg_page_language(), 0, 2)) : 'en';
 
     return ($language === 'tr') ? ('%' . $number) : ($number . '%');
 }
@@ -1052,16 +1052,19 @@ function erp_rate_vat($lines, $step = 1)
 /**
  * An amount as an input box is filled with: the store's separators and no
  * currency symbol or minus (5.536,40), since the box's adornment names the
- * currency and erp_kurus() reads the figure back.
+ * currency and erp_kurus() reads the figure back. A whole amount of a
+ * currency without decimals has none (pg_money_decimals()).
  *
- * @param int $kurus
+ * @param int    $kurus
+ * @param string $currency  the box's currency; '' keeps two decimals
  * @return string
  */
-function erp_money_input($kurus)
+function erp_money_input($kurus, $currency = '')
 {
     $separators = erp_number_separators();
+    $amount = abs((int) $kurus) / 100;
 
-    return number_format(abs((int) $kurus) / 100, 2, $separators['decimal'], $separators['thousands']);
+    return number_format($amount, pg_money_decimals($amount, $currency), $separators['decimal'], $separators['thousands']);
 }
 
 /**

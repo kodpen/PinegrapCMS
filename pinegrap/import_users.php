@@ -410,21 +410,22 @@ if (!$_POST) {
     }
     
     // create array with column field names
-    $column_names = array();
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
     // The email_address and username columns are optional; their key stays null
     // when the CSV does not contain them.
     $email_address_key = null;
     $username_key = null;
 
+    // The columns that say whether somebody agreed to commercial e-mail, or
+    // refused it: all of them are read.
+    $consent_columns = pg_contact_import_consent_columns($columns, $column_names);
+
     // Headings the import does not know, named in the result.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if ($value === FALSE) {
+        if (($value === FALSE) && !in_array($key, $consent_columns['refuses'], true)) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -438,7 +439,9 @@ if (!$_POST) {
     $repeated_headings = array();
 
     foreach ($unique_columns['repeated'] as $key) {
-        $repeated_headings[] = $columns[$key];
+        if (!in_array($key, $consent_columns['asks'], true)) {
+            $repeated_headings[] = $columns[$key];
+        }
     }
 
     // "May use assistants" is read for each row and is no contact field.
@@ -509,8 +512,8 @@ if (!$_POST) {
         // them, trimmed: a cell pasted from a spreadsheet often carries a
         // space, and an untrimmed check refused the whole file over it (or
         // passed " admin" here only to skip it there for the wrong reason).
-        $row_email_address = trim($import_cell($row, $email_address_key));
-        $row_username = trim($import_cell($row, $username_key));
+        $row_email_address = pg_email_address_pasted(trim($import_cell($row, $email_address_key)));
+        $row_username = pg_email_one_spelling(trim($import_cell($row, $username_key)));
 
         // If there is an email address in this row, then continue.
         if ($row_email_address != '') {
@@ -538,7 +541,7 @@ if (!$_POST) {
             // is already in use.
             if ($row_username != '') {
                 // Check if the username is already in use
-                $result = db_q("SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)", array($row_username, $row_username)) or output_error('Query failed');
+                $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_username', $row_username) . ") OR (" . pg_email_address_sql('user_email', $row_username) . ")") or output_error('Query failed');
                 if (mysqli_num_rows($result) > 0)
                 {
                     $pre_existing_users_count ++;
@@ -552,7 +555,7 @@ if (!$_POST) {
             }
 
             // Check if the email_address is already in use
-            $result = db_q("SELECT user_id FROM user WHERE (user_email = ?) OR (user_username = ?)", array($row_email_address, $row_email_address)) or output_error('Query failed');
+            $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_email', $row_email_address) . ") OR (" . pg_email_address_sql('user_username', $row_email_address) . ")") or output_error('Query failed');
             if (mysqli_num_rows($result) > 0)
             {
                 $pre_existing_emails_count ++;
@@ -689,8 +692,8 @@ if (!$_POST) {
     // Loop through the valid users and import them
     foreach ($users_to_be_imported as $line => $user_to_be_imported) {
 
-        $username = trim($import_cell($user_to_be_imported, $username_key));
-        $email_address = trim($import_cell($user_to_be_imported, $email_address_key));
+        $username = pg_email_one_spelling(trim($import_cell($user_to_be_imported, $username_key)));
+        $email_address = pg_email_address_pasted(trim($import_cell($user_to_be_imported, $email_address_key)));
 
         // If the username in the CSV file was blank,
         // then create a username by using everything before "@" in the email address,
@@ -707,16 +710,16 @@ if (!$_POST) {
                 "SELECT user_id
                 FROM user
                 WHERE
-                    (user_username = '" . e($username) . "')
-                    OR (user_username = '" . e($email_address) . "')
-                    OR (user_email = '" . e($username) . "')
-                    OR (user_email = '" . e($email_address) . "')")
+                    (" . pg_email_address_sql('user_username', $username) . ")
+                    OR (" . pg_email_address_sql('user_username', $email_address) . ")
+                    OR (" . pg_email_address_sql('user_email', $username) . ")
+                    OR (" . pg_email_address_sql('user_email', $email_address) . ")")
         ) {
             $skipped_lines[] = array($line, lang(array('string' => 'The e-mail address or user name of this row ({var:1}) is already used by an earlier row of the file, so the user was not imported.', 'vars' => array($email_address))));
 
             $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
 
-            $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+            $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
             $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
 
             if ($contact_opt_in['refused']) {
@@ -1043,7 +1046,7 @@ if (!$_POST) {
 
         // The contact's cells, each problem named with the row's line.
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
-        $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+        $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
         $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
         $contact_column_list = '';
         $contact_data_list = '';
@@ -1053,7 +1056,7 @@ if (!$_POST) {
             $contact_data_list .= "'" . escape($value) . "', ";
         }
 
-        foreach ($contact_row['problems'] as $problem) {
+        foreach (array_merge($contact_row['problems'], pg_contact_import_consent_problems($user_to_be_imported, $consent_columns, $columns)) as $problem) {
             $contact_problems[] = array($line, $problem);
         }
 
@@ -1072,7 +1075,7 @@ if (!$_POST) {
 
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
-        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
+        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $email_address) . ") AND (id != '$contact_id')")) {
             db("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE id = '$contact_id'");
 
             if ($opted_in) {
@@ -1211,6 +1214,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // convert column name to lowercase
     $column_name = mb_strtolower($column_name);
     // remove spaces from column name
@@ -1439,5 +1443,5 @@ function convert_column_name($column_name)
             break;
     }
 
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }

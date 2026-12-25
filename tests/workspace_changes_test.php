@@ -171,7 +171,8 @@ function test_workspace_changes_order_writer_uses_the_helpers()
 
 	pg_assert_contains('$move = ($status === null) ? \'none\' : pg_order_status_move((string) $record[\'status\'], (string) $status);', $writer, 'the move is the rule\'s');
 	pg_assert_contains("if (\$move === 'refuse') {", $writer, 'a refused move fails');
-	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false);', $writer, 'a cancel through the cancellation');
+	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false,', $writer, 'a cancel through the cancellation');
+	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null)", $writer, 'the booking goes with it only when the change says so');
 	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal)', $writer, 'a restore through the restore');
 
 	preg_match_all('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=[^;]*;/', $writer, $writes);
@@ -190,8 +191,8 @@ function test_workspace_changes_user_email_checked_against_usernames()
 	$check = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	$user = substr($check, strpos($check, "case 'user':"), strpos($check, "case 'form':") - strpos($check, "case 'user':"));
 
-	pg_assert_contains("user_email = '\" . e(\$values['email']) . \"'", $user, 'another account\'s address');
-	pg_assert_contains("user_username = '\" . e(\$values['email']) . \"'", $user, 'and another account\'s username');
+	pg_assert_contains("pg_email_address_sql('user_email', \$values['email'])", $user, 'another account\'s address');
+	pg_assert_contains("pg_email_address_sql('user_username', \$values['email'])", $user, 'and another account\'s username');
 	pg_assert_contains("user_id <> '\" . (int) \$record['id'] . \"'", $user, 'the account itself excluded');
 }
 

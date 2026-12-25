@@ -71,7 +71,7 @@ function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more
  * The parcels lane's rows from widget 9's shipments: "#1042 · Ayşe Y. · 2
  * packages", how long it has waited, red past two days as the widget marks it.
  *
- * @param array $shipments order_id, order_number, ship_to_name, order_date, pending_quantity
+ * @param array $shipments order_id, order_number, ship_to_name, order_date, waiting_since, pending_quantity
  * @param int   $now
  * @return array text, note, tone, url
  */
@@ -96,7 +96,7 @@ function pg_dashboard_v2_ops_ship_rows($shipments, $now)
         $rows[] = array(
             'text' => implode(' · ', $parts),
             'note' => pg_dashboard_v2_ops_when((int) $shipment['order_date']),
-            'tone' => (($now - (int) $shipment['order_date']) >= 172800) ? 'bad' : '',
+            'tone' => (($now - (int) ($shipment['waiting_since'] ?? $shipment['order_date'])) >= 172800) ? 'bad' : '',
             'url'  => 'view_order.php?id=' . (int) $shipment['order_id'],
         );
     }
@@ -238,7 +238,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             $list[] = array(
                 'id'           => $order['id'],
                 'order_number' => $order['order_number'],
-                'name'         => trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']),
+                'name'         => pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? ''),
                 'owed'         => $owed,
                 // In the currency the order was charged in: a market's
                 // order owes it back in that currency.

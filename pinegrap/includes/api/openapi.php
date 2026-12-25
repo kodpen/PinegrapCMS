@@ -1081,6 +1081,7 @@ function api_openapi_objects()
         'ProductUpdated' => 'api_product_updated_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
+        'ProductGroupUpdated' => 'api_product_group_updated_schema',
         'Order'        => 'api_order_schema',
         'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',

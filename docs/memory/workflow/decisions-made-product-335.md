@@ -4,7 +4,7 @@ description: Decisions made, product part 335 (2026-12-24): the owner on notes p
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before is part 334, on 3D drawings.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-334.md`.
 - Built by the plan `plans/canvas-notes-for-assistant.md`.
 
 ## Can a person point at a place on the Artifact Canvas and tell the assistant what to change there? (owner, 2026-12-24)

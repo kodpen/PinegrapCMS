@@ -268,7 +268,7 @@ $supporter_pages[] = array(
                     ), '', '4'),
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
-                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: your card is charged each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
+                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: you pay each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
                             $faq(2, lang('Where do I hear the bonus episodes?'), lang('In the supporters\' area: sign in with the address you paid with and the bonus episodes play in the browser.'), lang('bonus episodes, where, listen, sign in'), 'pd-support'),
                             $faq(3, lang('Can I support without paying online?'), lang('Yes. Write to us and we send you our bank details; your support starts when it arrives.'), lang('bank transfer, pay, without card'), 'pd-support'),
                         ), array('id' => 'pd-support')),
@@ -451,6 +451,7 @@ $su_price = function ($prices, $label) use ($el, $span, $bind, $money) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($money($prices), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 

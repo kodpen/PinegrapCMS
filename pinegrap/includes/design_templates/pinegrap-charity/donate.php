@@ -122,7 +122,7 @@ $donate_pages[] = array(
     'name'             => lang('donate'),
     'folder'           => 'public',
     'title'            => lang('Donate'),
-    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, by card or bank transfer, and see what your gift can do.'),
+    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, and see what your gift can do.'),
     'form'             => array(
         'form_name'            => lang('Pledges'),
         'confirmation_message' => lang('Thank you for your pledge. We write to you within two working days; you can follow it from your account.'),
@@ -143,7 +143,7 @@ $donate_pages[] = array(
                         $fx($el('div', '', lang('Body'), array(
                             $para(lang('Your gift'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                             $heading('h1', lang('Give today, see what it builds'), 'display-5 fw-semibold mb-3'),
-                            $para(lang('Choose where your gift goes, type the amount in the cart and pay by card. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
+                            $para(lang('Choose where your gift goes, type the amount in the cart and pay at the checkout. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '7'),
                     $col(array(
@@ -304,6 +304,7 @@ $gift_card = function () use ($el, $link, $span, $col, $bind, $campaigns, $sampl
                                 $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                                 $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                             )),
+                            pg_sw_stock_note(),
                         )),
                     )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',

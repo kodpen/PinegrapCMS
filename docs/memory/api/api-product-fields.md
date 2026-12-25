@@ -4,10 +4,11 @@ description: Product fields POST and PATCH /products take beside name, price and
 ---
 
 ## Which fields of the product screen can the API write?
-- `extra_shipping_cost`, `primary_weight_points`, `secondary_weight_points`, `container_required`, `preparation_time`, `inventory` (on update too), `backorder`, `out_of_stock_message`, `selection_type`, `default_quantity`, `minimum_quantity`, `maximum_quantity`, `reward_points`, `order_receipt_message`, `custom_field_1` to `custom_field_4`, `market_prices`, `slug`, `tax_class`, `vat_exemption_code`.
+- `extra_shipping_cost`, `primary_weight_points`, `secondary_weight_points`, `container_required`, `preparation_time`, `inventory` (on update too), `backorder`, `out_of_stock_message`, `selection_type`, `default_quantity`, `minimum_quantity`, `maximum_quantity`, `reward_points`, `order_receipt_message`, `custom_field_1` to `custom_field_4`, `market_prices`, `slug`, `tax_class`, `vat_exemption_code`, `access_when_paid`.
 - `GET /products` gives each back under the same name in the form it is sent. The exception is `inventory`: it is written as true or false and read as `inventory.tracked`, beside the count.
 - The readers and checks are in `includes/api/product_fields.php`; both routes call them, so MCP takes the same fields (PR #19699).
-- Not taken: `access_when_paid`, `created_timestamp`, `preorder_limit`, and the tax of a gift card product.
+- Not taken: `created_timestamp` and the tax of a gift card product.
+- `preorder_limit` is taken by POST only (`products_update` has no bytes left for it): `commerce/preorder-limit.md`.
 
 ## What happens to a field the shop's settings hide on the screen?
 - It is refused with a sentence naming the setting, never stored unseen: the shipping fields while Shipping is off, a custom field with no label, `tax_class` while "Rates by the buyer's country" is off, `market_prices` for a market the shop does not have.

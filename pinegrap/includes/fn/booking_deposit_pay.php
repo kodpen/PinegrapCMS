@@ -31,6 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// What the deposit's order says went back, which pg_booking_deposit_view() reads.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_back.php');
+
 /**
  * The fragment the widget's page is opened with after a payment, so the
  * widget asks for the payment's state (the page itself is the same for
@@ -44,12 +47,19 @@ const PG_BOOKING_PAY_FRAGMENT = 'pg-booking-payment';
  * 'refund' is a paid deposit on an open request: only a payment that came
  * after the hold ran out and found the time taken leaves a request paid
  * (pg_booking_deposit_outcome() 'lost'). It awaits a refund, made by hand,
- * until staff confirm the booking (its time free again) or cancel it.
+ * until the refund is on the order, staff confirm the booking (its time free
+ * again) or cancel it.
  *
- * @param array $row bookings row with order_id, paid_at, status and, when
- *                   read, order_number
- * @return array state ('none', 'unpaid', 'paid' or 'refund'), paid_at,
- *               order_id, order_number ('' when the order has none yet)
+ * What went back is the order's to say (pg_booking_deposit_back()):
+ * 'refunded', 'partly' and 'cancelled', and 'unpaid' once the payment was
+ * taken back. bookings.paid_at keeps when the deposit was paid.
+ *
+ * @param array $row bookings row with order_id, paid_at, status and, as
+ *                   pg_booking_deposit_rows() adds them, order_number and
+ *                   deposit_back
+ * @return array state ('none', 'unpaid', 'paid', 'refund', 'refunded',
+ *               'partly' or 'cancelled'), paid_at, order_id, order_number (''
+ *               when the order has none yet), back (deposit_back or array())
  */
 function pg_booking_deposit_view($row)
 {
@@ -57,19 +67,31 @@ function pg_booking_deposit_view($row)
     $order_id = (int) ($row['order_id'] ?? 0);
     $paid_at = (int) ($row['paid_at'] ?? 0);
     $number = (string) ($row['order_number'] ?? '');
-    $paid = ((string) ($row['status'] ?? '') === 'requested') ? 'refund' : 'paid';
+    $back = is_array($row['deposit_back'] ?? null) ? $row['deposit_back'] : array();
+    $state = (string) ($back['state'] ?? '');
+
+    if ($order_id <= 0) {
+        $state = 'none';
+    } elseif (($paid_at > 0) && ((string) ($row['status'] ?? '') === 'requested') && !in_array($state, array('refunded', 'unpaid'), true)) {
+        $state = 'refund';
+    } elseif ($state === '') {
+        $state = ($paid_at > 0) ? 'paid' : 'unpaid';
+    }
 
     return array(
-        'state'        => ($order_id <= 0) ? 'none' : (($paid_at > 0) ? $paid : 'unpaid'),
+        'state'        => $state,
         'paid_at'      => $paid_at,
         'order_id'     => $order_id,
         'order_number' => (($number !== '') && ($number !== '0')) ? $number : '',
+        'back'         => $back,
     );
 }
 
 /**
  * The words of a deposit's state: "Deposit paid", "Deposit not paid",
- * "Deposit awaiting refund", '' for a booking without a deposit order.
+ * "Deposit awaiting refund", "Deposit refunded", "Deposit partly refunded",
+ * "Deposit order cancelled", '' for a booking without a deposit order.
+ * pg_booking_deposit_words() adds the amounts of a part refund.
  *
  * @param array $view pg_booking_deposit_view()
  * @return string
@@ -86,12 +108,25 @@ function pg_booking_deposit_label($view)
         return lang('Deposit awaiting refund');
     }
 
+    if ($state === 'refunded') {
+        return lang('Deposit refunded');
+    }
+
+    if ($state === 'partly') {
+        return lang('Deposit partly refunded');
+    }
+
+    if ($state === 'cancelled') {
+        return lang('Deposit order cancelled');
+    }
+
     return ($state === 'unpaid') ? lang('Deposit not paid') : '';
 }
 
 /**
  * The badge colour of a deposit's state: green when paid, red when it
- * awaits a refund, amber while unpaid.
+ * awaits a refund or its order was cancelled, grey once it went back, amber
+ * while unpaid or partly refunded.
  *
  * @param array $view pg_booking_deposit_view()
  * @return string
@@ -104,7 +139,11 @@ function pg_booking_deposit_tone($view)
         return 'theme-success';
     }
 
-    return ($state === 'refund') ? 'theme-danger' : 'theme-warning';
+    if ($state === 'refunded') {
+        return 'theme-secondary';
+    }
+
+    return in_array($state, array('refund', 'cancelled'), true) ? 'theme-danger' : 'theme-warning';
 }
 
 /**
@@ -112,7 +151,7 @@ function pg_booking_deposit_tone($view)
  * a coin, coloured by pg_booking_deposit_tone(). '' for a booking without a
  * deposit order.
  *
- * @param array $row bookings row (order_id, paid_at, status)
+ * @param array $row bookings row (order_id, paid_at, status, deposit_back)
  * @return string HTML
  */
 function pg_booking_deposit_badge($row)
@@ -123,15 +162,15 @@ function pg_booking_deposit_badge($row)
         return '';
     }
 
-    $label = pg_booking_deposit_label($view);
+    $label = pg_booking_deposit_words($view);
 
     return ' <span class="badge badge-subtle ' . pg_booking_deposit_tone($view) . '" title="' . h($label) . '">'
          . '<i class="bi bi-coin" aria-hidden="true"></i><span class="visually-hidden">' . h($label) . '</span></span>';
 }
 
 /**
- * Adds order_number to booking rows that point at a deposit order, with one
- * query. Rows without the deposit columns are returned as they are.
+ * Adds order_number and deposit_back (pg_booking_deposit_orders()) to booking
+ * rows that point at a deposit order, with one query. Rows without the deposit columns are returned as they are.
  *
  * @param array $rows bookings rows
  * @return array
@@ -147,17 +186,12 @@ function pg_booking_deposit_rows($rows)
         }
     }
 
-    $numbers = array();
-
-    if ($ids) {
-        foreach ((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', array_keys($ids)) . ")") as $order) {
-            $numbers[(int) $order['id']] = (string) $order['order_number'];
-        }
-    }
+    $orders = $ids ? pg_booking_deposit_orders(array_keys($ids)) : array();
 
     foreach ($rows as $index => $row) {
         if (is_array($row) && array_key_exists('order_id', $row)) {
-            $rows[$index]['order_number'] = $numbers[(int) $row['order_id']] ?? '';
+            $rows[$index]['order_number'] = $orders[(int) $row['order_id']]['order_number'] ?? '';
+            $rows[$index]['deposit_back'] = $orders[(int) $row['order_id']]['deposit_back'] ?? array();
         }
     }
 
@@ -607,14 +641,37 @@ function pg_booking_pay_state_request()
 
     // The session's hold is a booking (or a request) now.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
-    $row = db_item("SELECT id, status, order_id, paid_at FROM bookings WHERE id = '$paid' LIMIT 1");
+    $row = db_item("SELECT id, status, order_id, paid_at, start_at, hold_until FROM bookings WHERE id = '$paid' LIMIT 1");
 
     // booking_paid was taken out of the session above, so the link to change
     // the booking is given once. A deposit awaiting its refund confirms
     // nothing and gets none.
     return array('ok' => true, 'state' => 'done', 'status' => is_array($row) ? (string) $row['status'] : '',
         'message' => pg_booking_pay_done_text($row, pg_booking_texts()),
+        'when' => pg_booking_pay_done_time($row, pg_booking_widget_policy()['zone'], time()),
         'manage' => (is_array($row) && (pg_booking_deposit_view($row)['state'] !== 'refund')) ? pg_booking_widget_manage($paid, time()) : null);
+}
+
+/**
+ * The day and the hour beside the closing words, as a hold's answer gives
+ * them: null for a booking that does not hold its time (cancelled, a hold
+ * that ran out, or a deposit that came after the time was taken).
+ *
+ * @param array|null $row  bookings row: status, order_id, paid_at, start_at,
+ *                         hold_until
+ * @param string     $zone the site's time zone
+ * @param int        $now
+ * @return array|null day (YYYY-MM-DD) and label (the hour)
+ */
+function pg_booking_pay_done_time($row, $zone, $now)
+{
+    if (!is_array($row) || ((string) $row['status'] === 'cancelled') || pg_booking_deposit_lapsed($row, $now) || (pg_booking_deposit_view($row)['state'] === 'refund')) {
+        return null;
+    }
+
+    $start = (new DateTime('@' . (int) $row['start_at']))->setTimezone(new DateTimeZone($zone));
+
+    return array('day' => $start->format('Y-m-d'), 'label' => pg_booking_time_label((int) $row['start_at'], $zone));
 }
 
 /**

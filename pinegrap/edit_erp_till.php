@@ -50,7 +50,7 @@ if (!$_POST) {
         // A plain figure: the box already names the currency beside it. The
         // sign stays on: erp_kurus() reads a leading minus back, and an
         // opening balance shown without it would be saved as a positive figure.
-        $liveform->assign_field_value('opening_balance', (((int) $till['opening_balance'] < 0) ? '-' : '') . erp_money_input((int) $till['opening_balance']));
+        $liveform->assign_field_value('opening_balance', (((int) $till['opening_balance'] < 0) ? '-' : '') . erp_money_input((int) $till['opening_balance'], (string) $till['currency']));
         $liveform->assign_field_value('currency', strtoupper(trim((string) $till['currency'])));
     }
 
@@ -363,6 +363,13 @@ if (!$_POST) {
     $stored_opening = (int) db_value("SELECT opening_balance FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
     if (($refusal = erp_till_opening_lock_refusal(erp_lock_date(), $first_movement_date, $stored_opening, erp_kurus($liveform->get_field_value('opening_balance')))) !== '') {
         $liveform->mark_error('opening_balance', $refusal);
+    }
+
+    // In the currency the till is saved with; a stored fraction stays.
+    $opening_currency = erp_fx_enabled() ? trim((string) $liveform->get_field_value('currency')) : '';
+    $opening_currency = ($opening_currency !== '') ? $opening_currency : (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance')), $opening_currency, $stored_opening)) !== '') {
+        $liveform->mark_error('opening_balance', h($refusal));
     }
 
     $kinds = array('cash', 'bank', 'pos', 'credit_card');

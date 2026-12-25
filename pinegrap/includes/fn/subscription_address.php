@@ -85,6 +85,20 @@ function pg_subscription_address_of($subscription, $entry, $recipient, $sent)
 }
 
 /**
+ * The entries read in place of the stored choice while an address is only
+ * looked at (pg_subscription_address_preview()).
+ *
+ * @return array by reference: subscription id => address_book row, null for
+ *               the first order's address
+ */
+function &pg_subscription_address_tried()
+{
+    static $tried = array();
+
+    return $tried;
+}
+
+/**
  * The entry chosen for a subscription while it is the account's own.
  *
  * @param int $id the subscription
@@ -92,6 +106,12 @@ function pg_subscription_address_of($subscription, $entry, $recipient, $sent)
  */
 function pg_subscription_address_entry($id)
 {
+    $tried = pg_subscription_address_tried();
+
+    if (array_key_exists((int) $id, $tried)) {
+        return $tried[(int) $id];
+    }
+
     if (((int) $id <= 0) || !pg_schema_has('subscriptions', 'address_book_id')) {
         return null;
     }
@@ -266,42 +286,19 @@ function pg_subscription_address_tax_place($address)
  * rate stands for (tax_place), to be held against each other and the last
  * renewal's (pg_subscription_renewal_last_line()).
  *
- * A subscription in another currency than the base has no today: its amount
- * never moves with the product's price. Sent to another tax place it gets
- * one without a price, so that amount is split at the place's rate.
- *
  * @param array $row  the subscriptions row (id, currency)
  * @param array $item pg_subscription_renewal_first_order()'s line, with today
  * @return array
  */
 function pg_subscription_address_tax_places($row, $item)
 {
-    if ((int) ($item['ship_to_id'] ?? 0) <= 0) {
+    if (((int) ($item['ship_to_id'] ?? 0) <= 0) || !is_array($item['today'] ?? null)) {
         return $item;
     }
 
     $id = (int) ($row['id'] ?? 0);
     $first = pg_subscription_address_first_recipient($id);
     $entry = pg_subscription_address_entry($id);
-
-    if (!is_array($item['today'] ?? null)) {
-        if (($entry === null) || (pg_subscription_address_tax_place($entry) === pg_subscription_address_tax_place($first))) {
-            return $item;
-        }
-
-        // Without a currency nothing is compared: the rate is read alone.
-        $today = pg_subscription_price_today(array('currency' => '') + $row);
-
-        if ($today === null) {
-            return $item;
-        }
-
-        $item['today'] = array(
-            'price' => '0',
-            'rate'  => $today['rate'],
-            'step'  => pg_currency_minor_step((string) ($row['currency'] ?? '')),
-        );
-    }
 
     $item['tax_place'] = pg_subscription_address_tax_place($first);
     $item['today']['tax_place'] = pg_subscription_address_tax_place(($entry !== null) ? $entry : $first);
@@ -612,6 +609,108 @@ function pg_subscription_address_check($id, $entry_id, $user_id, $io = null)
     $facts = (is_array($row) && pg_subscription_address_is_own($row, $entry)) ? (array) call_user_func($io['facts'], $row, $entry) : array();
 
     return pg_subscription_address_refusal($row, $entry, (int) $entry_id === 0, $user_id, $facts);
+}
+
+/**
+ * What choosing an address would do to a subscription's amount, without
+ * choosing it: the price notice is worked out as if the entry were chosen,
+ * by the notice's own code, and nothing is written or sent. For a paused
+ * row, a held one and one whose charge waits for the shop the amount is
+ * known and its date is not: the notice is given once charges go on.
+ *
+ * @param int        $id    the subscription
+ * @param array|null $entry the address_book row, null for the first order's
+ *                          address
+ * @param int|null   $now
+ * @param array|null $io    pg_subscription_renewal_io() with stopped_read, or
+ *                          stand-ins for tests
+ * @return array|null amount (minor units); date (Y-m-d, '' when not known
+ *                    yet); stays: a change already told is taken back and the
+ *                    amount charged now goes on. Null when nothing is told
+ */
+function pg_subscription_address_preview($id, $entry, $now = null, $io = null)
+{
+    $id = (int) $id;
+    $now = ($now === null) ? time() : (int) $now;
+    $io = ($io === null) ? pg_subscription_renewal_io() + array(
+        'stopped_read' => function ($id) {
+            $result = db_q(pg_subscription_price_notice_sql(true, true), array((int) $id));
+
+            return $result ? mysqli_fetch_assoc($result) : null;
+        },
+    ) : $io;
+    $told = null;
+    $dry = array(
+        'lock'   => function () {
+            return true;
+        },
+        'unlock' => function () {
+        },
+        'event'  => function ($id, $kind, $order_id, $amount, $detail) use (&$told) {
+            $told = array('amount' => (int) $amount, 'detail' => (string) $detail);
+
+            return 0;
+        },
+        'mail'   => function () {
+        },
+    ) + $io;
+    $tried = &pg_subscription_address_tried();
+    $tried[$id] = is_array($entry) ? $entry : null;
+
+    try {
+        $row = call_user_func($io['notice_read'], $id);
+        $dated = is_array($row);
+
+        if ($dated) {
+            pg_subscription_price_notice_run_row($row, $now, $dry);
+        }
+
+        if (($told === null) && (!$dated || pg_subscription_renewal_is_due($row, $now))) {
+            $dated = false;
+            $row = call_user_func($io['stopped_read'], $id);
+
+            if (is_array($row)) {
+                // As if charges went on, on a day the notice can be given for.
+                $row['status'] = 'active';
+                $row['next_charge_at'] = max((int) $row['next_charge_at'], $now + (pg_subscription_price_notice_days() + 1) * 86400);
+                $dry['notice_read'] = function () use ($row) {
+                    return $row;
+                };
+                pg_subscription_price_notice_run_row($row, $now, $dry);
+            }
+        }
+    } finally {
+        unset($tried[$id]);
+    }
+
+    if ($told === null) {
+        return null;
+    }
+
+    $change = pg_subscription_address_change_told((int) $row['amount'],
+        array_merge(array($told), (array) call_user_func($io['price_notice'], $id)), date('Y-m-d', $now));
+
+    return $dated ? $change : array('amount' => $told['amount'], 'date' => '', 'stays' => $told['amount'] === (int) $row['amount']);
+}
+
+/**
+ * What the latest price notice says beside the amount charged now. Pure.
+ *
+ * @param int    $charged the amount the row holds
+ * @param array  $notices pg_subscription_price_notices(), the latest first,
+ *                        at least one
+ * @param string $today   Y-m-d
+ * @return array amount, date, stays (pg_subscription_address_preview())
+ */
+function pg_subscription_address_change_told($charged, array $notices, $today)
+{
+    $amount = (int) $notices[0]['amount'];
+
+    return array(
+        'amount' => $amount,
+        'date'   => pg_subscription_notice_parts($notices[0]['detail'])['date'],
+        'stays'  => ($amount === (int) $charged) && (pg_subscription_price_next_change($charged, $notices, $today) === null),
+    );
 }
 
 /**

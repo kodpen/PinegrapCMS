@@ -33,7 +33,8 @@ define('PG_TR_JOB_STALE', 86400);
  * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
- * 'shipping_method:6', 'contact_group:8' and 'calendar_event:7' one item,
+ * 'shipping_method:6', 'contact_group:8', 'campaign_profile:9' and
+ * 'calendar_event:7' one item,
  * 'menu:12' the names of one menu, opened by its save
  * (pg_tr_owner_auto_saved()).
  *
@@ -1231,7 +1232,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * "Unicode Text") is converted to UTF-8 first. The byte order mark is
  * stepped over, a file whose first line break is a lone CR has its CRs read
  * as line breaks, and
- * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * a file that is not UTF-8 in its country's code page (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.

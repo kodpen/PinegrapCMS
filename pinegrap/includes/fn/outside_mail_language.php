@@ -181,7 +181,7 @@ function pg_outside_mail_percent($rate)
 {
     $separators = pg_number_separators();
     $number = rtrim(rtrim(number_format((float) $rate, 3, $separators['decimal'], ''), '0'), $separators['decimal']);
-    $language = strtolower(substr((string) lang(array('info' => '')), 0, 2));
+    $language = strtolower(substr(pg_page_language(), 0, 2));
 
     return ($language === 'tr') ? ('%' . $number) : ($number . '%');
 }

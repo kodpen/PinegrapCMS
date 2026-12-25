@@ -2727,8 +2727,8 @@ function pg_short_link_csv_expiry_read($text)
  * A CSV file's bytes as UTF-8 text without a byte order mark. UTF-16 is what
  * Excel's "Unicode Text" writes (FF FE, little-endian, tab-separated); without
  * a mark it is told by its NUL bytes, which text in any 8-bit encoding does
- * not have. A line whose bytes are not UTF-8 is read as the Windows Turkish
- * code page (what Excel writes in Turkey; ISO-8859-9 where mbstring lacks it).
+ * not have. A line whose bytes are not UTF-8 is read in the code page of the
+ * site's own language (pg_text_file_encoding()).
  *
  * @param string $bytes
  * @return string
@@ -2766,21 +2766,10 @@ function pg_short_link_csv_text($bytes)
     }
 
     if (!mb_check_encoding($bytes, 'UTF-8')) {
-        $encodings = array_map('strtolower', mb_list_encodings());
-        $code_page = in_array('windows-1254', $encodings, true) ? 'Windows-1254' : 'ISO-8859-9';
-
-        // Line by line: a file can hold lines saved in both (an export in
-        // UTF-8 with lines added in an editor that writes the code page),
-        // and its UTF-8 lines must not be read as the code page too.
-        $lines = explode("\n", $bytes);
-
-        foreach ($lines as $index => $line) {
-            if (!mb_check_encoding($line, 'UTF-8')) {
-                $lines[$index] = (string) mb_convert_encoding($line, 'UTF-8', $code_page);
-            }
-        }
-
-        $bytes = implode("\n", $lines);
+        // A file can hold lines saved in both (an export in UTF-8 with
+        // lines added in an editor that writes the code page): its UTF-8
+        // lines keep their letters.
+        $bytes = pg_text_file_utf8($bytes, pg_text_file_encoding($bytes));
     }
 
     return $bytes;

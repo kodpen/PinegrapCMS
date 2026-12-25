@@ -333,7 +333,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								<?=h(lang('Number of Payments'))?><?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>
@@ -1024,7 +1024,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								<?=h(lang('Number of Payments'))?><?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>

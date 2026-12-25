@@ -392,7 +392,7 @@ $membership_days = 30;
 // again; 31 days, so a long month leaves no day between two charges.
 $monthly_support = array('sku' => 'PODCAST-SUPPORT-FRIEND-MONTHLY', 'icon' => 'bi-arrow-repeat',
     'title' => lang('Friend of the Network, Renewed Monthly'),
-    'text'  => lang('The Friend tier charged to your card each month and renewed for you, so the bonus episodes never stop; pause or cancel it from your account.'),
+    'text'  => lang('The Friend tier paid each month and renewed for you, so the bonus episodes never stop; pause or cancel it from your account.'),
     'price' => $tiers['friend']['price'],
     'days'  => 31);
 

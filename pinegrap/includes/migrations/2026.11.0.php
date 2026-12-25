@@ -366,6 +366,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_address();   // 11.0.377
 	upgrade_2026_11_0_attribute_several();      // 11.0.378
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
+	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 
 }
 
@@ -835,36 +836,54 @@ function upgrade_2026_11_0_shipments() {
 // its lines is never left behind.
 function upgrade_2026_11_0_order_returns() {
 
+	// refund_due_notified_at and refund_overdue_notified_at: when each refund
+	// reminder was given, 0 not yet. refund_amount (minor units), refund_method
+	// (driver, manual, '' while nothing is known), refund_reference and
+	// refund_unclear (1: the payment service gave no clear answer) keep the
+	// refund. updated_at: the return's last change.
 	install_create_table('order_returns', "CREATE TABLE order_returns (
-		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
-		ship_to_id       INT UNSIGNED NOT NULL DEFAULT 0,
-		status           VARCHAR(16) NOT NULL DEFAULT 'requested',
-		reason           VARCHAR(32) NOT NULL DEFAULT '',
-		customer_note    TEXT NULL,
-		decision_note    TEXT NULL,
-		carrier          VARCHAR(32) NOT NULL DEFAULT '',
-		carrier_code     VARCHAR(64) NOT NULL DEFAULT '',
-		tracking_number  VARCHAR(100) NOT NULL DEFAULT '',
-		source           VARCHAR(16) NOT NULL DEFAULT '',
-		requested_by     INT UNSIGNED NOT NULL DEFAULT 0,
-		decided_by       INT UNSIGNED NOT NULL DEFAULT 0,
-		requested_at     INT UNSIGNED NOT NULL DEFAULT 0,
-		decided_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		shipped_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		received_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		refunded_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		closed_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		id                         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id                   INT UNSIGNED NOT NULL DEFAULT 0,
+		ship_to_id                 INT UNSIGNED NOT NULL DEFAULT 0,
+		status                     VARCHAR(16) NOT NULL DEFAULT 'requested',
+		reason                     VARCHAR(32) NOT NULL DEFAULT '',
+		customer_note              TEXT NULL,
+		decision_note              TEXT NULL,
+		carrier                    VARCHAR(32) NOT NULL DEFAULT '',
+		carrier_code               VARCHAR(64) NOT NULL DEFAULT '',
+		tracking_number            VARCHAR(100) NOT NULL DEFAULT '',
+		source                     VARCHAR(16) NOT NULL DEFAULT '',
+		requested_by               INT UNSIGNED NOT NULL DEFAULT 0,
+		decided_by                 INT UNSIGNED NOT NULL DEFAULT 0,
+		requested_at               INT UNSIGNED NOT NULL DEFAULT 0,
+		decided_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		shipped_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		received_at                INT UNSIGNED NOT NULL DEFAULT 0,
+		refunded_at                INT UNSIGNED NOT NULL DEFAULT 0,
+		closed_at                  INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_due_notified_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_overdue_notified_at INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_amount              INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_method              VARCHAR(10) NOT NULL DEFAULT '',
+		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
+		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at                 INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
-		KEY idx_status (status, requested_at)
+		KEY idx_status (status, requested_at),
+		KEY idx_updated (updated_at, id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// fit_quantity: the units found fit for sale when the goods came back, NULL
+	// while nobody has said; fit_location_id: the stock location that took them,
+	// 0 none.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
-		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		return_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
-		quantity       INT UNSIGNED NOT NULL DEFAULT 0,
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
+		fit_quantity    INT(10) UNSIGNED NULL DEFAULT NULL,
+		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -1467,16 +1486,21 @@ function upgrade_2026_11_0_conversion_pack() {
 		KEY idx_product (product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// calendar_event_id and recurrence_number: the event date a request waits
+	// for, with product_id 0; both 0 on a product's request.
 	install_create_table('stock_notify', "CREATE TABLE stock_notify (
-		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		product_id     INT UNSIGNED NOT NULL DEFAULT 0,
-		email_address  VARCHAR(100) NOT NULL DEFAULT '',
-		user_id        INT UNSIGNED NOT NULL DEFAULT 0,
-		phone          VARCHAR(50) NOT NULL DEFAULT '',
-		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
-		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		product_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		email_address     VARCHAR(100) NOT NULL DEFAULT '',
+		user_id           INT UNSIGNED NOT NULL DEFAULT 0,
+		phone             VARCHAR(50) NOT NULL DEFAULT '',
+		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at           INT UNSIGNED NOT NULL DEFAULT 0,
+		calendar_event_id INT UNSIGNED NOT NULL DEFAULT 0,
+		recurrence_number INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
-		KEY idx_product_sent (product_id, sent_at)
+		KEY idx_product_sent (product_id, sent_at),
+		KEY idx_event_sent (calendar_event_id, recurrence_number, sent_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	foreach (array('email_campaign_profiles', 'email_campaigns') as $table) {
@@ -2491,17 +2515,33 @@ function upgrade_2026_11_0_workspace_flow_shares() {
 // columns, rows and shares go with it in its delete path.
 function upgrade_2026_11_0_workspace_wtables() {
 
+	// deleted_at and deleted_by put the table in the bin; next_number is the
+	// last row number given; channel_id the channel it belongs to, 0 its maker's
+	// own; card_message_id the message with its card, 0 none. site_view,
+	// site_add, site_update and site_delete are the levels of access from the
+	// site's pages, 0 closed, and site_rules their rules.
 	install_create_table('ws_wtables', "CREATE TABLE ws_wtables (
-		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		name         VARCHAR(255) NOT NULL DEFAULT '',
-		description  TEXT NULL,
-		row_count    INT UNSIGNED NOT NULL DEFAULT 0,
-		revision     INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		name            VARCHAR(255) NOT NULL DEFAULT '',
+		description     TEXT NULL,
+		row_count       INT UNSIGNED NOT NULL DEFAULT 0,
+		revision        INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		next_number     INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		card_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		site_view       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_add        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_update     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_delete     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		site_rules      MEDIUMTEXT NULL,
 		PRIMARY KEY (id),
-		KEY idx_owner (user_id, updated_at)
+		KEY idx_owner (user_id, updated_at),
+		KEY idx_channel (channel_id, updated_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_wtable_columns', "CREATE TABLE ws_wtable_columns (
@@ -2516,18 +2556,24 @@ function upgrade_2026_11_0_workspace_wtables() {
 		KEY idx_table (table_id, position)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// number: the row's lasting number in its table; via_message_id: the canvas
+	// that wrote it, 0 none; added_by_flow: the flow that added it, 0 none.
 	install_create_table('ws_wtable_rows', "CREATE TABLE ws_wtable_rows (
-		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		table_id     INT UNSIGNED NOT NULL DEFAULT 0,
-		position     INT UNSIGNED NOT NULL DEFAULT 0,
-		cells        MEDIUMTEXT NULL,
-		revision     INT UNSIGNED NOT NULL DEFAULT 0,
-		created_by   INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_by   INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		table_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		cells          MEDIUMTEXT NULL,
+		revision       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		number         INT UNSIGNED NOT NULL DEFAULT 0,
+		via_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		added_by_flow  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
-		KEY idx_table (table_id, position)
+		KEY idx_table (table_id, position),
+		KEY idx_number (table_id, number)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_wtable_shares', "CREATE TABLE ws_wtable_shares (
@@ -2868,6 +2914,10 @@ function upgrade_2026_11_0_comment_record_counts_progress_save() {
 // step already ran).
 function upgrade_2026_11_0_prototype_links() {
 
+	// allow_comments, approval and publish_rule are the link's switches;
+	// approver_name, approver_email and answer_by whom it asks and until which
+	// day; pages_opened the pages opened through it as "<page id>:<unix time>,"
+	// pairs, NULL none.
 	install_create_table('prototype_links', "CREATE TABLE prototype_links (
 		id                     INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		style_id               INT UNSIGNED NOT NULL DEFAULT 0,
@@ -2887,6 +2937,13 @@ function upgrade_2026_11_0_prototype_links() {
 		uses                   INT UNSIGNED NOT NULL DEFAULT 0,
 		last_used_at           INT UNSIGNED NOT NULL DEFAULT 0,
 		bundle_id              INT UNSIGNED NOT NULL DEFAULT 0,
+		allow_comments         TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		approval               TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		publish_rule           TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+		approver_name          VARCHAR(60) NOT NULL DEFAULT '',
+		approver_email         VARCHAR(255) NOT NULL DEFAULT '',
+		answer_by              DATE NULL DEFAULT NULL,
+		pages_opened           TEXT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_token (token_hash),
 		KEY idx_style (style_id),
@@ -3389,31 +3446,39 @@ function upgrade_2026_11_0_api_device_pairings() {
 // (sender_id the ws_mail_items row). Nothing is read until a box is added.
 function upgrade_2026_11_0_workspace_mail() {
 
+	// transport names WhatsApp and SMS beside the mail transports;
+	// sent_uidvalidity and sent_last_uid: where the read of the Sent folder
+	// stopped, 0 not read yet.
 	install_create_table('ws_mail_boxes', "CREATE TABLE ws_mail_boxes (
-		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name            VARCHAR(100) NOT NULL DEFAULT '',
-		address         VARCHAR(255) NOT NULL DEFAULT '',
-		transport       ENUM('imap','graph','gmail','push') NOT NULL DEFAULT 'imap',
-		settings        TEXT NULL,
-		folder          VARCHAR(255) NOT NULL DEFAULT 'INBOX',
-		after_fetch     ENUM('seen','move') NOT NULL DEFAULT 'seen',
-		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		reply_via       ENUM('box','site','connection') NOT NULL DEFAULT 'box',
-		auto_reply      TINYINT(1) NOT NULL DEFAULT 0,
-		auto_reply_text TEXT NULL,
-		enabled         TINYINT(1) NOT NULL DEFAULT 1,
-		uidvalidity     INT UNSIGNED NOT NULL DEFAULT 0,
-		last_uid        INT UNSIGNED NOT NULL DEFAULT 0,
-		checked_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		ok_at           INT UNSIGNED NOT NULL DEFAULT 0,
-		last_error      VARCHAR(255) NOT NULL DEFAULT '',
-		created_by      INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name             VARCHAR(100) NOT NULL DEFAULT '',
+		address          VARCHAR(255) NOT NULL DEFAULT '',
+		transport        ENUM('imap','graph','gmail','push','whatsapp','sms') NOT NULL DEFAULT 'imap',
+		settings         TEXT NULL,
+		folder           VARCHAR(255) NOT NULL DEFAULT 'INBOX',
+		after_fetch      ENUM('seen','move') NOT NULL DEFAULT 'seen',
+		channel_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		reply_via        ENUM('box','site','connection') NOT NULL DEFAULT 'box',
+		auto_reply       TINYINT(1) NOT NULL DEFAULT 0,
+		auto_reply_text  TEXT NULL,
+		enabled          TINYINT(1) NOT NULL DEFAULT 1,
+		uidvalidity      INT UNSIGNED NOT NULL DEFAULT 0,
+		last_uid         INT UNSIGNED NOT NULL DEFAULT 0,
+		checked_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		ok_at            INT UNSIGNED NOT NULL DEFAULT 0,
+		last_error       VARCHAR(255) NOT NULL DEFAULT '',
+		created_by       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_uidvalidity INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_last_uid    INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_channel (channel_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// customer_phone: the number of a WhatsApp or SMS conversation; priority: 1
+	// Low, 2 Normal, 3 High, 4 Urgent; source: the door it came in by, source_id
+	// that door's row.
 	install_create_table('ws_mail_conversations', "CREATE TABLE ws_mail_conversations (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id          INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3433,14 +3498,25 @@ function upgrade_2026_11_0_workspace_mail() {
 		closed_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		customer_phone  VARCHAR(20) NOT NULL DEFAULT '',
+		priority        TINYINT UNSIGNED NOT NULL DEFAULT 2,
+		source          VARCHAR(10) NOT NULL DEFAULT 'mail',
+		source_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_box (box_id, status, last_in_at),
 		KEY idx_channel (channel_id),
 		KEY idx_message (message_id),
 		KEY idx_contact (contact_id),
-		KEY idx_assignee (assignee_id, status)
+		KEY idx_assignee (assignee_id, status),
+		KEY idx_box_phone (box_id, customer_phone)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// send_state: '' for incoming mail, else queued, sent, failed or later, with
+	// send_error the queue's reason, outbox_id the waiting mail_outbox row and
+	// send_at the chosen time. body_html: the cleaned HTML part; blocked_at:
+	// kept from a blocked sender, 0 not; invitation: the calendar part as JSON;
+	// draft_files and draft_app_id: a draft's file ids and the application that
+	// kept it; sent_app_id: the application that sent it, 0 a person.
 	install_create_table('ws_mail_items', "CREATE TABLE ws_mail_items (
 		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id           INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3463,11 +3539,25 @@ function upgrade_2026_11_0_workspace_mail() {
 		user_id          INT UNSIGNED NOT NULL DEFAULT 0,
 		sent_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		bcc_list         TEXT NULL,
+		send_state       VARCHAR(8) NOT NULL DEFAULT '',
+		send_error       VARCHAR(500) NOT NULL DEFAULT '',
+		outbox_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		body_html        MEDIUMTEXT NULL,
+		blocked_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		invitation       TEXT NULL,
+		draft_files      TEXT NULL,
+		draft_app_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		send_at          INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_app_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_box_message (box_id, rfc_message_hash),
 		KEY idx_conversation (conversation_id, id),
 		KEY idx_sender (box_id, from_email(191), created_at),
-		KEY idx_created (created_at)
+		KEY idx_created (created_at),
+		KEY idx_later (send_state, send_at),
+		KEY idx_conversation_direction (conversation_id, direction, id),
+		KEY idx_box_blocked (box_id, blocked_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// An enum is widened only when it does not carry the value yet, so a
@@ -3532,6 +3622,8 @@ function upgrade_2026_11_0_product_bundles() {
 		KEY idx_product (product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// stock_taken: the units the sale took from the stock; stock_returned: those
+	// a cancel put back. NULL is not recorded.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3539,6 +3631,8 @@ function upgrade_2026_11_0_product_bundles() {
 		product_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		quantity       INT UNSIGNED NOT NULL DEFAULT 1,
 		unit_cost      BIGINT NOT NULL DEFAULT 0,
+		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
+		stock_returned INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -3853,6 +3947,8 @@ function upgrade_2026_11_0_record_revisions() {
 // file; the row stays with the order.
 function upgrade_2026_11_0_shipment_labels() {
 
+	// order_return_id: the return a label was made for, 0 none; pickup_ref and
+	// pickup_at: the carrier pickup it is booked into, '' and 0 none.
 	install_create_table('shipment_labels', "CREATE TABLE shipment_labels (
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id          INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3869,11 +3965,15 @@ function upgrade_2026_11_0_shipment_labels() {
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		label_removed_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		order_return_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		pickup_ref        VARCHAR(64) NOT NULL DEFAULT '',
+		pickup_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_shipment_label_reference (driver, reference),
 		KEY idx_shipment_label_order (order_id),
 		KEY idx_shipment_label_parcel (ship_to_id, number),
-		KEY idx_shipment_label_state (state, driver)
+		KEY idx_shipment_label_state (state, driver),
+		KEY idx_shipment_label_return (order_return_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.');
@@ -5183,7 +5283,7 @@ function upgrade_2026_11_0_imports() {
 	install_create_table('import_items', "CREATE TABLE import_items (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		import_id   INT UNSIGNED NOT NULL DEFAULT 0,
-		kind        ENUM('record','page','file','comment','contact','product','redirect') NOT NULL DEFAULT 'record',
+		kind        ENUM('record','page','file','comment','contact','product','redirect','user') NOT NULL DEFAULT 'record',
 		item_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		source_key  VARCHAR(191) NOT NULL DEFAULT '',
 		PRIMARY KEY (id),
@@ -5234,19 +5334,23 @@ function upgrade_2026_11_0_user_disabled() {
 // New tables only; nothing reads them until a service is created.
 function upgrade_2026_11_0_bookings() {
 
+	// deposit: the amount asked in advance in minor units, 0 none;
+	// deposit_product_id: the product its order line names.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
-		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name            VARCHAR(100) NOT NULL DEFAULT '',
-		description     VARCHAR(255) NOT NULL DEFAULT '',
-		length_minutes  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		buffer_before   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		buffer_after    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		price           INT UNSIGNED NOT NULL DEFAULT 0,
-		capacity        TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		enabled         TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		sort_order      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name               VARCHAR(100) NOT NULL DEFAULT '',
+		description        VARCHAR(255) NOT NULL DEFAULT '',
+		length_minutes     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		buffer_before      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		buffer_after       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		price              INT UNSIGNED NOT NULL DEFAULT 0,
+		capacity           TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		enabled            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
+		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5263,6 +5367,8 @@ function upgrade_2026_11_0_bookings() {
 		UNIQUE KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+	// order_id: the deposit's order, 0 none; paid_at: when it was paid, 0
+	// unpaid.
 	install_create_table('bookings', "CREATE TABLE bookings (
 		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		service_id    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5281,11 +5387,14 @@ function upgrade_2026_11_0_bookings() {
 		notes         TEXT NULL,
 		created_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		order_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		paid_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_staff_slot (staff_id, slot_at),
 		KEY idx_start (start_at),
 		KEY idx_user (user_id),
-		KEY idx_email (email)
+		KEY idx_email (email),
+		KEY idx_order_id (order_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Bookings: the tables of appointment services, the staff who take them and the bookings are in place; nothing changes until a service is created.');
@@ -5433,15 +5542,17 @@ function upgrade_2026_11_0_booking_campaigns() {
 // only; no data moves: rows appear when the operator adds the first location.
 function upgrade_2026_11_0_stock_locations() {
 
+	// closed_to_sale: 1 for a location whose units are not for sale.
 	install_create_table('stock_locations', "CREATE TABLE stock_locations (
-		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		name        VARCHAR(100) NOT NULL DEFAULT '',
-		address     TEXT NULL,
-		enabled     TINYINT UNSIGNED NOT NULL DEFAULT 1,
-		is_default  TINYINT UNSIGNED NOT NULL DEFAULT 0,
-		sort_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name           VARCHAR(100) NOT NULL DEFAULT '',
+		address        TEXT NULL,
+		enabled        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		is_default     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		sort_order     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		closed_to_sale TINYINT(3) UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5939,6 +6050,10 @@ function upgrade_2026_11_0_workspace_note_groups() {
 // can land before the upgrade runs). A site without a routine gets no row.
 function upgrade_2026_11_0_ws_agents() {
 
+	// token_limit: a model assistant's monthly tokens, 0 no limit; seen_at: its
+	// last call with its own key; role: a key of ws_agent_roles(); duty: what it
+	// is there for; report_model, report_usage (JSON) and report_at: its last
+	// report; context_size: its context window in tokens, 0 not entered.
 	install_create_table('ws_agents', "CREATE TABLE ws_agents (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind               VARCHAR(16) NOT NULL DEFAULT '',
@@ -5962,6 +6077,14 @@ function upgrade_2026_11_0_ws_agents() {
 		created_by         INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		token_limit        INT UNSIGNED NOT NULL DEFAULT 0,
+		seen_at            INT UNSIGNED NOT NULL DEFAULT 0,
+		role               VARCHAR(32) NOT NULL DEFAULT '',
+		report_model       VARCHAR(100) NOT NULL DEFAULT '',
+		report_usage       VARCHAR(1000) NOT NULL DEFAULT '',
+		report_at          INT UNSIGNED NOT NULL DEFAULT 0,
+		duty               TEXT NULL,
+		context_size       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_handle (handle),
 		KEY idx_app (app_id),
@@ -6031,9 +6154,11 @@ function upgrade_2026_11_0_ws_agents() {
 // were all made by people and stay 'user'.
 function upgrade_2026_11_0_ws_channel_memory() {
 
+	// project: the project a record is filed under, '' none.
 	install_create_table('ws_channel_memory', "CREATE TABLE ws_channel_memory (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		project         VARCHAR(80) NOT NULL DEFAULT '',
 		title           VARCHAR(150) NOT NULL DEFAULT '',
 		text            TEXT NULL,
 		tags            VARCHAR(400) NOT NULL DEFAULT '',
@@ -6080,10 +6205,11 @@ function upgrade_2026_11_0_ws_memory_project() {
 // An agent allowed a tier in a channel (ws_channel_agents.tier) has a change
 // within it applied at once; the ws_ai_changes row is its journal line, with
 // the before values it already keeps in fields. applied_by_kind says whether
-// a person applied the row ('user', every existing row) or the agent's tier
-// did ('app'); status gains 'undone', and undone_by / undone_at say who put
-// the record back and when. A member allowed to change that kind may undo it
-// for 7 days, unless the record changed since.
+// a person applied the row ('user', every existing row), the agent's tier
+// did ('app') or an assistant's job in a flow ('assist'); status gains
+// 'undone', and undone_by / undone_at say who put the record back and when. A
+// member allowed to change that kind may undo it for 7 days, unless the record
+// changed since.
 function upgrade_2026_11_0_ws_agent_undo() {
 
 	// The enum is widened from what is there, never narrowed: reading it first
@@ -6108,7 +6234,7 @@ function upgrade_2026_11_0_ws_agent_undo() {
 
 	}
 
-	install_add_column('ws_ai_changes', 'applied_by_kind', "ENUM('user','app') NOT NULL DEFAULT 'user' AFTER decided_at");
+	install_add_column('ws_ai_changes', 'applied_by_kind', "ENUM('user','app','assist') NOT NULL DEFAULT 'user' AFTER decided_at");
 	install_add_column('ws_ai_changes', 'undone_by', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER applied_by_kind");
 	install_add_column('ws_ai_changes', 'undone_at', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER undone_by");
 
@@ -6259,20 +6385,25 @@ function upgrade_2026_11_0_ws_wtable_bin() {
 
 	}
 
+	// number, via_message_id and added_by_flow are the row's own, kept for a
+	// restore.
 	install_create_table('ws_wtable_row_bin', "CREATE TABLE ws_wtable_row_bin (
-		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		row_id      INT UNSIGNED NOT NULL DEFAULT 0,
-		table_id    INT UNSIGNED NOT NULL DEFAULT 0,
-		position    INT UNSIGNED NOT NULL DEFAULT 0,
-		cells       MEDIUMTEXT NULL,
-		revision    INT UNSIGNED NOT NULL DEFAULT 0,
-		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
-		links       MEDIUMTEXT NULL,
-		deleted_by  INT UNSIGNED NOT NULL DEFAULT 0,
-		deleted_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		row_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		table_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		cells          MEDIUMTEXT NULL,
+		revision       INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		links          MEDIUMTEXT NULL,
+		deleted_by     INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		number         INT UNSIGNED NOT NULL DEFAULT 0,
+		via_message_id INT UNSIGNED NOT NULL DEFAULT 0,
+		added_by_flow  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_table (table_id, deleted_at),
 		KEY idx_deleted (deleted_at)
@@ -6936,6 +7067,10 @@ function upgrade_2026_11_0_ws_mail_sent_folder() {
 // meeting's.
 function upgrade_2026_11_0_ws_personal_plans() {
 
+	// repeat_frequency ('' does not repeat), repeat_interval, repeat_until and
+	// repeat_count are the repeat rule; remind_minutes: how long before each
+	// time the reminder comes; repeat_of: the plan a changed single time was
+	// taken from, 0 none.
 	install_create_table('ws_personal_plans', "CREATE TABLE ws_personal_plans (
 		id                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		user_id              INT UNSIGNED NOT NULL DEFAULT 0,
@@ -6951,11 +7086,18 @@ function upgrade_2026_11_0_ws_personal_plans() {
 		mail_conversation_id INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at           INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at           INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_frequency     VARCHAR(8) NOT NULL DEFAULT '',
+		repeat_interval      SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+		repeat_until         INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_count         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		remind_minutes       INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_of            INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_user_start (user_id, starts_at),
 		KEY idx_remind (reminded_at, remind_at),
 		KEY idx_contact (contact_id),
-		KEY idx_mail_conversation (mail_conversation_id)
+		KEY idx_mail_conversation (mail_conversation_id),
+		KEY idx_repeat_of (repeat_of)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_create_table('ws_personal_plan_steps', "CREATE TABLE ws_personal_plan_steps (
@@ -8688,6 +8830,8 @@ function upgrade_2026_11_0_supplier_feeds() {
 // only logged (try first); kept 90 days.
 function upgrade_2026_11_0_marketplace_pricing() {
 
+	// step_unit: 0 the step is an amount in minor units, 1 hundredths of a
+	// percent.
 	install_create_table('marketplace_price_rules', "CREATE TABLE marketplace_price_rules (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		account_id  INT UNSIGNED NOT NULL DEFAULT 0,
@@ -8703,6 +8847,7 @@ function upgrade_2026_11_0_marketplace_pricing() {
 		grow_cap    INT UNSIGNED NOT NULL DEFAULT 1000,
 		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		step_unit   TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_account_scope (account_id, scope, scope_id, scope_key)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -9551,9 +9696,11 @@ function upgrade_2026_11_0_ws_note_channel() {
 // through the signed link, not as a user or a contact.
 function upgrade_2026_11_0_launch_summary_lines() {
 
+	// answer_kind: 0 a text answer, 1 one file, 2 several files.
 	install_create_table('launch_summary_lines', "CREATE TABLE launch_summary_lines (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		line_text    VARCHAR(500) NOT NULL DEFAULT '',
+		answer_kind  TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
 		answer       TEXT NULL,
 		answered_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		sort_order   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -9579,13 +9726,15 @@ function upgrade_2026_11_0_launch_summary_lines() {
 // schema. Rows ended 30 days ago are swept by the recurring job.
 function upgrade_2026_11_0_ws_share_links() {
 
+	// show_people: a shared board shows the faces of the people on its tasks.
 	install_create_table('ws_share_links', "CREATE TABLE ws_share_links (
 		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		token_hash       CHAR(64) CHARACTER SET ascii NOT NULL DEFAULT '',
 		channel_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		message_id       INT UNSIGNED NOT NULL DEFAULT 0,
-		kind             ENUM('file','note','table','list') NOT NULL DEFAULT 'file',
+		kind             ENUM('file','note','table','list','board') NOT NULL DEFAULT 'file',
 		item_id          INT UNSIGNED NOT NULL DEFAULT 0,
+		show_people      TINYINT(1) NOT NULL DEFAULT 0,
 		created_by_kind  ENUM('user','app') NOT NULL DEFAULT 'user',
 		created_by_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -10511,6 +10660,8 @@ function upgrade_2026_11_0_seo_record() {
 // missing, so a second run changes nothing.
 function upgrade_2026_11_0_ws_assist_jobs() {
 
+	// tokens_cached: the part of tokens_in read from the provider's prompt
+	// cache.
 	install_create_table('ws_assist_jobs', "CREATE TABLE ws_assist_jobs (
 		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -10545,6 +10696,7 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_cached INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_step (step_id),
 		KEY idx_box (flow_id, node_id, id),
@@ -12896,5 +13048,29 @@ function upgrade_2026_11_0_order_item_access_gap() {
 	}
 
 	install_note(lang('Commerce: the files already open on a pre-order have their day'));
+
+}
+
+// 11.0.380 - Whether an order's prices hold their tax:
+// orders.prices_include_tax. 0 is the tax added to the price, as every order
+// there is was charged; 1 is the tax inside it (includes/fn/tax_inside.php).
+// The order keeps the rule it was placed under, so a shop that changes its
+// setting later does not change how the order reads. The column goes in place
+// where the server can, else it copies the table, as 11.0.370 does.
+function upgrade_2026_11_0_order_prices_with_tax() {
+
+	$definition = "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0";
+
+	if (!install_add_columns_instant('orders', array('prices_include_tax' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'prices_include_tax')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.prices_include_tax')));
+
+		}
+
+		install_add_column('orders', 'prices_include_tax', $definition);
+
+	}
 
 }

@@ -5,7 +5,7 @@ description: Bug hunt of outbound webhook delivery: expired application keys and
 
 ## What did the hunt fix?
 - An application past `api_apps.expires_at` is refused by the API (`api_authenticate()`, 403 `application_expired`) but kept being queued for and sent events: enqueue and delivery read only `status`. Now both ask `api_webhook_app_usable($app, $now)` (same test as the API: a key expiring this second still works, a key whose owner is disabled or deleted does not, `application-access-row-state.md`); at delivery the row is dropped like a disabled application's.
-- A row queued while the application held the event's scope was sent whatever it held at send time: a retry ladder runs for hours and held rows wait a week for Send again. `api_webhook_deliver()` now asks `api_webhook_delivery_scope_lost()`; a lost scope drops the row and writes the same bell line as the enqueue skip (`api_webhook_scope_skip_note()`, `api-webhook-event-scopes.md`).
+- A row queued while the application held the event's scope was sent whatever it held at send time: a retry ladder runs for hours and held rows wait a week for Send again. `api_webhook_deliver()` now asks `api_webhook_scope_lost()`; a lost scope drops the row and writes the same bell line as the enqueue skip (`api_webhook_scope_skip_note()`, `api-webhook-event-scopes.md`).
 - Test: `tests/webhook_delivery_test.php`.
 
 ## What read clean?

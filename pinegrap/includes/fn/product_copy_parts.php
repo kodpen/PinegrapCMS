@@ -130,15 +130,17 @@ function pg_product_copy_parts($product_id, $new_product_id)
     db("UPDATE products SET gtin = '' WHERE id = '" . $new_product_id . "'");
 
     if (pg_product_preorder_ready()) {
-        $date = pg_product_copy_preorder_date(
-            db_item("SELECT preorder, preorder_date, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "'"),
-            pg_preorder_today()
-        );
+        // The copy takes the limit too and counts its own sales from none.
+        $original = db_item("SELECT preorder, preorder_date, inventory, inventory_quantity" . (pg_preorder_limit_ready() ? ', preorder_limit' : '') . " FROM products WHERE id = '" . $product_id . "'");
+        $date = pg_product_copy_preorder_date($original, pg_preorder_today());
 
         if ($date !== '') {
-            db("UPDATE products SET preorder = '1', preorder_date = '" . e($date) . "' WHERE id = '" . $new_product_id . "'");
+            db("UPDATE products SET preorder = '1', preorder_date = '" . e($date) . "'" . (isset($original['preorder_limit']) ? ", preorder_limit = '" . (int) $original['preorder_limit'] . "'" : '') . " WHERE id = '" . $new_product_id . "'");
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    pg_product_pictures_fetch_copy($product_id, $new_product_id);
 
     $fields = array();
 

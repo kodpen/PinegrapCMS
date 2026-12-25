@@ -305,6 +305,7 @@ $shop_price = function ($sample, $class, $before = '', $after = '') use ($el, $s
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($sample, '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 $shop_add = $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',

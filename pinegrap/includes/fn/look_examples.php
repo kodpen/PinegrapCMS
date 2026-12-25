@@ -771,14 +771,14 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
 }
 
@@ -788,7 +788,8 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
- * ws_talk_piece_rows() and ws_talk_context_view(). The pictures and the
+ * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
+ * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
  *
  * @param int $now
@@ -876,8 +877,14 @@ function pg_look_examples_talk_samples($now)
         });
     }
 
+    // An answer its application's missing permission stopped, with the card
+    // that asks for it.
+    $stopped = $line(6, false, lang('I cannot see the orders yet: the permission is missing, and the card below asks for it.'), 30);
+    $stopped['permission'] = pg_look_examples_permission_card($now);
+
     $rest = $talk + array(
-        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
+        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
@@ -896,6 +903,28 @@ function pg_look_examples_talk_samples($now)
     );
 
     return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+}
+
+/**
+ * The card "Permission needed" of the sample talk, as
+ * ws_ai_permission_card() builds a real one: an application that lacks
+ * "Orders · Read only", seen by a person who may give it. Reads no
+ * application; the API's pure files alone name the permission.
+ *
+ * @param int $now
+ * @return array
+ */
+function pg_look_examples_permission_card($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('missing_permission');
+
+    $app = array('id' => 1, 'name' => 'Pinegrap AI', 'status' => 'active', 'owner_user_id' => 1, 'scopes' => array('products:read'));
+    $kept = array('scopes' => array('orders:read'), 'app_id' => 1, 'by' => 'ai', 'state' => 'asked', 'at' => $now);
+
+    return ws_ai_permission_card(5, $kept, $app, api_scope_groups(), true);
 }
 
 /**
@@ -1475,8 +1504,8 @@ function pg_look_examples_channel_bar_pattern()
 
 /**
  * The agent questions that wait for the reader, still: the card in front
- * over the layers of three more, the stack folded to its line, and the line
- * an answer leaves in the conversation, closed and opened (drawQuestions()
+ * over the layers of three more, the stack folded to its line, the card as a
+ * phone's sheet holds it, and the line an answer leaves in the conversation, closed and opened (drawQuestions()
  * and answerLineNode() in workspace.js).
  *
  * @return array{id: string, title: string, classes: string[], html: string}
@@ -1517,7 +1546,7 @@ function pg_look_examples_question_stack_pattern()
     return array(
         'id'      => 'pattern-question-stack',
         'title'   => lang('Question stack'),
-        'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-answered', '.ws-answered-body'),
+        'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-qs-sheet', '.ws-answered', '.ws-answered-body'),
         'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
             . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
             . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
@@ -1528,6 +1557,13 @@ function pg_look_examples_question_stack_pattern()
             . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
             . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
             . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div class="ws-qs-sheet" style="max-width:22rem"><div class="ws-qs" style="--ws-qs-n:2"><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
+            . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title"><span class="visually-hidden">' . h(lang('Agent question')) . '</span>' . $waits(lang('Waiting for you')) . '</div>'
+            . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
+            . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 2</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
+            . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
+            . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang('The option you choose is the answer.')) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div></div>'
             . '<div>' . $line(false) . $line(true) . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: what an agent asks the reader stands over the message box, the oldest question in front and a thin layer for each further one, four in all at most. An answer leaves the stack and falls into the conversation as a line.')) . '</p></div>',
     );

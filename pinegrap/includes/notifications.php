@@ -427,10 +427,10 @@ function pg_notification_visible($notification, $rights)
 		return ($rights['role'] < 3);
 	}
 
-	// An event subscription skipped for a scope its application lacks
-	// (api_webhook_scope_skip_note()): for the administrators, who give
-	// applications their permissions.
-	if ($action == 'webhook_scope') {
+	// An event subscription skipped for a scope its application lacks or the
+	// application's owner may not hand on (api_webhook_scope_skip_note()): for
+	// the administrators, who give applications and accounts their rights.
+	if (($action == 'webhook_scope') || ($action == 'webhook_owner')) {
 		return ((int) $rights['role'] === 0);
 	}
 
@@ -500,6 +500,14 @@ function pg_notification_visible($notification, $rights)
 	// as the order lines; an application needs orders:read.
 	if (($action == 'transfer_cancel_wait') || ($action == 'transfer_cancel_old')) {
 		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
+	}
+
+	// Orders that need only their card's last four digits
+	// (includes/fn/order_card_data.php): for the administrators, while one is
+	// left.
+	if ($action == 'order_card_data') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		return pg_order_card_data_bell_open($rights, pg_order_card_data_left()['count'], pg_order_card_data_gateway());
 	}
 
 	// Anything else - a message written by the software itself - is for
@@ -1601,6 +1609,22 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'webhook_owner') {
+
+		// The same columns; the scope is one the application's owner may not
+		// hand on (api_webhook_scope_skip_note()).
+		$app = db_item("SELECT api_apps.name, user.user_username
+			FROM api_apps LEFT JOIN user ON user.user_id = api_apps.owner_user_id
+			WHERE api_apps.id = '" . (int) ($notification['order_id'] ?? 0) . "' LIMIT 1");
+
+		$display['title']       = lang('Events are not delivered to an application');
+		$display['short']       = lang('Events not delivered');
+		$display['description'] = h(lang(array('string' => 'Events are not sent to {var:1}: the account that owns it ({var:3}) has no right to {var:2}. Give the account its role back, or create the application again from an account that has the right.', 'vars' => array((string) ($app['name'] ?? '#' . (int) ($notification['order_id'] ?? 0)), (string) ($notification['title'] ?? ''), (string) ($app['user_username'] ?? '')))));
+		$display['url']         = 'api_settings.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
 	} elseif ($action == 'privacy_request') {
 
 		// title holds the request's id, order_total the days really
@@ -1686,6 +1710,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
 		$display['glyph']       = 'bi-bank';
+		$display['action']      = $action;
+
+	} elseif ($action == 'order_card_data') {
+
+		// The figures are those of the last count, not of the day it was told.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		$card_data_left = pg_order_card_data_left();
+
+		$display['title']       = lang('Card Data');
+		$display['description'] = h(pg_order_card_data_text($card_data_left['count']));
+		$display['url']         = pg_order_card_data_orders_url($card_data_left['oldest'], time());
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-credit-card-2-front';
 		$display['action']      = $action;
 	}
 
@@ -2053,8 +2091,8 @@ function pg_notification_module($action)
 	}
 
 	// Unpaid bank transfer orders held back from being cancelled, old ones
-	// that were.
-	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old')) {
+	// that were; orders that need only their card's last four digits.
+	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old') || ($action === 'order_card_data')) {
 		return 'shop';
 	}
 

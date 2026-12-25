@@ -301,7 +301,7 @@ function test_widget_starters_card_reference_price()
 				continue;
 			}
 			$lines++;
-			pg_assert_same(2, count($kids), $where . ': the price and the line, nothing else in the box');
+			pg_assert_same(3, count($kids), $where . ': the price, the line and the stock note, nothing else in the box');
 			$line    = $kids[1];
 			$classes = explode(' ', $line['props']['cssClass']);
 			pg_assert_true(in_array('pg-hide-if-empty', $classes, true), $where . ': the line goes when empty');

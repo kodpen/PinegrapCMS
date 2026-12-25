@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -26,6 +27,7 @@ require_cookies();
 initialize_order();
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('order_form');
 $liveform->add_fields_to_session();
 
@@ -48,11 +50,17 @@ $query =
     WHERE order_form_pages.page_id = ?";
 $result = db_q($query, array((int) $liveform->get_field_value('page_id'))) or output_error('Query failed.');
 
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('The page, for the order form you submitted, can no longer be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($liveform->get_field_value('page_id'), 'order form', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to submit order form ({var:1}) because visitor does not have access to view order form', 'vars' => array($row['page_name']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $product_group_id = $row['product_group_id'];
 $product_layout = $row['product_layout'];
@@ -152,6 +160,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
 
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], pg_product_default_quantity($product['default_quantity']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+
                             // if the product is available, then add product
                             } elseif ($available == TRUE) {
                                 $selected = true;
@@ -189,8 +201,18 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         if ($posted_quantity > 0) {
                             // A quantity past the stock of a product that tracks it and takes no
                             // back orders is refused, as on the product page.
-                            if (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
+                            // More pieces than the product has forms for speak first.
+                            $form_refusal = ($available == TRUE) ? pg_product_form_add_refusal($product['id'], $liveform->get_field_value('product_' . $product['id'])) : '';
+
+                            if ($form_refusal !== '') {
+                                $liveform->mark_error('product_' . $product['id'], h($form_refusal));
+
+                            } elseif (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], (int) $liveform->get_field_value('product_' . $product['id']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
 
                             // if the product is available, then add quantity
                             } elseif ($available == TRUE) {
@@ -448,9 +470,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 // add product to order
                 $order_item_id = add_order_item($product['id'], $product['quantity'], $product['donation_amount'], $product['ship_to'], $product['add_name']);
 
-                // A gift card line over its unit limit was refused by add_order_item().
-                if (pg_gift_card_quantity_refusal_take()) {
-                    $liveform->mark_error('', pg_gift_card_line_quantity_error());
+                // A line over its quantity limit was refused by add_order_item().
+                $quantity_refusal = pg_line_quantity_refusal_take();
+                if ($quantity_refusal !== '') {
+                    $liveform->mark_error('', h($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }
@@ -605,6 +628,16 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     $quantity = $liveform->get_field_value('quantity');
                     $donation_amount = 0;
 
+                    // More pieces than the product has forms for, before the stock is
+                    // looked at.
+                    $form_refusal = pg_product_form_add_refusal($product['id'], $quantity);
+
+                    if ($form_refusal !== '') {
+                        $liveform->mark_error('quantity', h($form_refusal));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
+
                     // A quantity past the stock of a product that tracks it and takes no
                     // back orders is refused, as on the product page.
                     if (pg_cart_add_stock_refusal($product, (int) $quantity) === 'short') {
@@ -612,13 +645,23 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                         exit();
                     }
+
+                    // A pre-order takes no more than its limit.
+                    $preorder_refusal = pg_preorder_add_refusal($liveform->get_field_value('product_id'), (int) $quantity);
+
+                    if ($preorder_refusal !== '') {
+                        $liveform->mark_error('quantity', $preorder_refusal);
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
                 }
                 
                 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));
 
-                // A gift card line over its unit limit was refused by add_order_item().
-                if (pg_gift_card_quantity_refusal_take()) {
-                    $liveform->mark_error('quantity', pg_gift_card_line_quantity_error());
+                // A line over its quantity limit was refused by add_order_item().
+                $quantity_refusal = pg_line_quantity_refusal_take();
+                if ($quantity_refusal !== '') {
+                    $liveform->mark_error('quantity', h($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }

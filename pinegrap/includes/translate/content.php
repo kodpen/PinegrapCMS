@@ -72,6 +72,13 @@ function pg_tr_owner_groups()
             'icon'  => 'bi-envelope',
             'types' => array('contact_group'),
         ),
+        // The words of the e-mails sent by themselves about an order
+        // (pg_tr_campaign_profile_segments()).
+        'mails' => array(
+            'label' => lang('Automatic e-mails'),
+            'icon'  => 'bi-envelope-at',
+            'types' => array('campaign_profile'),
+        ),
         // The forms, and the records of those a list or detail widget
         // includes in the translation (pg_tr_extract_form_records()).
         'forms' => array(
@@ -1651,8 +1658,8 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method, mailing list, calendar event or menu again, as its save left it,
- * and replaces only its own uses: the rest of its group is not read. A
+ * method, mailing list, automatic e-mail, calendar event or menu again, as
+ * its save left it, and replaces only its own uses: the rest of its group is not read. A
  * disabled or deleted one keeps no uses. A menu no translatable page shows
  * is not read (pg_tr_menu_shown()).
  *
@@ -1682,6 +1689,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if (isset(pg_tr_named_row_specs()[$owner_type])) {
         return pg_tr_extract_named_rows($owner_type, $owner_id)['segments'];
+    }
+
+    if ($owner_type === 'campaign_profile') {
+        return pg_tr_extract_campaign_profiles($owner_id)['segments'];
     }
 
     if (!in_array($owner_type, array('product', 'product_group', 'offer'), true) || !defined('ECOMMERCE') || !ECOMMERCE) {
@@ -1779,6 +1790,85 @@ function pg_tr_receipt_segments($row, &$position)
     }
 
     return $segments;
+}
+
+/**
+ * The actions of a campaign profile whose e-mail is about an order, so it is
+ * written in the order's language (pg_auto_campaign_lang()). An e-mail of
+ * another action names no order and goes out as the profile is written.
+ *
+ * @return string[]
+ */
+function pg_tr_campaign_profile_actions()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+
+    return array_merge(pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_access_actions());
+}
+
+/**
+ * The read of the campaign profiles whose words are translated, or of the
+ * one with $profile_id (none when it is off, gone or of another action).
+ *
+ * @param int $profile_id 0 for all of them
+ * @return string SQL
+ */
+function pg_tr_campaign_profiles_sql($profile_id = 0)
+{
+    return "SELECT id, enabled, action, subject, format, body FROM email_campaign_profiles
+        WHERE enabled = 1 AND action IN ('" . implode("', '", pg_tr_campaign_profile_actions()) . "')"
+        . (((int) $profile_id > 0) ? " AND id = '" . (int) $profile_id . "'" : '') . ' ORDER BY id';
+}
+
+/**
+ * The words of an automatic e-mail: the subject and, when it goes as plain
+ * text, the body (an HTML one is a page of its own). Each is one whole text,
+ * its ^^field^^ names kept by pg_tr_result_check().
+ *
+ * @param array $row email_campaign_profiles: enabled, action, subject, format, body
+ * @return array
+ */
+function pg_tr_campaign_profile_segments($row)
+{
+    if (empty($row['enabled']) || !in_array((string) $row['action'], pg_tr_campaign_profile_actions(), true)) {
+        return array();
+    }
+
+    $position = 0;
+    $segments = pg_tr_plain_segments('subject', (string) $row['subject'], $position);
+
+    return ((string) $row['format'] === 'plain_text')
+        ? array_merge($segments, pg_tr_plain_segments('body', (string) $row['body'], $position)) : $segments;
+}
+
+/**
+ * Reads the automatic e-mails and replaces the uses of all of them, or only
+ * those of the profile with $profile_id: one that is off or deleted keeps
+ * none. Nothing is touched while the shop is off, which sends none of them.
+ *
+ * @param int $profile_id 0 for all of them
+ * @return array('owners' => int, 'segments' => int)
+ */
+function pg_tr_extract_campaign_profiles($profile_id = 0)
+{
+    $summary = array('owners' => 0, 'segments' => 0);
+    $rows = (defined('ECOMMERCE') && ECOMMERCE) ? db_items(pg_tr_campaign_profiles_sql($profile_id)) : null;
+
+    if (!is_array($rows)) {
+        return $summary;
+    }
+
+    $by_owner = array();
+
+    foreach ($rows as $row) {
+        $by_owner[(int) $row['id']] = pg_tr_campaign_profile_segments($row);
+    }
+
+    $by_owner = array_filter($by_owner);
+    $summary['owners'] = count($by_owner);
+    $summary['segments'] = pg_tr_store_owner_type('campaign_profile', $by_owner, 'content', array(), ((int) $profile_id > 0) ? array((int) $profile_id) : null);
+
+    return $summary;
 }
 
 /**
@@ -2581,22 +2671,25 @@ function pg_tr_render_json_strings($script, $lookup = null)
  * The number or date format the current language is set to, '' for none
  * (the software's own then applies).
  *
- * @param string $what number | date
+ * @param string      $what number | date
+ * @param string|null $code another language than the current one
  * @return string
  */
-function pg_tr_locale_value($what)
+function pg_tr_locale_value($what, $code = null)
 {
-    $row = pg_tr_language_row(pg_tr_language());
+    $code = ($code === null) ? pg_tr_language() : (string) $code;
+    $row = pg_tr_language_row($code);
 
-    if (!is_array($row)) {
+    $value = '';
+
+    if (is_array($row)) {
+        $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
+    } elseif ($what !== 'number') {
         return '';
     }
 
-    $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
-
     if ($value === '') {
         $known = pg_tr_known_languages();
-        $code = pg_tr_language();
 
         if (isset($known[$code])) {
             $value = ($what === 'number') ? (string) $known[$code][3] : (string) $known[$code][4];

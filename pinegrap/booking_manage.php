@@ -66,7 +66,7 @@ $bm_context = pg_booking_message_context($bm_row) + array(
 if (!$bm_post && !empty($_GET['ics'])) {
     header('Content-Type: text/calendar; charset=utf-8');
     header('Content-Disposition: attachment; filename="booking-' . $bm_id . '.ics"');
-    print pg_booking_ics($bm_row, $bm_context, $bm_now);
+    print pg_booking_ics($bm_row, $bm_context + array('person' => pg_booking_message_person($bm_row)), $bm_now);
     exit;
 }
 
@@ -142,7 +142,7 @@ $bm_facts = array(
     lang('Time zone') => $bm_times['zone'],
     lang('Place')   => (string) $bm_context['place'],
     lang('Status')  => pg_booking_customer_status_label($bm_status),
-    lang('Deposit') => pg_booking_deposit_label(pg_booking_deposit_view($bm_row)),
+    lang('Deposit') => pg_booking_deposit_words(pg_booking_deposit_view($bm_row)),
 );
 
 $bm_content .= '<dl class="mb-12">';

@@ -105,7 +105,7 @@ function pg_zone_quick_value($field, array $zone)
         return (string) $zone['name'];
     }
 
-    return pg_format_input_amount(((int) $zone[$field]) / 100);
+    return pg_money_box((int) $zone[$field], pg_shop_currency_code());
 }
 
 /**
@@ -192,11 +192,12 @@ function pg_zone_quick_write(array $zone, array $values, $field)
  *
  * @param array  $values pg_zone_quick_values()
  * @param string $field
+ * @param array  $zone   pg_zone_list_sql() row
  * @return string
  */
-function pg_zone_quick_error(array $values, $field)
+function pg_zone_quick_error(array $values, $field, array $zone = array())
 {
-    $errors = pg_zone_form_rate_errors($values);
+    $errors = pg_zone_form_rate_errors($values, $zone);
     $name_error = pg_zone_form_name_error($values['name']);
 
     if ($name_error !== '') {
@@ -274,7 +275,7 @@ function pg_zone_quick_update($id, $field, $value, array $user, array $quick_edi
     }
 
     $values = pg_zone_quick_values($zone, $field, $value);
-    $error = pg_zone_quick_error($values, $field);
+    $error = pg_zone_quick_error($values, $field, $zone);
 
     if ($error !== '') {
         return $refuse($error);

@@ -226,7 +226,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]);
                 };
                 var _bfTick = function (text) {
-                    return kit.tag('li', 'd-flex gap-2 mb-2', _sdT('Item'), [
+                    return kit.tag('li', 'd-flex gap-2 mb-2', _sdT('List Item'), [
                         kit.icon('bi-check2-circle', 'text-primary'),
                         kit.h('span', text)
                     ]);

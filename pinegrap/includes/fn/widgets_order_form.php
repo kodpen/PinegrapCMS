@@ -40,24 +40,23 @@ function pg_of_product_available($product)
 }
 
 /**
- * The number of payments a recurring product's schedule posts to
- * order_form.php: blank is no limit (0), else a whole number of at most nine
- * digits (the box's maxlength and the unsigned column), within the range of
- * the two gateways that set one while the card is a payment method.
+ * The number of payments a recurring product's schedule posts to the order
+ * form, the cart and the express order: blank is no limit (0), else a whole
+ * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the
+ * range of the two gateways that set one while the card is a payment method.
  *
  * @param mixed  $value       the posted value
  * @param bool   $credit_card ECOMMERCE_CREDIT_DEBIT_CARD
  * @param string $gateway     ECOMMERCE_PAYMENT_GATEWAY
+ * @param array|null $separators pg_number_separators() (null: the site's)
  * @return array array(number to store, error message or '')
  */
-function pg_of_payments_check($value, $credit_card, $gateway)
+function pg_of_payments_check($value, $credit_card, $gateway, $separators = null)
 {
     $text = is_scalar($value) ? trim((string)$value) : null;
     if ($text === '') return array(0, '');
-    if ($text === null || !preg_match('/^\d{1,9}$/', $text)) {
-        return array(0, lang('Number of Payments must be a whole number.'));
-    }
-    $count = (int)$text;
+    $count = ($text === null) ? null : pg_cart_posted_quantity($text, $separators);
+    if ($count === null) return array(0, lang('Number of Payments must be a whole number.'));
     if ($credit_card && $gateway === 'ClearCommerce' && ($count < 2 || $count > 999)) {
         return array($count, lang('Number of Payments requires a value from 2-999.'));
     }
@@ -294,6 +293,7 @@ function _pg_of_schedule_rules()
 
 // The values a product's schedule opens with: the liveform's, on a first
 // visit the product's own schedule. The date is written in the site's order.
+// count_refused: the form came back because of the number of payments.
 function _pg_of_schedule_values($product, $lf, $prefill)
 {
     $id = (int)$product['id'];
@@ -305,7 +305,8 @@ function _pg_of_schedule_values($product, $lf, $prefill)
         $count = (string)$product['number_of_payments'];
         $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', time() + (86400 * (int)$product['start']));
     }
-    return array('period' => $period, 'count' => $count === '0' ? '' : $count, 'start' => $start);
+    return array('period' => $period, 'count' => $count === '0' ? '' : $count, 'start' => $start,
+        'count_refused' => (bool)$lf->check_field_error('recurring_number_of_payments_' . $id));
 }
 
 // A recurring product's payment schedule as the section recurring_schedule
@@ -326,7 +327,7 @@ function _pg_of_schedule_html($id, $values)
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($rules['payments_required'] ? '*' : '') . '</label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
+        . '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm' . ($values['count_refused'] ? ' is-invalid' : '') . '" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
         . '<div class="form-text">' . h(trim(get_number_of_payments_message())) . '</div></div>';
     if ($rules['start_shown']) {
         // data-pg-date brings the date-and-time control
@@ -489,6 +490,13 @@ function pg_of_schedule_open(&$tree, $pid, $values)
             _pg_member_set_attr($node, 'maxlength', $c[0] === 'start' ? '10' : '9');
             _pg_member_set_attr($node, 'value', $values[$c[0]]);
             if ($c[0] === 'start') _pg_member_set_attr($node, 'data-pg-date', '');
+            if ($c[0] === 'count') {
+                _pg_member_set_attr($node, 'inputmode', 'numeric');
+                _pg_member_set_attr($node, 'autocomplete', 'off');
+                if ($values['count_refused']) {
+                    $node['props']['cssClass'] = trim((isset($node['props']['cssClass']) ? $node['props']['cssClass'] : '') . ' is-invalid');
+                }
+            }
         });
     }
     return true;

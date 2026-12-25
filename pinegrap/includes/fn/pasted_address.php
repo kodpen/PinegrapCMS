@@ -39,6 +39,8 @@ function pg_pasted_text_bare($text)
  * address (a sentence, a name) comes back unchanged. A dotless ı and a space
  * inside are left for the validation to refuse, as what was meant is a
  * guess.
+ * Its domain comes in the one spelling it is stored in
+ * (pg_email_one_spelling()).
  *
  * @param string $text
  * @return string
@@ -57,7 +59,30 @@ function pg_email_address_pasted($text)
     // (U+0307), which the panel's e-mail boxes post.
     $address = str_replace(array('İ', "i\xCC\x87", "I\xCC\x87"), array('I', 'i', 'I'), pg_pasted_text_bare($plain));
 
-    return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? $address : $text;
+    return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? pg_email_pasted_spelling($text, $address) : $text;
+}
+
+/**
+ * An address already freed of its marks, in its one spelling. A joiner inside
+ * a Persian or an Indic domain is a letter of its name: dropped with the
+ * marks, the address would be another firm's. So where the text has one the
+ * domain is read from it first.
+ *
+ * @param string $text    as typed
+ * @param string $address the same without its marks
+ * @return string
+ */
+function pg_email_pasted_spelling($text, $address)
+{
+    if (preg_match('/[\x{200C}\x{200D}].*$/u', $text) && preg_match('/[@\x{FF20}]([^@\x{FF20}]+)$/uD', $text, $match)) {
+        $domain = pg_email_domain_ascii(trim((string) preg_replace('/(?![\x{200C}\x{200D}])\p{Cf}/u', '', $match[1])));
+
+        if (preg_match('/^[\x21-\x7E]+$/D', $domain)) {
+            return substr($address, 0, strpos($address, '@') + 1) . $domain;
+        }
+    }
+
+    return pg_email_one_spelling($address);
 }
 
 /**
@@ -77,6 +102,125 @@ function pg_email_address_from_query($text)
     }
 
     return pg_email_address_pasted($text);
+}
+
+/**
+ * A typed list of e-mail addresses, whatever stands between them, with every
+ * address in its one spelling (pg_email_one_spelling()).
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_email_list_spelling($text)
+{
+    $text = is_scalar($text) ? (string) $text : '';
+
+    if (preg_match('/[\x80-\xFF]/', $text) !== 1) {
+        return $text;
+    }
+
+    return (string) preg_replace_callback('/[^\s,;<>"@]+@[^\s,;<>"@]+/', function ($match) {
+        return pg_email_one_spelling($match[0]);
+    }, $text);
+}
+
+/**
+ * A text as an SQL literal that db_q() can take in its query too: a ? in it,
+ * which the part before the @ may hold, would count as a placeholder there.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_email_sql_literal($text)
+{
+    $text = (string) $text;
+
+    return (strpos($text, '?') === false) ? "'" . e($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
+}
+
+/**
+ * The condition that a column holds an e-mail address, in either spelling of
+ * its domain: the one it is stored in, or the letters of a row written before
+ * there was one spelling. The letters are compared exactly, as the column's
+ * collation takes münchen.de for munchen.de, somebody else's domain. For any
+ * other text, a user name included, it is a plain comparison.
+ *
+ * @param string $column  a trusted column name
+ * @param mixed  $address
+ * @return string
+ */
+function pg_email_address_sql($column, $address)
+{
+    $address = pg_email_one_spelling($address);
+    $at = strrpos($address, '@');
+    $plain = $column . ' = ' . pg_email_sql_literal($address);
+
+    if (($at === false) || (stripos($address, 'xn--') === false)) {
+        return $plain;
+    }
+
+    $domains = pg_email_domain_spellings(substr($address, $at + 1));
+
+    if (!isset($domains[1])) {
+        return $plain;
+    }
+
+    $letters = pg_email_sql_literal(pg_email_fold(substr($address, 0, $at + 1)) . $domains[1]);
+
+    return '(' . $plain . ' OR (' . $column . ' = ' . $letters . ' AND CAST(LOWER(' . $column . ') AS BINARY) = CAST(' . $letters . ' AS BINARY)))';
+}
+
+/**
+ * The other spelling of a word typed into a search box that is an e-mail
+ * address, a domain or a whole part of one (例え): the xn-- form of letters,
+ * the letters of an xn-- form. '' for every other word.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_email_search_spelling($text)
+{
+    $text = is_scalar($text) ? trim((string) $text) : '';
+
+    if (!preg_match('/[\x80-\xFF]|xn--/i', $text) || preg_match('/\s/', $text)) {
+        return '';
+    }
+
+    $at = strrpos($text, '@');
+    $head = ($at === false) ? '' : substr($text, 0, $at + 1);
+    $domain = ($at === false) ? $text : substr($text, $at + 1);
+    $ascii = pg_email_domain_ascii($domain);
+
+    if ($ascii !== $domain) {
+        return $head . $ascii;
+    }
+
+    $domains = pg_email_domain_spellings($domain);
+
+    return isset($domains[1]) ? $head . $domains[1] : '';
+}
+
+/**
+ * The conditions a LIKE search adds to find an address in the other spelling
+ * (pg_email_search_spelling()): " OR ..." for each column, '' for any other
+ * text.
+ *
+ * @param string[] $columns trusted column names
+ * @param mixed    $text    the search box
+ * @return string
+ */
+function pg_email_search_or_sql(array $columns, $text)
+{
+    $other = pg_email_search_spelling($text);
+    $sql = '';
+
+    if ($other !== '') {
+        foreach ($columns as $column) {
+            $sql .= ' OR ' . $column . ' LIKE ' . pg_email_sql_literal('%' . escape_like($other) . '%');
+        }
+    }
+
+    return $sql;
 }
 
 /**
@@ -100,7 +244,10 @@ function pg_phone_number_pasted($text)
  * The number stands as people write it ("0532 111 22 33", "+90 (212) 555 00
  * 00 ext. 12"): the call goes to the digits before the first letter, comma,
  * semicolon or slash, so neither an extension nor a second number is dialled
- * into it. Fewer than three digits are no number. Pure.
+ * into it. The zero in brackets after a country code ("+49 (0)171 1234567",
+ * "+90 (0532) 111 22 33") is dialled inside the country only and is left out,
+ * but not in Italy, San Marino, Ivory Coast, Benin, Gabon and the Congo, whose
+ * numbers keep it. Fewer than three digits are no number. Pure.
  *
  * @param mixed $text
  * @return string
@@ -110,6 +257,7 @@ function pg_phone_call_address($text)
     $number = pg_phone_number_pasted(is_scalar($text) ? (string) $text : '');
     $first = preg_split('/[\p{L},;\/]/u', ltrim($number), 2);
     $number = is_array($first) ? $first[0] : '';
+    $number = (string) preg_replace('/^([\s(]*(?:\+|00)[\s.\-]*(?!39|37[89]|22[59]|24[12])[1-9][0-9]{0,2}[\s.\-)]*\(\s*)0/', '$1', $number);
     $digits = (string) preg_replace('/[^0-9]/', '', $number);
 
     if (strlen($digits) < 3) {

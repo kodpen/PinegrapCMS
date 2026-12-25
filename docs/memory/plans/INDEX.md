@@ -40,12 +40,26 @@
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
 - assistant-reach-settings.md: Plan assistant-reach, step AR3: site settings as a proposal kind (setting): which fields may be on the list and which never, who is offered one, who applies, the card
 - assistant-reach.md: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, more of a product, a page and an order; steps AR1-AR7
+- assistant-windows-same-tools.md: Plan (owner 2026-12-24): the tool groups an assistant still lacks in a channel, on a task or note and in the Studio are brought there, so every assistant window can do the same; steps AW1-AW6
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
+- booking-resources.md: Plan (owner 2026-12-24, polls 478, 479): rooms and devices for bookings; a service needs one of each group, none is taken twice at a time, a booking keeps what it took; BR1-BR7
+- canvas-3d-drawings-answers.md: Plan canvas-3d-drawings: what a drawing's answer holds: states, files, the places of things and of words in percent, the catalogue, the few recipe fields the software writes itself
+- canvas-3d-drawings-assistant.md: Plan canvas-3d-drawings: what an assistant reads, calls and is told so that it draws well within its eight model calls, and what the trial with the model behind Pinegrap AI showed
+- canvas-3d-drawings-contract.md: Plan canvas-3d-drawings: the calls of the Kodpen API's /3d address as a site sends them: the key, what is ordered (draft, final, turn, loop), what an id does, every refusal
+- canvas-3d-drawings-layer.md: Plan canvas-3d-drawings: what a 3D drawing is on a canvas: a picture layer with its recipe, draft first and full size after, what keeps or drops the recipe, words laid on a thing and moved with it
+- canvas-3d-drawings-platform.md: 3D drawings plan: what the owner and the platform side settled on 2026-12-24 after the plan was written: names by language, long drawings, status, licence, site mark, a key's share, instructions
+- canvas-3d-drawings-rules.md: Plan canvas-3d-drawings: what the software does with the /3d address: when 3D is offered, how an id is made, waiting, each refusal's sentence, what is kept, who may draw, what leaves the site
+- canvas-3d-drawings-steps-2.md: TH4 and TH5 of plans/canvas-3d-drawings.md: words and pictures laid on a thing, moved with it and fitted in every language; the tools read_3d_guide and draw_3d of both assistants on the open canvas
+- canvas-3d-drawings-steps-3.md: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a channel's canvas with later changes, the API, MCP and a picture for Files, the editor's 3D mode where a person finds a thing and places it
+- canvas-3d-drawings-steps-4.md: TH9-TH11 of plans/canvas-3d-drawings.md: a drawing changed by hand, the trial through the live address, the switch Turning object that has a thing drawn from all sides
+- canvas-3d-drawings-steps-5.md: TH12-TH14 of plans/canvas-3d-drawings.md: the page component that turns a thing with the mouse, short loops, the close-out; what the plan leaves out and what is open
+- canvas-3d-drawings-steps.md: TH1-TH3 of plans/canvas-3d-drawings.md: the client of the /3d address with its stand-in for sandboxes, the 3D drawings page on Connections, a drawing as a picture layer that waits and is replaced
+- canvas-3d-drawings.md: Plan (owner 2026-12-24): 3D drawings on the Artifact Canvas: a recipe goes to the Kodpen API, a picture comes back, words stay text layers; assistants, editor, API, pages; steps TH1-TH14
 - canvas-drawing-quality-recipe.md: How the trial scenes get their soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; what CQ9 writes into the drawing guide
 - canvas-drawing-quality-steps-2.md: CQ5-CQ8 of plans/canvas-drawing-quality.md: "Take the words out" in the Artifact Canvas, pictures inside an imported SVG, a saved record's pictures, a picture with words into Files by the API
 - canvas-drawing-quality-steps-3.md: CQ9-CQ11 of plans/canvas-drawing-quality.md: the drawing guide's Illustration part and an add that takes the looks, kerning and weights of a text layer, the font of words left in a drawing
@@ -78,6 +92,7 @@
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
 - features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
 - features-merged.md: Plan (owner 2026-12-22): the merging steps the six censuses of plan merge-candidates-census give: one search window and one list of record kinds, one task row, one file reader; SM, TM, FD steps
+- file-manager-artifacts.md: Plan (owner 2026-12-24, poll 481): the File Manager's Artifacts view of what was made in the Artifact Canvas: pictures, animations, videos, presentations; steps AV1-AV4
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
@@ -106,6 +121,7 @@
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
+- named-tax-parts-india.md: NT7 of plans/named-tax-parts.md, India: the paper's title follows the reason for a zero tax (Bill of Supply, an export's invoice, Invoice-cum-Bill of Supply)
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
@@ -154,7 +170,6 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
-- subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
 - tax-exemption-certificates.md: Plan (owner 2026-12-24, poll 475): a tax exemption is a certificate on the contact card by country and state with a last day; checkout, counter, orders and subscriptions follow it; steps TE1-TE6
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
