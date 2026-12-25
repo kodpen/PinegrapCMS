@@ -180,6 +180,9 @@ foreach (array('access', 'frame', 'groups', 'refs', 'render', 'commands', 'app_h
 	require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
 
+// A shop that is off and holds nothing.
+function pg_shop_part_open($part, $on = null) { return ECOMMERCE; }
+
 require_once PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 
 // Read once for a whole request, before the list is counted.

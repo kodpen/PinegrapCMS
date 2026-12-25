@@ -3186,7 +3186,7 @@ function pg_return_classic_view_html($view, $form)
  */
 function pg_return_classic_block($order_id, $send_to, $sent = array())
 {
-    if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
+    if (!pg_shop_part_open('orders')) {
         return '';
     }
 
