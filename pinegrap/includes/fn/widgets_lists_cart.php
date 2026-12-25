@@ -421,7 +421,7 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
     $order_id = (int)$order_id;
     if ($order_id <= 0) return array();
     $rows = db_items(
-        "SELECT oi.id AS item_id, oi.product_name, oi.quantity, oi.price, oi.ship_to_id,
+        "SELECT oi.id AS item_id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.ship_to_id,
                 p.address_name, p.image_name, p.short_description, p.enabled AS product_enabled
          FROM order_items oi
          LEFT JOIN products p ON oi.product_id = p.id
@@ -429,7 +429,8 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
          ORDER BY oi.ship_to_id ASC, oi.id ASC"
     );
     if (!$rows) return array();
-    return pg_sw_list_cart_read_items($rows, $fmt_money,
+    // No picture whose file was deleted, asked once for the cart.
+    return pg_sw_list_cart_read_items(pg_shop_rows_pictures($rows, 'product_id'), $fmt_money,
         pg_sw_catalog_detail_page_name(0),
         defined('OUTPUT_PATH') ? OUTPUT_PATH : '/',
         defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software',

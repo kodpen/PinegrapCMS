@@ -1090,6 +1090,167 @@ function ws_task_handover_refusal($viewer, $task, $user_ids)
 }
 
 /**
+ * Who is away and when, as the sentences of a check that says so: what the
+ * API answers a write with until it is sent again with force. Pure.
+ *
+ * @param array $check ws_task_handover()
+ * @return string '' when nobody on the task is away
+ */
+function ws_task_handover_away($check)
+{
+    $messages = array();
+
+    foreach ((array) ($check['items'] ?? array()) as $item) {
+        if ((string) $item['level'] === 'hard') {
+            $messages[] = (string) $item['message'];
+        }
+    }
+
+    return implode(' ', $messages);
+}
+
+/**
+ * The open tasks whose work falls on a day somebody on them is away, from
+ * today on, as the plan's list of clashes counts them (ws_plan_grid()): the
+ * work is spread past a leave while a working day of the task is left, and
+ * lands on its due day when none is. Pure.
+ *
+ * @param array[] $rows        task_id, user_id, start_date, due_date: a row
+ *                             for each person on a task
+ * @param array[] $events      ws_events_between() over the tasks' days
+ * @param array   $departments user id => department ids
+ * @param array   $workdays    user id => working weekdays, Monday = bit 0
+ * @param string  $today       Y-m-d
+ * @return array count (tasks), from (the first such day, '' for none),
+ *               user_ids (the people away)
+ */
+function ws_tasks_away_count($rows, $events, $departments, $workdays, $today)
+{
+    $leaves = array_filter((array) $events, function ($event) {
+        return ((string) $event['kind'] === 'leave');
+    });
+    $windows = array();
+    $first = '';
+    $last = '';
+
+    foreach ((array) $rows as $row) {
+        $window = ws_task_window($row);
+
+        if (($window === null) || ($window[1] < (string) $today)) {
+            continue;
+        }
+
+        $windows[(int) $row['user_id']][] = array((int) $row['task_id'], $window);
+        $first = ($first === '') ? $window[0] : min($first, $window[0]);
+        $last = max($last, $window[1]);
+    }
+
+    $tasks = array();
+    $people = array();
+    $from = '';
+
+    foreach ($windows as $user_id => $items) {
+        $own = $departments[$user_id] ?? array();
+        $away = ws_plan_off_days($leaves, $user_id, $own, $first, $last);
+
+        if (empty($away)) {
+            continue;
+        }
+
+        $off = ws_plan_off_days($events, $user_id, $own, $first, $last);
+
+        foreach ($items as $item) {
+            list($task_id, $window) = $item;
+
+            // Only the due day can take work on a day off, so most tasks
+            // are settled without walking their days.
+            if (empty($away[$window[1]]) || !in_array($window[1], ws_task_spread($window, (int) ($workdays[$user_id] ?? WS_WORKDAYS), $off), true)) {
+                continue;
+            }
+
+            $tasks[$task_id] = true;
+            $people[$user_id] = $user_id;
+            $from = ($from === '') ? $window[1] : min($from, $window[1]);
+        }
+    }
+
+    return array('count' => count($tasks), 'from' => $from, 'user_ids' => array_values($people));
+}
+
+/**
+ * How many of the tasks just made in a channel fall on days their person is
+ * away, for what makes many at once and asks nobody (a template applied, a
+ * board imported), in one read of the tasks and one of the plan.
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int[]|null $task_ids null for every task of the channel
+ * @return array count, text (the sentence, '' for none), url (the plan's list
+ *               of clashes from the first such day, from the root of the site;
+ *               '' for none, or where the person's own plan does not show
+ *               everybody concerned)
+ */
+function ws_tasks_away_told($viewer, $channel, $task_ids = null)
+{
+    $none = array('count' => 0, 'text' => '', 'url' => '');
+    $task_ids = ($task_ids === null) ? null : array_filter(array_map('intval', (array) $task_ids));
+
+    if ($task_ids === array()) {
+        return $none;
+    }
+
+    $today = date('Y-m-d');
+    $rows = (array) db_items("SELECT t.id AS task_id, a.user_id, t.start_date, t.due_date
+        FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id
+        WHERE t.channel_id = '" . (int) $channel['id'] . "'
+        AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
+        AND COALESCE(t.due_date, t.start_date) >= '" . e($today) . "'"
+        . (($task_ids === null) ? '' : ' AND t.id IN (' . implode(',', $task_ids) . ')'));
+
+    $workdays = array();
+    $first = $today;
+    $last = $today;
+
+    foreach ($rows as $row) {
+        $window = ws_task_window($row);
+        $first = min($first, $window[0]);
+        $last = max($last, $window[1]);
+        $workdays[(int) $row['user_id']] = 0;
+    }
+
+    if (empty($workdays)) {
+        return $none;
+    }
+
+    $departments = array();
+
+    foreach ((array) db_items("SELECT user_id, department_id FROM ws_department_members
+        WHERE user_id IN (" . implode(',', array_keys($workdays)) . ")") as $row) {
+        $departments[(int) $row['user_id']][] = (int) $row['department_id'];
+    }
+
+    foreach (array_keys($workdays) as $user_id) {
+        $workdays[$user_id] = (int) ws_capacity($user_id)['workdays'];
+    }
+
+    $found = ws_tasks_away_count($rows, ws_events_between($first, $last), $departments, $workdays, $today);
+
+    if ($found['count'] === 0) {
+        return $none;
+    }
+
+    $scope = ws_board_scope($viewer);
+    $seen = ($scope === true) || !array_diff($found['user_ids'], array_map('intval', $scope));
+
+    return array(
+        'count' => $found['count'],
+        'text'  => lang(array('string' => 'New tasks that fall on days their person is away: {var:1}.', 'vars' => $found['count'])),
+        // The board leaves an agent channel's tasks out unless asked.
+        'url'   => $seen ? PATH . SOFTWARE_DIRECTORY . '/workspace_board.php?from=' . $found['from'] . '&clashes=1' . (ws_agent_channel_is($channel) ? '&agents=1' : '') : '',
+    );
+}
+
+/**
  * How a day of the plan grid reads in the conflicts list: 'leave' when there
  * is work on it - a task, or a meeting's or visit's hours - while the person
  * is away or it is a holiday; 'capacity' when it is above 100%; '' else.
@@ -1219,17 +1380,20 @@ function ws_event_save_check($viewer, $data)
     $people = array();
 
     if ($scope === 'people') {
-        foreach ((array) ($data['people'] ?? array()) as $user_id) {
-            if (ws_is_team_member($user_id)) {
-                $people[(int) $user_id] = (int) $user_id;
-            }
+        // Somebody who left the team stays on an item that names them until
+        // the save takes them off: the item never passes to whoever saves it.
+        $named = ((int) ($data['id'] ?? 0) > 0) ? ws_event_named_ids((int) $data['id']) : array();
+        $team = ws_team_ids();
+
+        foreach (ws_people_asked($data['people'] ?? array(), $named, $team)['people'] as $user_id) {
+            $people[$user_id] = $user_id;
         }
 
         if (empty($people)) {
             $people[(int) $viewer['id']] = (int) $viewer['id'];
         }
 
-        if (!ws_can_assign_to($viewer, array_values($people))) {
+        if (!ws_can_assign_to($viewer, array_values(array_intersect($people, $team)))) {
             return $fail(lang('You may only plan for yourself or for the people in the departments you lead.'), 'people');
         }
     }
@@ -1287,7 +1451,7 @@ function ws_event_save_check($viewer, $data)
         // The person a leave is about and their lead correct that leave; they
         // turn it into nothing else and give it to nobody else.
         if (ws_event_edit_right_of($viewer, $current) === 'leave') {
-            $about = array_filter(ws_event_named_ids($event_id), 'ws_is_team_member');
+            $about = ws_event_named_ids($event_id);
 
             if (!ws_leave_kept($kind, $scope, $people, $about)) {
                 return $fail(ws_leave_kept_reason(), ($kind !== 'leave') ? 'kind' : 'people');

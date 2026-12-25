@@ -106,6 +106,9 @@ function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((s
 function get_price_info($properties) { return ''; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 
+// The products have no picture, so no file is asked for.
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/shop_pictures.php';
 require $pg_dir . '/get_cross_sell_items.php';
 
 try {
