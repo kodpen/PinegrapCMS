@@ -659,14 +659,44 @@ function pg_products_import_units_answer($convert)
     $names = ($kind === '') ? array() : pg_sheet_import_question_sheets($upload['tmp_name'], $kind);
     $sheets = array();
 
-    foreach (pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']) as $sheet => $headings) {
+    // The script sends the first part of a long CSV file. Its last line is
+    // cut, maybe inside a letter, which no picked set could read.
+    $whole = !empty($_POST['whole']);
+
+    if (!$whole && ($kind === '')) {
+        pg_products_import_whole_lines($upload['tmp_name']);
+    }
+
+    $read = null;
+
+    foreach (pg_contact_import_headings($upload['tmp_name'], (string) $upload['name'], pg_csv_set_posted(), $read) as $sheet => $headings) {
         $sheets[(string) ($names[$sheet] ?? '')] = $headings;
     }
 
     echo json_encode(array(
         'status' => 'success',
-        'html' => pg_products_import_units_html($sheets, $convert, pg_products_import_custom_labels(), pg_site_metric_units())));
+        'html' => pg_products_import_units_html($sheets, $convert, pg_products_import_custom_labels(), pg_site_metric_units()),
+        // Another part of a long file may be in another set than its first:
+        // only a file read whole says what it was read as.
+        'set' => ($whole || (($read['error'] ?? '') !== '')) ? pg_csv_set_told($read) : ''));
     exit();
+}
+
+/**
+ * Cuts the first part of a CSV file back to its last whole line. A part of
+ * one line, or in UTF-16, whose letters are more than one byte each, stays.
+ *
+ * @param string $path the uploaded part, changed in place
+ * @return void
+ */
+function pg_products_import_whole_lines($path)
+{
+    $bytes = (string) @file_get_contents($path);
+    $end = strrpos($bytes, "\n");
+
+    if (($end !== false) && (pg_csv_utf16_mark_encoding(substr($bytes, 0, 4)) === '')) {
+        @file_put_contents($path, substr($bytes, 0, $end + 1));
+    }
 }
 
 // The script that asks it, printed after the form. Of a CSV file only the
@@ -678,11 +708,14 @@ function pg_products_import_units_script($url)
                 (function () {
                     var box = document.getElementById("file");
                     var line = $("#import_units");
+                    var set = document.getElementById("csv_set");
+                    var setTold = document.getElementById("csv_set_told");
                     var asked = 0;
                     var ask = function () {
                         var turn = ++asked;
                         var file = (box.files && box.files.length) ? box.files[0] : null;
                         line.empty();
+                        setTold.textContent = "";
                         if (!file) { return; }
                         file.slice(0, 4).arrayBuffer().then(function (head) {
                             var bytes = new Uint8Array(head);
@@ -690,15 +723,20 @@ function pg_products_import_units_script($url)
                             var data = new FormData();
                             data.append("token", box.form.elements.token.value);
                             data.append("read_units", "1");
+                            data.append(set.name, set.value);
+                            data.append("whole", (workbook || (file.size <= 1048576)) ? "1" : "");
                             data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
                             return fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" });
                         }).then(function (response) {
                             return response.json();
                         }).then(function (answer) {
-                            if (turn === asked) { line.html(answer.html || ""); }
+                            if (turn !== asked) { return; }
+                            line.html(answer.html || "");
+                            setTold.textContent = answer.set || "";
                         }).catch(function () {});
                     };
                     box.addEventListener("change", ask);
+                    set.addEventListener("change", ask);
                     // A file the browser put back on return to the page.
                     window.addEventListener("pageshow", ask);
                 })();

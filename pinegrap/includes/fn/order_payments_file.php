@@ -47,20 +47,24 @@ function pg_order_payments_file_limits()
  * @param string $path
  * @param string $name  the uploaded file's name
  * @param int    $sheet which sheet of a workbook, 0 for the first
+ * @param string $encoding the character set picked for a CSV file, '' for none
+ * @param array|null $set  set to what a CSV file was read as
+ *                         (pg_csv_read_state()), null for a workbook
  * @return array table, error (plain text, '' when it was read)
  */
-function pg_order_payments_file_read($path, $name, $sheet = 0)
+function pg_order_payments_file_read($path, $name, $sheet = 0, $encoding = '', &$set = null)
 {
     $limits = pg_order_payments_file_limits();
     $kind = pg_sheet_import_content_kind($path, $name);
     $table = array();
     $error = '';
+    $set = null;
 
     if ($kind === '') {
-        $handle = pg_csv_open($path, $open_error);
+        $handle = pg_csv_open($path, $open_error, $encoding, $set);
 
         if (!$handle) {
-            return array('table' => array(), 'error' => pg_csv_open_message($open_error));
+            return array('table' => array(), 'error' => pg_csv_open_message($open_error, $set));
         }
 
         $rows = pg_order_payments_file_csv_rows($handle);
