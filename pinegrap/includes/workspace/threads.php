@@ -1709,42 +1709,36 @@ function ws_threads_for($viewer)
 }
 
 /**
- * How many messages of each discussion a person has not read, in one grouped
- * read however many are asked. The place the person read to stands in the
- * query as a number for each discussion, so that each is a range of
- * idx_channel past that place and a long one is not walked from its start.
+ * How many messages of each discussion a person has not read, in one
+ * statement however many are asked: a count for each discussion, joined with
+ * UNION ALL, so that each walks idx_channel from the person's own place. One
+ * grouped count over all of them leaves that index for the whole table when
+ * a single discussion holds very many unread messages.
  *
  * @param int            $user_id
  * @param array<int,int> $last_read discussion id => the person's last_read_id
- * @return array<int,int> discussion id => unread; one with none is left out
+ * @return array<int,int> discussion id => unread
  */
 function ws_threads_unread($user_id, $last_read)
 {
     $user_id = (int) $user_id;
-    $ranges = array();
-
-    foreach ((array) $last_read as $channel_id => $read_id) {
-        $ranges[] = "(channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $read_id . "')";
-    }
-
-    if (!$ranges) {
-        return array();
-    }
-
-    $out = array();
-
-    foreach ((array) db_items("SELECT channel_id, COUNT(*) AS unread FROM ws_messages
-        WHERE (" . implode(' OR ', $ranges) . ") AND deleted_at = 0
-        AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $user_id . "')"
+    $where = "deleted_at = 0 AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $user_id . "')"
         // A group of files counts once, by its head.
         . ws_file_group_counted_sql()
         // A message deleted for oneself is no longer there to read.
-        . ws_unread_hidden_sql($user_id) . "
-        GROUP BY channel_id") as $row) {
-        $out[(int) $row['channel_id']] = (int) $row['unread'];
+        . ws_unread_hidden_sql($user_id);
+    $counts = array();
+
+    foreach ((array) $last_read as $channel_id => $read_id) {
+        $counts[] = "SELECT " . (int) $channel_id . " AS channel_id, COUNT(*) AS unread FROM ws_messages
+            WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $read_id . "' AND " . $where;
     }
 
-    return $out;
+    if (!$counts) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items(implode("\nUNION ALL\n", $counts)), 'unread', 'channel_id'));
 }
 
 /**
