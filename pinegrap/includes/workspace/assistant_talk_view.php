@@ -258,7 +258,7 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
     // The notes a line from the Artifact Canvas was sent with
     // (assistant_talk_canvas_notes.php).
     if ($extras && function_exists('ws_talk_canvas_notes_lines')) {
-        $out = ws_talk_canvas_notes_lines($out);
+        $out = ws_talk_canvas_notes_lines($out, $tags);
     }
 
     // An answer to a line sent with "Think deeply" says so in its foot
