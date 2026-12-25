@@ -328,7 +328,7 @@ description: Generated from the module field of the memory files: each includes/
 - `email_campaign_pick`: [[email-campaign-pick-at-send]]
 - `email_campaign_profiles`: [[api-campaign-profiles]], [[translation-automatic-mails]]
 - `email_campaign_recipients`: [[email-campaign-recipients-by-purpose]]
-- `email_campaign_right`: [[email-campaign-scheduler-right]]
+- `email_campaign_right`: [[email-campaign-scheduler-right]], [[sms-campaign-scheduler-right]]
 - `email_campaign_schedule`: [[email-campaign-schedule-label]]
 - `email_campaign_send`: [[email-campaign-report-hunt]], [[email-campaign-send]], [[email-campaign-send-claims]], [[email-campaign-send-hunt]], [[email-campaign-send-opt-out]]
 - `email_campaign_words`: [[email-campaign-job-off-words]]
