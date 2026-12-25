@@ -6911,6 +6911,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_option_sort = array();
         // The variants' pictures whose file was not deleted, main and gallery,
         // asked once for all of them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
         $_civ_var_covers = array();
         foreach (is_array($_civ_var_rows) ? $_civ_var_rows : array() as $_vr) {
             $_civ_var_covers[(int)$_vr['product_id']] = array('id' => (int)$_vr['product_id'], 'image_name' => (string)$_vr['product_image']);
