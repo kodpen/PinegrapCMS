@@ -3,7 +3,7 @@ name: assistant-design-3d-drawings
 description: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
 ---
 
-## What can a person ask? (#PRNUM)
+## What can a person ask? (#20897)
 - In their talk with Pinegrap AI or Claude, and in a channel of Pinegrap AI or a model assistant: "a 3D cover with a shoe, the price on its tag"; later "make the tag green and turn it a little". The title stays a text layer, the price stays on the tag.
 - Not on a task, in a note or in the Studio (`ws_assistant_window_kinds()`). Claude in a channel draws over `POST /workspace/channels/{id}/canvases`, which has no 3D yet (plan `canvas-3d-drawings`, TH7b).
 
