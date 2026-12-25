@@ -1322,7 +1322,7 @@ function pg_signature_receipt_html($record)
         // An information field is not a question, it is the text being agreed
         // to - the contract itself - so it is printed as written.
         if ($field['type'] === 'information') {
-            $document .= '<div class="prose">' . $field['information'] . '</div>';
+            $document .= '<div class="prose"' . pg_rtl_block_attr($field['information']) . '>' . $field['information'] . '</div>';
 
             continue;
         }
@@ -1347,23 +1347,28 @@ function pg_signature_receipt_html($record)
                 // A rich text answer is stored as markup and was written by the
                 // person signing; it is printed the way every other screen in
                 // this software prints it, filtered against the allow-list.
-                $values[] = $answer['html'] ? pg_sanitize_rich_text($value) : nl2br(h($value));
+                if ($answer['html']) {
+                    $rich = pg_sanitize_rich_text($value);
+                    $values[] = pg_rtl_apart($rich) ? '<div dir="auto">' . $rich . '</div>' : $rich;
+                } else {
+                    $values[] = pg_rtl_isolate(nl2br(h($value)));
+                }
             }
 
             $printed = implode('<br>', $values);
         }
 
         $document .=
-            '<div class="row"><div class="key">' . h($field['label'] !== '' ? $field['label'] : $field['name']) . '</div>'
+            '<div class="row"><div class="key">' . pg_rtl_isolate(h($field['label'] !== '' ? $field['label'] : $field['name'])) . '</div>'
             . '<div class="value">' . ($printed === '' ? '<span class="muted">&mdash;</span>' : $printed) . '</div></div>';
     }
 
     $facts = array(
-        array(lang('Consent text'), h($record['consent_text'])),
+        array(lang('Consent text'), pg_rtl_isolate(h($record['consent_text']))),
         array(lang('Signed at'), h($stamp)),
-        array(lang('IP address'), h($record['ip_address'])),
-        array(lang('Signed by'), h($signer !== '' ? $signer : lang('Guest'))),
-        array(lang('Browser'), h($record['user_agent'])),
+        array(lang('IP address'), pg_rtl_isolate(h($record['ip_address']))),
+        array(lang('Signed by'), pg_rtl_isolate(h($signer !== '' ? $signer : lang('Guest')))),
+        array(lang('Browser'), pg_rtl_isolate(h($record['user_agent']))),
     );
 
     // First among the facts, right under the picture it is about.
@@ -1393,8 +1398,8 @@ function pg_signature_receipt_html($record)
         $stamp_time = (int) $record['stamp_time'];
 
         $checks[] = array(lang('Time stamp'),
-            h($record['stamp_authority'])
-            . ($stamp_time ? ' &middot; ' . h(gmdate('Y-m-d H:i:s', $stamp_time)) . ' UTC' : '')
+            pg_rtl_isolate(h($record['stamp_authority']))
+            . ($stamp_time ? ' &middot; ' . pg_rtl_isolate(h(gmdate('Y-m-d H:i:s', $stamp_time)) . ' UTC') : '')
             . ' &middot; <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/signature_receipt.php?form_id=' . (int) $record['form_id'] . '&field_id=' . (int) $record['form_field_id'] . '&token=1') . '">' . h(lang('Download token')) . '</a>');
 
         $checks[] = array(lang('Stamped digest'),
@@ -1406,8 +1411,8 @@ function pg_signature_receipt_html($record)
         $checks[] = array(lang('Time stamp'), '<span class="muted">' . h(lang('Not obtained')) . '</span>');
     }
 
-    $checks[] = array(lang('Reference'), h($record['form_id'] . ' / ' . $record['form_field_id'] . ' / ' . $record['id'])
-        . (!empty($form['reference_code']) ? ' &middot; ' . h($form['reference_code']) : ''));
+    $checks[] = array(lang('Reference'), pg_rtl_isolate(h($record['form_id'] . ' / ' . $record['form_field_id'] . ' / ' . $record['id']))
+        . (!empty($form['reference_code']) ? ' &middot; ' . pg_rtl_isolate(h($form['reference_code'])) : ''));
 
     $fact_rows = '';
 
@@ -1424,7 +1429,7 @@ function pg_signature_receipt_html($record)
     $language = lang(array('info' => true));
 
     return '<!doctype html>
-<html lang="' . h($language) . '">
+<html lang="' . h($language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1466,7 +1471,7 @@ function pg_signature_receipt_html($record)
         .sheet { border: 0; padding: 0; max-width: none; }
         .actions { display: none; }
     }
-</style>
+' . pg_rtl_paper_css('.origin,.warn,.note,.key,.value,.value small') . (pg_tr_language_rtl($language) ? '.actions{text-align:left}' : '') . '</style>
 </head>
 <body>
 <div class="sheet">
@@ -1474,7 +1479,7 @@ function pg_signature_receipt_html($record)
     <p class="origin">' . h(lang(array(
         'string' => 'Produced by {var:1} on {var:2}',
         'vars' => array(HOSTNAME, date(get_date_format_code() . '/Y H:i', time())),
-    ))) . ' &middot; ' . h(pg_row_own_name($page_name, $record['page_id'])) . '</p>
+    ))) . ' &middot; ' . pg_rtl_isolate(h(pg_row_own_name($page_name, $record['page_id']))) . '</p>
 
     ' . $warnings . '
 

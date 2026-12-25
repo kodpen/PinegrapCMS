@@ -598,7 +598,7 @@ function pg_event_ticket_card_html(array $view)
         . '<span class="pg-pill pg-tone-' . $badge[0] . '">' . h($badge[1]) . '</span>'
         . '<span class="small fg-secondary">' . h(lang(array('string' => 'Ticket {var:1} of {var:2}', 'vars' => array($view['number'], $view['count'])))) . '</span>'
         . '</div>'
-        . '<h2 class="h5 mb-3">' . h($view['title']) . '</h2>'
+        . '<h2 class="h5 mb-3">' . pg_rtl_isolate(h($view['title'])) . '</h2>'
         . '<dl class="mb-0">';
 
     $facts = array(
@@ -609,13 +609,13 @@ function pg_event_ticket_card_html(array $view)
 
     foreach ($facts as $label => $value) {
         if ($value !== '') {
-            $html .= '<dt class="small fg-secondary">' . h($label) . '</dt><dd class="mb-3">' . h($value) . '</dd>';
+            $html .= '<dt class="small fg-secondary">' . h($label) . '</dt><dd class="mb-3">' . (($label === lang('Date')) ? h($value) : pg_rtl_isolate(h($value))) . '</dd>';
         }
     }
 
     if ($view['show_code']) {
         $html .= '<dt class="small fg-secondary">' . h(lang('Ticket code')) . '</dt>'
-            . '<dd class="mb-3 font-monospace fs-lg">' . h($view['code']) . '</dd>';
+            . '<dd class="mb-3 font-monospace fs-lg">' . pg_rtl_isolate(h($view['code'])) . '</dd>';
     }
 
     $html .= '</dl>';
@@ -686,5 +686,6 @@ function pg_event_tickets_page_style()
         . '.pg-ticket-void>div{opacity:.75}'
         . '@media print{.pg-tickets{max-width:none!important;padding:0!important}'
         . '.pg-ticket{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important}}'
+        . pg_rtl_paper_css('.pg-tickets p')
         . '</style>';
 }
