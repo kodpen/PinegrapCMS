@@ -241,6 +241,37 @@ function pg_volunteer_call_hint($to_call, $channels, $in_hours, $paused = false)
 }
 
 /**
+ * What Remove asks before a shift goes: how many are told by e-mail, and by
+ * name those it cannot reach. Pure.
+ *
+ * @param array $signups pg_volunteer_shift_get()'s signups
+ * @return string
+ */
+function pg_volunteer_shift_remove_words(array $signups)
+{
+    $told = count(pg_volunteer_shift_people_told($signups));
+    $missed = pg_volunteer_shift_people_missed($signups);
+
+    if (!$told && !$missed) {
+        return lang('The shift is removed. Nobody signed up for it.');
+    }
+
+    return lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array($told)))
+        . ($missed ? ' ' . pg_volunteer_missed_words($missed) : '');
+}
+
+/**
+ * Names the volunteers no e-mail reaches. Pure.
+ *
+ * @param array $names pg_volunteer_shift_people_missed(), not empty
+ * @return string
+ */
+function pg_volunteer_missed_words(array $names)
+{
+    return lang(array('string' => 'No e-mail address, please tell them yourself: {var:1}.', 'vars' => array(implode(', ', $names))));
+}
+
+/**
  * A shift's drawer: who signed up per role, the waitlist, Call volunteers
  * with how many it asks, Remove with how many are told.
  *
@@ -279,7 +310,6 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
             . (($lines !== '') ? '<div class="pg-card-inner mb-5">' . $lines . '</div>' : '<p class="pg-text-meta mb-5">' . h(lang('Nobody signed up yet.')) . '</p>');
     }
 
-    $told = count(pg_volunteer_shift_people_told($shift['signups']));
     $kept = false;
 
     foreach ($shift['signups'] as $signup) {
@@ -305,7 +335,7 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
                 <p class="pg-text-meta mb-0">' . h($call_hint) . '</p>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3 flex-wrap"><span class="flex-grow-1"></span>
-                <button type="submit" name="submit_shift_remove" value="1" class="pg-button pg-button-danger"' . ($kept ? ' disabled title="' . h(lang('Hours were recorded on this shift: it stays.')) . '"' : '') . ' data-confirm-content="' . h(($told > 0) ? lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array($told))) : lang('The shift is removed. Nobody signed up for it.')) . '">' . h(lang('Remove')) . '</button>
+                <button type="submit" name="submit_shift_remove" value="1" class="pg-button pg-button-danger"' . ($kept ? ' disabled title="' . h(lang('Hours were recorded on this shift: it stays.')) . '"' : '') . ' data-confirm-content="' . h(pg_volunteer_shift_remove_words($shift['signups'])) . '">' . h(lang('Remove')) . '</button>
                 <button type="submit" name="submit_shift_call" value="1" class="pg-button pg-button-quiet"' . (($to_call > 0) ? '' : ' disabled') . '><i class="bi bi-megaphone" aria-hidden="true"></i>' . h(lang('Call volunteers')) . '</button>
             </div>
         </form>

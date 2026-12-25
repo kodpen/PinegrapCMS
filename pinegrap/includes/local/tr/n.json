@@ -1891,6 +1891,7 @@
     "No e-document provider is selected.": "e-Belge sağlayıcısı seçilmemiş.",
     "No e-document provider is selected; the delivery note stays a paper document.": "e-Belge sağlayıcısı seçilmemiş; irsaliye kâğıt belge olarak kalır.",
     "No e-document provider sends e-Delivery Notes yet.": "Henüz hiçbir e-Belge sağlayıcısı e-İrsaliye göndermiyor.",
+    "No e-mail address, please tell them yourself: {var:1}.": "E-posta adresi yok, lütfen siz haber verin: {var:1}.",
     "No e-mail campaign profile was turned into a flow": "Hiçbir e-posta kampanya profili akışa dönüştürülmedi",
     "No e-mail conversation matches.": "Eşleşen e-posta konuşması yok.",
     "No e-mail could go in its place either.": "Yerine e-posta da gönderilemedi.",

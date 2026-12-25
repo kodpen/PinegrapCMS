@@ -128,12 +128,32 @@ function test_volunteer_board_days_and_places()
 
 function test_volunteer_shift_people_told()
 {
-	pg_assert_same(array(4, 6), pg_volunteer_shift_people_told(array(
-		array('volunteer_id' => 4, 'state' => 'signed'),
-		array('volunteer_id' => 5, 'state' => 'cancelled'),
-		array('volunteer_id' => 6, 'state' => 'waiting'),
-		array('volunteer_id' => 4, 'state' => 'signed'),
-	)));
+	$signups = array(
+		array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test'),
+		array('volunteer_id' => 5, 'state' => 'cancelled', 'name' => 'Eve', 'email_address' => 'eve@example.test'),
+		array('volunteer_id' => 6, 'state' => 'waiting', 'name' => 'Cat', 'email_address' => 'cat@example.test'),
+		array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test'),
+		array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => ''),
+		array('volunteer_id' => 8, 'state' => 'waiting', 'name' => 'Dan', 'email_address' => null),
+		array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => ''),
+		array('volunteer_id' => 9, 'state' => 'cancelled', 'name' => 'Fay', 'email_address' => ''),
+	);
+
+	pg_assert_same(array(4, 6), pg_volunteer_shift_people_told($signups), 'only those an e-mail reaches are told');
+	pg_assert_same(array('Bob', 'Dan'), pg_volunteer_shift_people_missed($signups), 'the others are named once, so somebody can phone them');
+}
+
+function test_volunteer_shift_remove_says_who_is_not_told()
+{
+	$ann = array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test');
+	$bob = array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => '');
+
+	pg_assert_same(lang('The shift is removed. Nobody signed up for it.'), pg_volunteer_shift_remove_words(array()));
+	pg_assert_same(lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array(1))), pg_volunteer_shift_remove_words(array($ann)));
+	pg_assert_same(
+		lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array(1))) . ' ' . lang(array('string' => 'No e-mail address, please tell them yourself: {var:1}.', 'vars' => array('Bob'))),
+		pg_volunteer_shift_remove_words(array($ann, $bob))
+	);
 }
 
 function test_volunteer_shift_call_skips_a_removed_role()
