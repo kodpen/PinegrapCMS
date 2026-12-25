@@ -177,6 +177,20 @@ function checkout_staff_session_space($file, array $functions)
 	return $space;
 }
 
+function test_checkout_staff_session_ties_no_browser_to_the_panel_notices()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$from = (int) strpos($source, 'function pg_panel_push_subscribe(');
+	$subscribe = substr($source, $from, (int) strpos($source, 'function pg_panel_push_unsubscribe(') - $from);
+	$refused = strpos($subscribe, "['logged_in_as_different_user']");
+
+	pg_assert_true($refused !== false, 'the door asks whose session it is');
+	pg_assert_true($refused < strpos($subscribe, 'pg_push_subscription_delete('), 'before it forgets the browser\'s old address');
+	pg_assert_true($refused < strpos($subscribe, 'pg_push_subscription_save('), 'and before it keeps the new one');
+	pg_assert_contains("empty(\$_SESSION['software']['logged_in_as_different_user']) ? pg_push_vapid_public_key() : ''", $source,
+		'the panel gets no key, so it neither makes nor gives up a subscription');
+}
+
 function test_checkout_staff_session_leaves_the_own_one_to_its_token()
 {
 	$space = checkout_staff_session_space('includes/authentication.php', array('pg_auth_token_row_is_web', 'pg_session_token_binding_broken'));
