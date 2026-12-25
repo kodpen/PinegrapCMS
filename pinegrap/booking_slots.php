@@ -104,7 +104,7 @@ if (pg_request_cross_site($_SERVER)) {
     booking_slots_answer(array('error' => 'request', 'message' => lang('Invalid request.')), 403);
 }
 
-$request = json_decode((string) file_get_contents('php://input', false, null, 0, 16384), true);
+$request = json_decode((string) file_get_contents('php://input', false, null, 0, 131072), true);
 $action = (is_array($request) && isset($request['action']) && is_string($request['action'])) ? $request['action'] : '';
 
 if (!in_array($action, array('month', 'day', 'hold', 'confirm', 'release', 'payment'), true)) {
