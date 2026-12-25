@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
 
 function test_campaign_to_a_disabled_account_is_dropped()
 {
@@ -48,4 +49,23 @@ function test_campaign_both_paths_ask_for_the_account()
 	foreach (array('send_email_campaign.php', 'email_campaign_job.php') as $file) {
 		pg_assert_contains('pg_email_campaign_account_disabled(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
+}
+
+function test_survey_of_a_disabled_account_is_not_sent()
+{
+	$accounts = function ($user_ids, $addresses) {
+		return array(array('user_id' => 1, 'user_email' => 'margaret@example.com', 'user_disabled_at' => 1700000000));
+	};
+	$contact = function ($contact_id) {
+		return ((int) $contact_id === 41) ? 'margaret@example.com' : '';
+	};
+
+	pg_assert_true(pg_feedback_person_disabled(array('recipient' => 'margaret@example.com', 'contact_id' => 0), $contact, $accounts), 'by the address it goes to');
+	pg_assert_true(pg_feedback_person_disabled(array('recipient' => '905321234567', 'contact_id' => 41), $contact, $accounts), 'a number: by the address of its contact');
+	pg_assert_false(pg_feedback_person_disabled(array('recipient' => '905321234567', 'contact_id' => 42), $contact, $accounts), 'a contact without an address');
+	pg_assert_false(pg_feedback_person_disabled(array('recipient' => '905321234567', 'contact_id' => 0), $contact, $accounts), 'a number without a contact');
+	pg_assert_false(pg_feedback_person_disabled(array('recipient' => 'peter@example.com', 'contact_id' => 41), $contact, $accounts), 'the address it goes to decides, not the contact');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
+	pg_assert_same(3, substr_count($source, 'pg_feedback_person_disabled('), 'asked at the send and at the reminder');
 }
