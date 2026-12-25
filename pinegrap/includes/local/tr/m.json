@@ -573,6 +573,7 @@
     "Marked as not sold in this shop.": "Bu mağazada satılmıyor olarak işaretlendi.",
     "Marked as refunded: the money went back from the order screen.": "Ücreti iade edildi olarak işaretlendi: para sipariş ekranından geri ödendi.",
     "Marked as sent": "Gönderildi olarak işaretlendi",
+    "Marked as shared": "Paylaşılan olarak işaretlendi",
     "Marked by hand: their invoices were written outside Pinegrap. Take the mark back to have an order wait for its invoice again.": "Elle işaretlendi: faturaları Pinegrap dışında kesilmiş. Bir siparişin yeniden fatura beklemesi için işaretini geri alın.",
     "Marked by {var:1}": "{var:1} işaretledi",
     "Marked files cannot be chosen.": "İşaretli dosyalar seçilemez.",

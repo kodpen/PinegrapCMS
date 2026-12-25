@@ -1023,6 +1023,7 @@ function pg_membership_activation_staff($contact_id, $confirmed)
         $before = pg_audit_fetch('contacts', $contact_id);
         db_q("UPDATE contacts SET " . implode(' = ?, ', array_keys($columns)) . " = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array_merge(array_values($columns), array($contact_id)));
         pg_audit_record('update', 'contacts', $contact_id, $before);
+        pg_contact_left_behind(array($contact_id => $before));
     }
 
     pg_membership_link_write($row['user_id'], array(

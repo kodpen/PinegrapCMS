@@ -537,6 +537,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // A contact a user account or an ERP account holds stays and is named in
     // the notice; the rest are deleted.
     $delete_refusals = array();
+    pg_contact_left_behind_batch(true);
 
     foreach (array_chunk($contacts, 200) as $chunk) {
         $audit_ids = array();
@@ -569,7 +570,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         }
 
         pg_audit_record_many('delete', 'contacts', $audit_before);
+        pg_contact_left_behind($audit_before);
     }
+
+    pg_contact_left_behind_batch(false);
 
     // The groups the delete ran on, as plain text: the log line keeps them
     // raw and the notice escapes them where they enter it.

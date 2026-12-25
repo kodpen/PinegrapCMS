@@ -1492,6 +1492,14 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
     $meant = isset($scope['meant']) ? $scope['meant'] : null;
 
     foreach ($find as $column => $key) {
+        // A phone number goes by a tick of its own (pg_privacy_number_meant()).
+        if (isset($scope['number_meant']) && in_array($key, array('phones', 'feedback_hashes'), true)) {
+            $conditions[] = ($table === '') ? '' : (($key === 'phones')
+                ? pg_privacy_address_where($table, $column, $scope['phones'], $scope['number_meant'])
+                : pg_privacy_feedback_where($scope['emails'], $scope['phones'], $meant, $scope['number_meant']));
+            continue;
+        }
+
         if (is_array($meant)) {
             if (isset($scope['own'][$key])) {
                 $conditions[] = ($table === '') ? '' : pg_privacy_address_where($table, $column, (array) $scope[$key], array('own' => $scope['own'][$key]) + $meant);
@@ -1582,6 +1590,29 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The person's orders. A counter sale keeps the cashier in user_id and its
+ * buyer in contact_id, so the person's account finds only the orders it
+ * placed itself.
+ *
+ * @param array $scope  contact_ids, user_ids, emails; with a shared address
+ *                      also meant and own
+ * @return int[]
+ */
+function pg_privacy_erase_order_ids(array $scope)
+{
+    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
+
+    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
+        $by_user = "(" . $by_user . " AND (type <> 'local'))";
+    }
+
+    $where = _pg_privacy_export_any(array($mine, $by_user));
+
+    return ($where !== '') ? _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where)) : array();
+}
+
+/**
  * Everything an erasure works on: the person as pg_privacy_export_find()
  * puts them together, their person tokens and mobile numbers, and the ids
  * of the records tied to them. ERP accounts are the person's only when
@@ -1659,20 +1690,7 @@ function pg_privacy_erase_scope(array $found)
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
     }
 
-    // A counter sale keeps the cashier in user_id and its buyer in contact_id,
-    // so the person's account finds only the orders it placed itself.
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
-    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
-
-    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
-        $by_user = "(" . $by_user . " AND (type <> 'local'))";
-    }
-
-    $where = _pg_privacy_export_any(array($mine, $by_user));
-
-    if ($where !== '') {
-        $scope['order_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where));
-    }
+    $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
 
     // Form submissions are the person's by their contact, or when their
     // account sent them from the site for nobody else
@@ -1801,10 +1819,8 @@ function pg_privacy_erase_scope(array $found)
 
     $scope['phones'] = pg_privacy_export_phones($rows);
 
-    if (is_array($meant)) {
-        $scope['own']['phones'] = pg_privacy_people_own($scope['phones'], $meant['others_phones']);
-        $scope['own']['feedback_hashes'] = pg_feedback_person_hashes(array_merge($meant['own'], $scope['own']['phones']));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    $scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
 
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
@@ -2841,12 +2857,21 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['left'] = pg_privacy_address_left();
     $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
 
+    // The records of a shared number, left out without their tick: the line
+    // counts them, the screens say them beside the tick.
+    $left = $result['left'];
+
+    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
+        $left += $found['number']['left'];
+        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
+    }
+
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $result['left'], $marks), '');
+        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
     return $result;

@@ -506,6 +506,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
         }
 
         pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+        pg_contact_left_behind(array($contact_id => $audit_before));
 
         log_activity(lang(array('string' => 'contact ({var:1} {var:2}) was modified', 'vars' => array($after['first_name'], $after['last_name']))), $_SESSION['sessionusername'] ?? '');
 

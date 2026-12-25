@@ -6870,10 +6870,13 @@ function ws_change_write_contact($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => $held, 'id' => (int) $record['id']);
         }
 
+        $left_before = pg_audit_fetch_many('contacts', array((int) $record['id']));
+
         // What the contact screen's delete removes.
         db("DELETE FROM contacts WHERE id = '" . (int) $record['id'] . "'");
         db("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . (int) $record['id'] . "'");
         db("DELETE FROM opt_in WHERE contact_id = '" . (int) $record['id'] . "'");
+        pg_contact_left_behind($left_before);
 
         ws_change_log(lang(array('string' => 'Contact ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (int) $record['id'])));
 
@@ -6935,7 +6938,9 @@ function ws_change_write_contact($viewer, $action, $record, $values)
         return array('ok' => true, 'error' => '', 'id' => $id);
     }
 
+    $left_before = pg_audit_fetch_many('contacts', array((int) $record['id']));
     db("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    pg_contact_left_behind($left_before);
 
     // A later end date on an ended membership brings the contact back into the
     // membership group, as the contact form's save does.

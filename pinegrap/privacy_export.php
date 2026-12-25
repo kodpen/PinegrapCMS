@@ -38,7 +38,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 $liveform = new liveform('privacy_export');
 
-$privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false);
+$privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false);
 $privacy_export_format = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -229,7 +229,7 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
 
     $privacy_export_hidden = pg_privacy_people_hidden($privacy_export_input);
 
-    foreach (array_diff_key($privacy_export_input, array('people' => 1, 'address_only' => 1)) as $privacy_export_key => $privacy_export_value) {
+    foreach (array_diff_key($privacy_export_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1)) as $privacy_export_key => $privacy_export_value) {
         $privacy_export_hidden .= '<input type="hidden" name="' . h($privacy_export_key) . '" value="' . h((string) $privacy_export_value) . '">';
     }
 

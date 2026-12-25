@@ -857,6 +857,81 @@ function pg_contact_merge_audit($keep_id, array $before)
 }
 
 /**
+ * What some contacts stop carrying: called by every write that deletes,
+ * merges or changes a contact, once it is done. An address or a number
+ * others still carry stays shared for the next personal data request
+ * (pg_privacy_left_behind()). It never stops the caller.
+ *
+ * @param array $before   contact id => its row before the write, as
+ *                        pg_audit_fetch_many() reads it
+ * @param int   $kept_id  the contact they were merged into, 0 for none
+ * @return void
+ */
+function pg_contact_left_behind(array $before, $kept_id = 0)
+{
+    pg_contact_left_behind_batch(null, $before, (int) $kept_id);
+}
+
+/**
+ * Holds pg_contact_left_behind() while many contacts are written one by one,
+ * so that it asks once for all of them. A run that ends half way asks as the
+ * request ends.
+ *
+ * @param bool|null $on       true opens a batch, false closes it and asks;
+ *                            null adds contacts, outside a batch asks at once
+ * @param array     $before
+ * @param int       $kept_id
+ * @return void
+ */
+function pg_contact_left_behind_batch($on, array $before = array(), $kept_id = 0)
+{
+    static $open = 0;
+    static $rows = array();
+    static $kept = array();
+    static $at_end = false;
+
+    $columns = array('email_address' => 1, 'mobile_phone' => 1, 'home_phone' => 1, 'business_phone' => 1, 'home_country' => 1, 'business_country' => 1);
+
+    foreach ($before as $id => $row) {
+        // A second write in the batch leaves what the contact had at first.
+        if (is_array($row) && $row) {
+            $rows += array((int) $id => array_intersect_key($row, $columns));
+
+            if (($kept_id > 0) && ((int) $id !== $kept_id)) {
+                $kept[(int) $id] = $kept_id;
+            }
+        }
+    }
+
+    if ($on === true) {
+        $open++;
+
+        if (!$at_end) {
+            $at_end = true;
+            register_shutdown_function(function () use (&$open) {
+                if ($open > 0) {
+                    $open = 1;
+                    pg_contact_left_behind_batch(false);
+                }
+            });
+        }
+    } elseif ($on === false) {
+        $open = max(0, $open - 1);
+    }
+
+    if (($open > 0) || !$rows) {
+        return;
+    }
+
+    list($asked, $into) = array($rows, $kept);
+    $rows = array();
+    $kept = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_left_behind.php');
+    pg_privacy_left_behind($asked, $into);
+}
+
+/**
  * The contacts columns a merge reads, as one SELECT list for both merge
  * screens (Merge Contacts on view_contacts.php, Merge Selected on
  * edit_contacts.php): every data column of the contact, so a blank one on
@@ -1689,12 +1764,19 @@ function pg_contact_merge_addressed(array $contacts)
  * One merge at a time on a site. A second one waits, since two that share a
  * contact would each move records to a contact the other is deleting.
  * GET_LOCK names belong to the whole database server, hence the database.
+ * What the merged contacts stop carrying is asked once, as the lock goes.
  *
  * @return bool false when another merge is still running after the wait
  */
 function pg_contact_merge_lock()
 {
-    return (int) db_value("SELECT GET_LOCK(CONCAT('pg_contact_merge_', MD5(DATABASE())), 30)") === 1;
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_contact_merge_', MD5(DATABASE())), 30)") !== 1) {
+        return false;
+    }
+
+    pg_contact_left_behind_batch(true);
+
+    return true;
 }
 
 /**
@@ -1706,6 +1788,7 @@ function pg_contact_merge_lock()
 function pg_contact_merge_unlock()
 {
     db_value("SELECT RELEASE_LOCK(CONCAT('pg_contact_merge_', MD5(DATABASE())))");
+    pg_contact_left_behind_batch(false);
 }
 
 /**
@@ -1776,6 +1859,7 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
     }
 
     pg_contact_merge_audit($keep_id, $audit_before);
+    pg_contact_left_behind($audit_before['merged'] + array((int) $keep_id => $audit_before['keep']), (int) $keep_id);
 }
 
 // This function merges duplicate contacts together and then forwards the user back to the all duplicate contacts view.
@@ -2396,6 +2480,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if ($contact_id > 0) {
+        $left_before = ($phone !== '') ? pg_audit_fetch_many('contacts', array($contact_id)) : array();
         $set = array();
 
         if ($writes_name) {
@@ -2413,6 +2498,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
         }
 
         db("UPDATE contacts SET " . implode(', ', $set) . ", timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'");
+        pg_contact_left_behind($left_before);
     } else {
         // The form asks for no opt-in, so the new contact starts opted out; the
         // other contacts of the address keep theirs.

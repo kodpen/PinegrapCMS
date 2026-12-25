@@ -329,8 +329,9 @@ function pg_privacy_address_marks(array $emails, array $own, array $by, $key = n
 }
 
 /**
- * The statement reading the erasures that name one of some marks, newest
- * first. The index on type, id and time keeps it to the lines about people,
+ * The statement reading the lines that name one of some marks, newest
+ * first: an erasure's, and that of a contact that stopped carrying the
+ * address or number (action leave). The index on type, id and time keeps it to the lines about people,
  * whatever else the trail holds. Pure.
  *
  * @param string[] $marks  person tokens
@@ -347,17 +348,19 @@ function pg_privacy_address_kept_query(array $marks)
     }
 
     return $likes
-        ? "SELECT created_at, after_json FROM audit_log WHERE (entity_type = 'person') AND (entity_id = 0) AND (action = 'erase') AND (" . implode(' OR ', $likes) . ") ORDER BY created_at DESC"
+        ? "SELECT created_at, action, after_json FROM audit_log WHERE (entity_type = 'person') AND (entity_id = 0) AND (action IN ('erase', 'leave')) AND (" . implode(' OR ', $likes) . ") ORDER BY created_at DESC"
         : '';
 }
 
 /**
- * Of some addresses, those an earlier erasure left records out for, with
- * the newest such erasure. Pure.
+ * Of some addresses or numbers, those a line marks, with the newest such
+ * line. Pure.
  *
- * @param array   $marks  address => person token
- * @param array[] $lines  created_at, after_json, newest first
- * @return array|null  emails, at (unix time), left (records); null for none
+ * @param array   $marks  address or number => its token
+ * @param array[] $lines  created_at, action, after_json, newest first
+ * @return array|null  emails (the addresses or numbers), at (unix time), by
+ *                     (erase | leave), left (records an erasure left out);
+ *                     null for none
  */
 function pg_privacy_address_kept_from(array $marks, array $lines)
 {
@@ -373,7 +376,7 @@ function pg_privacy_address_kept_from(array $marks, array $lines)
         }
 
         if ($kept === null) {
-            $kept = array('emails' => array(), 'at' => (int) $line['created_at'], 'left' => (int) ($after['left'] ?? 0));
+            $kept = array('emails' => array(), 'at' => (int) $line['created_at'], 'by' => (($line['action'] ?? '') === 'leave') ? 'leave' : 'erase', 'left' => (int) ($after['left'] ?? 0));
         }
 
         $kept['emails'] = array_values(array_unique(array_merge($kept['emails'], $emails)));
@@ -383,8 +386,8 @@ function pg_privacy_address_kept_from(array $marks, array $lines)
 }
 
 /**
- * Whether an earlier erasure left records out for one of some addresses:
- * such an address is shared from then on, however many names are left on it.
+ * Whether one of some addresses is marked: such an address is shared from
+ * then on, however many names are left on it.
  *
  * @param string[] $emails  normalised
  * @return array|null  pg_privacy_address_kept_from()
@@ -397,6 +400,17 @@ function pg_privacy_address_kept(array $emails)
         $marks[$email] = pg_privacy_person_token($email);
     }
 
+    return pg_privacy_marks_kept($marks);
+}
+
+/**
+ * Of some addresses or numbers, those a line of the audit trail marks.
+ *
+ * @param array $marks  address or number => its token
+ * @return array|null  pg_privacy_address_kept_from()
+ */
+function pg_privacy_marks_kept(array $marks)
+{
     $marks = array_filter($marks, 'strlen');
     $query = pg_privacy_address_kept_query(array_values($marks));
 
@@ -494,8 +508,11 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
         }
     }
 
-    pg_privacy_address_left($table, $left);
-    pg_privacy_address_left_by($by);
+    // Those of a shared number are counted by themselves (found['number']).
+    if (empty($meant['by_number'])) {
+        pg_privacy_address_left($table, $left);
+        pg_privacy_address_left_by($by);
+    }
 
     return _pg_privacy_export_ids($ids);
 }
@@ -713,7 +730,8 @@ function pg_privacy_request_person($email, $name, $user_id = 0)
 {
     $found = pg_privacy_export_find(array('email' => $email));
 
-    if (empty($found['people'])) {
+    // A shared number alone leaves no doubt who has the address.
+    if (!isset($found['meant'])) {
         return array(
             'contact_id' => (int) (reset($found['person']['contact_ids']) ?: 0),
             'user_id'    => ((int) $user_id > 0) ? (int) $user_id : (int) (reset($found['person']['user_ids']) ?: 0),
@@ -771,29 +789,41 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
     }
 
     $kept = $people['kept'] ?? null;
+    $number = $people['number'] ?? null;
+    $number_row = !is_array($number) ? '' : $row('number_only', '1', $number['ticked'], lang('Also the records that carry only the phone number'), pg_privacy_number_text($number))
+        . '<input type="hidden" name="number_shown" value="1">';
+
+    // Only a number is shared: the person is clear, nobody else is listed.
+    if (!$people['people'] && !$people['nameless_ids'] && !is_array($kept) && ($number_row !== '')) {
+        return '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('A shared phone number')) . '</legend>' . $number_row . '</fieldset>';
+    }
 
     return '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('Who is meant?')) . '</legend>'
         . '<p class="pg-text-2">' . h((is_array($kept) && (count($people['people']) < 2))
-            ? lang('An earlier erasure found this address shared. Tick what the request is about: only that is taken.')
+            ? (($kept['by'] === 'leave')
+                ? lang('Another contact had this address before. Tick what the request is about: only that is taken.')
+                : lang('An earlier erasure found this address shared. Tick what the request is about: only that is taken.'))
             : lang('Several people share this address. Tick the person the request is about: only their records are taken.')) . '</p>'
         . $html
         . $row('address_only', '1', $address_only, lang('Also the records that carry only the address'), is_array($kept)
             ? pg_privacy_address_kept_text($kept)
             : lang('They name nobody, so they may be about any of these people.'))
-        . '</fieldset>';
+        . $number_row . '</fieldset>';
 }
 
 /**
  * The ticks a form sent.
  *
  * @param array $post
- * @return array  people (null when the form had none), address_only
+ * @return array  people (null when the form had none), address_only,
+ *                number_only
  */
 function pg_privacy_people_input(array $post)
 {
     return array(
         'people'       => isset($post['people']) && is_array($post['people']) ? array_values(array_filter($post['people'], 'is_string')) : null,
         'address_only' => (($post['address_only'] ?? '') === '1'),
+        'number_only'  => (($post['number_only'] ?? '') === '1'),
     );
 }
 
@@ -816,8 +846,8 @@ function pg_privacy_address_left_text($count)
 }
 
 /**
- * The sentence beside the tick of an address an earlier erasure found
- * shared: its day and how many records it left out.
+ * The sentence beside the tick of a marked address: the day of the erasure
+ * and how many records it left out, or the day a contact stopped carrying it.
  *
  * @param array $kept  pg_privacy_address_kept()
  * @return string
@@ -825,6 +855,10 @@ function pg_privacy_address_left_text($count)
 function pg_privacy_address_kept_text(array $kept)
 {
     $day = get_absolute_time(array('timestamp' => (int) $kept['at'], 'type' => 'date', 'format' => 'plain_text'));
+
+    if ($kept['by'] === 'leave') {
+        return lang(array('string' => 'Another contact had this address until it was deleted, merged or changed on {var:1}: it cannot be told whose they are.', 'vars' => array($day)));
+    }
 
     return ((int) $kept['left'] === 1)
         ? lang(array('string' => 'The erasure of {var:1} left 1 record out: it could not be told whose it is.', 'vars' => array($day)))
@@ -835,12 +869,13 @@ function pg_privacy_address_kept_text(array $kept)
  * The choice as hidden fields, for the forms that act on a person already
  * chosen. Pure.
  *
- * @param array $input  people, address_only
+ * @param array $input  people, address_only, number_only
  * @return string markup
  */
 function pg_privacy_people_hidden(array $input)
 {
     $html = !empty($input['address_only']) ? '<input type="hidden" name="address_only" value="1">' : '';
+    $html .= !empty($input['number_only']) ? '<input type="hidden" name="number_only" value="1">' : '';
 
     foreach (is_array($input['people'] ?? null) ? $input['people'] : array() as $key) {
         $html .= '<input type="hidden" name="people[]" value="' . h((string) $key) . '">';
@@ -851,7 +886,7 @@ function pg_privacy_people_hidden(array $input)
 
 /**
  * The card of the export and erasure screens that asks who is meant; ''
- * when the address is not shared.
+ * when neither the address nor a number is shared.
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -924,8 +959,8 @@ function pg_privacy_request_people_kept($request_id)
     $kept = $_SESSION['pg_privacy_request_people'] ?? null;
 
     return (is_array($kept) && ((int) ($kept['id'] ?? 0) === (int) $request_id))
-        ? array('people' => $kept['people'] ?? null, 'address_only' => !empty($kept['address_only']))
-        : array('people' => null, 'address_only' => false);
+        ? array('people' => $kept['people'] ?? null, 'address_only' => !empty($kept['address_only']), 'number_only' => !empty($kept['number_only']))
+        : array('people' => null, 'address_only' => false, 'number_only' => false);
 }
 
 /**
@@ -941,7 +976,7 @@ function pg_privacy_request_people_same($request_id, array $choice)
         $people = array_map('strval', is_array($one['people'] ?? null) ? $one['people'] : array());
         sort($people);
 
-        return array($people, !empty($one['address_only']));
+        return array($people, !empty($one['address_only']), !empty($one['number_only']));
     };
 
     return $plain($choice) === $plain(pg_privacy_request_people_kept($request_id));

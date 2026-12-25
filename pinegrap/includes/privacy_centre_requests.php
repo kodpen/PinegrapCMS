@@ -66,7 +66,8 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $liveform->add_notice(lang('The request was saved.'));
         } elseif ($requests_action === 'people') {
             // Who is meant, for the gather; sending takes the same ticks.
-            if (!pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+            // The tick of a number alone may stay off.
+            if (!pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST)) && (($_POST['number_shown'] ?? '') !== '1')) {
                 $liveform->add_error(pg_privacy_people_none_text());
             }
 

@@ -80,6 +80,7 @@ function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table, $column = null) { return false; }
 function pg_basename($path) { return basename((string) $path); }
 function pg_auth_token_revoke_user($user_id) {}
+function pg_contact_left_behind_batch($on) {}
 function pg_user_is_disabled($row) { return (int) ($row['user_disabled_at'] ?? 0) > 0; }
 
 function db_value($sql) {

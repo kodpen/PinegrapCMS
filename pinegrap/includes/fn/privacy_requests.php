@@ -893,7 +893,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 function pg_privacy_request_input(array $request, array $choice = array())
 {
     return array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id'],
-        'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']));
+        'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']));
 }
 
 /**
@@ -1271,6 +1271,17 @@ function pg_privacy_request_source_text($source, $text, $proof = '')
 }
 
 /**
+ * A text's mark, the same whichever line ends a browser sends it with. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_privacy_request_text_mark($text)
+{
+    return sha1(trim(str_replace(array("\r\n", "\r"), "\n", (string) $text)));
+}
+
+/**
  * The box the answer is written in: the kind's text in the person's
  * language, with the gathered lists named in it, and under it which
  * language that is when it is not the panel's.
@@ -1283,7 +1294,7 @@ function pg_privacy_request_source_text($source, $text, $proof = '')
  */
 function pg_privacy_request_answer_box(array $request, $gathered, $draft, $language)
 {
-    $text = ((string) $draft !== '') ? (string) $draft : pg_tr_hold_language($language, function () use ($request, $gathered) {
+    $made = pg_tr_hold_language($language, function () use ($request, $gathered) {
         $lists = is_array($gathered) ? (array) $gathered['lists'] : array();
 
         if (isset($gathered['raw'])) {
@@ -1292,6 +1303,7 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
 
         return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists);
     });
+    $text = ((string) $draft !== '') ? (string) $draft : $made;
 
     // The software's words stay English in a site language that has no wording
     // of its own: the box and the line under it name what is written there.
@@ -1304,7 +1316,8 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
     }
 
     return '<label class="visually-hidden" for="privacy_request_answer">' . h(lang('The answer')) . '</label>'
-        . '<textarea class="pg-input" id="privacy_request_answer" name="answer" rows="12"' . $attributes . (($note !== '') ? ' aria-describedby="privacy_request_answer_language"' : '') . '>' . h($text) . '</textarea>' . $note;
+        . '<textarea class="pg-input" id="privacy_request_answer" name="answer" rows="12"' . $attributes . (($note !== '') ? ' aria-describedby="privacy_request_answer_language"' : '') . '>' . h($text) . '</textarea>'
+        . '<input type="hidden" name="answer_made" value="' . h(pg_privacy_request_text_mark($made)) . '">' . $note;
 }
 
 /**
@@ -1353,6 +1366,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     $left = pg_privacy_address_left_text(is_array($gathered) ? (int) ($gathered['left'] ?? 0) : 0);
     $left = ($left !== '') ? '<div class="alert theme-warning small py-3">' . h($left) . '</div>' : '';
+    $number = is_array($gathered) ? ($gathered['people']['number'] ?? null) : null;
+
+    // Said where the answer is written: the tick is in the folded step.
+    if (is_array($number) && !$number['ticked']) {
+        $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_number_text($number) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
+    }
 
     // The submissions of a staff account that only the reader can place, said
     // where the answer is written: the gather step is folded by then.
@@ -1619,10 +1638,11 @@ function pg_privacy_centre_views($active, $open)
 
 /**
  * What a send or a refusal that failed keeps for the drawer that comes back:
- * the answer and the reason staff wrote. Pure.
+ * the answer and the reason staff wrote. An answer nobody changed is not kept:
+ * it is prepared again, from the records of the people ticked by then. Pure.
  *
  * @param int   $id     the request
- * @param array $input  answer, reason (the post)
+ * @param array $input  answer, answer_made, reason (the post)
  * @return array|null  id, answer, reason; null without a request
  */
 function pg_privacy_request_draft($id, array $input)
@@ -1635,7 +1655,13 @@ function pg_privacy_request_draft($id, array $input)
         return (isset($input[$key]) && is_string($input[$key])) ? mb_substr($input[$key], 0, 60000, 'UTF-8') : '';
     };
 
-    return array('id' => (int) $id, 'answer' => $text('answer'), 'reason' => $text('reason'));
+    $answer = $text('answer');
+
+    if (($answer !== '') && ($text('answer_made') === pg_privacy_request_text_mark($answer))) {
+        $answer = '';
+    }
+
+    return array('id' => (int) $id, 'answer' => $answer, 'reason' => $text('reason'));
 }
 
 /**

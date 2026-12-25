@@ -1568,6 +1568,8 @@ function api_customers_update($params) {
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
 
+	pg_contact_left_behind(array($id => $audit_before));
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
@@ -1646,6 +1648,8 @@ function api_customers_delete($params) {
 	api_exec("DELETE FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	pg_audit_record('delete', 'contacts', $id, $audit_before);
+
+	pg_contact_left_behind(array($id => $audit_before));
 
 	api_exec("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . $id . "'");
 

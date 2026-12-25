@@ -74,6 +74,7 @@ function pg_schema_has($table, $column = null) { return (int) db_value("SELECT C
 function pg_audit_ready() { return true; }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_audit_record_many($action, $table, $rows) {}
+function pg_contact_left_behind($before) {}
 function pg_contact_heading_name($row) { return trim($row['first_name'] . ' ' . $row['last_name']); }
 function pg_contact_of_address($address) { return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1"); }
 function pg_consent_log_ready() { return true; }

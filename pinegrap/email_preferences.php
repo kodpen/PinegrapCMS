@@ -472,6 +472,8 @@ if (!$_POST) {
         $stored_opt_in = 1;
     }
 
+    pg_contact_left_behind_batch(true);
+
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
         // update contact
@@ -555,6 +557,8 @@ if (!$_POST) {
             }
         }
     }
+
+    pg_contact_left_behind_batch(false);
     
     if ($user_id > 0) {
         pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));

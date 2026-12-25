@@ -435,6 +435,9 @@ if (!$_POST) {
     // The group rows written, announced once a group after the file.
     $joins = array();
 
+    // Contacts corrected by the file are asked about once, after it.
+    pg_contact_left_behind_batch(true);
+
     $next_line = 1 + pg_csv_row_lines($columns);
 
     // loops through all rows of data in CSV file
@@ -740,6 +743,7 @@ if (!$_POST) {
     }
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+    pg_contact_left_behind_batch(false);
 
     // After every row and its opt_in rows: "joined a group" campaign profiles
     // and flows start for the imported contacts, as for every other door.
