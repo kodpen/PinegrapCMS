@@ -2465,7 +2465,7 @@ function test_ws_template_apply_refusals_live_in_the_check()
 
 	$check = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_template_apply_check'));
 
-	foreach (array('ws_templates_ready(', 'ws_can_post_channel(', 'ws_template_body_clean(', 'ws_task_validate(', 'WS_NOTE_LIMIT', '> 20') as $needle) {
+	foreach (array('ws_templates_ready(', 'ws_can_post_channel(', 'ws_template_body_clean(', 'ws_task_validate(', 'WS_NOTE_LIMIT', '> WS_MESSAGES_A_MINUTE') as $needle) {
 		pg_assert_true(strpos($check, $needle) !== false, 'the check holds ' . $needle);
 	}
 

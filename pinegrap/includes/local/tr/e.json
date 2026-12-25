@@ -2520,6 +2520,7 @@
     "Every {var:1} years on {var:2}": "{var:1} yılda bir, {var:2}",
     "Every {var:1} {var:2}": "Her {var:1} {var:2}",
     "Everybody": "Herkes",
+    "Everybody asked approved it: {var:1}": "Sorulan herkes onayladı: {var:1}",
     "Everybody has read it.": "Herkes okudu.",
     "Everybody in the channel answers it on the card under the message.": "Kanaldaki herkes mesajın altındaki kartta yanıtlar.",
     "Everybody uses the site's connection to this server: there is nothing of yours to connect.": "Bu sunucuya herkes sitenin bağlantısıyla erişir: sizin bağlayacağınız bir şey yok.",

@@ -1181,6 +1181,7 @@
     "Rejected": "Reddedildi",
     "Rejected by {var:1}": "{var:1} reddetti",
     "Rejected by {var:1}: {var:2}": "{var:1} reddetti: {var:2}",
+    "Rejected by: {var:1}": "Reddedenler: {var:1}",
     "Rejected from the catalogue": "Katalogdan reddedildi",
     "Rejected: **{var:1}** — {var:2}": "Reddedildi: **{var:1}** — {var:2}",
     "Rejected: {var:1}": "Reddedildi: {var:1}",

@@ -1217,7 +1217,7 @@ function ws_template_assignees($viewer, $rule, $department_id)
  * @param array $viewer
  * @param array $channel
  * @param array $template ws_template()
- * @param array $options  new_channel, app_id (as ws_template_apply())
+ * @param array $options  new_channel, app_id, unattended (as ws_template_apply())
  * @return array ok, error, body (cleaned), planned (task data), unassigned,
  *               denied, summary_kept, pinned_kept, write_summary, write_pin,
  *               write_welcome
@@ -1323,11 +1323,11 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
 
     // The messages written in the person's name count against the limit of
     // twenty a minute (ws_rate_limited()); asked once, before anything is
-    // written, so the channel is not left with half of them.
+    // written, so the channel is not left with half of them. A flow that
+    // opens a customer's channel types nothing.
     $messages = count($body['notes']) + ($result['write_welcome'] ? 1 : 0) + (($result['write_pin'] && ($app_id === 0)) ? 1 : 0);
 
-    if (($messages > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $viewer['id'] . "' AND created_at > '" . (time() - 60) . "'") + $messages > 20)) {
+    if (($messages > 0) && empty($options['unattended']) && (ws_messages_typed_lately($viewer['id']) + $messages > WS_MESSAGES_A_MINUTE)) {
         return $fail(lang('You are sending messages too quickly. Please wait a moment.'));
     }
 
@@ -1350,7 +1350,8 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
  * @param array $options  new_channel (the channel was made from the template
  *                        a moment ago: the welcome is written), app_id (an API
  *                        application acting for $viewer writes the pinned
- *                        message)
+ *                        message), unattended (a flow applies it,
+ *                        ws_message_send())
  * @return array ok, error, message, warning, away (tasks on days their
  *               person is away), away_url (ws_tasks_away_told()), tasks, notes,
  *               unassigned (made with nobody on them), denied (of those, for want of the
@@ -1375,6 +1376,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
 
     $new_channel = !empty($options['new_channel']);
     $app_id = (int) ($options['app_id'] ?? 0);
+    $written_as = !empty($options['unattended']) ? array('unattended' => true) : array();
     $body = $checked['body'];
     $planned = $checked['planned'];
     $write_summary = $checked['write_summary'];
@@ -1428,7 +1430,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     });
 
     if ($write_welcome) {
-        $sent = ws_message_send($viewer, $channel, $template['welcome']);
+        $sent = ws_message_send($viewer, $channel, $template['welcome'], $written_as);
 
         if (!$sent['ok']) {
             $broke = $sent['error'];
@@ -1515,7 +1517,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
 
         $result['note_ids'][] = (int) $saved['note_id'];
-        $shared = ws_note_share_channel($viewer, ws_note($saved['note_id']), $channel);
+        $shared = ws_note_share_channel($viewer, ws_note($saved['note_id']), $channel, $written_as);
 
         if (!$shared['ok']) {
             $broke = $shared['error'];
@@ -1532,7 +1534,7 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     }
 
     if (($broke === '') && $write_pin) {
-        $sent = ws_message_send($viewer, $channel, $template['pinned'], array('app_id' => $app_id));
+        $sent = ws_message_send($viewer, $channel, $template['pinned'], array('app_id' => $app_id) + $written_as);
 
         if ($sent['ok']) {
             ws_channel_pin_message($viewer, ws_channel($channel['id']), $sent['message_id']);

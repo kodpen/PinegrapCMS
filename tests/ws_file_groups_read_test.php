@@ -98,7 +98,7 @@ function test_ws_file_group_rules_are_wired()
 	pg_assert_same(3, substr_count($read('threads.php'), 'ws_file_group_counted_sql()'), 'discussion unread counts and the reply count count a group once');
 	pg_assert_same(2, substr_count($read('briefing.php'), 'ws_file_group_counted_sql()'), 'the briefing and its recap count a group once');
 	pg_assert_true(strpos($read('home.php'), 'ws_file_group_counted_sql()') !== false, 'the last line is the head');
-	pg_assert_contains('ws_file_group_counted_sql()', pg_test_function_source('ws_rate_limited'), 'the message rate limit counts a group once');
+	pg_assert_contains('ws_file_group_counted_sql()', pg_test_function_source('ws_messages_typed_lately'), 'the message rate limit counts a group once');
 	pg_assert_true(strpos($read('forward.php'), '$ids = ws_forward_pick_groups($ids);') !== false, 'a forward takes the group');
 	pg_assert_true(strpos($read('pins.php'), 'ws_file_group_is_member($message)') !== false, 'a pin takes the group');
 	$actions = $read('actions.php');
