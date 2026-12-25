@@ -692,9 +692,10 @@ function pg_submitted_form_start_value($field, $folder_name)
  * @param int|string $form_id  The submitted form, '' while it is created
  * @param int $folder_id  The custom form page's folder; a new submitted form
  *                        starts its "use folder name" fields with its name
+ * @param array $below  field id => markup drawn under that text field's box
  * @return array  'fields' (markup), 'wysiwyg_javascript', 'enctype'
  */
-function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0)
+function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0, $below = array())
 {
     $existing = ($form_id !== '');
 
@@ -875,7 +876,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
                         ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']), $duration_hint ? array('aria-describedby' => $field['id'] . '_hint') : array())) . '
                         ' . $duration_hint . '
-                        ' . $field_required . '
+                        ' . $field_required . ($below[(int) $field['id']] ?? '') . '
                     </div>';
                 break;
 

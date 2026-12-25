@@ -3200,6 +3200,7 @@
     "reminders, time zone": "hatırlatıcılar, saat dilimi",
     "reminders, time zone, phone app": "hatırlatıcılar, saat dilimi, telefon uygulaması",
     "remove_option_ids must be a list of option ids.": "remove_option_ids, seçenek kimliklerinden oluşan bir liste olmalı.",
+    "remove_sender goes with a new answer to the form's e-mail address field that says who sent the record.": "remove_sender, kaydı kimin gönderdiğini söyleyen e-posta adresi alanına verilen yeni bir yanıtla birlikte gönderilir.",
     "removed": "kaldırılmış",
     "removed from": " den kaldırıldı",
     "removed from a product group": "ürün grubundan çıkarıldı",

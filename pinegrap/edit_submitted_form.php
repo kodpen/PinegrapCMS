@@ -401,7 +401,29 @@ if (!$_POST) {
         || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
     );
 
-    $form_markup = pg_submitted_form_fields_markup($liveform, $user, $custom_form_page_id, $office_use_only_access, (string) $id);
+    // Under the e-mail address: whether the account that sent the record
+    // keeps seeing it once the address is changed (includes/fn/record_sender.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+    $record_sender = $submitted_forms_manager ? pg_record_sender($id) : null;
+    $sender_addresses = ($record_sender !== null) ? pg_record_sender_addresses($id) : array();
+    $below_fields = array();
+
+    if ($sender_addresses) {
+        $sender_answers = array();
+
+        foreach (array_keys($sender_addresses) as $sender_field_id) {
+            $sender_answers[$sender_field_id] = $liveform->get_field_value($sender_field_id);
+        }
+
+        $below_fields[key($sender_addresses)] = pg_record_sender_choice(
+            pg_record_sender_name($user, $record_sender),
+            (int) $record_sender['user_id'],
+            $sender_addresses,
+            pg_record_sender_address_changes($sender_addresses, $sender_answers),
+            ($liveform->get_field_value('record_sender_leaves') == 1) && ((int) $liveform->get_field_value('record_sender') === (int) $record_sender['user_id']));
+    }
+
+    $form_markup = pg_submitted_form_fields_markup($liveform, $user, $custom_form_page_id, $office_use_only_access, (string) $id, 0, $below_fields);
 
     // What each field opened with, for the save (pg_submitted_form_keeps_stored()).
     $was_names = array('form_editor_username');
@@ -1114,6 +1136,28 @@ if (!$_POST) {
                 }
             }
 
+            // The account staff ticked off the record: only for an address
+            // this save changes, or a colleague changed to the same one since
+            // the screen opened.
+            $sender_leaves = 0;
+
+            if ($submitted_forms_manager && empty($_POST['form_item_view_page_id']) && ($liveform->get_field_value('record_sender_leaves') == 1)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+                $sender_opened = $sender_posted = array();
+
+                foreach (pg_record_sender_addresses($id) as $sender_field_id => $sender_address) {
+                    if (isset($_POST[$sender_field_id])) {
+                        $sender_posted[$sender_field_id] = $liveform->get_field_value($sender_field_id);
+                        $sender_was = json_decode((string) $liveform->get_field_value($sender_field_id . '_was'), true);
+                        $sender_opened[$sender_field_id] = is_array($sender_was) ? (string) ($sender_was[0] ?? '') : $sender_address;
+                    }
+                }
+
+                if (pg_record_sender_address_changes(pg_record_sender_addresses($id), $sender_posted) || pg_record_sender_address_changes($sender_opened, $sender_posted)) {
+                    $sender_leaves = (int) $liveform->get_field_value('record_sender');
+                }
+            }
+
             // The folder the stored choice files the uploads in, and the files
             // this save stores: they follow the choice once it is written.
             $option_folder = pg_submitted_form_option_folder($id, $page_id);
@@ -1254,6 +1298,25 @@ if (!$_POST) {
             // the text this save replaced.
             $save_warnings = array_merge($rows_failed, pg_submitted_form_replaced_notices($id, array_filter($replaced_changes), (int) $user['id'], $submitted_forms_manager));
 
+            // Before what a completed record sends, so that goes to the
+            // record's account and contact as they are now.
+            $sender_notice = '';
+
+            if ($sender_leaves > 0) {
+                $record_sender = pg_record_sender($id);
+                $sender_left = pg_record_sender_leave($id, $sender_leaves, $_SESSION['sessionusername']);
+                $sender_texts = pg_record_sender_texts($sender_left, ($record_sender !== null) ? pg_record_sender_name($user, $record_sender) : '');
+                $sender_notice = h($sender_texts['notice']);
+
+                if ($sender_texts['warning'] !== '') {
+                    $save_warnings[] = h($sender_texts['warning']);
+                }
+
+                if ($sender_left['state'] === 'moved') {
+                    $contact_id = (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'");
+                }
+            }
+
             // Incomplete before and completed now: what a completed record
             // sends (notification e-mails, auto e-mail campaigns, the entry
             // of the form's open application programme), as the list's
@@ -1328,6 +1391,8 @@ if (!$_POST) {
             } else if ($liveform->field_in_session('incomplete_button')) {
                 $message = lang('The form has been saved and marked as incomplete.');
             }
+
+            $message .= ($sender_notice !== '') ? ' ' . $sender_notice : '';
             
             // if there is a send to, then forward user to send to
             if ((isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {

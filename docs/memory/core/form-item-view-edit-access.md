@@ -8,6 +8,7 @@ description: Who may edit or delete a submitted form from a site's form item vie
 - `pg_submitted_form_item_view_edit_refusal()` (`includes/forms/submitted_form_form.php`, pure) decides: the page must be a form item view of this record's form ('mismatch'), and `check_view_access()` of its folder must let the person open it ('denied').
 - A page with submitter security edits only a record it shows the person (`pg_submitted_form_item_view_sees_record()`, the rule the page itself asks): before, a member could edit or delete any record of such a page set editable by registered users.
 - Then any signed-in user when the page is set editable by registered users; otherwise the submitter of an incomplete record, the submitter when the page lets submitters edit, and the record's form editor.
+- Whoever edits a record on the site's page is not asked about its sender when they change the address; staff are, on Edit Submitted Form ([[record-address-change-sender]]).
 - Delete follows the same gate; a form editor still edits but never deletes.
 
 ## What did the folder check fix?

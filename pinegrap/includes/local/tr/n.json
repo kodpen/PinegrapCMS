@@ -4701,6 +4701,7 @@
     "no H1": "H1 yok",
     "no Remember me": "Beni hatırla yok",
     "no access, locked, sign in, cannot open": "erişim yok, kilitli, oturum aç, açılmıyor",
+    "no account": "hiçbir hesap",
     "no account created for a blocked email address ({var:1})": "engellenen e-posta adresi için hesap oluşturulmadı ({var:1})",
     "no address": "adres yok",
     "no answer": "cevap yok",

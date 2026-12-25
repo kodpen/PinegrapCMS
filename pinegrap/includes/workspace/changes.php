@@ -681,7 +681,15 @@ function ws_change_types()
             'create'  => array(
                 'form_id' => array('int', array(1, 2147483647), lang('Form'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer. Fields other than text are filled on its screen. delete removes it with its files and comments',
+            // With a new e-mail address of the record: the account that sent
+            // it stops seeing it (includes/fn/record_sender.php). It has no
+            // stored value, so such a change is not one that is undone.
+            'update'  => array(
+                'complete'      => array('bool', 0, lang('Complete'), 'complete'),
+                'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
+                'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
+            ),
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -3152,6 +3160,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                         return $refusal;
                     }
                 }
+            }
+
+            if (!empty($values['remove_sender']) && is_array($record) && !ws_change_form_address_changes($record, $values)) {
+                return lang('The account that sent a record is taken off it only together with a change of the record\'s e-mail address.');
             }
 
             return '';
@@ -7719,8 +7731,29 @@ function ws_change_write_user($viewer, $action, $record, $values)
 }
 
 /**
+ * Whether a change gives a submitted form's connect-to-contact e-mail field
+ * another address.
+ *
+ * @param array $record ws_change_record()
+ * @param array $values
+ * @return bool
+ */
+function ws_change_form_address_changes($record, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+    $given = array();
+
+    foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
+        $given[(int) ($record['__answer_kinds'][$name]['id'] ?? 0)] = $answer;
+    }
+
+    return pg_record_sender_address_changes(pg_record_sender_addresses((int) $record['id']), $given);
+}
+
+/**
  * A submitted form, as the screen that edits one writes it: complete or not,
- * and the answers of its text fields.
+ * and the answers of its text fields; and the account that sent it taken off
+ * it when the change says so.
  *
  * @param array      $viewer
  * @param string     $action
@@ -7737,6 +7770,9 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     $id = (int) $record['id'];
     $set = array();
+
+    // Read before the answers are written.
+    $sender_leaves = !empty($values['remove_sender']) && ws_change_form_address_changes($record, $values);
 
     // The item as it was, for its revision (collection items only;
     // includes/fn/record_revisions.php).
@@ -7784,7 +7820,15 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    $notice = '';
+    $sender = $sender_leaves ? pg_record_sender($id) : null;
+
+    if ($sender !== null) {
+        $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
+        $notice = pg_record_sender_texts($left, lang('The account that sent it'))['warning'];
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice);
 }
 
 /**

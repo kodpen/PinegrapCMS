@@ -505,6 +505,10 @@ function pg_record_import_screen_preview_notes($state)
         }
     }
 
+    if (!empty($state['address'])) {
+        $notes[] = lang('The file changes the e-mail address of records. The accounts that sent those records go on seeing them; that is changed on the record itself, together with its address.');
+    }
+
     return (($state['restore'] !== '') ? '
                         <div class="alert theme-info mb-7">' . h(lang('This file puts the records back as they were before a correction. What names a record and the two switches do not count for it.')) . '</div>' : '')
         . ($notes ? '
