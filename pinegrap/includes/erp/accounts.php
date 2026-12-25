@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
 /**
  * One account.
  *
@@ -236,9 +238,11 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
 
 /**
  * The place line of an address, written the way its country writes it:
- * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
- * Australia and India, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
- * Europe. The country's name follows when it is not the store's own, in the
+ * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in the United
+ * States, "10115 Berlin" in most of Europe; a country with an order of its
+ * own (includes/geo/address_order.php) takes that one, "London SW1A 1AA".
+ * A paper that prints the street too asks erp_address_lines(). The country's
+ * name follows when it is not the store's own, in the
  * language lang() speaks at that moment: the one the labels beside it on the
  * screen or the document are written in.
  *
@@ -258,21 +262,21 @@ function erp_address_locality($parts, $country_code, $with_country = true)
         return implode($glue, array_filter(array_map('trim', $items), 'strlen'));
     };
 
-    switch ($country) {
+    $address = array('district' => $district, 'city' => $city, 'state' => $state, 'country' => $country);
+
+    switch (pg_address_order_differs($address) ? 'own order' : $country) {
+        case 'own order':
+            $line = implode(' ', pg_address_lines(array('zip_code' => $postcode, 'country_label' => '') + $address));
+            break;
+
         case 'TR':
             $line = $join(array($postcode, $district, $city, $state));
             break;
 
         case 'US':
-        case 'CA':
-        case 'AU':
-        case 'IN':
             $line = $join(array($join(array($district, $city), ', '), $join(array($state, $postcode))), ', ');
             break;
 
-        case 'GB':
-        case 'IE':
-        case 'NZ':
         case 'SG':
             $line = $join(array($district, $city, $state, $postcode));
             break;
@@ -289,10 +293,102 @@ function erp_address_locality($parts, $country_code, $with_country = true)
 }
 
 /**
+ * The lines of an address on a document: the street above
+ * erp_address_locality(), as every paper had it, or the lines of a country
+ * with an order of its own, its name the last one. Plain text; without such
+ * an order the place line is there even when it is empty.
+ *
+ * @param array  $parts        address (or address_1 and address_2), postcode,
+ *                             district, city, state
+ * @param string $country_code
+ * @param string $country      the country as it is printed, '' to leave it
+ *                             out; null to name one abroad
+ * @param string $glue         between the place and the country on one line
+ * @return string[]
+ */
+function erp_address_lines($parts, $country_code, $country = null, $glue = ', ')
+{
+    $code = erp_account_country($country_code);
+    $address = array('country' => $code);
+
+    foreach (array('address_1' => $parts['address'] ?? '', 'address_2' => '', 'district' => '', 'city' => '', 'state' => '') as $name => $other) {
+        $address[$name] = trim((string) ($parts[$name] ?? $other));
+    }
+
+    if ($country === null) {
+        $country = (($code === '') || ($code === erp_default_country_code())) ? '' : pg_geo_country_label_site($code);
+    }
+
+    if (pg_address_order_differs($address)) {
+        return pg_address_lines(array('zip_code' => trim((string) ($parts['postcode'] ?? '')), 'country_label' => $country) + $address);
+    }
+
+    $lines = array_values(array_filter(array($address['address_1'], $address['address_2']), 'strlen'));
+    $lines[] = implode($glue, array_filter(array(erp_address_locality($parts, $code, false), $country), 'strlen'));
+
+    return $lines;
+}
+
+/**
+ * Lines as a document's template repeats them: "text", and "next" on every
+ * line but the first.
+ *
+ * @param string[] $lines erp_address_lines() or erp_seller_lines()
+ * @return array[]
+ */
+function erp_template_text_rows(array $lines)
+{
+    $rows = array();
+
+    foreach (array_values($lines) as $i => $line) {
+        $rows[] = array('text' => $line, 'next' => ($i > 0));
+    }
+
+    return $rows;
+}
+
+/**
+ * The country the seller's address is written by: the one typed in the site
+ * settings, or the store's when that text names none.
+ *
+ * @param array $seller country
+ * @return string ISO code, '' for none
+ */
+function erp_seller_country($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+    $code = pg_address_country_code($seller['country'] ?? '');
+
+    return erp_account_country(isset(pg_sales_map_iso_countries()[$code]) ? $code : '');
+}
+
+/**
+ * The seller's address on a document, line by line, in the order of the
+ * seller's country and with its name as it was typed: one empty line for a
+ * seller with nothing but a country, which is no address.
+ *
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
+ * @return string[]
+ */
+function erp_seller_lines($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return array('');
+    }
+
+    $code = erp_seller_country($seller);
+
+    return erp_address_lines(array('postcode' => $seller['zip_code'] ?? '') + $seller, $code, trim((string) ($seller['country'] ?? '')), ($code === 'TR') ? ' ' : ', ');
+}
+
+/**
  * The seller's place line on a document, from the organization's address in
  * the site settings. The settings hold the country as free text, so it is
- * printed as typed, after the place in the store country's own order; '' for
- * a seller with nothing but a country, which is no address.
+ * printed as typed, after the place in the seller country's own order; '' for
+ * a seller with nothing but a country, which is no address. A template that
+ * prints the street too repeats seller.address_lines (erp_seller_lines()).
  *
  * @param array $seller  address_1, address_2, zip_code, city, state, country
  * @return string
@@ -305,7 +401,7 @@ function erp_seller_locality($seller)
         return '';
     }
 
-    $store = erp_account_country('');
+    $store = erp_seller_country($seller);
     $line = erp_address_locality(array(
         'postcode' => (string) ($seller['zip_code'] ?? ''),
         'city' => (string) ($seller['city'] ?? ''),

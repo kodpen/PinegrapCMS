@@ -64,9 +64,7 @@
             <div class="seller">
                 {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
                 <div class="name">{{seller.title}}</div>
-                {{#seller.address_1}}{{seller.address_1}}<br>{{/seller.address_1}}
-                {{#seller.address_2}}{{seller.address_2}}<br>{{/seller.address_2}}
-                {{seller.locality}}<br>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
@@ -96,8 +94,7 @@
             <div class="party">
                 <div class="label">{{label.bill_to}}</div>
                 <div class="name">{{account.title}}</div>
-                {{#account.address}}{{account.address}}<br>{{/account.address}}
-                {{account.locality}}<br>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
                 {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
                 {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}<br>
                 {{#account.email}}{{account.email}}{{/account.email}}

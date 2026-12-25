@@ -1462,27 +1462,40 @@ function erp_order_flow_card($order_id, $state = null)
 }
 
 /**
- * An order as a picker lists it: its number and who bought. An order that
- * carries no billing name is known by its contact, else by the account named
- * on it, else by the e-mail address; with none of them the number stands
- * alone. Plain text.
+ * Who bought, plain text: an order that carries no billing name is known by
+ * its contact, else by the account named on it, else by the e-mail address;
+ * '' with none of them.
  *
  * @param array $order order_number, billing_company, billing_first_name,
- *                     billing_last_name, billing_email_address,
- *                     contact_company, contact_name, account_title
+ *                     billing_last_name, billing_country, billing_email_address,
+ *                     contact_company, contact_first_name,
+ *                     contact_last_name, contact_country, account_title
+ * @return string
+ */
+function erp_order_buyer_name($order)
+{
+    $person = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
+    $contact = pg_person_name($order['contact_first_name'] ?? '', $order['contact_last_name'] ?? '', $order['contact_country'] ?? '');
+
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+        if (trim((string) $name) !== '') {
+            return trim((string) $name);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * An order as a picker lists it: its number and who bought; without a buyer
+ * the number stands alone. Plain text.
+ *
+ * @param array $order order_number and what erp_order_buyer_name() reads
  * @return string
  */
 function erp_order_picker_label($order)
 {
-    $person = trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? ''));
-    $who = '';
-
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
-        if (trim((string) $name) !== '') {
-            $who = trim((string) $name);
-            break;
-        }
-    }
+    $who = erp_order_buyer_name($order);
 
     return '#' . $order['order_number'] . (($who !== '') ? ' - ' . $who : '');
 }

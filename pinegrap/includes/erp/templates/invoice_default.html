@@ -16,14 +16,16 @@
   without an edit here. A custom template may still write literal text.
 
   seller   .title .address_1 .address_2 .city .state .zip_code .country
-           .locality .vkn .tax_office .web_address .email .logo_url
-           .logo_data_uri
+           .locality .address_lines .vkn .tax_office .web_address .email
+           .logo_url .logo_data_uri
   account  .title .is_person .tax_number .tax_office .address .district .city
-           .state .country .postcode .locality .email .phone
+           .state .country .postcode .locality .address_lines .email .phone
 
   locality is the place line written in its country's order (postcode, city
   and state where they belong), followed by the country when it is not the
-  store's own.
+  store's own. address_lines (list) .text is the whole address, the street
+  too, line by line in that order: some countries write the town above the
+  street.
   invoice  .full_number .title .issue_date .due_date .doc_type .is_return
            .status_label .is_cancelled .order_number .po_number .against_number .currency
            .is_foreign .base_currency .exchange_rate .exchange_rate_date
@@ -124,9 +126,7 @@
             <div class="seller">
                 {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
                 <div class="name">{{seller.title}}</div>
-                {{#seller.address_1}}{{seller.address_1}}<br>{{/seller.address_1}}
-                {{#seller.address_2}}{{seller.address_2}}<br>{{/seller.address_2}}
-                {{seller.locality}}<br>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
@@ -158,8 +158,7 @@
             <div class="party">
                 <div class="label">{{label.bill_to}}</div>
                 <div class="name">{{account.title}}</div>
-                {{#account.address}}{{account.address}}<br>{{/account.address}}
-                {{account.locality}}<br>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
                 {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
                 {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}<br>
                 {{#account.email}}{{account.email}}{{/account.email}}

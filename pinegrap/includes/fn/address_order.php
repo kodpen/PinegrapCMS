@@ -83,6 +83,28 @@ function pg_address_format($code, $text)
 }
 
 /**
+ * Whether a writer with a text of its own, an accounting paper or a mail's
+ * footer, takes the lines of the address's country instead: the country has
+ * an order of its own. Never the United States, whose order those texts have
+ * always followed.
+ *
+ * @param array $address address_1, address_2, district, city, state, country
+ * @return bool
+ */
+function pg_address_order_differs(array $address)
+{
+    $text = '';
+
+    foreach (array('address_1', 'address_2', 'district', 'city', 'state') as $name) {
+        $text .= ' ' . (is_scalar($address[$name] ?? null) ? $address[$name] : '');
+    }
+
+    $code = pg_address_country_code($address['country'] ?? '');
+
+    return ($code !== 'US') && (pg_address_format($code, $text) !== '');
+}
+
+/**
  * Whether a text holds a letter of one of these scripts. Pure.
  *
  * @param string $text

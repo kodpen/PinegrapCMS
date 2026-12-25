@@ -50,12 +50,12 @@ if (!$_POST) {
     $limit = 500;
 
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
-            orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
+            orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company, orders.billing_email_address,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
             orders.erp_account_id, orders.contact_id,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
-            TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
+            contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, contacts.business_country AS contact_country,
             COALESCE(contacts.company, '') AS contact_company,
             COALESCE(erp_accounts.title, '') AS account_title
         FROM orders

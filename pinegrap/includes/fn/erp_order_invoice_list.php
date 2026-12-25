@@ -63,8 +63,9 @@ function pg_erp_order_invoice_list_columns()
 }
 
 /**
- * Who bought, in the order erp_order_picker_label() looks: a column of the
- * order first, then its contact, its account and its e-mail address.
+ * Who bought, for the sort and the search, in the order
+ * erp_order_buyer_name() looks: a column of the order first, then its
+ * contact, its account and its e-mail address.
  *
  * @return string SQL
  */
@@ -97,6 +98,8 @@ function pg_erp_order_invoice_list_default_sort()
  */
 function pg_erp_order_invoice_list_rows(array $records, $back)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+
     $rows = array();
 
     foreach ($records as $order) {
@@ -117,7 +120,7 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
             'cells' => array(
                 'order' => pg_list_cell('<a href="' . h('view_order.php?id=' . $id . '&send_to=' . urlencode($back)) . '" class="pg-link-body-emphasis" data-pg-open>#' . h($order['order_number']) . '</a>', 'align-middle text-nowrap'),
                 'date' => pg_list_cell_export(pg_list_cell(h(prepare_form_data_for_output($day, 'date', false)), 'align-middle text-nowrap'), 'date', $day),
-                'customer' => pg_list_cell(h($order['customer'])),
+                'customer' => pg_list_cell(h(erp_order_buyer_name($order))),
                 'total' => $total,
                 'payment' => pg_list_cell(pg_order_awaiting_payment($order) ? pg_pill(lang('Awaiting payment'), 'warning') : ''),
             ),
@@ -168,7 +171,9 @@ function pg_erp_order_invoice_list_source($user, $params)
         'select' => 'orders.id, orders.order_number, orders.order_date, orders.total, orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, '
             . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ', '
             . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate, ' : '')
-            . pg_erp_order_invoice_list_customer_sql() . ' AS customer',
+            . 'orders.billing_company, orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_email_address,
+            contacts.company AS contact_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country, erp_accounts.title AS account_title',
         'search' => array('columns' => array('orders.order_number', pg_erp_order_invoice_list_customer_sql(), 'orders.billing_email_address')),
         'levels' => $state['sorts'],
         'created' => 'orders.order_date',

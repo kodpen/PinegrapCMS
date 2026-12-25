@@ -207,7 +207,9 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
+            contacts.first_name AS contact_first_name,
+            contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -242,7 +244,7 @@ if (!$_POST) {
     $form_editor_username = $row['form_editor_username'];
     $member_id = $row['member_id'];
     $contact_id = (int) $row['contact_id'];
-    $contact_name = (string) $row['contact_name'];
+    $contact_name = pg_person_name($row['contact_first_name'], $row['contact_last_name'], $row['contact_country']);
     $submitted_username = $row['submitted_username'];
     $submitted_timestamp = $row['submitted_timestamp'];
     $last_modified_username = $row['last_modified_username'];
