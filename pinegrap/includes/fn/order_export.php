@@ -275,7 +275,8 @@ function pg_order_export_ids(array $filter, $order)
  * @return array billing and shipping (names of the custom fields), ship_tos
  *               (whether there is a recipient), currency (whether the file
  *               names each order's currency), include_tax (whether an order's
- *               prices hold their tax, so the file says which), portions
+ *               prices hold their tax, so the file says which), refunded
+ *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
 {
@@ -284,6 +285,7 @@ function pg_order_export_look(array $filter, array $ids)
     $lines = array();
     $ship_tos = false;
     $include_tax = false;
+    $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
     foreach (array_chunk($ids, $limits['orders']) as $number => $portion) {
@@ -317,6 +319,8 @@ function pg_order_export_look(array $filter, array $ids)
         if (!$include_tax && pg_schema_has('orders', 'prices_include_tax')) {
             $include_tax = (bool) array_filter(array_column(db_items("SELECT id, prices_include_tax FROM orders WHERE id" . $in), 'prices_include_tax'));
         }
+
+        $refunded = $refunded || (bool) pg_order_export_refunded($portion);
     }
 
     return array(
@@ -325,8 +329,35 @@ function pg_order_export_look(array $filter, array $ids)
         'ship_tos' => $ship_tos,
         'currency' => $currency,
         'include_tax' => $include_tax,
+        'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
+}
+
+/**
+ * The units of a portion's lines that were refunded before they were sent:
+ * pick waves, Pack and the packing slip leave them out, so a list of what is
+ * to be made has to name them.
+ *
+ * @param array $ids orders
+ * @return array order_items.id => units, only lines that have some
+ */
+function pg_order_export_refunded(array $ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $refunded = array();
+    $asked = array_keys(pg_orders_units_refunded($ids));
+
+    foreach ($asked ? pg_orders_units_to_send($asked) : array() as $lines) {
+        foreach ($lines as $line_id => $units) {
+            if ($units['known'] && ($units['refunded'] > 0)) {
+                $refunded[$line_id] = $units['refunded'];
+            }
+        }
+    }
+
+    return $refunded;
 }
 
 /**
@@ -597,7 +628,7 @@ function pg_order_export_excel_types()
 {
     return array_fill_keys(array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total', 'commission',
             'installment_charges', 'shipping_cost', 'price'), 'money')
-        + array_fill_keys(array('order_number', 'quantity', 'shipped_quantity'), 'number')
+        + array_fill_keys(array('order_number', 'quantity', 'shipped_quantity', 'refunded_before_sending'), 'number')
         + array_fill_keys(array('order_date', 'arrival_date', 'ship_date', 'delivery_date', 'recurring_start_date'), 'date');
 }
 
@@ -809,25 +840,30 @@ function pg_order_export_product_fields()
 }
 
 /**
- * The headings of a line's row from its quantity on.
+ * The headings of a line's row from its quantity on. The units refunded
+ * before sending stand last, so every other column keeps its place.
  *
+ * @param array $look pg_order_export_look()
  * @return array
  */
-function pg_order_export_line_headings()
+function pg_order_export_line_headings(array $look)
 {
     return array_merge(
         array('quantity', 'shipped_quantity', 'price', 'tax', 'recurring_payment_period', 'recurring_number_of_payments', 'recurring_start_date'),
         array_map('csv_cell', array_values(pg_order_export_product_fields())),
-        array('notes'));
+        array('notes'),
+        !empty($look['refunded']) ? array('refunded_before_sending') : array());
 }
 
 /**
  * The cells of a line's row from its quantity on.
  *
- * @param array $line pg_order_export_lines()
+ * @param array      $line     pg_order_export_lines()
+ * @param array|null $refunded pg_order_export_refunded(), null in a file
+ *                             without the column
  * @return array
  */
-function pg_order_export_line_cells(array $line)
+function pg_order_export_line_cells(array $line, $refunded)
 {
     $recurring = ($line['recurring_payment_period'] != '');
     $cells = array(
@@ -845,6 +881,10 @@ function pg_order_export_line_cells(array $line)
     }
 
     $cells[] = csv_cell($line['notes']);
+
+    if ($refunded !== null) {
+        $cells[] = $refunded[(int) $line['id']] ?? 0;
+    }
 
     return $cells;
 }
@@ -883,7 +923,7 @@ function pg_order_export_single(array $ids, array $filter, array $user)
         $look['shipping'] = array();
     }
 
-    echo pg_order_export_row(array_merge(array('product_name', 'product_description'), pg_order_export_line_headings()), $line_indent);
+    echo pg_order_export_row(array_merge(array('product_name', 'product_description'), pg_order_export_line_headings($look)), $line_indent);
 
     foreach ($look['portions'] as $portion) {
         pg_order_export_check_time($done);
@@ -892,6 +932,7 @@ function pg_order_export_single(array $ids, array $filter, array $user)
         $billing = pg_order_export_answers($portion, 'billing');
         $shipping = $look['ship_tos'] ? pg_order_export_answers($portion, 'shipping') : array();
         $lines = pg_order_export_lines($filter, $portion);
+        $refunded = $look['refunded'] ? pg_order_export_refunded($portion) : null;
         $forms = pg_order_export_product_forms($lines, $form_indent);
         $recipients = array();
         $own = array();
@@ -906,7 +947,7 @@ function pg_order_export_single(array $ids, array $filter, array $user)
 
         foreach ($lines as $line) {
             $text = pg_order_export_row(array_merge(
-                array(csv_cell($line['product_name']), csv_cell($line['short_description'])), pg_order_export_line_cells($line)), $line_indent)
+                array(csv_cell($line['product_name']), csv_cell($line['short_description'])), pg_order_export_line_cells($line, $refunded)), $line_indent)
                 . ($forms[$line['id']] ?? '');
 
             if ($line['ship_to_id'] == 0) {
@@ -968,7 +1009,7 @@ function pg_order_export_multiple(array $ids, array $filter, array $user)
                 'address_2', 'city', 'state', 'zip_code', 'country', 'address_type', 'arrival_date_code', 'arrival_date', 'ship_date',
                 'delivery_date', 'shipping_method_code', 'shipping_cost'),
             array_map('csv_cell', $look['shipping'])),
-        'order_items' => array_merge(array('order_item_id', 'order_id', 'order_number', 'ship_to_id', 'product_name'), pg_order_export_line_headings()),
+        'order_items' => array_merge(array('order_item_id', 'order_id', 'order_number', 'ship_to_id', 'product_name'), pg_order_export_line_headings($look)),
         'shipping_tracking_numbers' => array('shipping_tracking_number_id', 'order_id', 'order_number', 'ship_to_id', 'number'),
     ) as $name => $headings) {
         $files[$name] = pg_zip_stream_file($name . '.csv');
@@ -1011,10 +1052,12 @@ function pg_order_export_multiple(array $ids, array $filter, array $user)
                 pg_order_export_custom_cells($look['shipping'], $shipping[$ship_to['order_id']][$ship_to['id']] ?? array()))));
         }
 
+        $refunded = $look['refunded'] ? pg_order_export_refunded($portion) : null;
+
         foreach ($by_order(pg_order_export_lines($filter, $portion)) as $line) {
             pg_zip_stream_add($files['order_items'], pg_order_export_row(array_merge(
                 array($line['id'], $line['order_id'], $orders[$line['order_id']]['order_number'], $line['ship_to_id'], csv_cell($line['product_name'])),
-                pg_order_export_line_cells($line))));
+                pg_order_export_line_cells($line, $refunded))));
         }
 
         foreach ($by_order(pg_order_export_tracking($filter, $portion)) as $number) {
