@@ -44,6 +44,10 @@ class db
 	public static $mails = array();
 	public static $mail_fails = false;
 	public static $gone = array();
+	public static $account = true;
+	public static $key = 'a key of the test';
+	public static $waits = false;
+	public static $texts = array();
 }
 
 function lang($value)
@@ -71,7 +75,7 @@ function pg_order_rights_user_id($order) { return (int) $order['user_id']; }
 function pg_file_reader_path($name) { return in_array($name, db::$gone, true) ? '' : '/files/' . $name; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 function pg_order_mail_address($id) { return (string) db_value('SELECT billing_email_address FROM orders WHERE id = ' . (int) $id); }
-function pg_order_mail_button_drawn($id) { return true; }
+function pg_order_mail_button_drawn($id) { return db::$account; }
 function pg_order_receipt_bcc_list($store, array $products) { return array_values(array_unique(array_filter(array_merge(array($store), $products)))); }
 function pg_staff_lang(callable $build) { return in_language('staff', $build); }
 function pg_order_mail_lang(array $order, callable $build) { return in_language($order['legal_acceptance'] ?: 'site', $build); }
@@ -81,6 +85,10 @@ function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $a
 function pg_order_line_refunded_sql($line) { return ''; }
 function pg_returns_ready() { return false; }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
+function pg_encryption_key_own() { return db::$key; }
+function pg_config_text($name) { return db::$texts[$name] ?? ''; }
+function pg_cron_waits($name) { return db::$waits; }
+function pg_order_mail_addresses(array $ids) { $found = array(); foreach ($ids as $id) { $found[(int) $id] = pg_order_mail_address($id); } return $found; }
 function email($mail) { db::$mails[] = $mail; return !db::$mail_fails; }
 
 function in_language($language, callable $build)
@@ -115,10 +123,14 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 // What the modules load is here already, or has its stand-in above.
-foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail') as $module) {
+foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgOrderProofsBuyer; ' . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 }
+
+// Of the panel's module the one function that mails.
+preg_match('/^function pg_order_proof_tell_buyer\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php')), $tell);
+eval('namespace PgOrderProofsBuyer; ' . preg_replace('/^\s*require_once\(.*$/m', '', $tell[0]));
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -196,17 +208,82 @@ $result['not approved for them'] = pg_order_proof_mail_approved($third);
 pg_order_proof_answer($third, 'approved', 'Shop', 'By phone', 7, $now);
 $result['approved for them'] = array(pg_order_proof_mail_approved($third), $mails());
 
+// What View Order says after "Send a proof" and "Approve for the buyer".
+$row_of = function ($id) { return db_item("SELECT * FROM order_item_proofs WHERE id = " . (int) $id); };
+$result['told'] = array(pg_order_proof_tell_buyer(array('status' => 'sent') + $row_of($third)), $mails()[0][1], pg_order_proof_tell_buyer($row_of($third)), $mails()[0][1]);
+db::$mail_fails = true;
+$result['told'][] = pg_order_proof_tell_buyer($row_of($third));
+db::$mail_fails = false;
+$mails();
+
 $rows = pg_order_proof_buyer_rows(10, true);
 $result['rows'] = array_map(function ($row) { return array($row['line_id'], $row['version'], $row['newest'], $row['state'], $row['page_url'] !== '', strpos($row['page_url'], 'token') !== false); }, $rows);
 $result['classic'] = array(pg_order_proofs_classic_block($rows), pg_order_proofs_classic_block(pg_order_proof_buyer_rows(11, true)));
 
 // No address, a mail that is not taken, a cancelled order.
 $guest = pg_order_proof_send(111, 1, '', 7, $now)['proof']['id'];
-$result['no address'] = array(pg_order_proof_mail_sent($guest), $mails());
+$result['no address'] = array(pg_order_proof_mail_sent($guest), $mails(), pg_order_proof_tell_buyer($row_of($guest)));
 db::$mail_fails = true;
 $result['mail fails'] = array($answer(111, $guest, 'approved', 'Ada'), (string) db_value("SELECT status FROM order_item_proofs WHERE id = " . (int) $guest));
 db::$mail_fails = false;
 $mails();
+
+// The reminder. Order 13 has one line with a proof sent at noon and four days
+// gone; 11, of a buyer without an address, stands before it.
+$noon = mktime(12, 0, 0, 6, 15, 2026);
+$day = 86400;
+db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (13, 'complete', 1013, 'R13', 0, 'eve@example.test', 'de')");
+db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (131, 13, 1, 'RNG-1', 1)");
+$again = pg_order_proof_send(111, 1, '', 7, $noon - 9 * $day)['proof']['id'];
+$open = pg_order_proof_send(131, 1, 'Look', 7, $noon - 3 * $day)['proof']['id'];
+$counted = function ($id) { $row = db_item("SELECT reminders, reminded_at FROM order_item_proofs WHERE id = " . (int) $id); return array((int) $row['reminders'], (int) $row['reminded_at']); };
+$run = function ($at) use ($mails) { return array(pg_order_proof_reminders_run($at), count($mails())); };
+
+$result['reminder held'] = array($run($noon - 1), $run($noon - 5 * 3600), $run($noon + 8 * 3600));
+db::$waits = true;
+$result['reminder held'][] = $run($noon);
+db::$waits = false;
+db::$key = '';
+$result['reminder held'][] = $run($noon);
+db::$key = $key;
+foreach (array('order_proof_reminder_days', 'order_proof_reminder_times') as $name) {
+	db::$texts = array($name => '0');
+	$result['reminder held'][] = $run($noon);
+}
+db::$texts = array();
+$result['reminder held'][] = $counted($open);
+
+$result['reminder'] = array(pg_order_proof_reminders_run($noon), $mails(), $counted($open) === array(1, $noon), $counted($again));
+$result['reminder again'] = array($run($noon), $run($noon + 3 * $day - 1), $run($noon + 3 * $day), $run($noon + 30 * $day), $counted($open)[0]);
+$stale = array('id' => $open, 'reminders' => 1);
+db::$con->exec("UPDATE order_item_proofs SET reminders = 1, reminded_at = 0 WHERE id = " . (int) $open);
+$result['reminder two runs'] = array(pg_order_proof_reminder_claim($stale, $noon), pg_order_proof_reminder_claim($stale, $noon));
+
+// It ends with an answer, a new version, what was sent all the same, and the order.
+$ends = array();
+foreach (array(
+	'answer' => "UPDATE order_item_proofs SET status = 'changes' WHERE id = " . (int) $open,
+	'replaced' => "UPDATE order_item_proofs SET status = 'replaced' WHERE id = " . (int) $open,
+	'shipped' => "UPDATE order_items SET shipped_quantity = 1 WHERE id = 131",
+	'cancelled' => "UPDATE orders SET status = 'cancelled' WHERE id = 13",
+) as $end => $sql) {
+	db::$con->exec("UPDATE order_item_proofs SET status = 'sent', reminders = 0, reminded_at = 0 WHERE id = " . (int) $open);
+	db::$con->exec("UPDATE order_items SET shipped_quantity = 0 WHERE id = 131");
+	db::$con->exec("UPDATE orders SET status = 'complete' WHERE id = 13");
+	db::$con->exec($sql);
+	$ends[$end] = $run($noon);
+}
+$result['reminder ends'] = $ends;
+
+// Many old open proofs: a few a run, those without an address passed over.
+db::$con->exec("DELETE FROM order_item_proofs WHERE id = " . (int) $open);
+for ($id = 1000; $id < 1300; $id++) {
+	db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (" . $id . ", 'complete', " . $id . ", 'R" . $id . "', 0, '" . (($id < 1230) ? '' : 'b' . $id . '@example.test') . "', '')");
+	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (" . $id . ", " . $id . ", 1, 'RNG-1', 1)");
+	db::$con->exec("INSERT INTO order_item_proofs (order_id, order_item_id, version, file_id, note, status, sent_at) VALUES (" . $id . ", " . $id . ", 1, 1, '', 'sent', " . ($noon - 40 * $day) . ")");
+}
+$result['reminder many'] = array($run($noon), $run($noon + 60), $run($noon + 120), $run($noon + 180));
+
 db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 10");
 $result['cancelled'] = array($state(101, $token(101), 0, 0), pg_order_proof_mail_sent($third), $answer(101, $third, 'approved', 'Ada'));
 

@@ -37,7 +37,8 @@ module: collection_rows
 - No screen copies a record; one that does must make the rows anew.
 
 ## What is left out?
-- Rows inside rows; a row's file upload on the parent's form (it opens the row's own screen); a row moved to another record; the rows' text in the parent's site search entry. Each is a later yes from the owner.
+- Rows inside rows; a row's file upload on the parent's form (it opens the row's own screen); a row moved to another record. Each is a later yes from the owner.
+- The rows and fields a record's page shows enter its site search entry (owner, poll 526, `workflow/decisions-made-product-377.md`).
 
 ## Whose look?
 - The rows editor on the record screens is the owner's; the Kind choice and the canvas sample are the architect's.

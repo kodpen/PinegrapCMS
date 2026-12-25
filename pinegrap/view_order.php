@@ -677,7 +677,7 @@ if (!$_POST) {
     if ($order_is_local && ($status != 'incomplete')) {
         $counter_erp = defined('ERP_ENABLED') && ERP_ENABLED && waf_table_has_column('orders', 'erp_invoice_id');
         $counter_invoice_id = $counter_erp ? (int) ($head_order['erp_invoice_id'] ?? 0) : 0;
-        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id);
+        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id, ($status == 'cancelled') ? $id : 0);
 
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,
@@ -2553,7 +2553,7 @@ if (!$_POST) {
         // bank transfer or pending payment arrived at all (paid_at). The
         // window speaks of a refund only when the cancellation flags one.
         $cancel_driver = pg_payment_cancel_driver($head_order);
-        $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order));
+        $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order), pg_order_cancel_received($head_order));
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
         // What the cancel does to this order, a line only where it applies
@@ -3066,6 +3066,13 @@ if (!$_POST) {
             ? pg_order_view_kv(lang('Total Refunded'), '<span class="fg-danger">-' . $order_amount($refunded_amount_cents / 100) . '</span>')
                 . pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong>')
             : '');
+
+    // Under the totals, an invoice that goes to Paraşüt a kurus lower.
+    $order_lower = parasut_order_document_lower($head_order);
+    if ($order_lower !== null) {
+        $output_payment_sum .= pg_order_view_kv(lang('Invoice at Paraşüt'), '<span class="pg-tabular">' . $order_cents($order_lower['total'] - $order_lower['left']) . '</span>'
+            . '<span class="pg-kv-note">' . h(lang(array('string' => '{var:1} below the total: with Paraşüt\'s VAT no amount comes to it.', 'vars' => erp_money_out_currency($order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))))) . '</span>');
+    }
     $output_payment_card =
         '<div class="card pg-card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">

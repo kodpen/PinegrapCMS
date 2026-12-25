@@ -1937,6 +1937,17 @@ pg_access_ending_mails_run(time());
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('order_proof_reminders');
+try {
+// Proofs of order lines their buyer has not answered
+// (includes/fn/order_proofs_reminder.php), a few a run. Before the mail pass,
+// so a reminder made now goes out in this run.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+pg_order_proof_reminders_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('mail_queue');
 try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,

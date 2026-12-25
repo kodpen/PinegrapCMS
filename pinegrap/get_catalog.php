@@ -1793,6 +1793,9 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
         }
     }
     
+    // What only pages closed to the visitor list is no item for them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
     // A disabled product group is skipped with everything under it.
-    return pg_catalog_featured_new_walk($items, $parent_product_group_id, date('Y-m-d'));
+    return pg_catalog_featured_new_walk(pg_catalog_open_items($items), $parent_product_group_id, date('Y-m-d'));
 }

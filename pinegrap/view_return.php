@@ -71,6 +71,7 @@ if (!$return) {
 
 // Opening the return reads its bell rows for the person who opened it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 pg_notification_record_opened('return', $return['id'], $user);
 
 $return_id = (int) $return['id'];
@@ -279,9 +280,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $to = $targets[$action];
 
     // Where the goods are is asked, never guessed: a return closed with them
-    // in the shop holds them, one whose goods went back does not.
+    // in the shop holds them, one whose goods went back does not. Tickets that
+    // were sent to no address never left the customer.
+    $tickets_alone = false;
+
     if (($action === 'close') && pg_return_can_give_back($return)) {
-        $goods_back = isset($_POST['goods_back']) ? (string) $_POST['goods_back'] : '';
+        $tickets_alone = pg_return_tickets_alone(pg_return_delivery_state($return['order_id'], $return['ship_to_id']), pg_return_tickets_lines((array) $return['items'], $return_id));
+        $goods_back = $tickets_alone ? 'yes' : (isset($_POST['goods_back']) ? (string) $_POST['goods_back'] : '');
 
         if (!in_array($goods_back, array('yes', 'no'), true)) {
             $refuse('goods_back', lang('Choose whether the goods went back to the customer.'));
@@ -349,7 +354,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_notice(h(lang('The return was closed.')));
             break;
         case 'given_back':
-            $liveform->add_notice(h(implode(' ', array_merge(array(lang('The goods were recorded as back with the customer. They can be returned again.')), $moved['stock']['texts']))));
+            $liveform->add_notice(h(implode(' ', array_merge(array($tickets_alone
+                ? lang('The return was closed. Its tickets stay with the customer and can be returned again.')
+                : lang('The goods were recorded as back with the customer. They can be returned again.')), $moved['stock']['texts']))));
             break;
     }
 
@@ -392,7 +399,10 @@ $form_keys = get_token_field() . '
 // The lines of the return, with what each one is in the order.
 $output_lines = '';
 
-foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id) as $item) {
+$return_lines = pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id);
+$tickets_alone = pg_return_tickets_alone($state, $return_lines);
+
+foreach ($return_lines as $item) {
     $output_pieces = '';
 
     foreach (pg_return_pieces_told($item) as $told) {
@@ -1053,10 +1063,11 @@ if ($timeline['not_sent'] !== null) {
 
 // Goods that arrived may be back with the customer, a repaired piece: the
 // return is closed with the answer, and a return closed before anybody said
-// so can still be given it.
+// so can still be given it. Tickets that were sent to no address are with the
+// customer anyway: nothing is asked.
 $can_give_back = in_array('given_back', $actions, true);
 
-$output_goods_back = $can_give_back ? '
+$output_goods_back = ($can_give_back && !$tickets_alone) ? '
                         <fieldset class="mb-5" aria-describedby="goods_back_help">
                             <legend class="form-label">' . h(lang('Did the goods go back to the customer?')) . '</legend>
                             <div class="form-field">
@@ -1071,7 +1082,9 @@ $output_goods_back = $can_give_back ? '
                         </fieldset>' : '';
 
 $close_confirm = $can_give_back
-    ? lang('The return will be closed without a refund.')
+    ? ($tickets_alone
+        ? lang('The return will be closed without a refund. Its tickets stay with the customer and can be returned again.')
+        : lang('The return will be closed without a refund.'))
     : (($status === 'shipped') ? lang('This return will be closed. If its parcel arrives later, it can still be marked as received.') : lang('The return will be closed and can no longer be moved. A request closed before the goods were sent frees them to be asked for again.'));
 
 $output_close = '';
@@ -1088,8 +1101,8 @@ if (in_array('closed', $actions, true)) {
                     <form method="post" action="view_return.php" class="mt-5">
                         ' . $form_keys . '
                         <input type="hidden" name="goods_back" value="yes">
-                        <p class="form-text mt-0">' . h(lang('These goods count as kept by the shop, so they cannot be returned again.')) . '</p>
-                        <button type="submit" name="action" value="close" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('The goods will be recorded as back with the customer and can be returned again.')) . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang('The Goods Went Back to the Customer')) . '</button>
+                        <p class="form-text mt-0">' . h($tickets_alone ? lang('These tickets count as returned, so they cannot be returned again.') : lang('These goods count as kept by the shop, so they cannot be returned again.')) . '</p>
+                        <button type="submit" name="action" value="close" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($tickets_alone ? lang('The tickets will be recorded as with the customer and can be returned again.') : lang('The goods will be recorded as back with the customer and can be returned again.')) . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h($tickets_alone ? lang('The Tickets Stay with the Customer') : lang('The Goods Went Back to the Customer')) . '</button>
                     </form>';
 }
 

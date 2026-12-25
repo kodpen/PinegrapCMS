@@ -375,6 +375,10 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    // Without what only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $ids = array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
+    if (!$ids) return $out;
     pg_market_prices_read($ids);
     // No picture whose file was deleted, asked once for all of them.
     foreach (pg_shop_rows_pictures(db_items(

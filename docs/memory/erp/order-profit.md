@@ -21,7 +21,7 @@ description: Order profit (2026.11.0, #10626 to #10792): each order's costs, net
 - `delete_order.php` deletes the order's rows in `erp_order_costs` and `erp_order_profit`; `erp_cost_rates` belongs to no order and stays (architect, message 10292).
 - n11 and every other marketplace account: the rate typed per account; the listing's `commission` comes first on any account. PayTR and the classic gateways: the payment method's typed rate.
 - The payment rate is taken on `orders.total` of the shop's own orders only; a marketplace order has no payment cost row.
-- A payment completed by the service's own message (webhook) writes no fee row; a refund does not lower the fee or the product cost.
+- A payment completed by the service's own message (webhook) writes no fee row; a refund does not lower the fee; the product cost only by units refunded before sending.
 
 ## What did the bug hunt #10792 change?
 - A refund lowers revenue by its part without tax; a full refund leaves 0.

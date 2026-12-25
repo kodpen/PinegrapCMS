@@ -4223,6 +4223,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         WHERE channel_id = '" . (int) $channel['id'] . "' AND kind IN ('decision', 'note') AND deleted_at = 0
         ORDER BY marked_at DESC, id DESC
         LIMIT " . $decided_limit);
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 
@@ -4314,7 +4316,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
     $out = array_merge($out, $lines);
 
-    $tasks = ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
+    // Tasks need tasks:read, as in every other read of an application.
+    $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
+        ? array()
+        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
 
     if (!empty($tasks)) {
         $out[] = 'Open tasks of the channel:';

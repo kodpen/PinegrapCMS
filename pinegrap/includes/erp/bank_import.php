@@ -1407,8 +1407,38 @@ function erp_bank_name_fold($text)
 }
 
 /**
+ * Where a name stands in a bank line's words as whole words: a letter against
+ * a letter at either end of it makes it part of another word ("Market" in
+ * "SUPERMARKET"), a digit or a mark does not. Pure.
+ *
+ * @param string $words  folded with erp_bank_name_fold()
+ * @param string $name   folded alike
+ * @return int[] The byte offsets it starts at
+ */
+function erp_bank_name_places($words, $name)
+{
+    $places = array();
+
+    if ($name === '') {
+        return $places;
+    }
+
+    for ($at = strpos($words, $name); $at !== false; $at = strpos($words, $name, $at + 1)) {
+        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', substr($words, 0, $at)))
+            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', substr($words, $at + strlen($name))));
+
+        if (!$joined) {
+            $places[] = $at;
+        }
+    }
+
+    return $places;
+}
+
+/**
  * Whether a bank line's words name an account: its name, at least six
- * letters long, folded alike with erp_bank_name_fold(), appears in them.
+ * letters long, folded alike with erp_bank_name_fold(), stands in them as
+ * whole words (erp_bank_name_places()).
  *
  * @param string $description
  * @param string $title
@@ -1418,7 +1448,7 @@ function erp_bank_line_names($description, $title)
 {
     $title = erp_bank_name_fold($title);
 
-    return (mb_strlen($title) >= 6) && (mb_strpos(erp_bank_name_fold($description), $title) !== false);
+    return (mb_strlen($title) >= 6) && (erp_bank_name_places(erp_bank_name_fold($description), $title) !== array());
 }
 
 /**
@@ -1438,8 +1468,10 @@ function erp_bank_names_standing($words, $names)
     $places = array();
 
     foreach (array_unique($names) as $name) {
-        for ($at = strpos($words, $name); $at !== false; $at = strpos($words, $name, $at + 1)) {
-            $places[$name][] = $at;
+        $starts = erp_bank_name_places($words, $name);
+
+        if ($starts) {
+            $places[$name] = $starts;
         }
     }
 

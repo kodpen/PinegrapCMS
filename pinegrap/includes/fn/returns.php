@@ -1370,6 +1370,10 @@ function pg_return_counter_goods($product, $shipping_on)
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
 {
     $order_id = (int) $order_id;
+
+    if ($staff) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    }
     $ship_to_id = (int) $ship_to_id;
 
     $rows = db_items(
@@ -1496,6 +1500,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         $sale = db_item("SELECT type, order_date FROM orders WHERE id = '" . $order_id . "'");
 
         if ($sale && ((string) $sale['type'] !== 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
             return pg_return_undelivered_state();
         }
 
@@ -1819,6 +1824,8 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  */
 function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
     $now = isset($options['time']) ? (int) $options['time'] : time();
@@ -1983,6 +1990,8 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  */
 function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $refuse = function ($error, $code, $field = '') {
         return array('ok' => false, 'error' => $error, 'id' => 0, 'repeat' => false, 'field' => $field, 'code' => $code);
     };
@@ -2530,6 +2539,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
 
     foreach (pg_returns_of_order($order_id) as $return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
         // "Money refunded" would be told to someone who never paid.
@@ -3308,6 +3318,8 @@ function pg_return_send_request_mail($return_id)
  */
 function pg_return_mail_context($return_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $return = pg_return_load($return_id);
 
     if (!$return) {
@@ -4694,6 +4706,8 @@ function pg_returns_panel_card_html($rows, $add_url = '')
  */
 function pg_returns_panel_card($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $order_id = (int) $order_id;
     $add_url = '';
 
@@ -4792,6 +4806,8 @@ function pg_return_kept_hint($returns)
  */
 function pg_return_staff_deliveries($lines, $states, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $deliveries = array();
 
     foreach ((array) $lines as $line) {

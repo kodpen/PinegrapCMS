@@ -1892,6 +1892,11 @@ function pg_order_cancel_effects(array $facts)
                     : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
                 'vars' => array((string) ($facts['refunded_text'] ?? ''), (string) ($facts['remaining_text'] ?? '')),
             ));
+        } elseif (($action === 'manual') && !empty($plan['part'])) {
+            $add('payment', 'warning', 'bi-exclamation-triangle', array(
+                'string' => '{var:1} came in for this order and is owed back in full. It will NOT be refunded automatically. Send it back to the customer.',
+                'vars' => array((string) ($facts['remaining_text'] ?? '')),
+            ));
         } elseif ($action === 'manual') {
             $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $transfer
                 ? 'The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.'
@@ -2014,16 +2019,19 @@ function pg_order_view_stock_put_back_text($units)
  * The receipts a counter sale's invoice was paid with, for the order screen
  * and the printed order alike. A receipt cancelled in the ERP (its reversal
  * row) took nothing and is left out. Cash rounded to a coin: the row names the
- * cash, the difference is told apart and counts as paid.
+ * cash, the difference is told apart and counts as paid. A cancelled sale
+ * whose invoice was cancelled too has its receipts tied to the order, less
+ * what of them pays another invoice.
  *
- * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @param int $invoice_id   orders.erp_invoice_id, 0 for none
+ * @param int $cancelled_id the order's id once it is cancelled, 0 before
  * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
  *               the rounding, minor units]
  */
-function pg_order_view_counter_receipts($invoice_id)
+function pg_order_view_counter_receipts($invoice_id, $cancelled_id = 0)
 {
     if ((int) $invoice_id <= 0) {
-        return array(array(), 0);
+        return array((((int) $cancelled_id > 0) && pg_order_cancel_received_ready()) ? (array) db_items(pg_order_view_counter_tied_sql($cancelled_id)) : array(), 0);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
@@ -2043,6 +2051,28 @@ function pg_order_view_counter_receipts($invoice_id)
     }
 
     return array($receipts, array_sum(array_column($rounded, 'amount')));
+}
+
+/**
+ * The receipts tied to a cancelled counter sale, in the currency it was
+ * invoiced in, as pg_order_cancel_received_sql() adds them up. Pure.
+ *
+ * @param int $order_id
+ * @return string SQL: id, method, amount, till
+ */
+function pg_order_view_counter_tied_sql($order_id)
+{
+    return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
+            c.amount - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
+                INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
+                WHERE t.doc_id = c.id) AS amount
+        FROM erp_cash_transactions c
+        LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
+        WHERE (c.order_id = '" . (int) $order_id . "') AND (c.direction = 'in') AND (c.doc_type = 'collection')
+            AND EXISTS (SELECT 1 FROM erp_invoices bill WHERE (bill.order_id = c.order_id) AND (bill.direction = 'sales') AND (bill.currency = c.currency))
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))) tied
+        WHERE tied.amount > 0
+        ORDER BY tied.id";
 }
 
 /**

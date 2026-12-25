@@ -16,8 +16,8 @@ priority: 6
 
 ## What does a door answer while it is on?
 - The same sentence, next page and about the same wait for a known and an unknown address; each door's test compares both.
-- Sign-up and membership sign-up: "Check your e-mail to finish." A new address gets a link; its request waits 24 hours at most. Opening the link changes nothing; its page asks for a password and the send opens the account and signs in. No password is kept before that. A known address gets an e-mail that somebody tried, with the sign-in and "Forgot password" links.
-- Where the request waits: the table `email_confirmations`, asked of the owner as poll 527; nothing of it is built before his answer.
+- Sign-up and membership sign-up: "Check your e-mail to finish." A new address gets a link; its request waits 24 hours at most. Opening the link changes nothing; its page shows the request's values for correction, asks for a password, and the send opens the account and signs in. No password is kept before that. A known address gets an e-mail that somebody tried, with the sign-in and "Forgot password" links.
+- Where the request waits: the table `email_confirmations`, (owner, poll 527, `workflow/decisions-made-schema-119.md`).
 - The storefront API's sign-up: one status and body for both, no session.
 - The sign-up limit counts every try. The welcome e-mail, the staff notice and the ad event wait until the link's page was sent.
 - A form's and the checkout's account opening: nobody is signed in, the set password link goes by e-mail as in kiosk mode (`core/form-account-shared-device.md`), and the form, the checkout and the receipt say one sentence for every address.
@@ -30,7 +30,7 @@ priority: 6
 ## Which steps?
 - AE1 (S) `free` The function, the row's reader and writer, the list of doors in code and in `core/account-existence-doors.md`. No switch yet.
 
-- AE2 (M) after AE1 and the owner's answer to poll 527: sign-up and membership sign-up (`pg_member_register()`, the registration widget), the storefront API's sign-up, the limit, the two e-mails, the waiting request. Tests first.
+- AE2 (M) after AE1: sign-up and membership sign-up (`pg_member_register()`, the registration widget), the storefront API's sign-up, the limit, the two e-mails, the waiting request. Tests first.
 
 - AE3 (S) after AE1: a form's and the checkout's account opening and their one sentence (`custom_form.php`, `submit_order()`, `pg_form_account_in_kiosk()`'s callers).
 

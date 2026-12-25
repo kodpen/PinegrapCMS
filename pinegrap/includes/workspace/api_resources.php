@@ -36,7 +36,9 @@ function ws_api_viewer()
 
     if ($viewer === null) {
         $app = api_current_app();
-        $viewer = ws_viewer((array) ($app['owner'] ?? array()));
+        // Records are named by the application's scopes, not by its owner's
+        // rights alone (change_scopes.php).
+        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
     }
 
     if (!$viewer['member']) {
@@ -44,6 +46,18 @@ function ws_api_viewer()
     }
 
     return $viewer;
+}
+
+/**
+ * A person as the application reads for them: their rights, and the names
+ * of records by the scopes it holds.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function ws_api_reader($viewer)
+{
+    return ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
 
 /**
@@ -1963,6 +1977,15 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        // The copy of a change's decision names its record as the decision does.
+        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
+        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
+
+        if ($read[0] !== $read[1]) {
+            $words['text'] = $read[1];
+            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
+        }
+
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
