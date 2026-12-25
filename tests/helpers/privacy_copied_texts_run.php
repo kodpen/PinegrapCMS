@@ -94,6 +94,7 @@ $tables = array(
 	'imports'                  => 'id, status, report',
 	'import_items'             => 'id, import_id, kind, item_id, source_key',
 	'orders'                   => 'id, billing_first_name, billing_last_name',
+	'comments'                 => 'id, name, published, created_user_id, remote_actor',
 	'order_documents'          => 'id, order_id, html',
 );
 

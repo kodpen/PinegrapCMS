@@ -23,6 +23,8 @@ module: privacy_copied_texts, privacy_names_left
 - `pg_privacy_names_left()` (`includes/fn/privacy_names_left.php`), one list for the erase screen (dry run and result), the Answer tab of a privacy request, and the erasure's audit line (`names_left`: kinds, counts and ids, no name). A new kind is a row of `pg_privacy_names_left_kinds()`.
 - On the person's own records one word of the name is enough, elsewhere the whole name counts. At most 2,000 rows a kind are read ("+" after the count) and 100 linked. With the ERP switched off its kinds are counted, not linked.
 
+- Architect (2026-12-25, #20708): guest comments that carry exactly the name (case, Turkish letters and outer spaces aside) are listed with a link each as possibly somebody else's, none ticked or changed. One of the person's account is erased as before.
+
 ## What does a paper print for an erased person?
 - Nothing where the e-mail address was: `pg_privacy_shown_address()` in every PDF, print, label and e-document. A new paper that reads `erp_accounts.email`, `account_email` or `billing_email_address` asks it (`tests/privacy_paper_address_test.php`).
 

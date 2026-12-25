@@ -7006,7 +7006,7 @@
     "The name field now holds the registered name.": "Ad alanına kayıtlı unvan yazıldı.",
     "The name field now holds the registered name; save the account to keep it.": "Ad alanına kayıtlı unvan yazıldı; saklamak için cariyi kaydedin.",
     "The name in the list of designs. Visitors never see it; left empty, it takes the name of the first page.": "Tasarımlar listesinde görünen ad. Ziyaretçiler görmez; boş bırakılırsa ilk sayfanın adını alır.",
-    "The name is a single word, so only the person's own records were searched for it.": "Ad tek kelime olduğu için yalnız kişinin kendi kayıtlarında arandı.",
+    "The name is a single word, so it was looked for only in the person's own records and as the name of guest comments.": "Ad tek kelime olduğu için yalnız kişinin kendi kayıtlarında ve misafir yorumlarının adında arandı.",
     "The name is also the page's address on the site.": "Ad, sayfanın sitedeki adresi de olur.",
     "The name is at most {var:1} characters.": "Ad en fazla {var:1} karakter olabilir.",
     "The name is longer than 100 characters.": "Ad 100 karakterden uzun.",

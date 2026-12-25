@@ -241,3 +241,29 @@ function test_privacy_copied_texts_stay_out_of_the_answer()
 
 	pg_assert_same(array(pg_privacy_erase_labels()['orders'] => 2), pg_privacy_request_gather_lists('erase', array('tables' => $tables))['kept'], 'the orders alone');
 }
+
+// A guest's comment holds a name and no address: listed, never changed.
+function test_privacy_names_left_guest_comments()
+{
+	$comment = function ($id, $name, $published = 1, $user = 0, $actor = '') {
+		return array('id' => $id, 'name' => $name, 'published' => $published, 'created_user_id' => $user, 'remote_actor' => $actor);
+	};
+	$comments = array($comment(1, 'Defne Örnek'), $comment(2, '  DEFNE ORNEK ', 0), $comment(3, 'Defne Örnek Su'), $comment(4, 'Defne'),
+		$comment(5, 'Defne Örnek', 1, 7), $comment(6, 'Defne Örnek', 1, 0, 'https://social.example/defne'));
+
+	for ($id = 10; $id < 2400; $id++) {
+		$comments[] = $comment($id, 'Can');
+	}
+
+	$left = function ($first, $last) use ($comments) {
+		return privacy_copied_texts_test_run(array('scope' => array(), 'contacts' => array(array('id' => 8, 'first_name' => $first, 'last_name' => $last)), 'tables' => array('comments' => $comments)));
+	};
+	$out = $left('Defne', 'Örnek');
+
+	pg_assert_same(array(1, 2), array_map('intval', $out['left1']['guest_comments']['ids']), 'exactly the name in any case, waiting or not; no account\'s, no Fediverse one');
+	pg_assert_same(array('rows' => 2, 'ids' => '1,2'), $out['entry1']['guest_comments'], 'kept by id');
+
+	$out = $left('Can', '');
+	pg_assert_same(array(2000, true), array((int) $out['left1']['guest_comments']['rows'], $out['left1']['guest_comments']['more']), 'a common name is counted up to the limit');
+	pg_assert_same(100, count(explode(',', $out['entry1']['guest_comments']['ids'])), 'and linked up to the limit');
+}

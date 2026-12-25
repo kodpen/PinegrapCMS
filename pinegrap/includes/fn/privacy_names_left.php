@@ -33,7 +33,8 @@ define('PG_PRIVACY_NAMES_LEFT_LINKS', 100);
  * table, texts: where it is looked for; JSON is read by its values.
  * tied:  the condition of the person's own records. There one word of the
  *        name is enough, as a bank cuts and turns names; elsewhere the whole
- *        name counts. With 'all' every tied record is listed, unread.
+ *        name counts. With 'all' every tied record is listed, unread; with
+ *        'exact' the text has to be the name and nothing else.
  * skip:  the ids the erasure replaces by itself, or that are about them.
  * ref:   the id the link opens; none for a list that opens no record.
  * url:   its screen, the id at the end. area: who may open it.
@@ -76,6 +77,12 @@ function pg_privacy_names_left_kinds(array $scope)
             'tied' => $account, 'ref' => 'id', 'url' => 'erp_inbox_document.php?id=', 'area' => 'erp'),
         'accounts' => array('label' => lang('Other current accounts with this name'), 'table' => 'erp_accounts', 'texts' => array('title', 'notes'),
             'tied' => '', 'skip' => $scope['account_ids'], 'ref' => 'id', 'url' => 'edit_erp_account.php?id=', 'area' => 'erp'),
+        // A guest leaves a name and no address: nothing ties the comment to
+        // the person, waiting for approval or not. One of their account is
+        // erased by itself, a Fediverse one goes with its author.
+        'guest_comments' => array('label' => lang('Guest comments under this name; may be somebody else with this name'), 'table' => 'comments', 'texts' => array('name'), 'exact' => true,
+            'tied' => '', 'where' => 'created_user_id = 0' . (pg_schema_has('comments', 'remote_actor') ? " AND remote_actor = ''" : ''),
+            'ref' => 'id', 'url' => 'edit_comment.php?id=', 'area' => 'manager'),
         'contracts' => array('label' => lang('Contracts accepted with an order'), 'table' => 'order_documents', 'texts' => array(), 'all' => true,
             'tied' => _pg_privacy_export_in('order_id', $scope['order_ids']), 'ref' => 'order_id', 'url' => 'view_order.php?id=', 'area' => 'commerce'),
         'products' => array('label' => lang('Custom fields, notes and texts of products'), 'table' => 'products',
@@ -119,13 +126,14 @@ function pg_privacy_names_left(array $scope)
             continue;
         }
 
-        $some = function ($any_word) use ($texts, $names, $spec) {
-            return !empty($spec['read_all']) ? ($names ? '1 = 1' : '') : _pg_privacy_export_any(array_map(function ($column) use ($names, $any_word) {
-                return pg_privacy_names_like($column, $names, $any_word);
+        $exact = !empty($spec['exact']);
+        $some = function ($any_word) use ($texts, $names, $spec, $exact) {
+            return !empty($spec['read_all']) ? ($names ? '1 = 1' : '') : _pg_privacy_export_any(array_map(function ($column) use ($names, $any_word, $exact) {
+                return pg_privacy_names_like($column, $names, $any_word, $exact);
             }, $texts));
         };
         $tied = ($spec['tied'] !== '') ? ($all ? $spec['tied'] : (($some(true) !== '') ? '(' . $spec['tied'] . ' AND ' . $some(true) . ')' : '')) : '';
-        $where = _pg_privacy_export_any(array($tied, ($all || ($whole === '')) ? '' : $some(false)));
+        $where = _pg_privacy_export_any(array($tied, ($all || (($whole === '') && !$exact)) ? '' : $some(false)));
 
         if ($where === '') {
             continue;
@@ -144,9 +152,9 @@ function pg_privacy_names_left(array $scope)
 
             foreach ($rows as $row) {
                 $last = (int) $row['row_key'];
-                $pattern = ((int) $row['tied'] === 1) ? $one : $whole;
+                $pattern = ((int) $row['tied'] === 1) ? $one : ($exact ? pg_privacy_names_pattern($names, true) : $whole);
 
-                if (!isset($skip[$last]) && ($all || pg_privacy_name_stands(array_intersect_key($row, array_flip($texts)), $pattern))) {
+                if (!isset($skip[$last]) && ($all || pg_privacy_name_stands(array_intersect_key($row, array_flip($texts)), $pattern, $exact))) {
                     $found['rows']++;
                     $found['ids'][(int) $row['ref']] = (int) $row['ref'];
                 }
@@ -171,9 +179,10 @@ function pg_privacy_names_left(array $scope)
  *
  * @param array  $texts
  * @param string $pattern  '' finds nothing
+ * @param bool   $exact    the text is the name and nothing else
  * @return bool
  */
-function pg_privacy_name_stands(array $texts, $pattern)
+function pg_privacy_name_stands(array $texts, $pattern, $exact = false)
 {
     foreach (($pattern === '') ? array() : $texts as $text) {
         $values = array((string) $text);
@@ -183,8 +192,8 @@ function pg_privacy_name_stands(array $texts, $pattern)
         }
 
         $stands = false;
-        array_walk_recursive($values, function ($value) use ($pattern, &$stands) {
-            $stands = $stands || (is_string($value) && (preg_match($pattern, $value) === 1));
+        array_walk_recursive($values, function ($value) use ($pattern, $exact, &$stands) {
+            $stands = $stands || (is_string($value) && (preg_match($pattern, $value) === 1) && (!$exact || (preg_replace('/[\s\p{Z}]+/u', '', preg_replace($pattern, '', $value, 1)) === '')));
         });
 
         if ($stands) {
@@ -270,7 +279,7 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
     }
 
     if ($scope['names'] && (pg_privacy_names_pattern($scope['names']) === '')) {
-        $said[] = lang('The name is a single word, so only the person\'s own records were searched for it.');
+        $said[] = lang('The name is a single word, so it was looked for only in the person\'s own records and as the name of guest comments.');
     }
 
     $said = array_merge($said, $notes);

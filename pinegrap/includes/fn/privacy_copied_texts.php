@@ -125,9 +125,10 @@ function pg_privacy_name_replaced($text, $pattern, $name)
  * @param string   $column
  * @param string[] $names
  * @param bool     $any_word  one word of three letters or more is enough
+ * @param bool     $one_word  look for names of one word too
  * @return string '' when there is nothing to look for
  */
-function pg_privacy_names_like($column, array $names, $any_word = false)
+function pg_privacy_names_like($column, array $names, $any_word = false, $one_word = false)
 {
     $conditions = array();
 
@@ -137,7 +138,7 @@ function pg_privacy_names_like($column, array $names, $any_word = false)
 
         if ($any_word) {
             $words = pg_privacy_name_long_words(array($name));
-        } elseif (count($words) < 2) {
+        } elseif (count($words) < ($one_word ? 1 : 2)) {
             continue;
         }
 
