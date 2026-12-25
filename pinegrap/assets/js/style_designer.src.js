@@ -1935,6 +1935,19 @@ const StyleDesigner = (function () {
     // Sorted by page_title then page_name. Cached for the session.
     var _allPagesCache = null;
     var _allPagesWaiting = null;
+    // Whether a checkout page offers offline payment on every order as long as
+    // nobody used the Express Order widget's own switch: what the page's
+    // settings row says, or what a page not viewed yet starts with.
+    var _offlineFirst = false;
+    function _eoOfflineAlways(cfg, pageId) {
+        if (cfg && cfg.offline_payment_always_allowed !== undefined && cfg.offline_payment_always_allowed !== null) return !!cfg.offline_payment_always_allowed;
+        var on = _offlineFirst;
+        (_allPagesCache || []).forEach(function (p) {
+            if (parseInt(p.page_id, 10) === pageId && p.offline_always !== undefined) on = !!p.offline_always;
+        });
+        return on;
+    }
+
     function _fetchAllPages(cb, force) {
         if (_allPagesCache && !force) { if (cb) cb(_allPagesCache); return; }
         // One request at a time: a panel draws several pickers, each asking
@@ -1957,6 +1970,7 @@ const StyleDesigner = (function () {
             try {
                 var resp = JSON.parse(xhr.responseText);
                 _allPagesCache = (resp && resp.status === 'success' && Array.isArray(resp.pages)) ? resp.pages : [];
+                _offlineFirst = !!(resp && resp.offline_first);
             } catch (e) { _allPagesCache = []; }
             done();
         };
@@ -48765,6 +48779,14 @@ const StyleDesigner = (function () {
                     +   '<input type="text" class="form-control form-control-sm mt-1" id="sd-sw-eo-receipt-subject" data-sw-id="' + sid + '" maxlength="200"'
                     +     ' value="' + esc(_cfg.order_receipt_email_subject || '') + '" placeholder="' + esc(_sdT('Order Receipt #')) + '">'
                     +   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Sent to the billing address once the order is placed; a copy goes to the shop address in the settings. A page with an Order View widget draws the order in it. The order number follows the subject.')) + '</div>'
+                    + '</div></div>'
+                    // Not touched yet, the switch shows what the open page does.
+                    + '<div class="sd-prop-row"><label class="sd-prop-label">' + esc(_sdT('Offline payment')) + '</label><div class="sd-prop-control">'
+                    +   '<label class="sd-prop-switch">'
+                    +     '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_always_allowed" data-sw-cfg-kind="bool" aria-label="' + esc(_sdT('Offline payment')) + '"' + (_eoOfflineAlways(_cfg, parseInt((_pgActivePage() || {}).page_id, 10) || 0) ? ' checked' : '') + '>'
+                    +     '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>'
+                    +   '</label>'
+                    +   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, every order may be paid offline. While off, "Only on specific orders" in the payment settings decides: with that box off every order may, with it on only an order staff allowed it for.')) + '</div>'
                     + '</div></div>'
                     + '<div class="sd-prop-row" style="border-top:1px solid var(--sd-panel-border);margin-top:8px;padding-top:8px"><div class="sd-prop-control">'
                     +   '<div style="font-size:.66rem;color:#6b7280;line-height:1.5">'

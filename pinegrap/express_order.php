@@ -918,7 +918,9 @@ if ($order_submitted == false) {
         $user = validate_user();
         
         // if the user is at least a manager or if the user has access to set offline payment, then prepare to update offline payment allowed for order
-        if (($user['role'] < 3) || ($user['set_offline_payment'] == TRUE)) {
+        // The designed checkout has no such check box: what was set on the cart stays.
+        if ((($user['role'] < 3) || ($user['set_offline_payment'] == TRUE))
+            && (pg_checkout_page_widget((int) ($_POST['page_id'] ?? 0), 'express_order') === null)) {
             $sql_offline_payment_allowed = "offline_payment_allowed = '" . escape($liveform->get_field_value('offline_payment_allowed')) . "',";
         }
     }

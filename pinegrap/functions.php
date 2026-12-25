@@ -280,6 +280,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_merge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_rtl.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/offline_payment_offer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_settle.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');

@@ -3489,24 +3489,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // empty `$shopping_cart_label` / `$special_offer_code_label`. A tiny
     // INSERT IGNORE keeps the rest of the system happy.
     if ($_eo_page_id > 0 && $_eo_write) {
-        // Compute offline_payment_always_allowed default from the global
-        // toggle. Without this, picking "Çevrimdışı Ödeme" from the radio
-        // list hits the "Seçilen ödeme yöntemi mevcut değil" guard in
-        // submit_order.php (the per-page flag defaults to 0 — legacy
-        // expressorder_pages admin had to set it manually). When the global
-        // setting is enabled, the operator's clear intent is "offline payment
-        // is acceptable" — we mirror that into the per-page row.
-        $_eo_offline_default = (defined('ECOMMERCE_OFFLINE_PAYMENT') && ECOMMERCE_OFFLINE_PAYMENT == true) ? 1 : 0;
-
-        if (!pg_express_order_page_row_add($_eo_page_id, $cfg, $_eo_offline_default)) {
-            // Defensive sync for EXISTING rows: when the global toggle is on
-            // and the per-page flag is still 0, surface the operator's intent
-            // by enabling it. We never DISABLE — if the operator explicitly
-            // turned it off on a specific page, that wins.
-            if ($_eo_offline_default === 1) {
-                db("UPDATE express_order_pages SET offline_payment_always_allowed = 1
-                     WHERE page_id = '" . (int)$_eo_page_id . "' AND offline_payment_always_allowed = 0");
-            }
+        // The row says whether the page offers offline payment on every order.
+        // It starts by the store's box and later follows the widget's switch
+        // alone (includes/fn/offline_payment_offer.php).
+        if (!pg_express_order_page_row_add($_eo_page_id, $cfg)) {
+            pg_express_order_offline_store($_eo_page_id, $cfg);
         }
 
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
@@ -3905,9 +3892,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
     $_eo_cod_html = ($total_cents > 0) ? pg_sms_cod_field_html() : '';
+    // Read as submit_order.php weighs the posted method.
+    $_eo_offline_offered = pg_express_order_offline_offered($_eo_page_id, $cfg, (int)$order_id);
     // A line paid again later needs a method at a total of 0 too.
     $payment_html = ($total_cents > 0 || pg_payment_order_recurring((int)($_SESSION['ecommerce']['order_id'] ?? 0)))
-        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html) . $_eo_cod_html
+        ? _eo_render_payment_methods($_eo_lf, $cfg, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html
         : '<div class="alert alert-info mb-3">' . h(lang('No payment is required for this order.')) . '</div>';
 
     // ── Section: Order totals sidebar ────────────────────────────────────────
@@ -3952,7 +3941,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'billing'                => $billing_html,            // legacy full block
         'billing_country_select' => _eo_render_billing_country_select($_eo_lf),
         'payment'                => $payment_html,            // legacy full block
-        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
+        'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html, $_eo_offline_offered) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
         'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,
