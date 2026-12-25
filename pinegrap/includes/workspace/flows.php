@@ -5140,7 +5140,7 @@ function ws_flow_js_config($viewer, $mode)
     if ($build && function_exists('ws_scheduled_metrics')) {
         foreach (ws_scheduled_metrics() as $key => $metric) {
             if (($metric['right'] === '') || !empty($viewer[$metric['right']])) {
-                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope']);
+                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope'], 'help' => (string) ($metric['help'] ?? ''));
             }
         }
 

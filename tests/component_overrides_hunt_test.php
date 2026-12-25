@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_library.php');
+
 // A component whose root keeps a variant naming its heading and an option
 // setting a class on its button.
 function _co_hunt_component()

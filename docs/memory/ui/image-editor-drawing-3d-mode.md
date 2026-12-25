@@ -9,7 +9,7 @@ module: drawing_3d_things
 - While 3D is not offered no list of tools has it: `M.resolveTools()` is wrapped in `pg_image_editor_drawing3d.js`. An answer `off` meanwhile takes the mode from the open canvas (`drawing3dGone()`).
 
 ## How is its panel put together?
-- The Photos mode's parts, classes and sizes (`image-editor-photos-mode.md`): "3D things" with "Search 3D things" (300 ms after typing), the select of groups with "All groups" first, tiles in two columns, "More things"; then, where the Assistant tab shows, "Ask the assistant for a scene", which opens that tab.
+- The Photos mode's parts, classes and sizes (`image-editor-photos-mode.md`): "3D things" with "Search 3D things" (300 ms after typing), the select of groups with "All groups" first, tiles in two columns, "More things"; then, where the Assistant tab shows, "Ask the assistant for a scene", which opens that tab with "Draw a 3D scene on this canvas:" begun in its empty field.
 - Nothing is asked before the mode opens. Answers are kept by search, group and page for that editor; one with a missing picture is not, and the mode opened again asks anew.
 - What keeps a person from drawing (the day used up, nobody drawing, the order limit) stands over the tiles, which are disabled until its time is over. A refusal stands there with "Details" and on the stage.
 

@@ -29,7 +29,7 @@ module: confirm_address
 ## And the welcome mail?
 - The Account E-mail widget offers `__confirm_address_url` and the flag `can_confirm_address` (welcome only); the widget's starter layout shows both. `pg_account_email_send_welcome()` stores a link and marks the mail secret only when the page carries it; a page without it goes out as before, and the designer says so and offers to add it ([[welcome-page-confirm-link]]).
 - Only while the new account is signed in in this session: a sign-up through the API carries no link, a provider sign-up is proven already. Create User and Import Users prove nothing.
-- The shipped design templates' welcome pages have a layout of their own and do not show it yet.
+- The shipped design templates' welcome pages show it under their sign-in button ([[design-template-all-templates-rules]]); a site installed before keeps its own page.
 
 ## Tests?
 - `tests/confirm_address_test.php`.

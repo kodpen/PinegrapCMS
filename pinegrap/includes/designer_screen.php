@@ -476,6 +476,8 @@ function pg_designer_screen_render($ctx)
             'member_id_label' => defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '',
             'password_rules'  => function_exists('get_strong_password_requirements')
                 ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '',
+            // The return sentence of the checkout's order terms.
+            'return_terms'    => pg_return_terms_text(),
             // The sign-in buttons the member widgets print, drawn on the
             // canvas in their sections (pg_signin_canvas_sample()).
             'signin_buttons'  => function_exists('pg_signin_canvas_sample') ? pg_signin_canvas_sample() : '',
@@ -862,8 +864,9 @@ function pg_designer_screen_render($ctx)
             window.OUTPUT_PATH = "' . h(escape_javascript(OUTPUT_PATH)) . '";
             var sdRegionData = ' . get_style_designer_regions_as_json() . ';
             var sdDesign = ' . $design_js . ';
-            // How the site writes money and dates, for the canvas placeholders.
-            var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_money_format_json() : 'null') . ';
+            // How the site writes money, numbers and dates, for the canvas
+            // placeholders: with the marks of the language the pages are in.
+            var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_site_lang('pg_money_format_json') : 'null') . ';
             var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ';
             var software_date_samples = ' . (function_exists('pg_sw_default_date_format')
                 ? json_encode(array(

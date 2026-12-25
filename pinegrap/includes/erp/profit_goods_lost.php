@@ -12,6 +12,9 @@
  *   Units whose cost still stands in the cost of goods sold are taken off:
  *   the sale is in the report and no return invoice took its cost back, so
  *   they would be counted twice.
+ * - Returns refunded without the goods (pg_return_goods_not_back()): every
+ *   unit, in the month of the refund, less the same units whose cost still
+ *   stands in the cost of goods sold.
  * - Stock counts: the differences of the counts applied, in the month they
  *   were applied, as the count's screen values them (stock_count_value.php).
  *   Pieces found lower the line.
@@ -60,7 +63,11 @@ function erp_profit_goods_lost($from, $to, $orders)
     if (($start <= $end) && function_exists('erp_stock_ready') && erp_stock_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
 
-        $lines = pg_return_goods_figures($start, true, '', $end)['lines'];
+        // The returns whose goods came back, and the ones refunded without them.
+        $read = function ($from, $where, $to) {
+            return array_merge(pg_return_goods_figures($from, true, $where, $to)['lines'], pg_return_goods_not_back($from, true, $where, $to)['lines']);
+        };
+        $lines = $read($start, '', $end);
         $sales = erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders);
 
         // Return invoices take units back at any time: the returns received
@@ -69,7 +76,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         $earlier = array();
 
         foreach (array_chunk($taken_of, 500) as $chunk) {
-            $earlier = array_merge($earlier, pg_return_goods_figures(0, true, 'orders.id IN (' . implode(',', $chunk) . ')', $start - 1)['lines']);
+            $earlier = array_merge($earlier, $read(0, 'orders.id IN (' . implode(',', $chunk) . ')', $start - 1));
         }
 
         $lines = array_slice(erp_profit_goods_lost_held(array_merge($earlier, $lines), $sales), count($earlier));
@@ -191,7 +198,8 @@ function erp_profit_goods_lost_held(array $lines, array $sales)
  * @return array months ('Y-m' => amount), total, uncosted (lines of products
  *               without a cost, counted as nothing), returns (amount, rows:
  *               returns, unfit: all of them as Returns shows it, held: the
- *               part of it left to the cost of goods sold), counts (amount,
+ *               part of it left to the cost of goods sold), not_back (the
+ *               same of the returns refunded without the goods), counts (amount,
  *               rows: counts, id: of the only one, else 0), picks (amount,
  *               rows: moves)
  */
@@ -199,7 +207,8 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
 {
     $lost = array(
         'months' => array(), 'total' => 0, 'uncosted' => 0,
-        'returns' => array('amount' => 0, 'rows' => count(array_unique(array_column($lines, 'return_id'))), 'unfit' => 0, 'held' => 0),
+        'returns' => array('amount' => 0, 'rows' => 0, 'unfit' => 0, 'held' => 0),
+        'not_back' => array('amount' => 0, 'rows' => 0, 'unfit' => 0, 'held' => 0),
         'counts' => array('amount' => 0, 'rows' => 0, 'id' => 0),
         'picks' => array('amount' => 0, 'rows' => count($picks)),
     );
@@ -210,13 +219,18 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
         $lost['months'][$month] = ($lost['months'][$month] ?? 0) + $amount;
     };
 
+    $returns = array();
+
     foreach ($lines as $line) {
         $held = ($line['held'] >= $line['units']) ? $line['lost']
             : (int) pg_round_to_step($line['held'] * $line['cost'], pg_currency_minor_step($currency));
-        $lost['returns']['unfit'] += $line['lost'];
-        $lost['returns']['held'] += $held;
+        $part = empty($line['without_goods']) ? 'returns' : 'not_back';
+        $returns[$part][$line['return_id']] = true;
+        $lost[$part]['rows'] = count($returns[$part]);
+        $lost[$part]['unfit'] += $line['lost'];
+        $lost[$part]['held'] += $held;
         $lost['uncosted'] += ($line['cost'] > 0) ? 0 : 1;
-        $add('returns', $line['received_at'], $line['lost'] - $held);
+        $add($part, $line['received_at'], $line['lost'] - $held);
     }
 
     foreach ($counts as $count) {
@@ -259,6 +273,17 @@ function erp_profit_goods_lost_parts(array $lost)
                 'vars' => array(erp_money_out($lost['returns']['unfit']), erp_money_out($lost['returns']['held'])),
             )) : '',
             'amount' => $lost['returns']['amount'],
+        );
+    }
+
+    if ($lost['not_back']['rows'] > 0) {
+        $parts['not_back'] = array(
+            'label' => lang('Refunded without the goods'),
+            'note' => ($lost['not_back']['held'] !== 0) ? lang(array(
+                'string' => '{var:1} of it is still in Cost of goods sold, as no return invoice has taken it back.',
+                'vars' => array(erp_money_out($lost['not_back']['held'])),
+            )) : '',
+            'amount' => $lost['not_back']['amount'],
         );
     }
 

@@ -58,14 +58,15 @@ if (!defined('PG_FILE_AUTHOR_KEPT')) {
  * @return array open       bool
  *               reason     '' when open, else what refused it: withheld, erp,
  *                          workspace, note, note_lock, chat, product_form,
- *                          volunteer, private_ended, private, guest,
+ *                          order_proof, volunteer, private_ended, private, guest,
  *                          registration, membership, membership_none,
  *                          membership_ended, attachment, left (the note or
  *                          the conversation it belonged to was deleted) or
  *                          bin (in the Recycle Bin, and the place it came
  *                          from is gone)
  *               doors      what the file belongs to beside its folder: erp,
- *                          workspace, chat, product_form, volunteer
+ *                          workspace, chat, product_form, order_proof,
+ *                          volunteer
  *               access     the folder's access control type, 'public' where
  *                          the folder was not asked
  *               designed   a page of the visual editor opened it
@@ -671,6 +672,7 @@ function pg_file_open_inspects($ask, $channel_id)
  *   note_locks     folder id => true: a note's, on a site with a notes lock
  *   chat           file id => the team conversations carrying it
  *   product_form   file id => pg_pfu_files_lines()
+ *   order_proof    file id => pg_order_proof_file_rows()
  *   volunteer      file id => the volunteer documents holding it
  *
  * @param stdClass $ask
@@ -830,6 +832,14 @@ function pg_file_open_facts($ask, $kind)
             if ($attachment_ids) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
                 $facts = pg_pfu_files_lines($attachment_ids);
+            }
+
+            break;
+
+        case 'order_proof':
+            if ($attachment_ids) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+                $facts = pg_order_proof_file_rows($attachment_ids, 'pg_file_open_rows');
             }
 
             break;
@@ -1041,11 +1051,26 @@ function pg_file_open_answer($file, $ask)
         }
     }
 
+    // The file of an order line's proof opens for who may open the order and
+    // for the holder of the line's signed link, whatever its folder allows.
+    $proofs = ($plain_attachment && !$lines) ? (pg_file_open_facts($ask, 'order_proof')[$id] ?? array()) : array();
+
+    if ($proofs) {
+        $answer['doors'][] = 'order_proof';
+        $viewer = pg_file_open_viewer($ask);
+
+        if (!pg_order_proof_file_verdict($proofs,
+            pg_pfu_viewer($viewer['row'], 0, $viewer['session'] ? (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0) : 0),
+            $viewer['session'] ? ($_SESSION['software']['order_proof_links'] ?? array()) : array(), pg_encryption_key_own())) {
+            return $refuse('order_proof');
+        }
+    }
+
     // A volunteer document's file opens only for roles 0 to 2, the
     // coordinators of the volunteer's programme, the volunteer signed in and
     // the volunteer whose signed link opened this session, whatever its
     // folder allows.
-    $holders = ($plain_attachment && !$lines) ? (pg_file_open_facts($ask, 'volunteer')[$id] ?? array()) : array();
+    $holders = ($plain_attachment && !$lines && !$proofs) ? (pg_file_open_facts($ask, 'volunteer')[$id] ?? array()) : array();
 
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_shifts.php');
@@ -1069,8 +1094,8 @@ function pg_file_open_answer($file, $ask)
     }
 
     // An ERP document or a Workspace file has no folder to ask or was decided
-    // above, as a product form's and a volunteer's file were.
-    $decided = $erp || $workspace || ($left !== null) || $lines || $holders;
+    // above, as a product form's, a proof's and a volunteer's file were.
+    $decided = $erp || $workspace || ($left !== null) || $lines || $proofs || $holders;
     $own_record = false;
 
     if (!$decided && $bin) {
@@ -1103,7 +1128,7 @@ function pg_file_open_answer($file, $ask)
     // A comment's or a submitted form's upload: whoever may edit its folder,
     // the sender the folder check just let through, and a visitor a page
     // shows it to.
-    if ($attachment && !$lines && !$holders) {
+    if ($attachment && !$lines && !$proofs && !$holders) {
         $answer['signed_in'] = pg_file_open_viewer($ask)['signed_in'];
 
         if (!$own_record

@@ -902,3 +902,16 @@ function test_booking_settings_gone_accounts_take_no_bookings()
 	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("pg_user_enabled_sql('user')", $source);
 }
+
+// Two services of one staff member are never offered for the same hours;
+// the Staff row says so once somebody takes bookings, in every language.
+function test_booking_settings_staff_row_says_the_time_is_shared()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+	$text = 'The services of one staff member share that person\\\'s time: while one is booked, the others are not offered for the same hours.';
+	pg_assert_same(1, substr_count($pane, "h(lang('" . $text . "'))"), 'said once');
+	foreach (array('tr', 'de', 'es', 'fr') as $lang) {
+		$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $lang . '/t.json'), true);
+		pg_assert_true(!empty($words[str_replace("\\'", "'", $text)]), $lang);
+	}
+}

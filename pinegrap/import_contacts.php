@@ -33,6 +33,8 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
 
+$liveform = new liveform('import_contacts');
+
 if (!$_POST) {
     // get all contact groups
     $query =
@@ -64,13 +66,20 @@ if (!$_POST) {
         $output_contact_groups .= '
         <div class="col-12 md:col-4 my-3">
             <div class="d-flex align-items-center gap-3">
-                <input type="checkbox" class="pg-switch" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1">
+                <input type="checkbox" class="pg-switch" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1"' . (($liveform->get_field_value('contact_group_' . $contact_group['id']) === '1') ? ' checked' : '') . '>
                 <label class="pg-text-2 text-break" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label>
             </div>
         </div>';
        
     }
     
+    // A refused file brings the form back as it was filled in.
+    $import_mode = $liveform->get_field_value('import_mode');
+    $import_mode = in_array($import_mode, array('only_import_unique_contacts', 'update_member_contacts'), true) ? $import_mode : 'import_all_contacts';
+    $mode_checked = function ($mode) use ($import_mode) {
+        return ($mode === $import_mode) ? ' checked' : '';
+    };
+
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
     $status_row = function ($label, $value, $last) {
@@ -96,7 +105,8 @@ if (!$_POST) {
     ) . '
 <main id="content" class="container-fluid">
     <div class="row">
-        <div class="col-12">' . pg_list_run_notes('contacts', $user) . '
+        <div class="col-12">
+            ' . $liveform->output_errors() . pg_list_run_notes('contacts', $user) . '
             <form id="import_contacts_form" name="form" action="import_contacts.php" method="post" class="product_form" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
@@ -114,22 +124,23 @@ if (!$_POST) {
                                     <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('The headings may also be in Turkish, German, French or Spanish.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 ' . pg_import_dates_line() . '
                                 <div class="my-5" role="radiogroup" aria-labelledby="import_mode_label">
                                     <div class="form-label pg-field-label" id="import_mode_label">' . lang('Import Mode') . '</div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="import_all_contacts" class="pg-radio" type="radio" id="import_all_contacts" name="import_mode" checked>
+                                        <input value="import_all_contacts" class="pg-radio" type="radio" id="import_all_contacts" name="import_mode"' . $mode_checked('import_all_contacts') . '>
                                         <label class="pg-text-2" for="import_all_contacts">' . h(lang('Import all contacts')) . '</label>
                                     </div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="only_import_unique_contacts" class="pg-radio" type="radio" id="only_import_unique_contacts" name="import_mode" aria-describedby="only_import_unique_contacts_help">
+                                        <input value="only_import_unique_contacts" class="pg-radio" type="radio" id="only_import_unique_contacts" name="import_mode" aria-describedby="only_import_unique_contacts_help"' . $mode_checked('only_import_unique_contacts') . '>
                                         <div>
                                             <label class="pg-text-2" for="only_import_unique_contacts">' . h(lang('Only import contacts with unique email addresses')) . '</label>
                                             <div class="pg-field-help mt-0" id="only_import_unique_contacts_help">' . h(lang('A contact already on file with the address is not changed; it joins the contact groups selected below.')) . '</div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-start gap-2 mb-3">
-                                        <input value="update_member_contacts" class="pg-radio" type="radio" id="update_member_contacts" name="import_mode" aria-describedby="update_member_contacts_help">
+                                        <input value="update_member_contacts" class="pg-radio" type="radio" id="update_member_contacts" name="import_mode" aria-describedby="update_member_contacts_help"' . $mode_checked('update_member_contacts') . '>
                                         <div>
                                             <label class="pg-text-2" for="update_member_contacts">' . h(lang('Update the contacts whose member ID matches')) . '</label>
                                             <div class="pg-field-help mt-0" id="update_member_contacts_help">' . h(lang('Filled cells replace what the contact has; empty cells clear nothing. A row without a match becomes a new contact. Nobody is opted in who was not.')) . '</div>
@@ -231,6 +242,8 @@ if (!$_POST) {
 </main>' .
     output_footer();
 
+    $liveform->remove_form();
+
 } else {
     // The form asks about the chosen file before the import, in JSON.
     if (isset($_POST['read_headings'])) {
@@ -251,30 +264,38 @@ if (!$_POST) {
     $handle = null;
 
     if (!$run) {
+        // A refused file brings the form back with its choices and the reason
+        // (HTML).
+        $refuse = function ($message) use ($liveform) {
+            $liveform->add_fields_to_session();
+            $liveform->mark_error('file', $message);
+            go(PATH . SOFTWARE_DIRECTORY . '/import_contacts.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
+        };
+
         // A workbook comes in as the CSV file of its chosen sheet.
         $sheet_refusal = pg_sheet_import_upload('file', lang('Import Contacts'));
 
         if ($sheet_refusal !== '') {
-            output_error(h($sheet_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            $refuse(h($sheet_refusal));
         }
 
         // if no file was uploaded
         if (!$_FILES['file']['name']) {
-            output_error(lang('Please select a file.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            $refuse(lang('Please select a file.'));
         }
 
         $upload_limits = pg_upload_limits();
         $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
 
         if ($upload_refusal !== '') {
-            output_error(h($upload_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            $refuse(h($upload_refusal));
         }
 
         // get file handle for uploaded CSV file
-        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
         if (!$handle) {
-            output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            $refuse(h(pg_csv_open_message($open_error, $csv_read)));
         }
 
         // The header line says which separator the file uses (Excel in Turkish
@@ -286,10 +307,10 @@ if (!$_POST) {
 
         // if file is empty
         if (!$columns) {
-            output_error(lang('The file was empty.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            $refuse(lang('The file was empty.'));
         }
 
-        $run = pg_list_run_file('contacts', $user, $_FILES['file'], $columns, $csv_escape, lang('Import Contacts'));
+        $run = pg_list_run_file('contacts', $user, $_FILES['file'], $columns, $csv_escape, lang('Import Contacts'), $csv_read);
     }
 
     if ($run['refusal'] !== '') {

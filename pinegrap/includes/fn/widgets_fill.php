@@ -40,6 +40,7 @@ function pg_sw_fill_filters()
         'lower'      => array('arg' => false),
         'capitalize' => array('arg' => false),
         'number'     => array('arg' => true, 'min' => 0, 'max' => 6),
+        'figure'     => array('arg' => false),
         'truncate'   => array('arg' => true, 'min' => 1, 'max' => 1000),
         'yesno'      => array('arg' => false),
         'nl2br'      => array('arg' => false),
@@ -123,6 +124,8 @@ function pg_sw_fill_case($text, $mode, $lang)
 //   number    the figure the text shows (pg_sw_cond_number(): '-₺12,50',
 //             '1.234,56') written with the site's separators and N
 //             decimals; a text that shows no number stays as it is
+//   figure    a stored number with the marks of the page's language, its
+//             digits and decimals as stored (pg_sw_fill_figure())
 //   truncate  the first N characters and '…', only when it cut
 //   yesno     No for '', 0, no, false, off and the word for No of each
 //             language the site ships (pg_sw_fill_no_words()), else Yes
@@ -146,6 +149,10 @@ function pg_sw_fill_apply($text, $filters, $lang)
                 if ($n !== null) $text = pg_format_number($n, $arg);
                 break;
 
+            case 'figure':
+                $text = pg_sw_fill_figure($text);
+                break;
+
             case 'truncate':
                 if (mb_strlen($text, 'UTF-8') > $arg) $text = mb_substr($text, 0, $arg, 'UTF-8') . '…';
                 break;
@@ -166,6 +173,69 @@ function pg_sw_fill_apply($text, $filters, $lang)
 
     $html = str_replace('^', '&#94;', h($text));
     return $nl2br ? nl2br($html) : $html;
+}
+
+// A stored number ('-12500.50') with the marks of the page's language
+// (pg_number_separators()): grouped as text, so no decimal is rounded, added
+// or lost, however long the number. Anything else comes back as it is: a
+// text, several values in one, a code with a leading zero. Plain text in,
+// plain text out.
+function pg_sw_fill_figure($text)
+{
+    $text = (string)$text;
+    if (!preg_match('/^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/D', trim($text), $m)) return $text;
+    $marks = pg_number_separators();
+    $whole = implode($marks['thousands'], array_map('strrev', array_reverse(str_split(strrev($m[2]), 3))));
+    return $m[1] . $whole . (isset($m[3]) ? $marks['decimal'] . $m[3] : '');
+}
+
+// The tokens, in small letters, that a text of the design tree $node is
+// bound to with the figure filter. Pure.
+function pg_sw_fill_figure_tokens($node)
+{
+    if (!is_array($node)) return array();
+    $out   = array();
+    $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+    $token = (isset($props['_bindings']['text']) && is_string($props['_bindings']['text'])) ? $props['_bindings']['text'] : '';
+    $mods  = (isset($props['_bindFormats']['text']) && is_string($props['_bindFormats']['text'])) ? $props['_bindFormats']['text'] : '';
+    if ($token !== '' && in_array('figure', array_column((array)pg_sw_fill_parse($mods), 0), true)) {
+        $out[] = mb_strtolower($token, 'UTF-8');
+    }
+    foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+        $out = array_merge($out, pg_sw_fill_figure_tokens($child));
+    }
+    return array_values(array_unique($out));
+}
+
+// The fields the feed of the list widget $sid writes as figures: those the
+// widget's own layout does, the components placed in it included. Another
+// widget placed in it shows other records and keeps its choice to itself.
+function pg_sw_feed_figure_tokens($sid)
+{
+    $out   = array();
+    $sid   = (int)$sid;
+    $seen  = array($sid => true);
+    $level = ($sid > 0) ? array($sid) : array();
+    // Eight levels, the depth a page draws (_expand_shared_refs()).
+    for ($depth = 0; $depth < 8 && $level; $depth++) {
+        $rows  = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $level) . ")");
+        $level = array();
+        foreach ((array)$rows as $row) {
+            if (!is_array($row)) continue;
+            $cfg = json_decode((string)$row['system_region_config'], true);
+            if ((int)$row['id'] !== $sid && is_array($cfg) && $cfg) continue;
+            $tree = json_decode((string)$row['tree_json'], true);
+            if (!is_array($tree)) continue;
+            $out  = array_merge($out, pg_sw_fill_figure_tokens($tree));
+            $kids = array();
+            _vt_collect_shared_ids($tree, $kids);
+            foreach (array_keys($kids) as $kid) {
+                if (!isset($seen[$kid])) $level[] = (int)$kid;
+                $seen[$kid] = true;
+            }
+        }
+    }
+    return array_values(array_unique($out));
 }
 
 // The values yesno reads as No, folded as pg_sw_cond_fold() folds them

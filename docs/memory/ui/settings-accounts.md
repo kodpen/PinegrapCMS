@@ -18,6 +18,7 @@ module: security_settings_fold
 - Sign-in attempts: "10 failures in 15 minutes lock out for 60 minutes" or "Failed sign-ins are not limited"; pill On/Off. Its shared-address line links "the allowed list" to `#settings/firewall/pgset-iplists`, as `pg_login_throttle_address_subject()` skips allowed addresses.
 - Sign-in attempts and the form limits are shown, not edited, as value rows in Firewall and HTTPS › Limits (`settings-firewall-limits.md`).
 - The form limits' help names no allowed list: `custom_form.php` counts allowed addresses too, so no link was added there.
+- Registration and membership: the expiration warning, after "Accounts not disclosed" while "Do not say whether an address has an account" is on; that switch is drawn once every door follows it (`core/account-existence-doors.md`).
 - Sign-in: "Shown: Google, Apple" or "No sign-in button shown", then "waiting for setup: …"; a provider waiting opens the row. Two-step verification and Encryption key open their row when there is no key.
 
 ## What stayed, and which links lead here?

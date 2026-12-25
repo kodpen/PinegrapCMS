@@ -5848,7 +5848,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // (pg_measure_units_changed()).
     $output_opened_values = '<input type="hidden" name="measures_metric_was" value="' . (pg_site_metric_units() ? '1' : '0') . '" />';
 
+    // The subscriptions a changed price reaches, said beside the price.
+    $output_subscription_price = '';
+
     if ($pg_mode === 'edit') {
+        $output_subscription_price = pg_subscription_price_hint($pg_product_id, (string) $v('selection_type'), $user);
+        $output_subscription_price = ($output_subscription_price !== '') ? '<div class="col-12 mb-3">' . $output_subscription_price . '</div>' : '';
         $output_opened_values .=
             '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .
             '<input type="hidden" name="compare_at_price_was" value="' . h($v('compare_at_price', '')) . '" />' .
@@ -6474,6 +6479,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
                                     </div>
+                                    ' . $output_subscription_price . '
 
                                     <!-- Beside the name and the price, since the groups section is
                                          far down: a product in no group is found by no visitor. -->
