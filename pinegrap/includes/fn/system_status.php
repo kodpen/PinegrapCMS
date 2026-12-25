@@ -2385,6 +2385,7 @@ function get_system_status_checks()
     //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
+    //   ui-radios → forms with nothing to choose
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2457,6 +2458,7 @@ function get_system_status_checks()
         'Card Data'                => 'Card Data',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
+        'Form Choices'             => 'Form choices',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2508,6 +2510,7 @@ function get_system_status_checks()
         'Card Data',
         'Automatic E-mails',
         'Taxed Gift Cards',
+        'Form Choices',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5370,6 +5373,28 @@ function get_system_status_checks()
             pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Forms with nothing to choose (includes/fn/reference_choice_status.php)
+    //
+    // A tile only while a required reference field of a form offers a visitor
+    // who is not signed in no record: such a form takes no entry from them.
+    // Its rows lead to the forms. Reported, not scored: a shop may take
+    // entries from its members alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choice_status.php');
+
+    $form_choices = pg_reference_choice_status();
+
+    if ($form_choices !== null) {
+        $output .= $makeIcon(
+            'bi-ui-radios',
+            'fg-warning',
+            'Form Choices',
+            'A required field of these forms offers nothing to a visitor who is not signed in, so they cannot send the form, or add a row to it. The field offers the records that a record view shows: open one of the views to everyone, or make the field optional.',
+            pg_format_number($form_choices['count'], 0),
+            '',
+            $form_choices['rows']
         );
     }
 

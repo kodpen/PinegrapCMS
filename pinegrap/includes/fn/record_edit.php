@@ -732,9 +732,10 @@ function pg_rec_edit_check($record, $fields, $write)
 
         pg_submitted_form_check_field($liveform, $field, $record['page_id'], $pretty_urls, (string) $record['id']);
 
-        // A reference takes what the read offered.
+        // A reference takes what the read offered, and an older record asked
+        // for by itself.
         if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0) && !$liveform->check_field_error($id)) {
-            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'])));
+            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'] + pg_reference_visitor_options($field['reference_page_id'], array(), $value))));
         }
 
         if (in_array($field['control'], array('choice', 'check'), true) && !$liveform->check_field_error($id)) {
