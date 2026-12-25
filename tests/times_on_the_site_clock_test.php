@@ -209,12 +209,12 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/forms/email_campaign_profile_form.php' => 1,
 		'includes/templates/product_form.php' => 1,
 		'includes/workspace/assist_record.php' => 1,
-		'includes/workspace/mail_remind.php' => 3,
+		'includes/workspace/mail_remind.php' => 2,
 		'includes/workspace/steps.php' => 2,
 		'includes/workspace/wtable_screen.php' => 4,
 		'includes/workspace/commands.php' => 4,
 		'includes/fn/widgets.php' => 3,
-		'includes/fn/maintenance_mode.php' => 5,
+		'includes/fn/maintenance_mode.php' => 2,
 		// A default no caller leaves: the callers hand the site's clock over.
 		'includes/fn/booking_messages.php' => 1,
 		'includes/fn/commerce_settings_fold.php' => 1,
@@ -224,11 +224,9 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/forms/comment_form.php' => 1,
 		'includes/fn/booking_agenda.php' => 3,
 		'includes/fn/mail.php' => 1,
-		'includes/fn/page_schedule.php' => 1,
 		'includes/fn/person_status.php' => 1,
 		'includes/fn/visitor_partitions.php' => 2,
-		'includes/fn/widgets_catalog.php' => 2,
-		'includes/settings/prep.php' => 1,
+		'includes/fn/widgets_catalog.php' => 1,
 		'shipping.php' => 1,
 		'includes/fn/data_site.php' => 1,
 		'includes/workspace/actions.php' => 2,
@@ -263,7 +261,6 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/erp/bank_import.php' => 1,
 		'includes/fn/office.php' => 1,
 		'includes/fn/privacy_export.php' => 1,
-		'includes/fn/product_feeds.php' => 3,
 		'includes/import/write_record.php' => 3,
 		'includes/workspace/board_import_trello.php' => 2,
 		'includes/workspace/channel_export.php' => 3,
@@ -315,9 +312,10 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		$count = 0;
 
 		foreach (token_get_all($source) as $token) {
-			// Seconds ('H:i:s') are a stored or a machine's time.
+			// Seconds ('H:i:s') and an ISO moment ('Y-m-d\TH:i') are a
+			// stored or a machine's time.
 			if (is_array($token) && ($token[0] === T_CONSTANT_ENCAPSED_STRING) && (strlen($token[1]) < 40)
-				&& preg_match('/(?<![A-Za-z])[HGgh]:i(?!:s|[a-z])/', str_replace(array('\\T', '\\'), array(' ', ''), $token[1]))) {
+				&& preg_match('/(?<![A-Za-z])[HGgh]:i(?!:s|[a-z])/', str_replace('\\', '', $token[1]))) {
 				$count++;
 			}
 		}
