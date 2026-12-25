@@ -1233,7 +1233,7 @@ function pg_privacy_erase_tables()
         // table: the entry's function counts the files and takes out of them
         // the same records whose revisions go.
         'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
-        // The rows of contact and user imports that were cut off and may still
+        // The rows of imports of a list that were cut off and may still
         // go on (includes/fn/list_import_run_erase.php).
         'list_imports'                 => array('files' => 'pg_list_run_erase', 'find' => array('email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1574,7 +1574,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
         'record_imports'               => lang('Copies of the records in import files (number of files)'),
-        'list_imports'                 => lang('Rows of contact and user imports that were cut off (number of imports)'),
+        'list_imports'                 => lang('Rows of imports that were cut off (number of imports)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
