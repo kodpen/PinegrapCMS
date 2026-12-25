@@ -167,6 +167,7 @@
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
+- assistant-page-proposal-place.md: A page change asked for on a task or in a note: the page tools run there, the proposal stands in the asker's own talk, one link line leads to it; whose right, what ends it
 - assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: here]
 - assistant-permission-tools.md: Every tool that stops for a permission its application lacks raises the card "Permission needed" (a test walks the register); what a flow's boxes need, asked before propose_flow draws
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
