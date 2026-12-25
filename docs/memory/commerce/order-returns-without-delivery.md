@@ -1,7 +1,7 @@
 ---
 name: order-returns-without-delivery
 description: Staff's return of a line that was sent to no address (event tickets, #20508): which lines, a paid order only, received at once with ship_to_id 0, how a ticket is named, the API's door
-module: returns, return_pieces
+module: returns, return_pieces, return_tickets
 ---
 
 ## May a part of an order without a delivery be returned?
@@ -15,7 +15,7 @@ module: returns, return_pieces
 - A gift card never.
 
 ## What of an order that is not paid?
-- Its lines without a delivery are not offered until the payment is recorded (`pg_return_refund_payment_waiting()`); the screen says so. Goods sent to an address can be returned as before.
+- Its lines without a delivery are not offered until the payment is recorded (`pg_return_refund_payment_waiting()`); the screen says so and the API answers 409 `order_unpaid`. Goods sent to an address can be returned as before.
 
 ## How are tickets named?
 - As pieces: a tick per ticket, its number is the ticket's `unit`. A void ticket and one another return holds cannot be ticked; a checked-in one says so and staff decide. Nothing ticked: unchecked first, highest unit first.

@@ -569,7 +569,7 @@ function pg_return_stock_posted(array $lines, array $post, $separators = null)
 }
 
 /**
- * What a counter sale's form says of the stock, in its short form: one place
+ * What the form of a return received at once says of the stock, in its short form: one place
  * for everything fit for sale (fit_into: '' for not into stock, "stock" on a
  * site without locations, else a location's id), one for the others
  * (unfit_into, unfit_reason), and a box a line (fit_<line>) only where not
@@ -587,7 +587,7 @@ function pg_return_stock_short($order_id, array $quantities, $reason, array $pos
     $into = (isset($post['fit_into']) && is_scalar($post['fit_into'])) ? trim((string) $post['fit_into']) : '';
     $unfit_into = (isset($post['unfit_into']) && is_scalar($post['unfit_into'])) ? (int) $post['unfit_into'] : 0;
     $why = (isset($post['unfit_reason']) && is_scalar($post['unfit_reason'])) ? trim((string) $post['unfit_reason']) : '';
-    $order_lines = pg_return_order_lines($order_id);
+    $order_lines = pg_return_staff_lines($order_id, 0);
     $items = array();
     $boxes = array();
 
