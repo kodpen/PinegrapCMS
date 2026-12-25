@@ -226,7 +226,6 @@ if (!empty($_POST['orders'])) {
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
-                        $order_item_product_id = $order_item['product_id'];
                         $price = (int) $order_item['price'];
                         $product_name = $order_item['line_name'];
                         $quantity = (int) $order_item['quantity'];
