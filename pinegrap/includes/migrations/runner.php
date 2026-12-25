@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_language.php');
 
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
@@ -1735,17 +1736,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			if ($has_function) {
 
-				if (function_exists('get_install_schema_note')) {
-
-					$detail = get_install_schema_note($number);
-
-				}
-
-				if ($detail == '') {
-
-					$detail = lang('the database is updated');
-
-				}
+				$detail = pg_install_schema_note($number);
 
 				$counts = $install_runner['executed'] + $install_runner['skipped'];
 
