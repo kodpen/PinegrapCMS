@@ -1038,8 +1038,9 @@ function pg_review_request_subscription_asked($order_id)
 
 /**
  * Cancels a review request about to be sent when its customer has reviewed
- * everything it asks about since it was made. One whose items can no longer
- * be opened at all is not decided here.
+ * everything it asks about since it was made, or when all of it is off sale
+ * by now: its links would open a page that sells nothing and takes no review.
+ * One whose products were deleted is not decided here.
  *
  * @param int $campaign_id
  * @param int $order_id
@@ -1049,7 +1050,21 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
 {
     $targets = pg_review_request_targets($order_id);
 
-    if (!$targets || pg_review_request_targets_left($order_id, $targets)) {
+    if ($targets) {
+        if (pg_review_request_targets_left($order_id, $targets)) {
+            return false;
+        }
+
+    // No item is also what a failed read looks like, so the product off sale
+    // is asked for by name.
+    } elseif (!db_value(
+        "SELECT 1
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (products.enabled = '0')" . pg_order_item_active_sql() . "
+        LIMIT 1")) {
         return false;
     }
 
