@@ -19,7 +19,7 @@ module: tax_parts, tax_parts_order
 ## When are the parts of the shipping and the surcharges written?
 - Once, in `pg_order_complete()` after the saved lines are gone: `pg_order_charge_tax_parts_save()` in `tax_parts_order.php`, which is loaded only for an order with parts. `order_item_id` is NULL.
 - The tax is the one the order's invoice takes out of the charges: `pg_order_charge_taxes()` is the core copy of `erp_order_charge_lines()`; `tests/tax_parts_doors_test.php` holds the two equal. Change both together.
-- Goods of a zone without names beside named ones have their share of the charges' tax in a part whose name is empty: who prints the parts writes the shop's own word for tax there.
+- Goods of a zone without names beside named ones have their share of the charges' tax in a part whose name is empty; a printed line without a name reads "Other tax" (`tax-named-parts-shown.md`).
 
 ## What takes the parts away?
 - `pg_tax_parts_lines_left($ids)` where one line goes: `remove_order_item()`, `pg_order_drop_saved_lines()`, `pg_cart_held_remove()`, `remove_item_from_cart.php`. A new place that deletes a line calls it too.

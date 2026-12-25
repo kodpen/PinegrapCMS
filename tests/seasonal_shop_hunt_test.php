@@ -262,31 +262,41 @@ function test_seasonal_shop_report_line_months_without_a_sale()
 	$name = function ($raw, $level) {
 		return ($level === 'month') ? 'M' . $raw : $raw;
 	};
+	$day = function ($date) {
+		if (!defined('TIME_FORMAT')) {
+			define('TIME_FORMAT', 'twenty_four_hours');
+		}
+		if (!defined('DATE_FORMAT')) {
+			define('DATE_FORMAT', 'day_month');
+		}
+
+		return get_absolute_time(array('timestamp' => strtotime($date . ' 00:00'), 'type' => 'date', 'format' => 'plain_text'));
+	};
 	$line = function (array $totals, array $levels, array $period = array(0, 0)) use ($name) {
 		list($groups, $names) = pg_report_view_time_groups(seasonal_shop_test_results($totals), $levels, $name, $period);
 
 		return array_combine($names, array_column($groups, 'total'));
 	};
 
-	pg_assert_same(array('2027 M08' => 500, '2027 M09' => 300, '2027 M10' => 0, '2027 M11' => 0, '2027 M12' => 0, '2028 M01' => 0, '2028 M02' => 0, '2028 M03' => 0, '2028 M04' => 0, '2028 M05' => 400),
+	pg_assert_same(array('M08 2027' => 500, 'M09 2027' => 300, 'M10 2027' => 0, 'M11 2027' => 0, 'M12 2027' => 0, 'M01 2028' => 0, 'M02 2028' => 0, 'M03 2028' => 0, 'M04 2028' => 0, 'M05 2028' => 400),
 		$line(array('2027-08' => 500, '2027-09' => 300, '2028-05' => 400), array('year', 'month')));
-	pg_assert_same(array('2028 M02 28' => 5, '2028 M02 29' => 0, '2028 M03 01' => 0, '2028 M03 02' => 7),
+	pg_assert_same(array($day('2028-02-28') => 5, $day('2028-02-29') => 0, $day('2028-03-01') => 0, $day('2028-03-02') => 7),
 		$line(array('2028-02-28' => 5, '2028-03-02' => 7), array('year', 'month', 'day')), 'days, a leap day among them');
 	pg_assert_same(array('2024' => 5, '2025' => 0, '2026' => 7), $line(array('2024' => 5, '2026' => 7), array('year')));
 
 	// The period's own months before and after the season are there too.
-	pg_assert_same(array('2027 M07' => 0, '2027 M08' => 0, '2027 M09' => 300, '2027 M10' => 0, '2027 M11' => 0),
+	pg_assert_same(array('M07 2027' => 0, 'M08 2027' => 0, 'M09 2027' => 300, 'M10 2027' => 0, 'M11 2027' => 0),
 		$line(array('2027-09' => 300), array('year', 'month'), array(mktime(0, 0, 0, 7, 1, 2027), mktime(12, 0, 0, 11, 9, 2027))));
-	pg_assert_same(array('2027 M09' => 300, '2027 M10' => 0),
+	pg_assert_same(array('M09 2027' => 300, 'M10 2027' => 0),
 		$line(array('2027-09' => 300), array('year', 'month'), array(0, mktime(12, 0, 0, 10, 9, 2027))), 'no first day given');
 
 	// Sorted by the total, or named by the month alone, the groups stay.
-	pg_assert_same(array('2028 M05' => 900, '2027 M09' => 300), $line(array('2028-05' => 900, '2027-09' => 300), array('year', 'month')));
+	pg_assert_same(array('M05 2028' => 900, 'M09 2027' => 300), $line(array('2028-05' => 900, '2027-09' => 300), array('year', 'month')));
 	pg_assert_same(array('M05' => 1, 'M09' => 2), $line(array('05' => 1, '09' => 2), array('month')));
 	pg_assert_same(array(), $line(array(), array('year')));
 
 	// Two orders ten years apart do not become a line of thousands of days.
 	pg_assert_same(2, count($line(array('2018-01-01' => 1, '2028-01-01' => 1), array('year', 'month', 'day'))));
-	pg_assert_same(array('2027 M09 01' => 1, '2027 M09 02' => 0, '2027 M09 03' => 1),
+	pg_assert_same(array($day('2027-09-01') => 1, $day('2027-09-02') => 0, $day('2027-09-03') => 1),
 		$line(array('2027-09-01' => 1, '2027-09-03' => 1), array('year', 'month', 'day'), array(mktime(0, 0, 0, 1, 1, 2010), 0)), 'a period too long to draw leaves the gaps filled');
 }

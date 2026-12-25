@@ -266,27 +266,29 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
  */
 function pg_cart_take_ended_gift_cards($order_id)
 {
-    $order_id = (int) $order_id;
+    return pg_db_not_keeping(function () use ($order_id) {
+        $order_id = (int) $order_id;
 
-    if ($order_id <= 0) {
-        return;
-    }
-
-    $today = date('Y-m-d');
-    $cards = (array) db_items("SELECT applied_gift_cards.id, applied_gift_cards.code, gift_cards.expiration_date" . pg_credit_owner_select_sql() . "
-        FROM applied_gift_cards
-        INNER JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
-        WHERE (applied_gift_cards.order_id = '" . $order_id . "') AND (applied_gift_cards.givex = 0)
-        ORDER BY applied_gift_cards.id");
-
-    foreach ($cards as $card) {
-        if (((int) ($card['user_id'] ?? 0) > 0) || !pg_cart_gift_card_ended($card['expiration_date'], $today)) {
-            continue;
+        if ($order_id <= 0) {
+            return;
         }
 
-        db_q("DELETE FROM applied_gift_cards WHERE id = ?", array((int) $card['id']));
-        pg_cart_ended_keep($order_id, 'gift_card', protect_gift_card_code($card['code']));
-    }
+        $today = date('Y-m-d');
+        $cards = (array) db_items("SELECT applied_gift_cards.id, applied_gift_cards.code, gift_cards.expiration_date" . pg_credit_owner_select_sql() . "
+            FROM applied_gift_cards
+            INNER JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
+            WHERE (applied_gift_cards.order_id = '" . $order_id . "') AND (applied_gift_cards.givex = 0)
+            ORDER BY applied_gift_cards.id");
+
+        foreach ($cards as $card) {
+            if (((int) ($card['user_id'] ?? 0) > 0) || !pg_cart_gift_card_ended($card['expiration_date'], $today)) {
+                continue;
+            }
+
+            db_q("DELETE FROM applied_gift_cards WHERE id = ?", array((int) $card['id']));
+            pg_cart_ended_keep($order_id, 'gift_card', protect_gift_card_code($card['code']));
+        }
+    });
 }
 
 /**

@@ -583,7 +583,7 @@ function ws_mail_list_channels($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($cache[$key])) {
         return $cache[$key];
@@ -793,7 +793,8 @@ function ws_thread($channel_id)
     // The generation moves whenever the request writes ws_threads
     // (ws_thread_forget()), so a discussion concluded, followed or purged a
     // moment ago is never answered as it was before.
-    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . $channel_id;
+    // The same after ws_person_ask_again().
+    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . $channel_id;
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");

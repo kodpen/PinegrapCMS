@@ -14,13 +14,15 @@
  *   pg_tax_parts_split()     a line's tax spread over the names
  *   pg_tax_parts_share()     each name's share of a tax given back
  *   pg_order_tax_parts()     what an order was charged under each name
+ *   pg_orders_tax_parts()    the same of several orders, for a list
  *   pg_order_line_tax_parts_save()  the names of an order's lines, written by
  *                            every door that writes the lines' tax
  *   pg_zone_taxes_save(), pg_order_tax_parts_save() and the two deletes
  *   pg_zone_taxes_seed_sql() the taxes of a zone a new site starts with
  *
  * The parts of an order's charges and of what is given back are worked out in
- * tax_parts_order.php, which is loaded where it is asked.
+ * tax_parts_order.php, and the lines a page or a paper prints in
+ * tax_parts_lines.php; each is loaded where it is asked.
  *
  * The sums stay where they are and stay right without this module:
  * tax_zones.tax_rate, order_items.tax_total and orders.tax. A tax is counted
@@ -322,21 +324,21 @@ function pg_order_tax_parts($order_id)
 }
 
 /**
- * pg_order_tax_parts() of many orders in one query, for a report that reads
- * a batch of them.
+ * pg_order_tax_parts() of several orders, read in one query.
  *
  * @param int[] $order_ids
- * @return array  order id => pg_order_tax_parts(); an order whose tax has no names is not in it
+ * @return array  order id => its parts, the orders with parts alone
  */
 function pg_orders_tax_parts(array $order_ids)
 {
+    $ids = array_filter(array_map('intval', $order_ids));
     $parts = array();
 
-    if (!$order_ids || !pg_schema_has('order_tax_parts')) {
+    if (!$ids || !pg_schema_has('order_tax_parts')) {
         return $parts;
     }
 
-    foreach ((array) db_items("SELECT order_id, order_item_id, name, rate, amount, position FROM order_tax_parts WHERE order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") ORDER BY order_id, order_item_id, position, id") as $row) {
+    foreach ((array) db_items("SELECT order_id, order_item_id, name, rate, amount, position FROM order_tax_parts WHERE order_id IN (" . implode(', ', $ids) . ") ORDER BY order_id, order_item_id, position, id") as $row) {
         $parts[(int) $row['order_id']][] = array(
             'order_item_id' => ($row['order_item_id'] === null) ? null : (int) $row['order_item_id'],
             'name'          => (string) $row['name'],

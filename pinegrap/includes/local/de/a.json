@@ -7158,6 +7158,7 @@
     "Already on file": "Bereits erfasst",
     "Already on the order": "Bereits in der Bestellung",
     "Already queued.": "Bereits in der Warteschlange.",
+    "Already refunded": "Bereits erstattet",
     "Already registered": "Bereits registriert",
     "Already sent: {var:1}. Recipients waiting: {var:2}.": "Bereits gesendet: {var:1}. Wartende Empfänger: {var:2}.",
     "Already settled": "Bereits erledigt",

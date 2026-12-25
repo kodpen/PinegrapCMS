@@ -28,9 +28,13 @@ function get_express_order($properties) {
         return $completed_order_line;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_express_order_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_express_order_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
@@ -1223,6 +1227,17 @@ function get_express_order_content($properties) {
                     $order_items[] = $row;
                 }
 
+                // The saved gift card details and product form answers of all
+                // these lines are read once; just after a submit the posted
+                // values stand and nothing is read.
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') && !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($order_items);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id'));
+                }
+
                 $output_products = '';
                 $output_recurring_products = '';
                 
@@ -1494,17 +1509,7 @@ function get_express_order_content($properties) {
                             // If screen was not just submitted, then prefill fields for this gift card.
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '$order_item_id')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$order_item_id][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -1599,47 +1604,8 @@ function get_express_order_content($properties) {
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             // if screen was not just submitted, then prefill fields for this product form
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
-                                $query =
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = ?)
-                                        AND (form_data.quantity_number = ?)
-                                    GROUP BY form_data.form_field_id";
-                                $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error('Query failed.');
-                                
-                                $fields = array();
-                                
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    $fields[] = $row;
-                                }
-                                
                                 // loop through all field data in order to prefill fields
-                                foreach ($fields as $field) {
-                                    // if there is more than one value, get all values
-                                    if ($field['number_of_values'] > 1) {
-                                        $query =
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = ?)
-                                                AND (quantity_number = ?)
-                                                AND (form_field_id = ?)
-                                            ORDER BY id";
-                                        $result = db_q($query, array((string) $order_item_id, (string) $quantity_number, (string) $field['form_field_id'])) or output_error('Query failed.');
-                                        
-                                        $field['data'] = array();
-                                        
-                                        while ($row = mysqli_fetch_assoc($result)) {
-                                            $field['data'][] = $row['data'];
-                                        }
-                                    }
-                                    
+                                foreach (($pg_form_answers[$order_item_id][$quantity_number] ?? array()) as $field) {
                                     $html_field_name = 'order_item_' . $order_item_id . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
                                     
                                     $form->assign_field_value($html_field_name, prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
@@ -2400,12 +2366,20 @@ function get_express_order_content($properties) {
                 
                 $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
-                $output_grand_tax =
-                    '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
-                        <td class="mobile_hide">&nbsp;</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+                $money = function ($cents) {
+                    return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+                };
+                $output_grand_tax = '';
+
+                foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                    $output_grand_tax .=
+                        '<tr class="order_totals data">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                            <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
+                            <td class="mobile_hide">&nbsp;</td>
+                        </tr>';
+                }
             } else {
                 $output_grand_tax = '';
             }
@@ -4437,6 +4411,20 @@ function get_express_order_content($properties) {
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
+                // The product forms of all these lines are read once: their
+                // fields, the choices of the fields, and the saved answers and
+                // gift card details. Just after a submit the posted values
+                // stand and the saved ones are not read.
+                $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($recipient['items'], 'product_id'));
+                $pg_form_options = pg_cart_form_options($pg_form_fields);
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($recipient['items']);
+                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id'));
+                }
+
                 foreach ($recipient['items'] as $item_key => $item) {
 
                     $item['amount'] = $item['price'] * $item['quantity'];
@@ -4632,17 +4620,7 @@ function get_express_order_content($properties) {
                             // fields for this gift card.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '" . $item['id'] . "')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$item['id']][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -4710,26 +4688,7 @@ function get_express_order_content($properties) {
                             $item['number_of_forms'] = 1;
                         }
 
-                        $item['fields'] = db_items(
-                            "SELECT
-                                id,
-                                name,
-                                label,
-                                type,
-                                default_value,
-                                use_folder_name_for_default_value,
-                                multiple,
-                                required,
-                                size,
-                                maxlength,
-                                wysiwyg,
-                                `rows`, # Backticks for reserved word.
-                                cols,
-                                information,
-                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
-                            FROM form_fields
-                            WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
-                            ORDER BY sort_order");
+                        $item['fields'] = $pg_form_fields[$item['product_id']] ?? array();
 
                         // Loop through all fields to get options.
                         foreach ($item['fields'] as $field_key => $field) {
@@ -4742,14 +4701,7 @@ function get_express_order_content($properties) {
                                 || ($field['type'] == 'pick list')
                             ) {
 
-                                $field['options'] = db_items(
-                                    "SELECT
-                                        label,
-                                        value,
-                                        default_selected
-                                    FROM form_field_options
-                                    WHERE form_field_id = '" . $field['id'] . "'
-                                    ORDER BY sort_order");
+                                $field['options'] = $pg_form_options[$field['id']] ?? array();
 
                                 if ($field['type'] == 'pick list') {
 
@@ -4804,33 +4756,8 @@ function get_express_order_content($properties) {
                             // If the form was not just submitted, then prefill fields from db.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
 
-                                $fields = db_items(
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = '" . e($item['id']) . "')
-                                        AND (form_data.quantity_number = '$quantity_number')
-                                    GROUP BY form_data.form_field_id");
-                                
                                 // Loop through all field data in order to prefill fields.
-                                foreach ($fields as $field) {
-
-                                    // If there is more than one value, get all values.
-                                    if ($field['number_of_values'] > 1) {
-                                        $field['data'] = db_values(
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = '" . e($item['id']) . "')
-                                                AND (quantity_number = '$quantity_number')
-                                                AND (form_field_id = '" . $field['form_field_id'] . "')
-                                            ORDER BY id");
-                                    }
+                                foreach (($pg_form_answers[$item['id']][$quantity_number] ?? array()) as $field) {
 
                                     $html_name = 'order_item_' . $item['id'] . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
 

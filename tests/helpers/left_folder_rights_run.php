@@ -104,6 +104,7 @@ function left_rights_query($sql, $values = array())
 				|| (preg_match("/aclfolder_folder = '(\d+)'/", $sql, $m) && ($m[1] !== $folder))
 				|| (preg_match('/aclfolder_folder NOT IN \(([\d,]+)\)/', $sql, $m) && in_array($folder, explode(',', $m[1]), true))
 				|| (preg_match('/aclfolder_folder IN \(([\d,]+)\)/', $sql, $m) && !in_array($folder, explode(',', $m[1]), true))
+				|| ((strpos($sql, "expiration_date = '9999-12-31'") !== false) && (($row[0] !== 1) || ($row[1] !== '9999-12-31')))
 				|| ((strpos($sql, "expiration_date <> '9999-12-31'") !== false) && ($row[1] === '9999-12-31'))) {
 				continue;
 			}
@@ -124,6 +125,21 @@ function left_rights_query($sql, $values = array())
 		}
 
 		return array_values($rows);
+	}
+
+	// The end dates the access dialog compares with.
+	if (preg_match("/^SELECT aclfolder_user, expiration_date FROM aclfolder WHERE aclfolder_folder = '(\d+)' AND aclfolder_rights = 1/", $sql, $m)) {
+		$rows = array();
+
+		foreach ($GLOBALS['left_rights'] as $key => $row) {
+			list($who, $folder) = explode(' ', $key);
+
+			if (($folder === $m[1]) && ($row[0] === 1)) {
+				$rows[] = array('aclfolder_user' => $who, 'expiration_date' => $row[1]);
+			}
+		}
+
+		return $rows;
 	}
 
 	if (preg_match('/^SELECT folder_id FROM (ws_channels|ws_notes) WHERE folder_id IN \(([\d,]+)\)/', $sql, $m)) {
@@ -157,7 +173,7 @@ function left_rights_query($sql, $values = array())
 		$rows = array();
 
 		foreach ($GLOBALS['left_rights_folders'] as $id => $parent) {
-			$rows[] = array('folder_id' => (string) $id, 'folder_parent' => (string) $parent, 'folder_access_control_type' => 'private');
+			$rows[] = array('folder_id' => (string) $id, 'folder_name' => 'Folder ' . $id, 'folder_parent' => (string) $parent, 'folder_access_control_type' => 'private');
 		}
 
 		return $rows;
@@ -234,6 +250,9 @@ $out = array();
 foreach ($people as $who => $person) {
 	left_rights_start();
 	$out['refused'][$who] = pg_folders_right_refused_ids(array(6, 60, 62, 70, 71, 74), $person);
+	$out['move'][$who] = array_values(array_filter(array(6, 60, 62, 70, 71, 74), function ($folder) use ($person) {
+		return pg_folder_left_refused($folder, $person);
+	}));
 
 	// The access dialog: a right given, then the access type alone.
 	foreach (array(6, 60, 62, 70, 71, 74) as $folder) {
@@ -255,7 +274,7 @@ foreach ($people as $who => $person) {
 	left_rights_start();
 	$GLOBALS['left_rights']['7 70'] = array(2, '0000-00-00');
 	$GLOBALS['left_rights']['7 74'] = array(1, '2099-01-01');
-	$post = array('view_6' => '1', 'view_60' => '1', 'view_62' => '1', 'view_62_expiration_date' => '9999-12-31', 'view_70' => '1');
+	$post = array('view_6' => '1', 'view_60' => '1', 'view_62' => '1', 'view_62_expiration_date' => '2099-12-31', 'view_70' => '1');
 	$out['form_told'][$who] = array(
 		pg_user_form_rights_left_out(7, 3, $post, $person),
 		pg_user_form_rights_left_out(7, 3, array('view_6' => '1', 'edit_70' => '1'), $person),
@@ -272,6 +291,35 @@ foreach ($people as $who => $person) {
 	left_rights_start();
 	pg_user_form_save_access(4, 3, array(), true, $person);
 	$out['form_author'][$who] = left_rights_now(4);
+}
+
+// An end date nobody gives by typing it, on an ordinary folder: the dialog and
+// the form, for a new right and for a row that has it already.
+foreach (array('new' => null, 'held' => array(1, '9999-12-31')) as $was => $row) {
+	foreach (array('9999-12-31', '9999-012-31', '10000-01-01', '9999-12-30') as $end) {
+		left_rights_start();
+		$GLOBALS['left_rights'] += $row ? array('7 6' => $row) : array();
+
+		try {
+			pg_explorer_handle_folder_access_set('explorer_folder_access_set', array('item_folder_id' => 6, 'access_control_type' => 'public',
+				'user_rights' => array(array('user_id' => 7, 'rights' => 1, 'expiration_date' => $end))), $people['administrator']);
+		} catch (left_rights_answer $answer) {
+			$out['typed']['dialog'][$was][$end] = array(strtok($answer->getMessage(), ':'), left_rights_now()[6] ?? '', $GLOBALS['left_rights_types']);
+		}
+
+		left_rights_start();
+		$GLOBALS['left_rights'] += $row ? array('7 6' => $row) : array();
+
+		try {
+			pg_user_form_check_expiry_dates(array('view_6' => '1', 'view_6_expiration_date' => $end), $row ? 7 : 0);
+			$out['typed']['form'][$was][$end][] = 'passed';
+		} catch (Exception $stopped) {
+			$out['typed']['form'][$was][$end][] = $stopped->getMessage();
+		}
+
+		pg_user_form_save_access(7, 3, array('view_6' => '1', 'view_6_expiration_date' => $end), (bool) $row, $people['administrator']);
+		$out['typed']['form'][$was][$end][] = left_rights_now()[6] ?? '';
+	}
 }
 
 // What a form and an order give, to somebody and to the note's author.

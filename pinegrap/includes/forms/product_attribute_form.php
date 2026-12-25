@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
 /**
  * The options the options card starts with: the posted or stored JSON
  * list, or two empty options when there is none. The list is decoded and
@@ -459,6 +461,23 @@ function pg_product_attribute_form_layout($cards, $buttons)
 }
 
 /**
+ * The options a save of the form leaves, each with whether it is new or
+ * renamed, as pg_product_attribute_options_refusal() takes them. Pure.
+ *
+ * @param array $options pg_product_attribute_form_clean_options()
+ * @param array $stored  the attribute's options now (id, label)
+ * @return array $options, each with touched
+ */
+function pg_product_attribute_form_final_options($options, $stored)
+{
+    $labels = array_column((array) $stored, 'label', 'id');
+
+    return array_map(function ($option) use ($labels) {
+        return $option + array('touched' => !isset($labels[(int) $option['id']]) || ((string) $labels[(int) $option['id']] !== (string) $option['label']));
+    }, (array) $options);
+}
+
+/**
  * Checks the posted name is free, the name, label and option labels fit
  * their columns, at least one option has a label, no label is given twice
  * and the mark can change as asked; errors are marked on the form. The required check stays in the
@@ -509,6 +528,16 @@ function pg_product_attribute_form_check($liveform, $id)
     }
 
     $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true));
+
+    // The kind may ask something of the options: numbers alone, or only one.
+    if (($id !== null) && $options) {
+        $refusal = pg_product_attribute_options_refusal(pg_product_attribute_setting($id)['kind'],
+            pg_product_attribute_form_final_options($options, db_items("SELECT id, label FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'")), false);
+
+        if ($refusal !== '') {
+            $liveform->mark_error('', h($refusal));
+        }
+    }
 
     if (count($options) == 0) {
         $liveform->mark_error('', lang('Please add an option.'));

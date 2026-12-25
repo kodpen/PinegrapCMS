@@ -66,7 +66,7 @@ function pg_report_view_chart_kind($level)
 /**
  * The groups a line is drawn over: the finest of the date levels the report
  * starts with (year, then month, then day), in the query's order, each
- * named by its levels joined ("2026 October 11"). A report by year alone
+ * named as a date (pg_report_view_date_name()). A report by year alone
  * draws its years; one by year, month and day draws its days, so a single
  * year is not a line of one point. A year, month or day between two others
  * with nothing in it is a point at zero, and so is one of the report's
@@ -98,23 +98,22 @@ function pg_report_view_time_groups($results, $levels, $name, $period = array(0,
     $groups = array();
     $names = array();
     $dates = array();
-    $walk = function ($level_groups, $index, $prefix, $date) use (&$walk, &$groups, &$names, &$dates, $levels, $depth, $name) {
+    $walk = function ($level_groups, $index, $date) use (&$walk, &$groups, &$names, &$dates, $levels, $depth, $name) {
         foreach ((array) $level_groups as $group) {
-            $text = trim($prefix . ' ' . call_user_func($name, $group['name'] ?? '', $levels[$index]));
-            $own = array_merge($date, array((string) ($group['name'] ?? '')));
+            $own = $date + array((string) $levels[$index] => (string) ($group['name'] ?? ''));
 
             if (($index + 1 < $depth) && !empty($group['results'])) {
-                $walk($group['results'], $index + 1, $text, $own);
+                $walk($group['results'], $index + 1, $own);
             } else {
                 $groups[] = $group;
-                $names[] = $text;
+                $names[] = pg_report_view_date_name($own, $name);
                 $dates[] = implode('-', $own);
             }
         }
     };
 
     if ($depth > 0) {
-        $walk($results, 0, '', array());
+        $walk($results, 0, array());
 
         if (array_slice($levels, 0, $depth) === array_slice(array('year', 'month', 'day'), 0, $depth)) {
             list($groups, $names) = pg_report_view_time_filled($groups, $names, $dates, $depth, $name, $period);
@@ -122,6 +121,50 @@ function pg_report_view_time_groups($results, $levels, $name, $period = array(0,
     }
 
     return array($groups, $names, ($depth > 0) ? (string) $levels[$depth - 1] : '');
+}
+
+/**
+ * A line's point named by the date levels it stands under: a year, month and
+ * day as the site writes a date, as the period above the chart is written
+ * ("Tue 24 Nov 2026"); a month with its year after it ("November 2026"); a
+ * month and day without a year in the site's order ("24 Nov"). Any other
+ * levels, and values that are no date, are the names the table prints, in
+ * the levels' order. Pure.
+ *
+ * @param array    $parts level => raw value, in the levels' order
+ * @param callable $name  (raw value, level) => the name the table prints
+ * @return string plain text
+ */
+function pg_report_view_date_name($parts, $name)
+{
+    $parts = array_map('strval', (array) $parts);
+    // A leap year stands in for a year that is not asked for: 29 February.
+    $year = isset($parts['year']) ? $parts['year'] : '2000';
+
+    if (isset($parts['month']) && ctype_digit($year) && ctype_digit($parts['month'])
+        && checkdate((int) $parts['month'], isset($parts['day']) ? (int) $parts['day'] : 1, (int) $year)) {
+        $time = mktime(12, 0, 0, (int) $parts['month'], isset($parts['day']) ? (int) $parts['day'] : 1, (int) $year);
+
+        if (isset($parts['day'], $parts['year'])) {
+            return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
+        }
+
+        if (isset($parts['day'])) {
+            return strtr(date(pg_date_pattern('plain', null, false), $time), pg_short_month_names());
+        }
+
+        if (isset($parts['year'])) {
+            return call_user_func($name, $parts['month'], 'month') . ' ' . $parts['year'];
+        }
+    }
+
+    $texts = array();
+
+    foreach ($parts as $level => $value) {
+        $texts[] = call_user_func($name, $value, $level);
+    }
+
+    return trim(implode(' ', $texts));
 }
 
 /**
@@ -179,14 +222,8 @@ function pg_report_view_time_filled($groups, $names, $dates, $depth, $name, $per
                 $filled[0][] = $groups[$keys[$date]];
                 $filled[1][] = $names[$keys[$date]];
             } else {
-                $text = array();
-
-                foreach ($parts as $index => $part) {
-                    $text[] = call_user_func($name, $part, $units[$index + 1]);
-                }
-
                 $filled[0][] = array('name' => $parts[$depth - 1], 'count' => 0, 'total' => 0);
-                $filled[1][] = implode(' ', $text);
+                $filled[1][] = pg_report_view_date_name(array_combine(array_slice($units, 0, $depth), $parts), $name);
             }
 
             // Noon in UTC: no clock change moves the day.

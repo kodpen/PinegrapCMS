@@ -215,7 +215,11 @@ function pg_stock_location_set_closed($location_id, $closed, $source = 'panel')
 
     if (!$written) {
         db("ROLLBACK");
+    }
 
+    pg_stock_locations_forget();
+
+    if (!$written) {
         // A products table still on MyISAM keeps what was counted through
         // the rollback, so it is counted again with the mark as it was.
         foreach (array_chunk($held, PG_STOCK_CLOSED_BATCH) as $batch) {

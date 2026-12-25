@@ -85,6 +85,63 @@ function test_return_payment_state_counter_sale()
 	pg_assert_same('', pg_return_payment_state(return_payment_order(array('total' => '0') + $sale), null, 0), 'nothing to pay');
 }
 
+function test_return_payment_state_counter_sale_without_its_invoice()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db = new $class('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->$define('GREATEST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : max($a, $b); }, 2);
+	$db->exec('CREATE TABLE orders (id INT, type TEXT, payment_method TEXT, erp_on_account INT, erp_invoice_id INT)');
+	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL)');
+	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT, amount_base INT)');
+	$db->exec('CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT)');
+	$db->exec('CREATE TABLE erp_cash_transactions (id INT, order_id INT, direction TEXT, doc_type TEXT, doc_id INT, currency TEXT, amount INT, amount_base INT)');
+
+	// id => came, on its invoice, tied to the order, the state
+	$cases = array(
+		1 => array(6000, true, false, ''),
+		2 => array(2000, true, false, 'part'),
+		3 => array(0, true, false, 'none'),
+		// Its invoice was cancelled: the receipt stands on the order alone.
+		4 => array(6000, false, true, ''),
+		5 => array(2000, false, true, 'part'),
+		6 => array(0, false, false, 'none'),
+		// Money on the order that its standing invoice was not given: the
+		// order screen says unpaid too.
+		7 => array(6000, true, true, 'none'),
+	);
+
+	foreach ($cases as $id => $case) {
+		$db->exec("INSERT INTO orders VALUES ($id, 'local', '', 0, " . ($case[1] ? 100 + $id : 0) . ')');
+		$db->exec("INSERT INTO erp_invoices VALUES (100 + $id, $id, 'sales', 'invoice', 'USD', 1)");
+
+		if ($case[0] > 0) {
+			$db->exec("INSERT INTO erp_account_transactions VALUES ($id, 'collection', $id)");
+			$db->exec("INSERT INTO erp_cash_transactions VALUES ($id, " . ($case[2] ? $id : 0) . ", 'in', 'collection', 0, 'USD', {$case[0]}, {$case[0]})");
+		}
+
+		if (($case[0] > 0) && !$case[2]) {
+			$db->exec("INSERT INTO erp_settlements VALUES (100 + $id, $id, {$case[0]}, {$case[0]})");
+		}
+	}
+
+	$received = $db->query('SELECT id, ' . pg_counter_sale_received_sql(true) . ' FROM orders')->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	foreach ($cases as $id => $case) {
+		pg_assert_same($case[3], pg_return_payment_state(return_payment_order(array('type' => 'local', 'payment_method' => '')), null, (int) $received[$id]), 'sale ' . $id);
+	}
+
+	pg_assert_same(false, strpos(pg_counter_sale_received_sql(false), 'cash.order_id'), 'a site that ties no receipt to an order');
+	pg_assert_contains('pg_counter_sale_received_sql(pg_order_cancel_received_ready())', pg_test_function_source('pg_counter_sale_received'), 'the list and the return read it');
+	pg_assert_contains('pg_counter_sale_received($ids)', pg_test_function_source('pg_return_order_payments'));
+}
+
 // A part gives money back once it is more than what the goods kept come to.
 function test_return_payment_unrecorded_of_a_part_reads_the_refund_plan()
 {
