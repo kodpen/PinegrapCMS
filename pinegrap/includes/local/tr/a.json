@@ -8356,6 +8356,7 @@
     "Answered through {var:1}, for {var:2}": "{var:1} aracıyla, {var:2} için yanıtladı",
     "Answered today": "Bugün yanıtlanan",
     "Answered {var:1}": "{var:1} tarihinde yanıtlandı",
+    "Answered, see the record": "Yanıtlandı, kayda bakın",
     "Answering e-mails at midnight": "Gece yarısı e-posta yanıtlamak",
     "Answering in a channel needs none. Add a folder only when the agent should work in it.": "Kanalda yanıt vermek için klasör gerekmez. Yalnızca ajan içinde çalışacaksa ekleyin.",
     "Answering the store review": "Mağaza incelemesine yanıt",
