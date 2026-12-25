@@ -1,7 +1,7 @@
 ---
 name: double-opt-in-yes-at-confirmation
-description: With double opt-in on, a form writes the person's yes to marketing e-mail only at the press on confirm_subscription.php: how the contact starts, what the press writes and in which order, the doors
-module: form_gives, form_subscription
+description: With double opt-in a form writes the yes to marketing e-mail only at the press on confirm_subscription.php: the contact's start, the form's opt-in question, a later refusal
+module: form_gives, form_subscription, form_finish
 ---
 
 ## When does a form with double opt-in write the yes to marketing e-mail?
@@ -10,6 +10,17 @@ module: form_gives, form_subscription
 ## How does a new contact of such a form start?
 - As that of a form without a list: `opt_in` 0 with the mark `opt_in_unasked`; an address that refused keeps its refusal, 0 without the mark (`new-contact-keeps-opt-out.md`).
 - `pg_form_contact_part()` (`includes/fn/form_gives.php`) hands `$sign_up_group_id`, 0 with double opt-in, to `pg_cf_new_contact_opt_in_sql()` and `pg_cf_new_contact_keep_opt_out()`. Every door passes there: a form sent in one go (classic, designed, in a pop-up), one saved for later, a fee's payment, auto-registration, and a submission staff, an application or an assistant make for a customer (never a list's yes).
+
+## What happens to the form's own opt-in question?
+- A yes stays in the submission and is not written to the contact at the send; the link is mailed and its press writes it. A no is written at once, with its `refused` row, and mails no link.
+- A field the visitor does not see (office use only, a hidden input) is no answer: its value waits for the press too. What staff fill in on the form in edit mode is written at once.
+- `pg_fs_opt_in_waits()` decides, in `custom_form.php` and `pg_form_finish_give()`; `opt_in_waits` tells `pg_form_contact_part()` that the visitor said yes, and is kept for a fee's payment.
+- A quiz that was not passed gives no group, so no link: a yes on it is not written.
+
+## What if the person refuses after the link was mailed?
+- The refusal wins: `pg_fs_refused_since()` reads the newest `marketing` and `group:<id>` answers of the consent log since the link was made; the page then says the link has expired. The next send mails a new link, the same day too.
+- A no that repeats the last one is recorded again while a confirmation mail is not answered (`pg_consent_log_mail_waits()`), by the person or by staff.
+- A form changed in the meantime changes nothing: the link holds the contact, the group and the time.
 
 ## What if the registration or membership group is the form's list?
 - The contact joins it at once, still at 0. The link is mailed while the contact's e-mail is off, as its press is the only place the yes is written. A group that is no mailing list mails none.
