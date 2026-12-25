@@ -24,8 +24,13 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-error_reporting(E_ALL);
+// What a newer PHP deprecates is not this test's to say.
+error_reporting(E_ALL & ~E_DEPRECATED);
 set_error_handler(function ($level, $message, $file, $line) {
+	if (!(error_reporting() & $level)) {
+		return false;
+	}
+
 	throw new ErrorException($message, 0, $level, $file, $line);
 });
 
@@ -45,12 +50,15 @@ if (!empty($pg_rows_input['index'])) {
 	define('UPDATE_SEARCH_INDEX', true);
 }
 
-$pg_rows_db = new PDO('sqlite::memory:');
+// PDO's own method for this is deprecated since PHP 8.5.
+$pg_rows_class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$pg_rows_function = ($pg_rows_class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+$pg_rows_db = new $pg_rows_class('sqlite::memory:');
 $pg_rows_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_rows_db->sqliteCreateFunction('FIELD', function ($value) {
+$pg_rows_db->$pg_rows_function('FIELD', function ($value) {
 	return (int) array_search($value, array_slice(func_get_args(), 1), true) + 1;
 });
-$pg_rows_db->sqliteCreateFunction('FIND_IN_SET', function ($value, $list) {
+$pg_rows_db->$pg_rows_function('FIND_IN_SET', function ($value, $list) {
 	return (int) in_array((string) $value, explode(',', (string) $list), true);
 });
 $pg_rows_db->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INT, user_id INT DEFAULT 0, complete INT DEFAULT 1, reference_code TEXT, address_name TEXT DEFAULT \'\', submitted_timestamp INT DEFAULT 0, last_modified_timestamp INT DEFAULT 0)');
