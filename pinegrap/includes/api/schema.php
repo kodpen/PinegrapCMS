@@ -130,6 +130,7 @@ function api_schema() {
 			'path'    => '/products',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_list',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
 			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -155,6 +156,7 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
 			'description' => 'weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -604,7 +606,7 @@ function api_schema() {
 			'handler' => 'api_inventory_list',
 			'returns' => array('list' => 'StockLevel'),
 			'summary' => 'Stock levels per location',
-			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, the figure GET /products shows and marketplaces receive) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
+			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, inventory.quantity in GET /products; a marketplace is sent the units at the default location, where its orders are taken from) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),
@@ -645,7 +647,7 @@ function api_schema() {
 			'returns' => 'StockTransfer',
 			'summary' => 'Move stock between locations',
 			'description' => 'Moves units of one product from one location to another: both locations change or neither does. The product\'s quantity changes only when one of them is closed to sale. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retry moves nothing twice.',
-			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. While the quantity stays the same, no inventory.changed is announced and no marketplace is told; when it changes, both are. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
+			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. No inventory.changed is announced while the quantity stays the same; the marketplaces are told either way, as they are sent the units of the default location. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
 			'params'  => array(
 				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'from',       'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The location the units leave (GET /inventory/locations).'),

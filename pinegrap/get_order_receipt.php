@@ -1671,7 +1671,7 @@ function get_order_receipt_content($properties) {
                     products.short_description,
                     products.full_description,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                     products.out_of_stock_message,
                     products.price / 100 AS product_price,
                     products.recurring,

@@ -273,7 +273,7 @@ function pg_access_ending_sale($user_id, $folder_id)
             products.enabled,
             products.selection_type,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             products.backorder
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id

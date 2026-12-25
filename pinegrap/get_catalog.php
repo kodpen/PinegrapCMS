@@ -1748,7 +1748,7 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
                 products.keywords,
                 products.price,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.selection_type,
                 products.image_name,
                 products_groups_xref.featured,

@@ -3387,9 +3387,11 @@ function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
         return '';
     }
 
+    // The counter sells from its own stock, not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $product = db_item(
         "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
-            products.selection_type, products.maximum_quantity, products.inventory, products.inventory_quantity, products.backorder
+            products.selection_type, products.maximum_quantity, products.inventory, " . $stock . " AS inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");

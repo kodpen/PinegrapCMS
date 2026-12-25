@@ -463,7 +463,7 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
             gift_card,
             maximum_quantity,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE
@@ -3181,6 +3181,12 @@ function pg_marketplace_product_changed($product_id, $priority = 5)
 
     require_once($connectors);
 
+    // The sets a marketplace's order can take may be others while the
+    // bundle's own figure, the most any place gives, stayed as it was.
+    foreach ((pg_bundles_ready() && (pg_stock_web_asked('channel') !== null)) ? pg_bundle_ids_containing($product_id) : array() as $bundle_id) {
+        mp_enqueue($bundle_id, 'stock_price', $priority);
+    }
+
     return mp_enqueue($product_id, 'stock_price', $priority);
 }
 
@@ -3497,6 +3503,12 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         foreach ($events as $event) {
             pg_announce($event[0], $event[1]);
         }
+    }
+
+    // A location ran out, or has units again, while others kept the total up:
+    // the stored pages say the other.
+    if (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null) && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
     }
 
     pg_marketplace_product_changed($product_id);
@@ -11726,6 +11738,9 @@ function check_inventory($liveform)
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
     $held = pg_stock_hold_held_for(array_column($products, 'id'), $stock_location_id, $cart_order_id);
+    // Where the cart can be collected whole on another day: read at the first
+    // line cut, while the cart is still whole.
+    $later = null;
     // loop through products in order to check inventory for order items
     foreach ($products as $product) {
         $at_location = pg_stock_quantity_at($product['id'], $stock_location_id, $product['inventory_quantity']);
@@ -11789,9 +11804,14 @@ function check_inventory($liveform)
                 $product_description = lang('an item');
             }
             $stock = pg_cart_line_stock_allowance($order_item['quantity'], $product['inventory_quantity'], $product['starting_inventory_quantity'], $product['minimum_quantity']);
+            if (($later === null) && ($stock['remove'] || ($stock['allowed'] < $order_item['quantity']))) {
+                $later = pg_stock_pickup_later($cart_order_id);
+            }
             if ($stock['remove']) {
                 remove_order_item($order_item['id']);
-                if ($stock['unavailable']) {
+                if ($later) {
+                    $liveform->add_notice(pg_stock_pickup_later_notice($later, h($product_description), true));
+                } elseif ($stock['unavailable']) {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => h($product_description))) . $product['out_of_stock_message'] . $held_words);
                 } else {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
@@ -11811,7 +11831,8 @@ function check_inventory($liveform)
                     require_once(PG_FUNCTIONS_DIR . '/shipping.php');
                     update_shipping_cost_for_ship_to($order_item['ship_to_id']);
                 }
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
+                $liveform->add_notice($later ? pg_stock_pickup_later_notice($later, h($product_description), false)
+                    : lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
             }
             // decrement the inventory quantity for the product,
             // so as we loop through these order items we can dynamically know how much inventory quantity is left

@@ -494,7 +494,7 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
             $ids[] = (int) $line['product_id'];
         }
 
-        foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
+        foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
             $products[(int) $row['id']] = $row;
         }
     }
@@ -663,7 +663,7 @@ function pg_cart_quote_products(array $lines)
 
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, inventory_quantity, backorder, minimum_quantity, maximum_quantity
+    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, minimum_quantity, maximum_quantity
         FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }

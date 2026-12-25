@@ -104,6 +104,7 @@ function pg_market_prices_read($products) {}
 function get_page_name($id) { return $GLOBALS['db']['page_name']; }
 function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((string) $path)); }
 function get_price_info($properties) { return ''; }
+function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 
 require $pg_dir . '/get_cross_sell_items.php';
 

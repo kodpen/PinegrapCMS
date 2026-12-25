@@ -206,7 +206,7 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
             AND ((products.private_folder > 0) OR (products.send_to_page > 0))
             AND NOT ((products.preorder = 1)
                 AND (IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "')
-                AND NOT ((products.inventory = 1) AND (products.inventory_quantity > 0)))
+                AND NOT ((products.inventory = 1) AND (" . pg_stock_web_sql('products', 'public') . " > 0)))
             AND (order_items.preorder_date IS NOT NULL)
             AND (order_items.access_from IS NULL)
             AND (order_items.order_id > '" . (int) $after . "')
@@ -591,7 +591,7 @@ function pg_preorder_receipt_messages($order_id)
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -645,7 +645,7 @@ function pg_preorder_bought_rows($user_id, $today)
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id

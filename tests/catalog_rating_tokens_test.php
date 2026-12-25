@@ -39,6 +39,9 @@ function _catalog_rating_function_source($file, $name)
 // The SELECT statements of a piece of source that read the given column.
 function _catalog_rating_selects($source, $column)
 {
+	// The stock column is put in by a call (pg_stock_web_sql()), between two
+	// parts of the text.
+	$source = preg_replace('/" \. pg_stock_web_sql\([^)]*\) \. "/', 'products.inventory_quantity', $source);
 	preg_match_all('/"SELECT\b.*?"/s', $source, $m);
 
 	return array_values(array_filter($m[0], function ($select) use ($column) {

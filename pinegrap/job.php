@@ -244,6 +244,17 @@ if (ECOMMERCE) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('stock_web_places');
+try {
+// The channels and the stored pages, when those places are others than last
+// time (includes/fn/stock_web.php).
+if (ECOMMERCE) {
+    pg_stock_web_places_due();
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('stock_hold_sweep');
 try {
 // Stock holds that ran out a day ago (includes/fn/stock_holds.php): they

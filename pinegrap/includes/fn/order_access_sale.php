@@ -49,7 +49,7 @@ function pg_order_access_sales($folder_id)
             AND (grant_private_access = '1')
             AND (private_folder IN (" . implode(', ', $folders) . "))
             AND (address_name <> '')
-            AND ((inventory <> '1') OR (inventory_quantity > 0) OR (backorder = '1'))
+            AND ((inventory <> '1') OR (" . pg_stock_web_sql('products') . " > 0) OR (backorder = '1'))
         ORDER BY price ASC, id ASC
         LIMIT 3");
 

@@ -273,9 +273,9 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total); only the
- * bundles it is in are worked out again, whose stock is what one location
- * can give. Between a
+ * announced; what one location can give is another than before, so the
+ * bundles it is in, the marketplaces, the stored pages and a system that asks
+ * for products changed since are told (pg_stock_web_moved()). Between a
  * location closed to sale and an open one the total changes, and the change
  * is announced as any other. An order that waits at the receiving location
  * takes its units first; one announcement follows, with what is left.
@@ -377,7 +377,7 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
             'quantity' => (int) $open['after'],
         ));
     } else {
-        pg_bundle_refresh_for($product_id);
+        pg_stock_web_moved($product_id);
     }
 
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);

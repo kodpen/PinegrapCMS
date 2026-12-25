@@ -1542,7 +1542,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     p.form_name,
                     p.form_quantity_type,
                     p.selection_type,
-                    p.inventory, p.inventory_quantity, p.backorder,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder,
                     p.out_of_stock_message" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . ",
                     p.gift_card AS product_is_gift_card,
                     oi.ship_to_id, st.ship_to_name,
@@ -3669,7 +3669,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                     p.shippable, p.image_name, p.address_name, p.enabled AS product_enabled,
                     p.selection_type, p.gift_card,
                     p.form, p.form_name, p.form_quantity_type,
-                    p.inventory, p.inventory_quantity, p.backorder, p.out_of_stock_message,
+                    p.inventory, " . pg_stock_web_sql('p') . " AS inventory_quantity, p.backorder, p.out_of_stock_message,
                     oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                     p.recurring, p.payment_period, p.recurring_schedule_editable_by_customer,
                     p.number_of_payments AS product_number_of_payments,
@@ -5664,7 +5664,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
     $rows = db_items(
         "SELECT products.id, products.name, products.short_description, products.price,
                 products.shippable, products.selection_type, products.default_quantity,
-                products.inventory, products.inventory_quantity, products.backorder,
+                products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                 products.out_of_stock_message
          FROM products_groups_xref
          LEFT JOIN products ON products.id = products_groups_xref.product

@@ -124,8 +124,10 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
         return array();
     }
 
+    // The counter sells from its own stock, not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $products = array_column((array) db_items(
-        "SELECT id, name, short_description, form, form_quantity_type, selection_type, maximum_quantity, inventory, inventory_quantity, backorder
+        "SELECT id, name, short_description, form, form_quantity_type, selection_type, maximum_quantity, inventory, " . $stock . " AS inventory_quantity, backorder
         FROM products
         WHERE (id IN (" . implode(',', array_unique($over)) . ")) AND (selection_type != 'donation')"), null, 'id');
     $refusals = array();

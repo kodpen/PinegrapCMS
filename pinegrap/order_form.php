@@ -103,7 +103,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.payment_period,
                     products.shippable,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products_groups_xref
                 LEFT JOIN products ON products.id = products_groups_xref.product
@@ -546,7 +546,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.price,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products
                 INNER JOIN products_groups_xref ON products_groups_xref.product = products.id

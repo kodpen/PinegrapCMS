@@ -996,12 +996,15 @@ function pg_stock_web_places_of(array $locations, array $named)
  * pg_stock_web_places_of() as the site stands. The public's methods count,
  * whoever asks: on, not protected and within their dates. The weekday and
  * the cut-off time are not asked, or a figure built from the places would
- * change every day. A site where one location sells asks no methods.
+ * change every day. A site where one location sells asks no methods. With
+ * $protected the methods only the staff may choose count too: the places of
+ * such a visitor's own page (pg_stock_web_asked()).
  *
  * @param array|null $locations pg_stock_locations(), when the caller has them
+ * @param bool       $protected
  * @return array empty without locations
  */
-function pg_stock_web_places($locations = null)
+function pg_stock_web_places($locations = null, $protected = false)
 {
     if (!pg_stock_has_locations()) {
         return array();
@@ -1012,8 +1015,8 @@ function pg_stock_web_places($locations = null)
         "SELECT DISTINCT stock_location_id
         FROM shipping_methods
         WHERE (stock_location_id > 0)
-            AND (status = 'enabled')
-            AND (protected = '0')
+            AND (status = 'enabled')" . ($protected ? '' : "
+            AND (protected = '0')") . "
             AND (start_time <= NOW())
             AND (end_time >= NOW())");
 
@@ -1022,14 +1025,24 @@ function pg_stock_web_places($locations = null)
 
 /**
  * The places may be others than before: a stock location or a shipping
- * method was written. Works out again what is stored by them, the stock of
- * the bundles. Nothing without locations.
+ * method was written. Works out again what is stored by them: the stock of
+ * the bundles, and the pages kept in the page cache are made old. What the
+ * channels and the API are told follows with the general job
+ * (pg_stock_web_places_due()), once however many writes there were; so do the
+ * back in stock notices, whose pass reads the figure itself. Nothing without
+ * locations.
  *
  * @return void
  */
 function pg_stock_web_places_changed()
 {
+    pg_stock_web_asked('', true);
+
     if (pg_stock_has_locations()) {
         pg_bundle_refresh_all();
+
+        if (function_exists('pg_page_cache_mark_dirty')) {
+            pg_page_cache_mark_dirty();
+        }
     }
 }

@@ -1410,7 +1410,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $products = db_items(
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
-                inventory, inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
+                inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
                 gtin, brand, mpn, google_product_category
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")

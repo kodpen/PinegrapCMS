@@ -224,7 +224,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     products.form_label_column_width,
                     products.form_quantity_type,
                     products.inventory,
-                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE

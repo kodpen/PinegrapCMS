@@ -231,7 +231,7 @@ if (!empty($_POST['quick_add'])) {
                 selection_type,
                 default_quantity,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder
             FROM products
             WHERE id = ?";

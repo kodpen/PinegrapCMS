@@ -2330,7 +2330,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // The Preview's cases "Long" (the most text first) and "Sold out" (the
     // products that cannot be bought first).
     $order_by_sql  = pg_preview_as_order('long', "CHAR_LENGTH(COALESCE(products.name, '')) + CHAR_LENGTH(COALESCE(products.full_description, ''))")
-                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0")
+                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND " . pg_stock_web_sql() . " <= 0 AND products.backorder = 0")
                    . $order_by_sql;
 
     // ── Build the unified WHERE conditions array ─────────────────────────
@@ -2383,7 +2383,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($stock_filter_active) {
         // "Only items in stock" — invert the out-of-stock derivation.
         $extra_conditions .= " AND NOT (products.inventory = 1
-                                    AND products.inventory_quantity <= 0
+                                    AND " . pg_stock_web_sql() . " <= 0
                                     AND products.backorder = 0) ";
     }
 
@@ -2602,7 +2602,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.details,
                  products.price, products.image_name, products.timestamp,
                  products.selection_type,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6433,7 +6433,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_pre_p = null;
     if ($_civ_pre_addr !== '') {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND address_name = '" . e($_civ_pre_addr) . "' LIMIT 1"
         );
         // Select-group fallback — same logic as the main fetch below, but
@@ -6448,7 +6448,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             );
             if ($_civ_grp_id > 0) {
                 $_civ_pre_p = db_item(
-                    "SELECT products.id, products.inventory, products.inventory_quantity,
+                    "SELECT products.id, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity,
                             products.backorder, products.default_quantity, products.shippable
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
@@ -6461,7 +6461,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     } elseif ($_civ_pre_pid > 0) {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND id = '" . (int)$_civ_pre_pid . "' LIMIT 1"
         );
     }
@@ -6673,7 +6673,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6743,7 +6743,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.short_description, products.full_description,
                          products.details, products.code,
                          products.price, products.image_name, products.timestamp,
-                         products.inventory, products.inventory_quantity, products.backorder,
+                         products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                          products.out_of_stock_message,
                          products.mpn, products.gtin, products.brand, products.weight,
                          products.shippable, products.taxable, products.reward_points,
@@ -6768,7 +6768,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6861,7 +6861,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.price         AS product_price_cents,
                  products.image_name    AS product_image,
                  products.inventory     AS product_inv,
-                 products.inventory_quantity AS product_inv_qty,
+                 " . pg_stock_web_sql() . " AS product_inv_qty,
                  products.backorder     AS product_backorder,
                  products.out_of_stock_message AS product_oos_msg,
                  products.mpn           AS product_mpn,
@@ -8318,7 +8318,7 @@ function _pg_catalog_rss_product_columns()
     return "products.id, products.name, products.title, products.address_name,
             products.short_description, products.full_description,
             products.meta_description, products.price, products.image_name,
-            products.timestamp, products.inventory, products.inventory_quantity,
+            products.timestamp, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
             products.google_product_category, products.selection_type"
             . pg_preorder_select_sql('products', pg_product_preorder_ready());

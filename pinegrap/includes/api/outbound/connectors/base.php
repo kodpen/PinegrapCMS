@@ -1027,6 +1027,69 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5, $onl
 
 }
 
+// Whose orders a channel's stock is read for (includes/fn/stock_web.php): a
+// marketplace's take their units from the default stock location alone
+// (mp_order_take_stock()); Google sends its buyers to the shop's own pages.
+function mp_stock_asker($provider) {
+
+	return ((string)$provider === 'merchant_center') ? 'public' : 'channel';
+
+}
+
+// Queues every listed product that keeps units at one of the given stock
+// locations, or every listed one with null, in one statement an account:
+// what the channels are told moved with the locations, not with a product. A
+// product already waiting is not queued twice, as in mp_enqueue().
+function mp_enqueue_at_locations($location_ids = null) {
+
+	$at = '';
+
+	if ($location_ids !== null) {
+
+		$held = "SELECT product_id FROM product_stock
+			WHERE (location_id IN (" . implode(',', array_merge(array(0), array_map('intval', $location_ids))) . ")) AND (quantity > 0)";
+
+		// A bundle is counted by where its parts lie.
+		$at = " AND ((map.product_id IN (" . $held . "))"
+			. (pg_bundles_ready() ? " OR (map.product_id IN (SELECT bundle_id FROM product_bundle_items WHERE product_id IN (" . $held . ")))" : '') . ')';
+
+	}
+
+	$written = 0;
+
+	foreach ((array) db_items("SELECT id, provider FROM marketplace_accounts WHERE status = 'active'") as $account) {
+
+		if (!mp_can((string)$account['provider'], 'push_stock_price')) {
+
+			continue;
+
+		}
+
+		db("INSERT INTO marketplace_sync_queue
+			(account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+			SELECT map.account_id, map.product_id, 'stock_price', 5, 'waiting', 0, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+			FROM marketplace_product_map AS map
+			LEFT JOIN marketplace_sync_queue AS waiting
+				ON (waiting.account_id = map.account_id) AND (waiting.product_id = map.product_id)
+				AND (waiting.operation = 'stock_price') AND (waiting.status = 'waiting') AND (waiting.remote_task_id = '')
+			WHERE (map.account_id = '" . e((int)$account['id']) . "') AND (map.status = 'active') AND (waiting.id IS NULL)" . $at);
+
+		$written += max(0, (int) mysqli_affected_rows(db::$con));
+
+		// A match in error is told of a product that sold out alone.
+		foreach ((array) db_values("SELECT map.product_id FROM marketplace_product_map AS map
+			WHERE (map.account_id = '" . e((int)$account['id']) . "') AND (map.status = 'error')" . $at . " LIMIT 500") as $product_id) {
+
+			$written += mp_enqueue($product_id, 'stock_price', 5, $account['id']);
+
+		}
+
+	}
+
+	return $written;
+
+}
+
 // The WHERE fragment of an account's matches that are in error and still get
 // falling stock. A refused price or stock line stops a match, but its listing
 // stays on sale over there with the stock it had, so a product that sold out
@@ -1142,7 +1205,8 @@ function mp_product_row($account, $map) {
 
 	$tracked = !empty($product['inventory']);
 
-	$quantity = $tracked ? max(0, (int)$product['inventory_quantity']) : 0;
+	// With several stock locations, what one order from there can take.
+	$quantity = $tracked ? pg_stock_web_row_quantity($product, mp_stock_asker(isset($account['provider']) ? $account['provider'] : '')) : 0;
 
 	// A product that is switched off in the shop, or flagged out of stock, is
 	// offered as zero rather than left alone. Anything else keeps selling it
