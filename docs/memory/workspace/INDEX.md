@@ -680,6 +680,7 @@
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
+- request-place-by-access.md: What a request to an assistant shows of its place (channel, note, task, page, tagged item) is read by access at that moment; the one function, the readers, how a request ends, a new place column [decision: here]
 - result-disabled-asker.md: A poll's or an approval's result when the asker's account is disabled: a system line in place of a decision in their name, and no note on the approval's task
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
