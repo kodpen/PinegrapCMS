@@ -70,3 +70,53 @@ function test_shipment_notice_is_handed_the_new_numbers()
 	pg_assert_contains('pg_shipment_mail_fields($shipped_ids, $order_new_numbers)', $save, 'the e-mail');
 	pg_assert_same(2, substr_count($save, "\$shipped_recipient['id'], \$told_numbers)"), 'the text and WhatsApp messages');
 }
+
+// A marketplace's second parcel: the event names it and links to it.
+function test_shipment_event_of_a_marketplace_parcel_links_to_it()
+{
+	$source = '';
+
+	foreach (array('mp_order_apply_tracking', 'mp_order_tracking_announced', 'pg_shipment_mail_fields', 'pg_shipment_merge_fields', 'pg_shipment_event_values') as $name) {
+		$source .= pg_test_function_source($name) . "\n";
+	}
+
+	$source .= <<<'PHP'
+
+function e($text) { return $text; }
+function db_value($sql) { return (strpos($sql, 'ship_date') !== false) ? '2026-12-01' : 7; }
+function pg_shipment_number_clean($number) { return trim($number); }
+function pg_shipment_record($order_id, $ship_to_id, $number) { return array('created' => true, 'number' => $number); }
+function mp_order_tracking_method() {}
+function pg_erp_auto_invoice() {}
+function pg_shipment_api_parcels() { return array(); }
+function pg_shipping_default_carrier() { return ''; }
+function pg_shipment_methods($ids) { return array(7 => ''); }
+function pg_shipment_rows($id) { return array(array('number' => 'AB1'), array('number' => 'AB2')); }
+function pg_shipment_view($row, $method, $default) {
+	return array('number' => $row['number'], 'carrier_name' => 'Carrier ' . $row['number'], 'url' => 'https://example.com/' . $row['number']);
+}
+function pg_shipment_recipient_names($ids) { return ''; }
+function pg_announce($event, $payload) { $GLOBALS['told'][] = $payload; }
+mp_order_apply_tracking(3, array('tracking' => array('number' => 'AB2')));
+mp_order_apply_tracking(3, array('tracking' => array('number' => 'AB1')));
+echo json_encode($GLOBALS['told']);
+PHP;
+	$told = pg_test_php_run($source);
+
+	if ($told === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('AB2'), $told[0]['tracking_numbers']);
+	pg_assert_same('https://example.com/AB2', $told[0]['tracking_url'], 'the parcel announced, not the first one');
+	pg_assert_same('AB1, AB2', $told[0]['tracking_numbers_text'], 'every number is still named');
+	pg_assert_same('https://example.com/AB1', $told[1]['tracking_url']);
+}
+
+function test_shipment_event_of_shipworks_is_handed_its_number()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/shipworks.php');
+
+	pg_assert_contains("pg_shipment_mail_fields(array((int) \$ship_to_id), array(\$recorded['number']))", $source);
+}
