@@ -295,6 +295,11 @@ function test_picture_drawing_3d_ground()
 	pg_assert_contains('"colors":{}', $layer->drawing3d->scene, 'it can be changed later');
 	pg_assert_same('Kahve', $text->text, 'the words stay a layer over it');
 
+	// This server's own renderer knows every field of the layer: one it does
+	// not know leaves the picture to a browser.
+	pg_assert_true(!empty($layer->alt) && pg_image_draw_known(json_decode(json_encode($layer), true), pg_image_draw_picture_fields()), 'drawn by the server');
+	pg_assert_contains('pg_image_draw_picture_fields()', pg_test_function_source('pg_image_draw_plan'));
+
 	// Another shape: it covers the board, never stretched.
 	$laid = pg_picture_drawing_3d_ground(api_drawing_3d_test_doc(900, 900), $ground, 1, 1, array('keep' => $keep) + $context);
 	$layer = $laid['doc']->layers[0];
