@@ -42,7 +42,8 @@ function pg_install_ui_notice($tone, $icon, $body, $id = '', $role = 'note')
 
 // The lock screen: a site exists and this session has not shown that an
 // administrator is here. $args: token (the token field), error, wait (the
-// minutes of a lock-out, 0 for none), remaining (attempts left).
+// minutes of a lock-out, 0 for none), remaining (attempts left), no_users
+// (the database has no table of users, so its own password is asked).
 function pg_install_ui_lock($args)
 {
     $disabled = ($args['wait'] > 0) ? ' disabled' : '';
@@ -54,6 +55,19 @@ function pg_install_ui_lock($args)
 
     if ($args['wait'] > 0) {
         $notices .= pg_install_ui_notice('warning', 'bi-hourglass-split', h(lang(array('string' => 'Too many failed attempts. Please try again in {var:1} minutes.', 'vars' => (int) $args['wait']))), '', 'alert');
+    }
+
+    if (!empty($args['no_users'])) {
+
+        $body = $notices
+            . $args['token']
+            . pg_install_ui_field(lang('Database Username'), '<input type="text" class="pg-input" id="install_unlock_username" name="install_unlock_username" autocomplete="off" spellcheck="false"' . $disabled . '>', 'install_unlock_username')
+            . pg_install_ui_field(lang('Database Password'), pg_install_ui_password('<input type="password" id="install_unlock_password" name="install_unlock_password" autocomplete="off"' . $disabled . '>'), 'install_unlock_password', lang('Attempts remaining') . ': ' . (int) $args['remaining'])
+            . '<p class="pg-field-help"><i class="bi bi-shield-lock" aria-hidden="true"></i> ' . h(lang('Both are in the file data/config.php on your server (DB_USERNAME and DB_PASSWORD). Then restore a whole backup here.')) . '</p>';
+
+        return '<form method="post" autocomplete="off" class="pg-install-lock">'
+            . pg_install_ui_state('pg_install_lock', lang('The users of this site are missing from its database'), lang('Nobody can sign in without them. Show that the server is yours with the user name and password of the database.'), $body, '<div class="pg-install-foot"><span></span><button type="submit" class="pg-button pg-button-fill" name="install_unlock" value="1"' . $disabled . '><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang('Unlock')) . '</button></div>')
+            . '</form>';
     }
 
     $body = $notices

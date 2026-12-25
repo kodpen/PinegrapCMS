@@ -864,9 +864,9 @@ function get_site_backups() {
 
 			// A folder can only be installed when it holds a database dump and its
 			// writer finished it (pg_backup_folder_complete()).
-			'installable' => pg_backup_folder_complete($directory_path . $entry),
+			'installable' => pg_backup_folder_complete($directory_path . $entry) && (pg_restore_dump_cut($directory_path . $entry . '/sql.sql') == false),
 
-			'problem' => file_exists($directory_path . $entry . '/sql.sql') ? lang('the backup was not finished') : lang('no database file')
+			'problem' => pg_restore_folder_problem($directory_path . $entry)
 
 		);
 
@@ -5461,7 +5461,8 @@ else {
 
 				$liveform->mark_error('', lang('The archive could not be extracted') . ': ' . h($message) . (($statement != '') ? ' — <code>' . h($statement) . '</code>' : '') . '<br>' . lang('The site was not changed: nothing was loaded from the archive, and what was extracted has been removed.'));
 
-			} else if ($message === pg_restore_state_error()) {
+			// The restore's own words; only the server's come with the statement they are about.
+			} else if ($statement == '') {
 
 				$liveform->mark_error('', h($message) . '<br>' . lang('The site was not changed: the backup was loaded next to it, and the part that was loaded has been removed.'));
 
@@ -5632,6 +5633,30 @@ else {
 			}
 
 		}
+
+		// A backup that may lack its end: what it does not bring is shown first, and only an
+		// answer goes on. The loaded tables wait beside the site until then.
+		$install_restore_report = pg_restore_report($install_restore, get_tables(), isset($_POST['restore_accept']) ? $_POST['restore_accept'] : '', FILE_DIRECTORY_PATH, LAYOUT_DIRECTORY_PATH);
+
+		if ($install_restore_report !== null) {
+
+			$install_restore_save();
+
+			print '
+			<div id="pg_stream_result">' . pg_install_ui_restore_question($install_restore_report, $install_restore['id']) . '</div>
+			<script>pg_install_stream_complete();</script>' . get_footer();
+
+			exit();
+
+		}
+
+		if (($install_restore['phase'] == 'loaded') && (empty($install_restore['dump_whole'])) && ($install_baseline == false)) {
+
+			add_install_step(lang('The end of the backup\'s database file could not be checked'), lang('Look through the restored site for missing content.'), 'warning');
+
+		}
+
+		pg_restore_fill_missing($install_restore, get_tables());
 
 		$install_restore_swap = pg_restore_swap($install_restore, get_tables());
 
@@ -7883,6 +7908,29 @@ function output_install_demo_notice() {
 
 }
 
+// Unlocks the screen of a site whose table of users is gone, for whoever knows the database
+// user and password of data/config.php. Returns when they are wrong; no account exists that
+// could owe a second step.
+function install_unlock_by_owner($username, $password) {
+
+	if ((pg_restore_table_missing('user') == false) || (pg_restore_owner_proved($username, $password, DB_USERNAME, DB_PASSWORD) == false)) {
+
+		return;
+
+	}
+
+	clear_install_attempts();
+
+	set_install_unlocked($username);
+
+	log_activity(lang('unlocked the installation screen'), $username);
+
+	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/');
+
+	exit();
+
+}
+
 // Outputs the authentication screen that is shown when a site is already installed in the
 // database and this session has not authenticated yet.  Nothing about the site is sent to the
 // browser here, so the backups on the server stay private.  This function never returns.
@@ -7944,11 +7992,21 @@ function output_install_lock_screen() {
 
 				}
 
+				// Without the table of users the owner of the server is the one who knows
+				// the database's password; a wrong one counts as any other below.
+				$unlock_no_users = pg_restore_table_missing('user');
+
+				if ($unlock_no_users == true) {
+
+					install_unlock_by_owner($unlock_username, $unlock_password);
+
+				}
+
 				// Find an administrator by name, then verify the raw password against
 				// the stored hash (legacy MD5, wrapped or modern) in PHP.
 				// The algo column is asked for only when it exists: this screen is
 				// the one that runs BEFORE the upgrade adds it (pg_user_has_password_algo).
-				$unlock_admin = db_item(
+				$unlock_admin = ($unlock_no_users == true) ? null : db_item(
 					"SELECT " . pg_password_select_columns() . "
 						FROM user
 						WHERE
@@ -8021,7 +8079,7 @@ function output_install_lock_screen() {
 
 				$wait_seconds = get_install_attempt_wait();
 
-				$error_message = lang('The email address or password that you entered was incorrect.');
+				$error_message = ($unlock_no_users == true) ? lang('The database user name or password that you entered was incorrect.') : lang('The email address or password that you entered was incorrect.');
 
 			}
 
@@ -8046,7 +8104,8 @@ function output_install_lock_screen() {
 		'token' => get_token_field(),
 		'error' => $error_message,
 		'wait' => ($wait_seconds > 0) ? (int) ceil($wait_seconds / 60) : 0,
-		'remaining' => get_install_attempts_remaining()
+		'remaining' => get_install_attempts_remaining(),
+		'no_users' => pg_restore_table_missing('user')
 	))) . pg_js_bundle_tags('assets/js/pg_install.min.js') . get_footer();
 
 	exit();
@@ -8157,6 +8216,13 @@ function get_version_key($number, $versions)
 function check_if_administrator_is_logged_in()
  {
 
+	// Without the table of users no session can be checked (output_install_lock_screen()).
+	if (pg_restore_table_missing('user') == true) {
+
+		return false;
+
+	}
+
 	// if a signed-in user id is set in the session, check it belongs to an administrator
 	if ((isset($_SESSION['sessionuserid']) == true) && ($_SESSION['sessionuserid'] !== '')) {
 
@@ -8261,7 +8327,8 @@ function install_bridge_open() {
 
 	if ($open === null) {
 
-		$database_version = (string) db_value("SELECT version FROM config LIMIT 1");
+		// A database that lost its settings has no version to compare.
+		$database_version = (pg_restore_table_missing('config') == true) ? '' : (string) db_value("SELECT version FROM config LIMIT 1");
 
 		$code_version = pg_code_version();
 
@@ -8275,6 +8342,12 @@ function install_bridge_open() {
 
 function get_database_version()
  {
+
+	if (pg_restore_table_missing('config') == true) {
+
+		return false;
+
+	}
 
 	// Check database if version column exists.
 	$query = "SHOW COLUMNS FROM config LIKE 'version'";

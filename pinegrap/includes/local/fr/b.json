@@ -1415,6 +1415,7 @@
     "Both": "Les deux",
     "Both Sides": "Les deux équipes",
     "Both accounts are kept in {var:1}, so the amount that arrived has to be the amount that left.": "Les deux comptes sont tenus en {var:1} ; le montant arrivé doit donc être le montant sorti.",
+    "Both are in the file data/config.php on your server (DB_USERNAME and DB_PASSWORD). Then restore a whole backup here.": "Les deux se trouvent dans le fichier data/config.php de votre serveur (DB_USERNAME et DB_PASSWORD). Restaurez ensuite ici une sauvegarde complète.",
     "Both are viruses, so antibiotics do not help. Rest, drink plenty and take something for the fever if you need it.": "Les deux sont des virus, les antibiotiques n’y font donc rien. Reposez-vous, buvez beaucoup et prenez quelque chose contre la fièvre si besoin.",
     "Both banks of the river, from the bridge to the park": "Les deux rives de la rivière, du pont au parc",
     "Both days, every track and the evening reception.": "Les deux jours, toutes les sessions et la réception du soir.",

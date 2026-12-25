@@ -9065,6 +9065,7 @@
     "As customers read it, for example Responsible Pharmacist.": "Comme les clients le lisent, par exemple Pharmacien responsable.",
     "As designed rows": "Lignes telles que dessinées",
     "As disabled panel users": "Comme utilisateurs du panneau désactivés",
+    "As expected, the backup of version {var:1} does not have {var:2} tables that later versions added. The upgrade after the restore makes them again, empty.": "Comme prévu, la sauvegarde de la version {var:1} ne contient pas {var:2} tables ajoutées par des versions ultérieures. La mise à niveau qui suit la restauration les recrée vides.",
     "As far as the areas of the Permissions tab": "Dans la limite des domaines de l’onglet Autorisations",
     "As filled in this run": "Tel que rempli dans cette exécution",
     "As generative models reshape product strategy, we look at what a team's new roles and priorities should be.": "Alors que les modèles génératifs refaçonnent la stratégie produit, nous regardons ce que devraient être les nouveaux rôles et priorités d’une équipe.",

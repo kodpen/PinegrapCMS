@@ -2135,6 +2135,7 @@
     "{var:1} more set could be made if the parts were brought together: {var:2} lacks {var:3}.": "{var:1} weiteres Set wäre möglich, wenn die Teile zusammengebracht würden: An {var:2} fehlt {var:3}.",
     "{var:1} more sets could be made if the parts were brought together: {var:2} lacks {var:3}.": "{var:1} weitere Sets wären möglich, wenn die Teile zusammengebracht würden: An {var:2} fehlt {var:3}.",
     "{var:1} more stay failed for now, so that the flow can still start new runs; try them again once these have ended.": "{var:1} weitere bleiben vorerst fehlgeschlagen, damit der Ablauf noch neue Läufe starten kann; versuchen Sie sie erneut, sobald diese beendet sind.",
+    "{var:1} more tables are missing from the backup. They hold no rows on this site.": "In der Sicherung fehlen {var:1} weitere Tabellen. Auf dieser Website enthalten sie keine Zeilen.",
     "{var:1} more task(s) · My Tasks": "{var:1} weitere Aufgabe(n) · Meine Aufgaben",
     "{var:1} more than the invoice asks for": "{var:1} mehr, als die Rechnung fordert",
     "{var:1} more waiting": "{var:1} weitere warten",

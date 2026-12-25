@@ -679,6 +679,7 @@
     "Goes to {var:1}. A refund of all that is left cancels the order, and the cancellation e-mail goes instead.": "Se envía a {var:1}. Si se reembolsa todo lo que queda, el pedido se cancela y en su lugar se envía el correo de cancelación.",
     "Goes with the submission": "Se va con el envío",
     "Going live": "Puesta en línea",
+    "Going on deletes the rows of these {var:1} tables of the site. The backup does not have them:": "Si continúa, se eliminarán las filas de estas {var:1} tablas del sitio. La copia no las contiene:",
     "Going on the site": "Entra en el sitio",
     "Going on where it stopped...": "Continuando donde se detuvo...",
     "Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.": "Continuar con la instalación lo reemplaza: se eliminan sus páginas, contenido, usuarios y configuración. Para conservar el sitio, vuelva al panel de control.",

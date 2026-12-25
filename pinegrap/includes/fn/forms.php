@@ -1639,7 +1639,15 @@ function log_activity($description, $user = '')
     $ip = pg_auth_request_address();
 
     $query = "INSERT INTO log (log_description, log_ip, log_user, log_timestamp) VALUES (?, ?, ?, UNIX_TIMESTAMP())";
-    $result = db_q($query, array((string) $description, (string) $ip, (string) $user)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $description, (string) $ip, (string) $user));
+    if ($result === false) {
+        // A site that lost tables is mended on the installation screen, so a
+        // missing log must not close it (1146: no such table).
+        if (defined('INSTALL_OR_UPDATE') && (mysqli_errno(db::$con) === 1146)) {
+            return;
+        }
+        output_error(lang('Query failed.'));
+    }
     // The ERP keeps its own lines past the six months this log is kept for
     // (includes/erp/audit.php).
     if (function_exists('erp_audit_log_line')) {

@@ -9182,6 +9182,7 @@
     "As customers read it, for example Responsible Pharmacist.": "Müşterilerin okuyacağı biçimde, örneğin Mesul Eczacı.",
     "As designed rows": "Tasarlanan satırlar",
     "As disabled panel users": "Pasif panel kullanıcıları olarak",
+    "As expected, the backup of version {var:1} does not have {var:2} tables that later versions added. The upgrade after the restore makes them again, empty.": "{var:1} sürümüyle alınan yedekte, sonraki sürümlerin eklediği {var:2} tablo yok. Bu beklenen bir durumdur: geri yüklemeden sonraki yükseltme bu tabloları boş olarak yeniden oluşturur.",
     "As far as the areas of the Permissions tab": "Yetkiler sekmesindeki alanlar kadar",
     "As filled in this run": "Bu çalışmada doldurulmuş hali",
     "As generative models reshape product strategy, we look at what a team's new roles and priorities should be.": "Üretken modeller ürün stratejisini kökten değiştirirken ekiplerin yeni rolleri ve öncelikleri neler olmalı, birlikte bakıyoruz.",
