@@ -22,6 +22,6 @@ module: email_in_text
 ## What do the feeds print?
 - RSS of records and of calendar events, full text included: no address (`pg_feed_items_without_email()` in `get_page.php`). A feed's own title and description are the page's typed texts and stay.
 - A product feed goes to a shopping service by the shop's own hand and stays as it is.
-- The ActivityPub outbox still sends a post's description with the address in it (issue #20153).
+- The posts sent to Fediverse followers follow the same rule: `activitypub-email-hidden.md`.
 
 Related: docs/memory/core/content-translation-mail-links.md
