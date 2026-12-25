@@ -732,6 +732,26 @@ function _pg_st_shopping_cart()
     );
 }
 
+// ── Order view ──────────────────────────────────────────────────────────
+
+/**
+ * The event an order line reserved, under the product's name: its name, then
+ * its day and hours as the site writes them. Two lines of one class on two
+ * days read apart by it. A line that reserved no event has neither value and
+ * the whole box is left out. The design templates' order pages place it with
+ * 'starter_add', their receipts in the row of an order line.
+ *
+ * @param bool $mail in an e-mail, whose reader may know no stylesheet
+ * @return array a node of an order line's tree
+ */
+function pg_sw_order_event_lines($mail = false)
+{
+    return _pg_st_el('div', 'small text-break', lang('Calendar Event'), array(
+        _pg_st_value('div', '', lang('Reserved event name'), lang('Reserved event name'), '__item_event_name', true),
+        _pg_st_value('div', 'text-body-secondary', lang('Reserved event date and time'), lang('Reserved event date and time'), '__item_event_date', true),
+    ), _pg_st_if_value('__item_event_name', $mail ? array('_attrs' => array(array('name' => 'style', 'value' => 'font-size:13px;overflow-wrap:anywhere;padding-right:12px'))) : array()));
+}
+
 // ── Order preview ───────────────────────────────────────────────────────
 
 // A line of the totals: $label and the amount, $sign in front, drawn only

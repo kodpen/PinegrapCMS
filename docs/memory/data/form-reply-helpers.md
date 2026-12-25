@@ -10,11 +10,12 @@ module: form_reply
 
 ## What is "answered"?
 - The last word decides. `pg_form_answered_sql($forms_alias)`: the newest published comment with `item_type` `submitted_form` on the submission (`created_timestamp`, then `id`), on any page or none, has a `created_user_id` above 0 that is not `forms.user_id`. When the submitter or a guest writes after a reply, the submission is not answered until the next one (#18717); before, one reply answered it for good and the visitor's next message was in no list.
+- A form that opened a support request: the request's last word counts beside the thread's, the later of the two decides (`data/form-answer-both-places.md`).
 - A comment waiting for approval counts once it is published. A guest comment never answers: in a conversation on the site only the submitter writes as a guest.
-- 0 or 1, never NULL (`COALESCE`), as callers put NOT before it. No index was needed: over 100,000 submissions and 200,000 comments the "Not answered" count took 0.4 s (0.25 s before), through the index on `item_id`.
+- 0 or 1, never NULL (`COALESCE`), as callers put NOT before it. For the comments alone no index was needed: over 100,000 submissions and 200,000 comments the "Not answered" count took 0.4 s (0.25 s before), through the index on `item_id`.
 
 ## How is a reply written and read?
-- `pg_form_reply_write($submission_id, $user_id, $message)`: one `comments` row (`published` 1, `name` the person's username, the text trimmed with "\n" breaks, `pg_form_reply_message()`); returns the id or 0. Nothing else is written: no `submitted_form_info`, notification, e-mail or event. Called once the mailer took the e-mail (`ui/submitted-form-reply-card.md`).
+- `pg_form_reply_write($submission_id, $user_id, $message)`: one `comments` row (`published` 1, `name` the person's username, the text trimmed with "\n" breaks, `pg_form_reply_message()`); returns the id or 0. It writes nothing else: no `submitted_form_info`, notification, e-mail or event. Called once the mailer took the e-mail (`ui/submitted-form-reply-card.md`).
 - `pg_form_reply_rows($submission_id)`: the replies newest first with `created_username`.
 - The module is loaded with `require_once` where needed, not by `functions.php`.
 

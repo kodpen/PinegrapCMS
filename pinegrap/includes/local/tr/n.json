@@ -2777,6 +2777,7 @@
     "No reminder mail or text is switched on: Reminders send nothing.": "Açık bir hatırlatma e-postası ya da SMS'i yok: Hatırlatmalar hiçbir şey göndermez.",
     "No remote backup destination is set.": "Uzak yedek hedefi ayarlanmamış.",
     "No remote copy has been sent yet.": "Henüz uzak kopya gönderilmedi.",
+    "No renewal #{var:1}": "Yenileme yok #{var:1}",
     "No renewal order yet.": "Henüz yenileme siparişi yok.",
     "No rental on sale online right now: come to the rental shop.": "Şu anda çevrim içi ekipman kiralama yok: kiralama dükkanına uğrayın.",
     "No reorder reminder yet.": "Henüz yeniden sipariş hatırlatması yok.",
