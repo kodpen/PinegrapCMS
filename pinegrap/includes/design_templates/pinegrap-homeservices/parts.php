@@ -348,7 +348,7 @@ $care_plans = array(
     'clean_four'  => array('sku' => 'HOMESVC-PLAN-CLEAN', 'icon' => 'bi-stars', 'title' => lang('Four Seasons Cleaning Plan'),
         'text'  => lang('Four deep cleans a year, one each season, booked on the days that suit you.'),
         'price' => array('USD' => 620, 'EUR' => 570, 'GBP' => 490, 'TRY' => 22500)),
-    'gift'        => array('sku' => 'HOMESVC-GIFT-100', 'icon' => 'bi-gift', 'title' => lang('Home Services Gift Card'),
+    'gift'        => array('sku' => 'HOMESVC-GIFT-100', 'icon' => 'bi-gift', 'title' => lang('Home Services Gift Card'), 'gift_card' => true,
         'text'  => lang('A gift card towards any of our services, valid for a year.'),
         'price' => array('USD' => 100, 'EUR' => 100, 'GBP' => 100, 'TRY' => 3500)),
 );

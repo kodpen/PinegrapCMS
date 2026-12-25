@@ -342,7 +342,7 @@ $why_us = array(
 // The gift cards the shop sells (with the shop), with their prices. The
 // SKUs name the template, so the products are its own.
 $gift_cards = array(
-    'gift250' => array('sku' => 'WEDDING-GIFT-250', 'icon' => 'bi-gift', 'title' => lang('Wedding Gift Card'),
+    'gift250' => array('sku' => 'WEDDING-GIFT-250', 'icon' => 'bi-gift', 'title' => lang('Wedding Gift Card'), 'gift_card' => true,
         'text'  => lang('A gift card towards a couple\'s wedding at the venue, valid for two years.'),
         'price' => array('USD' => 250, 'EUR' => 250, 'GBP' => 250, 'TRY' => 10000)),
     'gift500' => array('sku' => 'WEDDING-GIFT-500', 'icon' => 'bi-gift', 'title' => lang('Anniversary Dinner for Two'),

@@ -16,9 +16,9 @@
  * The prices are parts.php's own ($deposit, $gift_cards): the cards write
  * them with $money(), the products are made from the same figures, so the
  * page and the cart show one amount. A deposit is paid once the agency has
- * confirmed a booking request, and a gift card is sent by e-mail, so the
- * products are not shippable and the checkout asks for no delivery
- * address.
+ * confirmed a booking request, and a gift card sends its code by e-mail
+ * when the order completes, so the products are not shippable and the
+ * checkout asks for no delivery address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +36,21 @@ $shop_pages = array();
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Tour Packages group under the site's top group, each product found again
 // by its SKU. A deposit per sample tour first, then the gift cards.
+// A gift card ('gift_card') sends the recipient an e-mail with its code
+// when the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the
+// bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for your next journey'), pg_money_placed('^^amount^^', $card_symbol)),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for your next journey.'), pg_money_placed('^^amount^^', $card_symbol)),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Name the code in the wishes of your booking request, or enter it at the checkout when you pay a deposit.'),
+    )),
+);
 $package_products = array();
 foreach ($tours as $key => $t) {
     $package_products[] = array(
@@ -57,6 +72,7 @@ foreach ($gift_cards as $key => $g) {
         'shippable'   => false,
         'featured'    => $key === 'gift250',
         'keywords'    => lang('gift card, gift, travel, holiday, tour'),
+        'gift_card'   => $card_email,
     );
 }
 $sample_deposit_title = $package_products[0]['title'];
@@ -65,7 +81,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('A deposit is paid once we have confirmed your places; the balance is due six weeks before departure.'),
-        lang('A gift card is sent by e-mail within one working day of the order, with its code, and is valid for two years.'),
+        lang('A gift card is sent by e-mail with its code as soon as the order is paid, and is valid for two years.'),
     ),
     'groups'  => array(
         'packages' => array(
@@ -329,7 +345,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('A deposit holds your places on the departure we confirmed under your booking request. A gift card comes to this address within one working day, with its code.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('A deposit holds your places on the departure we confirmed under your booking request. A gift card goes to its recipient by e-mail with its code as soon as the order is paid.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('My Bookings'), '{{page:my_bookings}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),
