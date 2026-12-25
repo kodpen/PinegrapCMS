@@ -169,6 +169,7 @@ function workspace_request_place_run($scenario)
 		'tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'messages.php'       => array('ws_message', 'ws_item_of'),
 		'agent_wait.php'     => array('ws_agent_waited_of'),
+		'refs.php'           => array('ws_rows_as_read'),
 		'agent_shown.php'    => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
 		'ai.php'             => array('ws_ai_finish_fail'),
